@@ -144,15 +144,15 @@ func list(w io.Writer) {
 	for _, l := range plugin.AllListers() {
 		fmt.Fprintf(w, "%s:\n", l.Kind())
 		for _, info := range l.Infos() {
-			fmt.Fprintf(w, "  %-16s %-12s %s\n", info.Name, info.Maturity, info.Summary)
+			fmt.Fprintf(w, "  %-20s %-12s %s\n", info.Name, info.Maturity, info.Summary)
 			if len(info.Specs) > 0 {
 				specs := make([]string, len(info.Specs))
 				for i, s := range info.Specs {
 					specs[i] = s.String()
 				}
-				fmt.Fprintf(w, "  %-16s %-12s implements %s\n", "", "", strings.Join(specs, ", "))
+				fmt.Fprintf(w, "  %-20s %-12s implements %s\n", "", "", strings.Join(specs, ", "))
 			} else {
-				fmt.Fprintf(w, "  %-16s %-12s reference: %s\n", "", "", info.Reference)
+				fmt.Fprintf(w, "  %-20s %-12s reference: %s\n", "", "", info.Reference)
 			}
 		}
 		fmt.Fprintln(w)

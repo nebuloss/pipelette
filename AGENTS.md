@@ -9,7 +9,10 @@ the protocol is emulated: no shell, no host account, no disk access.
 - **Record every deviation from the plan, with the reason, in
   `DECISIONS.md`.**
 - **`docs/EXTENDING.md`** is the contract for adding a transport,
-  protocol, backend or shell command.
+  protocol, backend, shell command, telnet option, terminal type or test
+  screen. **`docs/CONFIGURATION.md`** documents every option (keep it in
+  step with the option structs); **`docs/TESTING.md`** is the manual test
+  checklist for emulators.
 
 ## Rules that are not negotiable
 

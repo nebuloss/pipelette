@@ -1,0 +1,96 @@
+# Testing a terminal emulator with pipelette
+
+This is a checklist for testing PuTTY (or any other emulator) against
+pipelette. The ports are those of `pipelette.example.json`; the users are
+`test` (emulated shell), `menu` (test menu), `echo` (hex dump of what you
+type) and `guest` (test menu, no password).
+
+Two things help everywhere:
+
+- In the **shell**, `info` shows what the session negotiated (protocol,
+  TERM, size, speed, every telnet option or SSH algorithm), `stty` shows
+  the emulated line discipline, `keys` shows the bytes each key sends.
+- In the **menu**, `1` shows the same session details, `2` is the key
+  inspector (key names decoded with your terminal type), `3` asks the
+  terminal to identify itself.
+
+The server log (`log.level: debug`) records every negotiation step.
+
+## SSH (port 22, legacy on 2222)
+
+| Check | How | Expected |
+|---|---|---|
+| Host key prompt | first connection | PuTTY shows the fingerprint; `ssh-keygen -lf` on the server's key gives the same |
+| Host key changed | connect to 22, then to 2222 under the same host name | 2222 has another key set: PuTTY warns |
+| Algorithm choice | PuTTY Connection > SSH > Kex / Cipher / Host keys order; then `info` | `ssh.kex`, `ssh.cipher`, `ssh.mac`, `ssh.hostkey` match the first common choice; `ssh.client-offer.*` shows PuTTY's full lists |
+| Old algorithms | port 2222, move "Diffie-Hellman group 1" or "3DES" to the top | negotiated there; refused on 22 |
+| Password, key, keyboard-interactive | users `test` (password), a key added to `keys`, PuTTY's "Attempt keyboard-interactive auth" | `ssh.auth` shows the method; `extra_prompt` adds a second question |
+| Banner | set `banner` | shown before the password |
+| Terminal type | Connection > Data > Terminal-type string | `TERM` in `info`; the menu picks that terminal type |
+| Terminal modes | Connection > SSH > TTY, Terminal > Keyboard > Backspace key | `ssh.modes` and `stty` show them; with Control-H, `erase = ^H` |
+| Resize | resize the window | `info` and the menu follow (the menu redraws) |
+| Break | Special Command > Break | logged as a break event |
+| Keepalives | Connection > Seconds between keepalives, then `sleep 60` | the connection stays up |
+| Local tunnel | Tunnels: L 7007 → anything:7, then telnet/nc to localhost:7007 | echo service; port 19 gives chargen; others are refused |
+| Remote tunnel | Tunnels: R 8080 → some local port | the server opens one connection back with a greeting |
+| Agent forwarding | Pageant with a key, "Allow agent forwarding" | `ssh.agent` lists the key (the server never asks it to sign) |
+| X11 forwarding | "Enable X11 forwarding" | refused, recorded as `ssh.x11-req` |
+| Compression | "Enable compression" | silently not used (no server support) |
+| psftp / pscp / WinSCP | user `test` | in-memory files: `/README.txt`, `/big/100MiB.txt`, awkward names in `/names`, read-only `/readonly`, writable `/upload`; uploads vanish at disconnect |
+| pscp in scp mode | `pscp -scp` | the old scp protocol |
+| plink command | `plink -ssh test@host info` | runs the built-in command, exit status returned |
+
+## Telnet (port 23, line mode on 2323)
+
+| Check | How | Expected |
+|---|---|---|
+| Negotiation | connect, then `info` | `telnet.*` facts: who agreed to what, on both sides |
+| Terminal type | Connection > Data > Terminal-type string | `telnet.terminal-type` and its `.names` (the whole list PuTTY cycled through) |
+| Window size | resize | NAWS updates the size |
+| Speed | Connection > Data > Terminal speeds | `telnet.terminal-speed`, `speed` in `info` |
+| Environment | Connection > Data > Environment variables, auto-login user name | NEW-ENVIRON variables; USER fills the login name |
+| Echo | default | the server echoes; the password is not echoed |
+| Local line editing | port 2323, or PuTTY Terminal > Line discipline options forced on | LINEMODE: PuTTY edits lines itself, special characters from the server's table |
+| Special commands | Special Command > Interrupt Process, Are You There, Erase Character, Erase Line, Break, Abort Output | ^C behaviour, "[pipelette: yes]", line editing, break event, output discarded until the next prompt |
+| Binary | send UTF-8 text | goes through unchanged (TRANSMIT-BINARY if negotiated) |
+| Return key | Telnet > "Return key sends Telnet New Line instead of ^M" on and off | both end a line |
+
+## Raw TCP (5000 shell, 5002 menu, 5001 echo)
+
+No negotiation: TERM is the listener's `term.default` (vt100). PuTTY's
+local echo and line editing are on by default for Raw; the echo listener
+shows exact bytes.
+
+## Terminal rendering (menu)
+
+Open the menu over any protocol (user `menu` or `guest`) with the terminal
+type you want to test, then go through the screens:
+
+| Screen | What to look at |
+|---|---|
+| Character attributes | each rendition looks as named; "invisible" hides its text |
+| 16 / 256 / direct colours | palettes complete, gradients without steps |
+| DEC Special Graphics | each glyph matches its name |
+| Screen frame | four complete sides touching the edges (size right, last column handled) |
+| Double width / height | both halves of double height lines line up |
+| Scrolling region | the lines above and below the region did not move |
+| Insert and delete | each result matches the expected line above it |
+| DECALN | the screen filled with E |
+| National set (UK) | `#` shown as a pound sign in the second line |
+| Unicode | wide characters keep the bars aligned, combining marks sit on their letter |
+| Ruler | the last numbers match the window size |
+
+A screen your terminal type does not declare is still drawn on request,
+with a note: emulators often do more than their TERM says. The key
+inspector shows how each key is named for that terminal type (for
+example, cursor keys in application or normal mode).
+
+## Small services (7, 9, 13, 19, 37)
+
+Echo, discard, daytime, chargen (endless lines: a scrolling and
+throughput test) and time, over TCP: PuTTY Raw, or netcat.
+
+## Real clients on dev-build
+
+`scripts/remote.sh scripts/interop.sh` checks OpenSSH `ssh`, `sftp`,
+`scp`, a tunnel, telnet and raw logins against a freshly built server.

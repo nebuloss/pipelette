@@ -1,8 +1,8 @@
 # Extending pipelette
 
 pipelette grows by extensions: transports, protocols, backends, shell
-commands, and later telnet options, SSH handlers, terminal profiles and
-test screens. The rule: **a new extension is one new package plus one
+commands, telnet options, terminal types and test screens. Terminal types
+and test screens are usually pure data (see "Data-only extensions" below). The rule: **a new extension is one new package plus one
 line in `internal/plugins/all.go`; nothing in the core changes.** If it
 needs a core change, that is a design change: its own commit, every
 existing extension updated, and an entry in `DECISIONS.md`.
@@ -18,9 +18,11 @@ existing extension updated, and an entry in `DECISIONS.md`.
    | backend | `plugin.Backends` | `plugin.BackendFactory` (builds a `plugin.Backend`) |
    | shell command | `shell.Commands` (via `shell.Register`) | `shell.Command` |
    | telnet option | `telnet.Options` (via `telnet.Register`, one file in `internal/proto/telnet/opts/`) | `telnet.Option` (code, offer/accept policy, per-connection `telnet.Handler`) |
+   | terminal type | `term.Profiles` (via `term.Register`) | `term.Profile`; usually data, see below |
+   | test screen | `screens.Registry` (via `screens.Register`) | `*screens.Screen`; usually data, see below |
 
-   Packages that offer their own extension points (a future telnet option
-   registry, for instance) create a `plugin.NewRegistry` and call
+   Packages that offer their own extension points (like the telnet option
+   registry) create a `plugin.NewRegistry` and call
    `plugin.AddLister` so `pipelette list` shows it.
 
 2. **Register from `init`** with complete metadata:
@@ -80,3 +82,66 @@ existing extension updated, and an entry in `DECISIONS.md`.
 9. **Add the blank import** to `internal/plugins/all.go`, an example to
    `pipelette.example.json`, and a row to the tables in `README.md` and
    `AGENTS.md`.
+
+## Data-only extensions
+
+No resource is written in Go source (see DECISIONS.md): texts, seeded
+files, terminal types and screens are files embedded at build time.
+
+### A terminal type
+
+1. Export the terminfo entry unchanged from ncurses:
+   `infocmp -1 -x wy60 > internal/term/profiles/wy60.ti`, and keep the
+   provenance comment the other files have.
+2. Add its entry to `internal/term/profiles/profiles.json`: the documents
+   it follows (`specs`), `maturity`, `utf8`, its identification (`query`
+   and a regular expression for the `reply`), and `extra` capabilities for
+   features terminfo has no name for (`XDHLT`, `XDWL`, `XALN`...).
+3. `go test ./internal/term ./internal/screens`: every screen is drawn on
+   every terminal type, so a broken capability shows up at once.
+
+A terminal whose language is not ECMA-48-like (SUPDUP's %TD codes) can be
+a Go type implementing `term.Profile`, registered with `term.Register`.
+
+### A test screen
+
+Add `internal/screens/defs/<id>.json`:
+
+```json
+{
+  "id": "my-screen",
+  "title": "What it tests",
+  "description": ["One line per row under the title."],
+  "order": 130,
+  "requires": ["colors-8"],
+  "specs": [{ "id": "ECMA-48 8.3.117", "title": "SGR" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 3, "col": 2 },
+    { "op": "attr", "attr": { "bold": true, "fg": 1, "bg": "#202020" } },
+    { "op": "text", "text": "bold red on dark grey" },
+    { "op": "reset" },
+    { "op": "text_file", "src": "my-text.txt", "row": 5, "col": 0 },
+    { "op": "generate", "name": "palette", "row": 10, "col": 2, "args": { "from": 0, "count": 16 } }
+  ]
+}
+```
+
+- Operations: `header`, `clear`, `move`, `text`, `text_file` (from
+  `internal/screens/text/`), `attr`, `reset`, `charset` (`ascii`,
+  `line-drawing`, `uk`), `line_size`, `scroll_region`,
+  `reset_scroll_region`, `scroll_up`, `scroll_down`, `insert_line`,
+  `delete_line`, `insert_char`, `delete_char`, `save_cursor`,
+  `restore_cursor`, `show_cursor`, `hide_cursor`, `fill`, `bell`,
+  `clear_eol`, `clear_eos`, `generate`.
+- Negative rows and columns count from the bottom and the right.
+- `requires` uses the feature names of `internal/term/screen`
+  (`colors-8`, `colors-256`, `truecolor`, `line-drawing`, `line-size`,
+  `scroll-region`, `insert-delete`, `utf-8`, `alignment`,
+  `national-charsets`, ...).
+- Generators (`palette`, `cube256`, `ramp`, `acs`, `box`, `ruler`,
+  `chargen`) are the only code; a new one goes in
+  `internal/screens/generate.go`.
+
+The menu lists the screen at the next start; the tests draw it on every
+terminal type.
