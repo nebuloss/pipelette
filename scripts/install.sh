@@ -566,7 +566,9 @@ print_summary() {
   if [ -n "$addr" ]; then
     host="${addr%:*}"
     case "$host" in
-      ""|0.0.0.0|"[::]") host="$(hostname -i 2>/dev/null | awk '{print $1}')"; host="${host:-<this host>}" ;;
+      # The address the default route leaves from: hostname -i answers
+      # 127.0.1.1 on a container whose /etc/hosts says so.
+      ""|0.0.0.0|"[::]") host="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"; host="${host:-<this host>}" ;;
     esac
     step "admin UI: http://$host:${addr##*:}/"
   fi

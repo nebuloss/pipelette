@@ -85,14 +85,14 @@ if [ -n "$PCT" ]; then
     pct push $PCT '$tmp/dist/pipelette' /tmp/pipelette-deploy/dist/pipelette --perms 0755
     pct push $PCT '$tmp/scripts/install.sh' /tmp/pipelette-deploy/scripts/install.sh
     rm -rf '$tmp'
-    status=0
-    pct exec $PCT -- sh -c '$install' || status=\$?
+    rc=0
+    pct exec $PCT -- sh -c '$install' || rc=\$?
     pct exec $PCT -- rm -rf /tmp/pipelette-deploy
-    exit \$status"
+    exit \$rc"
 else
   # shellcheck disable=SC2029
   ssh "$TARGET" "rm -rf /tmp/pipelette-deploy && mv '$tmp' /tmp/pipelette-deploy
-    status=0; $install || status=\$?
-    rm -rf /tmp/pipelette-deploy; exit \$status"
+    rc=0; $install || rc=\$?
+    rm -rf /tmp/pipelette-deploy; exit \$rc"
 fi
 echo "== deployed $version"
