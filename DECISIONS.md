@@ -3,6 +3,23 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-11: resources are files, Go 1.26
+
+- **No resource is hard-coded in Go source.** Texts users see (welcome
+  text, command help, usage, intros), the seeded file tree and its
+  contents, terminal descriptions and test screens live in files next to
+  the package that uses them and are embedded with `go:embed`. Code keeps
+  only algorithms (pattern generators), registration metadata (name, one
+  line summary, spec IDs) and log messages. The seeded tree is
+  `internal/vfs/seed/tree.json` (paths, modes, generators) plus
+  `seed/files/` (contents): embed cannot carry file names with quotes or
+  backslashes, so names live in the manifest.
+- **Go 1.26** (`go 1.26.0`, `toolchain go1.26.12`, cached on both
+  machines), because current `golang.org/x/crypto` (v0.61.0) requires
+  it, and pinning an old x/crypto to stay on Go 1.24 would mean missing
+  its security fixes. Go 1.26.12 also carries the newer validated Go
+  Cryptographic Module (v1.26.0).
+
 ## 2026-12-11: milestone 1
 
 - **Module path `github.com/nebuloss/pipelette`**, like ozone.

@@ -127,7 +127,7 @@ func TestRename(t *testing.T) {
 func TestSeed(t *testing.T) {
 	f := Seed()
 	st, err := f.Stat("/big/100MiB.txt")
-	if err != nil || st.Size() != BigTextSize {
+	if err != nil || st.Size() != 100<<20 {
 		t.Fatalf("big text %v %v", st, err)
 	}
 	b := make([]byte, 42)
@@ -138,7 +138,7 @@ func TestSeed(t *testing.T) {
 		t.Errorf("pattern %q", b)
 	}
 	end := make([]byte, 10)
-	n, err := f.ReadAt("/big/10MiB.bin", end, BigBinarySize-4)
+	n, err := f.ReadAt("/big/10MiB.bin", end, 10<<20-4)
 	if n != 4 || err != io.EOF {
 		t.Errorf("read past end: %d %v", n, err)
 	}
@@ -184,6 +184,42 @@ func TestJoinClean(t *testing.T) {
 	for _, c := range cases {
 		if got := Join(c[0], c[1]); got != c[2] {
 			t.Errorf("Join(%q,%q)=%q want %q", c[0], c[1], got, c[2])
+		}
+	}
+}
+
+// Every content file is used by the manifest, and the manifest loads.
+func TestSeedManifestComplete(t *testing.T) {
+	raw, err := seedFS.ReadFile("seed/tree.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := fs.ReadDir(seedFS, "seed/files")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if !bytes.Contains(raw, []byte(`"src": "`+f.Name()+`"`)) {
+			t.Errorf("seed/files/%s is not referenced by tree.json", f.Name())
+		}
+	}
+	if b, _ := Seed().ReadFile("/crlf.txt", 0); !bytes.Contains(b, []byte("\r\n")) {
+		t.Error("crlf.txt lost its CR LF")
+	}
+}
+
+func TestManifestErrors(t *testing.T) {
+	cases := map[string]string{
+		"relative path":     `{"entries":[{"path":"a","src":"x"}]}`,
+		"unknown generator": `{"entries":[{"path":"/a","generate":"nope","size":1}]}`,
+		"missing src":       `{"entries":[{"path":"/a","src":"missing"}]}`,
+		"no kind":           `{"entries":[{"path":"/a"}]}`,
+		"bad mode":          `{"entries":[{"path":"/a","dir":true,"mode":"999"}]}`,
+	}
+	for name, m := range cases {
+		src := fstest.MapFS{"m.json": {Data: []byte(m)}, "files/x": {Data: []byte("x")}}
+		if _, err := FromManifest(src, "m.json", "files"); err == nil {
+			t.Errorf("%s: accepted", name)
 		}
 	}
 }

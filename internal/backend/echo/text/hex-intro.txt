@@ -1,0 +1,1 @@
+pipelette echo: each read is shown in hex. Three ^D in a row to quit.

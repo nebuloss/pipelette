@@ -5,6 +5,7 @@ package shell
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,11 +30,47 @@ type Command struct {
 // Commands is the command registry.
 var Commands = plugin.NewRegistry[Command]("shell command")
 
-// Register adds a built-in command.
-func Register(name, summary, usage string, run func(c *Context) int) {
+// The texts users see (welcome text, command summaries and usage) are
+// resources, embedded from text/.
+//
+//go:embed text/motd.txt
+var motd string
+
+//go:embed text/commands.json
+var commandsJSON []byte
+
+//go:embed text/keys.txt
+var keysIntro string
+
+type commandText struct {
+	Summary string `json:"summary"`
+	Usage   string `json:"usage"`
+}
+
+var commandTexts = func() map[string]commandText {
+	var m map[string]commandText
+	if err := json.Unmarshal(commandsJSON, &m); err != nil {
+		panic("shell: text/commands.json: " + err.Error())
+	}
+	return m
+}()
+
+// Register adds a built-in command; its summary and usage come from
+// text/commands.json (or an extension's own call to RegisterText).
+func Register(name string, run func(c *Context) int) {
+	t, ok := commandTexts[name]
+	if !ok {
+		panic("shell: no text for command " + name + " in text/commands.json")
+	}
 	Commands.Register(plugin.Info{
-		Name: name, Summary: summary, Reference: "built-in command", Maturity: plugin.Stable,
-	}, Command{Usage: usage, Run: run})
+		Name: name, Summary: t.Summary, Reference: "built-in command", Maturity: plugin.Stable,
+	}, Command{Usage: t.Usage, Run: run})
+}
+
+// RegisterText adds the texts of a command defined outside this package,
+// before its Register call.
+func RegisterText(name, summary, usage string) {
+	commandTexts[name] = commandText{Summary: summary, Usage: usage}
 }
 
 // Options are "backend_options".
@@ -60,10 +97,8 @@ func init() {
 	})
 }
 
-// DefaultMotd is the welcome text.
-var DefaultMotd = "Welcome to pipelette " + version.Version + ".\n" +
-	"This is an emulated shell: nothing here runs on a real machine.\n" +
-	"Type 'help' for the commands.\n\n"
+// DefaultMotd is the welcome text (text/motd.txt, {version} replaced).
+var DefaultMotd = strings.ReplaceAll(motd, "{version}", version.Version)
 
 // Backend is the shell backend.
 type Backend struct{ o Options }

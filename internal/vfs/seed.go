@@ -1,38 +1,49 @@
 package vfs
 
 import (
+	"embed"
+	"encoding/json"
 	"fmt"
-	"strings"
+	"io/fs"
+	"path"
+	"strconv"
 	"time"
 )
 
-// Readme is the content of /README.txt in the seeded tree.
-const Readme = `pipelette test file system
-==========================
+// The seeded tree is described by seed/tree.json; file contents are in
+// seed/files. Both are embedded at build time.
+//
+//go:embed seed/tree.json seed/files
+var seedFS embed.FS
 
-Everything here lives in memory. Your changes are private to this session
-and vanish when it ends. Nothing on the server's disk can be reached.
+// Manifest is the format of seed/tree.json.
+type Manifest struct {
+	// MTime is given to every seeded entry, so listings are stable.
+	MTime   time.Time `json:"mtime"`
+	Entries []Entry   `json:"entries"`
+}
 
-/empty                  a 0-byte file
-/one-byte               a 1-byte file ("x")
-/lines.txt              1000 numbered lines
-/crlf.txt               lines ending with CR LF
-/no-final-newline.txt   last line without a newline
-/big/                   large generated files (read-only)
-/unicode/               non-ASCII file names and contents
-/names/                 awkward file names (spaces, quotes, very long)
-/deep/                  a 16-level deep directory
-/readonly/              a directory you cannot write into
-/upload/                a writable directory for your uploads
-`
+// Entry is one seeded file or directory. Missing parent directories are
+// created with mode 0755.
+type Entry struct {
+	Path string `json:"path"`
+	Dir  bool   `json:"dir,omitempty"`
+	// Src names a file under seed/files.
+	Src string `json:"src,omitempty"`
+	// Generate names a generator (see Generators); Size is the file size.
+	Generate string `json:"generate,omitempty"`
+	Size     int64  `json:"size,omitempty"`
+	// Mode is octal ("0444"); default 0644 for files, 0755 for directories.
+	Mode string `json:"mode,omitempty"`
+}
 
-// Sizes of the generated files.
-const (
-	BigTextSize   = 100 << 20
-	BigBinarySize = 10 << 20
-)
+// Generators are the content generators a manifest can name.
+var Generators = map[string]Generator{
+	"text":   TextPattern,
+	"binary": BinaryPattern,
+}
 
-// TextPattern fills p with the content of the large text file at off:
+// TextPattern fills p with the content of a generated text file at off:
 // lines "pipelette 0000000000\n" numbered by their starting offset, so
 // any corruption is visible and the offset readable.
 func TextPattern(off int64, p []byte) {
@@ -64,72 +75,114 @@ func BinaryPattern(off int64, p []byte) {
 	}
 }
 
-// Seed returns the standard test tree.
+// Seed returns the standard test tree. It panics if the embedded
+// manifest is broken, which the tests catch.
 func Seed() *FS {
-	f := New(0)
-	stamp := time.Date(1978, 8, 1, 12, 0, 0, 0, time.UTC) // the VT100's year
-	must := func(err error) {
-		if err != nil {
-			panic(err)
-		}
+	f, err := FromManifest(seedFS, "seed/tree.json", "seed/files")
+	if err != nil {
+		panic(err)
 	}
-	write := func(p, s string) { must(f.WriteFile(p, []byte(s), 0o644)) }
-	mkdir := func(p string) { must(f.Mkdir(p, 0o755)) }
-
-	write("/README.txt", Readme)
-	write("/empty", "")
-	write("/one-byte", "x")
-	var lines strings.Builder
-	for i := 1; i <= 1000; i++ {
-		fmt.Fprintf(&lines, "%04d the quick brown fox jumps over the lazy dog\n", i)
-	}
-	write("/lines.txt", lines.String())
-	write("/crlf.txt", "first line\r\nsecond line\r\nthird line\r\n")
-	write("/no-final-newline.txt", "the last line has no newline")
-
-	mkdir("/big")
-	must(f.AddGenerated("/big/100MiB.txt", BigTextSize, TextPattern))
-	must(f.AddGenerated("/big/10MiB.bin", BigBinarySize, BinaryPattern))
-
-	mkdir("/unicode")
-	write("/unicode/日本語.txt", "日本語のテキスト (wide characters)\n")
-	write("/unicode/Ελληνικά.txt", "Καλημέρα κόσμε\n")
-	write("/unicode/émoji-😀.txt", "😀 🎉 👍🏽 🇫🇷 (emoji, modifiers, flags)\n")
-	write("/unicode/combining-é.txt", "e\u0301 a\u0300 o\u0302 (combining marks)\n")
-	write("/unicode/rtl-עברית.txt", "שלום עולם, مرحبا بالعالم (right to left)\n")
-
-	mkdir("/names")
-	write("/names/with spaces.txt", "spaces\n")
-	write("/names/it's quoted.txt", "single quote\n")
-	write(`/names/"double".txt`, "double quotes\n")
-	write("/names/back\\slash.txt", "backslash\n")
-	write("/names/.hidden", "hidden file\n")
-	write("/names/-starts-with-dash", "dash\n")
-	write("/names/"+strings.Repeat("long", 60)+".txt", "a 244-character name\n")
-
-	dir := "/deep"
-	mkdir(dir)
-	for i := 1; i <= 16; i++ {
-		dir = fmt.Sprintf("%s/%d", dir, i)
-		mkdir(dir)
-	}
-	write(dir+"/bottom.txt", "you reached the bottom\n")
-
-	mkdir("/readonly")
-	write("/readonly/locked.txt", "read-only file in a read-only directory\n")
-	must(f.Chmod("/readonly/locked.txt", 0o444))
-	must(f.Chmod("/readonly", 0o555))
-	mkdir("/upload")
-
-	// Fix every time stamp so listings are stable.
-	var walk func(n *node)
-	walk = func(n *node) {
-		n.mod = stamp
-		for _, c := range n.children {
-			walk(c)
-		}
-	}
-	walk(f.root)
-	f.used = 0
 	return f
+}
+
+// FromManifest builds a tree from a manifest and its content directory.
+func FromManifest(src fs.FS, manifest, files string) (*FS, error) {
+	raw, err := fs.ReadFile(src, manifest)
+	if err != nil {
+		return nil, err
+	}
+	var m Manifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, fmt.Errorf("%s: %w", manifest, err)
+	}
+	f := New(0)
+	type chmod struct {
+		path string
+		mode fs.FileMode
+	}
+	// Permissions are applied last, so read-only directories can be filled.
+	var modes []chmod
+	for i, e := range m.Entries {
+		where := fmt.Sprintf("%s: entry %d (%s)", manifest, i, e.Path)
+		if e.Path == "" || e.Path[0] != '/' || Clean(e.Path) != e.Path {
+			return nil, fmt.Errorf("%s: path must be absolute and clean", where)
+		}
+		if err := f.mkdirAll(path.Dir(e.Path)); err != nil {
+			return nil, fmt.Errorf("%s: %w", where, err)
+		}
+		mode := fs.FileMode(0o644)
+		switch {
+		case e.Dir:
+			mode = 0o755
+		case e.Generate != "":
+			// Writing would materialise the whole file in memory.
+			mode = 0o444
+		}
+		if e.Mode != "" {
+			v, err := strconv.ParseUint(e.Mode, 8, 32)
+			if err != nil || v > 0o777 {
+				return nil, fmt.Errorf("%s: invalid mode %q", where, e.Mode)
+			}
+			mode = fs.FileMode(v)
+		}
+		switch {
+		case e.Dir:
+			err = f.Mkdir(e.Path, 0o755)
+		case e.Generate != "":
+			gen, ok := Generators[e.Generate]
+			if !ok {
+				return nil, fmt.Errorf("%s: unknown generator %q", where, e.Generate)
+			}
+			if e.Size < 0 {
+				return nil, fmt.Errorf("%s: negative size", where)
+			}
+			err = f.AddGenerated(e.Path, e.Size, gen)
+		case e.Src != "":
+			var data []byte
+			if data, err = fs.ReadFile(src, path.Join(files, e.Src)); err == nil {
+				err = f.WriteFile(e.Path, data, 0o644)
+			}
+		default:
+			err = fmt.Errorf("needs dir, src or generate")
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", where, err)
+		}
+		if e.Mode != "" || e.Generate != "" {
+			modes = append(modes, chmod{e.Path, mode})
+		}
+	}
+	for i := len(modes) - 1; i >= 0; i-- {
+		if err := f.Chmod(modes[i].path, modes[i].mode); err != nil {
+			return nil, err
+		}
+	}
+	if !m.MTime.IsZero() {
+		var walk func(n *node)
+		walk = func(n *node) {
+			n.mod = m.MTime
+			for _, c := range n.children {
+				walk(c)
+			}
+		}
+		walk(f.root)
+	}
+	f.used = 0
+	return f, nil
+}
+
+func (f *FS) mkdirAll(p string) error {
+	if p == "/" {
+		return nil
+	}
+	if st, err := f.Stat(p); err == nil {
+		if !st.IsDir() {
+			return fmt.Errorf("%s is not a directory", p)
+		}
+		return nil
+	}
+	if err := f.mkdirAll(path.Dir(p)); err != nil {
+		return err
+	}
+	return f.Mkdir(p, 0o755)
 }

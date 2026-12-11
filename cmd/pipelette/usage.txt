@@ -1,0 +1,8 @@
+usage: pipelette <command> [flags]
+
+Commands:
+  run            serve the configured listeners
+  check-config   validate a configuration file, extensions and options included
+  list           list the extensions built in, with the specifications they implement
+  hash-password  read a password on standard input, print its stored form
+  version        print the version

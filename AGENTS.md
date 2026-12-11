@@ -23,6 +23,9 @@ the protocol is emulated: no shell, no host account, no disk access.
   backend code.
 - **Protocols implement their RFC**, with a `CONFORMANCE.md` next to the
   code (template in `docs/templates/`).
+- **No resource in Go source.** User-visible texts, seeded files,
+  terminal descriptions and test screens are files embedded with
+  `go:embed` (see DECISIONS.md, "resources are files").
 
 ## Build and test
 
@@ -38,7 +41,8 @@ scripts/remote.sh go build -trimpath -o dist/pipelette ./cmd/pipelette
 
 - Local `go build`, `go vet`, `go test` (no `-race`: no cgo here) are fine
   for a quick look; only a pass on dev-build counts.
-- `go.mod` asks for Go 1.24, the version on both machines.
+- `go.mod` asks for Go 1.26 (`toolchain go1.26.12`); both machines
+  switch to it by themselves (`GOTOOLCHAIN=auto`, already cached).
 - Release binaries are static: `CGO_ENABLED=0 go build -trimpath
   -ldflags "-X github.com/nebuloss/pipelette/internal/version.Version=<v>"`.
 

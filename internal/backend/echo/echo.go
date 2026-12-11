@@ -5,6 +5,7 @@ package echo
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -14,6 +15,11 @@ import (
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
 )
+
+// hexIntro is shown when the hex dump starts.
+//
+//go:embed text/hex-intro.txt
+var hexIntro string
 
 // Options are "backend_options".
 type Options struct {
@@ -49,7 +55,7 @@ func (b Backend) Run(ctx context.Context, s *session.Session) error {
 	if b.o.Hex {
 		// Keep output processing so dump lines end properly.
 		raw.Set(ldisc.OPOST|ldisc.ONLCR, true)
-		fmt.Fprint(s, "pipelette echo: each read is shown in hex. Three ^D in a row to quit.\n")
+		fmt.Fprint(s, hexIntro)
 	}
 	ld.SetModes(raw)
 	buf := make([]byte, 4096)

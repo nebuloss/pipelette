@@ -1,0 +1,2 @@
+# Embedded resources are served byte for byte (crlf.txt keeps its CR LF).
+internal/vfs/seed/** -text

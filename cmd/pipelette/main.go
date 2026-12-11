@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"context"
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
@@ -23,15 +24,10 @@ import (
 	"github.com/nebuloss/pipelette/internal/version"
 )
 
-const usage = `usage: pipelette <command> [flags]
-
-Commands:
-  run            serve the configured listeners
-  check-config   validate a configuration file, extensions and options included
-  list           list the extensions built in, with the specifications they implement
-  hash-password  read a password on standard input, print its stored form
-  version        print the version
-`
+// usage is the help text, a resource embedded at build time.
+//
+//go:embed usage.txt
+var usage string
 
 func main() {
 	if len(os.Args) < 2 {

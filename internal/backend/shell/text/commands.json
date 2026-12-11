@@ -1,0 +1,21 @@
+{
+  "help": { "summary": "list commands, or describe one", "usage": "[command]" },
+  "exit": { "summary": "end the session", "usage": "[status]" },
+  "logout": { "summary": "end the session", "usage": "" },
+  "info": { "summary": "what the session negotiated: protocol, terminal, size, ...", "usage": "" },
+  "whoami": { "summary": "the account you logged in with", "usage": "" },
+  "env": { "summary": "variables the client sent", "usage": "" },
+  "stty": { "summary": "show or change the line discipline (POSIX termios)", "usage": "[-a] [sane|raw|cooked] [[-]flag...] [char value...]" },
+  "echo": { "summary": "print the arguments", "usage": "[word...]" },
+  "date": { "summary": "the server's date and time", "usage": "" },
+  "sleep": { "summary": "wait (interruptible), e.g. to test keepalives", "usage": "seconds" },
+  "pwd": { "summary": "current directory", "usage": "" },
+  "cd": { "summary": "change directory", "usage": "[dir]" },
+  "ls": { "summary": "list files", "usage": "[-l] [-a] [path...]" },
+  "cat": { "summary": "print files (interruptible)", "usage": "file..." },
+  "mkdir": { "summary": "create directories", "usage": "dir..." },
+  "rm": { "summary": "remove files or empty directories", "usage": "path..." },
+  "mv": { "summary": "rename or move", "usage": "from to" },
+  "chargen": { "summary": "RFC 864 character pattern; endless until ^C without a count", "usage": "[lines]" },
+  "keys": { "summary": "show the bytes each key sends; 'q' alone quits", "usage": "" }
+}

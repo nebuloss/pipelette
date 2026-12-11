@@ -1,0 +1,38 @@
+{
+  "mtime": "1978-08-01T12:00:00Z",
+  "entries": [
+    { "path": "/README.txt", "src": "README.txt" },
+    { "path": "/empty", "src": "empty" },
+    { "path": "/one-byte", "src": "one-byte" },
+    { "path": "/lines.txt", "src": "lines.txt" },
+    { "path": "/crlf.txt", "src": "crlf.txt" },
+    { "path": "/no-final-newline.txt", "src": "no-final-newline.txt" },
+
+    { "path": "/big", "dir": true },
+    { "path": "/big/100MiB.txt", "generate": "text", "size": 104857600 },
+    { "path": "/big/10MiB.bin", "generate": "binary", "size": 10485760 },
+
+    { "path": "/unicode", "dir": true },
+    { "path": "/unicode/日本語.txt", "src": "japanese.txt" },
+    { "path": "/unicode/Ελληνικά.txt", "src": "greek.txt" },
+    { "path": "/unicode/émoji-😀.txt", "src": "emoji.txt" },
+    { "path": "/unicode/combining-é.txt", "src": "combining.txt" },
+    { "path": "/unicode/rtl-עברית.txt", "src": "rtl.txt" },
+
+    { "path": "/names", "dir": true },
+    { "path": "/names/with spaces.txt", "src": "spaces.txt" },
+    { "path": "/names/it's quoted.txt", "src": "single-quote.txt" },
+    { "path": "/names/\"double\".txt", "src": "double-quote.txt" },
+    { "path": "/names/back\\slash.txt", "src": "backslash.txt" },
+    { "path": "/names/.hidden", "src": "hidden.txt" },
+    { "path": "/names/-starts-with-dash", "src": "dash.txt" },
+    { "path": "/names/longlonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglong.txt", "src": "long-name.txt" },
+
+    { "path": "/deep/1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/bottom.txt", "src": "bottom.txt" },
+
+    { "path": "/readonly", "dir": true, "mode": "0555" },
+    { "path": "/readonly/locked.txt", "src": "locked.txt", "mode": "0444" },
+
+    { "path": "/upload", "dir": true }
+  ]
+}

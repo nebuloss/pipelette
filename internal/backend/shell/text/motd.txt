@@ -1,0 +1,4 @@
+Welcome to pipelette {version}.
+This is an emulated shell: nothing here runs on a real machine.
+Type 'help' for the commands.
+

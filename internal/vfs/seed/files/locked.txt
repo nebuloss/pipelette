@@ -1,0 +1,1 @@
+read-only file in a read-only directory
