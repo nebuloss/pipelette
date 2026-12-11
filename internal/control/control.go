@@ -371,19 +371,31 @@ func (c *Control) CreateAccount(ctx context.Context, n NewAccount) (AccountView,
 }
 
 // AccountChange is what the admin UI sends to change an account's
-// settings; the password and keys have their own calls.
+// settings; the password and keys have their own calls. A field left out
+// keeps its stored value, so a rename does not resend the backend.
 type AccountChange struct {
-	Name           string          `json:"name"`
-	Guest          bool            `json:"guest"`
-	Backend        string          `json:"backend"`
-	BackendOptions json.RawMessage `json:"backend_options"`
+	Name           *string          `json:"name"`
+	Guest          *bool            `json:"guest"`
+	Backend        *string          `json:"backend"`
+	BackendOptions *json.RawMessage `json:"backend_options"`
 }
 
 // UpdateAccount changes an account's name, guest flag and backend.
 // Making an account a guest removes its password.
 func (c *Control) UpdateAccount(ctx context.Context, id int64, ch AccountChange) (AccountView, error) {
 	return c.changeAccount(ctx, id, func(a *model.Account) error {
-		a.Name, a.Guest, a.Backend, a.BackendOptions = ch.Name, ch.Guest, ch.Backend, ch.BackendOptions
+		if ch.Name != nil {
+			a.Name = *ch.Name
+		}
+		if ch.Guest != nil {
+			a.Guest = *ch.Guest
+		}
+		if ch.Backend != nil {
+			a.Backend = *ch.Backend
+		}
+		if ch.BackendOptions != nil {
+			a.BackendOptions = *ch.BackendOptions
+		}
 		if a.Guest {
 			a.Password = ""
 		}

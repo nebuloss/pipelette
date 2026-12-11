@@ -46,7 +46,7 @@ type Info struct {
 	// Summary is one line for `pipelette list`.
 	Summary string `json:"summary"`
 	// Specs lists the documents implemented.
-	Specs []Spec `json:"specs"`
+	Specs []Spec `json:"specs,omitempty"`
 	// Reference replaces Specs when no specification exists, and says
 	// what is followed instead.
 	Reference string   `json:"reference,omitempty"`

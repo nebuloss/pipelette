@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="pipelette">
+  <!-- A terminal prompt: the chevron and the cursor a test server answers. -->
+  <rect x="1.5" y="4" width="29" height="24" rx="5" fill="none" stroke="#c96442" stroke-width="3" />
+  <path d="M8 12l5 4-5 4" fill="none" stroke="#c96442" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M16 21h8" stroke="#c96442" stroke-width="3" stroke-linecap="round" />
+</svg>

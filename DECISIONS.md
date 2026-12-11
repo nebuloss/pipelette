@@ -66,6 +66,10 @@ in the configuration.
   packages are build tools only. A Makefile (as ozone) now drives web,
   typecheck, build and verify; `scripts/remote.sh` with no argument runs
   `make verify`.
+- **Updates are partial where it matters:** `PUT /api/listeners/{id}`
+  without `enabled` keeps it (the UI switches it with its own call), and
+  `PUT /api/accounts/{id}` keeps every field left out, so a rename does
+  not resend (and race on) the backend.
 - `scripts/interop.sh` sets its servers and account up through the admin
   API, and checks that removing a server closes its port.
 

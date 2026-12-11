@@ -1,0 +1,264 @@
+/* Scan web/src and nothing else. Left to detect its own sources, Tailwind
+   walks whatever is on disk around the build and honours .gitignore to decide
+   — so a stray file, or node_modules reached through a symlink (which a
+   `node_modules/` ignore pattern does not match), changed the stylesheet and
+   with it the binary. Every class the UI uses is written under src/. */
+@import "tailwindcss" source(none);
+@source "../..";
+
+/* Material Design 3 tokens, the same palette as the other admin UIs here
+   (claudication's, seeded from a clay #C96442), so the tools read as one
+   family.
+
+   Tailwind 4 emits utilities as var() references, so redefining the same
+   variables under prefers-color-scheme below flips the whole theme without
+   duplicating a single utility class. */
+@theme {
+  /* Clay #C96442 is the accent, not the atmosphere. The surfaces below are
+     near-neutral on purpose: seeded straight from the clay hue, every card,
+     border and background came out a tint of the same red and the accent had
+     nothing to stand against. A faint warm cast is enough to keep it warm. */
+  --color-primary: #8f4c33;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #ffdbd0;
+  --color-on-primary-container: #3a0b01;
+
+  /* Secondary and tertiary are real hues rather than two more clays — the old
+     primary-container and secondary-container were the same #ffdbd0, so a
+     tonal button and a filled one were indistinguishable. */
+  --color-secondary: #4a6572;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #d3e4ec;
+  --color-on-secondary-container: #0b1f28;
+
+  --color-tertiary: #4d6b52;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #cfe9d3;
+  --color-on-tertiary-container: #0a2011;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #410002;
+
+  /* MD3 leaves both of these undefined; a server that is running or failed
+     needs a success and a warning that are not the accent. */
+  --color-success: #3b6939;
+  --color-on-success: #ffffff;
+  --color-success-container: #bcf0b4;
+  --color-on-success-container: #002105;
+
+  --color-warning: #8a5300;
+  --color-on-warning: #ffffff;
+  --color-warning-container: #ffdeb0;
+  --color-on-warning-container: #2b1700;
+
+  /* The help marker: a plain blue, so "there is more to read here" is not
+     mistaken for the accent, a warning or a link. */
+  --color-info: #2a6fdb;
+  --color-info-container: #dce7fb;
+  --color-on-info-container: #0b2a5b;
+
+  --color-surface: #faf9f7;
+  --color-on-surface: #1c1b19;
+  --color-surface-variant: #e8e5e1;
+  --color-on-surface-variant: #4a4643;
+
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f5f3f0;
+  --color-surface-container: #efedea;
+  --color-surface-high: #e8e5e1;
+  --color-surface-highest: #e1ddd8;
+
+  --color-outline: #79746e;
+  /* One step darker than the MD3 default: at NV80 a divider measured 1.4:1
+     against the surfaces it separates, which on a page made of stacked cards
+     is indistinguishable from no divider at all. */
+  --color-outline-variant: #a8a29b;
+
+
+
+  /* A sheet slides in from the edge it sits on. */
+  --animate-sheet-in: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1);
+  @keyframes sheet-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+
+  /* MD3 shape scale */
+  --radius-md3-xs: 4px;
+  --radius-md3-s: 8px;
+  --radius-md3-m: 12px;
+  --radius-md3-l: 16px;
+  --radius-md3-xl: 28px;
+  --radius-md3-full: 9999px;
+}
+
+/* Light is the base palette on bare :root; dark is redefined twice — in the
+   prefers-color-scheme query (guarded so an explicit light choice still wins)
+   and on [data-theme="dark"], so the in-app toggle overrides the OS in both
+   directions and "auto" needs no JavaScript at all: it stamps nothing and lets
+   the media query decide.
+
+   The duplication is the price of that. It is the same shape the other
+   projects here use, and worth more than one definition would be. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --color-primary: #ffb59d;
+    --color-on-primary: #55200a;
+    --color-primary-container: #72351e;
+    --color-on-primary-container: #ffdbd0;
+
+    --color-secondary: #a8cad9;
+    --color-on-secondary: #0f333f;
+    --color-secondary-container: #33474f;
+    --color-on-secondary-container: #cfe6ef;
+
+    --color-tertiary: #a8d0ac;
+    --color-on-tertiary: #14361c;
+    --color-tertiary-container: #33503a;
+    --color-on-tertiary-container: #cfe9d3;
+
+    --color-error: #ffb4ab;
+    --color-on-error: #690005;
+    --color-error-container: #93000a;
+    --color-on-error-container: #ffdad6;
+
+    --color-success: #a1d399;
+    --color-on-success: #0a390c;
+    --color-success-container: #235024;
+    --color-on-success-container: #bcf0b4;
+
+    --color-warning: #f0bb70;
+    --color-on-warning: #472a00;
+    --color-warning-container: #663d00;
+    --color-on-warning-container: #ffdeb0;
+    --color-info: #a8c7fa;
+    --color-info-container: #123a73;
+    --color-on-info-container: #d8e6ff;
+
+    --color-surface: #141312;
+    --color-on-surface: #e9e5e1;
+    --color-surface-variant: #4a4643;
+    --color-on-surface-variant: #c9c4be;
+
+    --color-surface-lowest: #0e0d0c;
+    --color-surface-low: #1c1a19;
+    --color-surface-container: #211f1d;
+    --color-surface-high: #2b2926;
+    --color-surface-highest: #363330;
+
+    --color-outline: #948e87;
+    --color-outline-variant: #7a746e;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #ffb59d;
+  --color-on-primary: #55200a;
+  --color-primary-container: #72351e;
+  --color-on-primary-container: #ffdbd0;
+
+  --color-secondary: #a8cad9;
+  --color-on-secondary: #0f333f;
+  --color-secondary-container: #33474f;
+  --color-on-secondary-container: #cfe6ef;
+
+  --color-tertiary: #a8d0ac;
+  --color-on-tertiary: #14361c;
+  --color-tertiary-container: #33503a;
+  --color-on-tertiary-container: #cfe9d3;
+
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+
+  --color-success: #a1d399;
+  --color-on-success: #0a390c;
+  --color-success-container: #235024;
+  --color-on-success-container: #bcf0b4;
+
+  --color-warning: #f0bb70;
+  --color-on-warning: #472a00;
+  --color-warning-container: #663d00;
+  --color-on-warning-container: #ffdeb0;
+  --color-info: #a8c7fa;
+  --color-info-container: #123a73;
+  --color-on-info-container: #d8e6ff;
+
+  --color-surface: #141312;
+  --color-on-surface: #e9e5e1;
+  --color-surface-variant: #4a4643;
+  --color-on-surface-variant: #c9c4be;
+
+  --color-surface-lowest: #0e0d0c;
+  --color-surface-low: #1c1a19;
+  --color-surface-container: #211f1d;
+  --color-surface-high: #2b2926;
+  --color-surface-highest: #363330;
+
+  --color-outline: #948e87;
+  --color-outline-variant: #7a746e;
+}
+
+html {
+  /* color-scheme is what makes form controls, scrollbars and the caret follow
+     the theme; without it they stay light on a dark page. The dark blocks
+     above override it. */
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* MD3 state layers: interaction is expressed as a translucent overlay of the
+   content colour, not by swapping the background. 8% hover, 12% pressed. */
+@utility state-layer {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+    pointer-events: none;
+  }
+  &:hover::after {
+    opacity: 0.08;
+  }
+  &:active::after {
+    opacity: 0.12;
+  }
+}
+
+/* MD3 elevation level 2, for menus and lists over the page: the key shadow
+   and the ambient one MD3 specifies, rather than a generic drop shadow. */
+@utility elevation-2 {
+  box-shadow:
+    0 1px 2px 0 rgb(0 0 0 / 0.3),
+    0 2px 6px 2px rgb(0 0 0 / 0.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

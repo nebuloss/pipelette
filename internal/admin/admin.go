@@ -257,11 +257,26 @@ func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var l model.Listener
-	if err := readJSON(r, &l); err != nil {
+	// "enabled" left out keeps the stored value: the UI switches it with
+	// its own call, and a settings save must not turn a server off.
+	var in struct {
+		model.Listener
+		Enabled *bool `json:"enabled"`
+	}
+	if err := readJSON(r, &in); err != nil {
 		return err
 	}
+	l := in.Listener
 	l.ID = id
+	if in.Enabled == nil {
+		cur, err := a.ctl.Listener(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		l.Enabled = cur.Enabled
+	} else {
+		l.Enabled = *in.Enabled
+	}
 	v, err := a.ctl.UpdateListener(r.Context(), l)
 	if err != nil {
 		return err

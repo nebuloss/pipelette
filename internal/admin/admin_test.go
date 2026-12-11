@@ -217,6 +217,10 @@ func TestServerLifecycle(t *testing.T) {
 	ch := plugintest.Dial(t, addr)
 	ch.Expect("!\"#$")
 	ch.Close()
+	// A settings save without "enabled" leaves it running.
+	if st := c.do("PUT", path, map[string]any{"name": "e", "proto": "chargen", "addr": addr, "max_conns": 4}, &v); st != 200 || !v.Enabled || v.State != "running" {
+		t.Errorf("update without enabled: %d %+v", st, v)
+	}
 	// Remove it.
 	if st := c.do("DELETE", path, nil, nil); st != 204 {
 		t.Fatalf("delete: %d", st)
@@ -312,6 +316,10 @@ func TestAccountsLive(t *testing.T) {
 	}
 	if st := c.do("DELETE", fmt.Sprintf("%s/keys/%d", path, a.Keys[0].ID), nil, &a); st != 200 || len(a.Keys) != 0 {
 		t.Errorf("delete key: %d %+v", st, a)
+	}
+	// A field left out keeps its value.
+	if st := c.do("PUT", path, map[string]any{"name": "bobby"}, &a); st != 200 || a.Name != "bobby" {
+		t.Errorf("rename: %d %+v", st, a)
 	}
 	// Guest drops the password.
 	if st := c.do("PUT", path, map[string]any{"name": "bob", "guest": true, "backend": "echo"}, &a); st != 200 || !a.Guest || a.HasPassword {
