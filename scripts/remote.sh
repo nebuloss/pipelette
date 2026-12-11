@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sync the working tree to dev-build and run a command there.
 #
-#   scripts/remote.sh                 # gofmt -l, build, vet, test -race
+#   scripts/remote.sh                 # make verify: gofmt -l, vet, test -race, tsc
 #   scripts/remote.sh <command ...>   # run <command> in the remote tree
 #
 # dev-build is authoritative: a pass there is the only pass that counts.
@@ -16,11 +16,7 @@ rsync -a --delete --exclude-from="$repo_root/scripts/rsync-excludes" \
 	"$repo_root/" "$REMOTE_HOST:$REMOTE_DIR/"
 
 if [ "$#" -eq 0 ]; then
-	# gofmt -l exits 0 whatever it finds, so its output is what fails the run.
-	# Single quotes on purpose: this expands on dev-build, not here.
-	# shellcheck disable=SC2016
-	set -- 'out=$(gofmt -l .); if [ -n "$out" ]; then echo "not gofmt-ed:"; echo "$out"; exit 1; fi;' \
-		'go build ./... && go vet ./... && go test -race ./...'
+	set -- make verify
 fi
 
 # shellcheck disable=SC2029

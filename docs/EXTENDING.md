@@ -43,9 +43,20 @@ existing extension updated, and an entry in `DECISIONS.md`.
 
 3. **Options are yours.** The core passes the listener's `options`
    (`transport_options`, `backend_options`) untouched. Decode them with
-   `config.Decode(raw, &opts)`: strict, unknown fields are errors, and the
-   values already in `opts` are the defaults. Validate everything in the
-   constructor, so `pipelette check-config` catches mistakes.
+   `plugin.DecodeOptions(raw, &opts)`: strict, unknown fields are errors,
+   and the values already in `opts` are the defaults. Validate everything
+   in the constructor: the admin UI refuses a server whose handler cannot
+   be built, and `pipelette check-config` catches mistakes in the
+   database.
+
+   **Describe them for the admin UI** in an `options.json` next to the
+   code, a list of `plugin.Field` (name, label, type, help, default,
+   choices, `advanced`, `show_if`), embedded and passed as
+   `Options: plugin.MustFields(optionsJSON)` in the `Info`. The UI draws
+   the server's settings form from it. Add an `options_test.go` calling
+   `plugintest.CheckFields(t, info, Options{})`, which fails when the file
+   and the struct disagree. Labels and help are texts: they live in the
+   file, not in Go.
 
 4. **A protocol** creates the session with `env.NewSession`, giving it a
    writer that applies the protocol's framing, feeds client bytes with
@@ -79,9 +90,10 @@ existing extension updated, and an entry in `DECISIONS.md`.
      behaviour end to end, then fuzzing of every parser you own
      (`func FuzzXxx(f *testing.F)`).
 
-9. **Add the blank import** to `internal/plugins/all.go`, an example to
-   `pipelette.example.json`, and a row to the tables in `README.md` and
-   `AGENTS.md`.
+9. **Add the blank import** to `internal/plugins/all.go`, its options to
+   `docs/CONFIGURATION.md`, and a row to the tables in `README.md` and
+   `AGENTS.md`. If a fresh install should offer it, add a server to
+   `internal/control/defaults.json` (what a new database starts with).
 
 ## Data-only extensions
 

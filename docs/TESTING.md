@@ -1,9 +1,13 @@
 # Testing a terminal emulator with pipelette
 
 This is a checklist for testing PuTTY (or any other emulator) against
-pipelette. The ports are those of `pipelette.example.json`; the users are
-`test` (emulated shell), `menu` (test menu), `echo` (hex dump of what you
-type) and `guest` (test menu, no password).
+pipelette. The ports are those of the servers a new database starts with
+(see docs/CONFIGURATION.md). A new database has one account, `guest` (test
+menu, any password); add these in the admin UI, **Accounts**, to follow
+the checklist: `test` (password, backend `shell`: the emulated shell),
+`menu` (password, backend `menu`) and `echo` (password, backend `echo`,
+option "Hex dump": a hex dump of what you type). Servers are changed in
+**Servers**, live: no restart between two checks.
 
 Two things help everywhere:
 
@@ -24,8 +28,8 @@ The server log (`log.level: debug`) records every negotiation step.
 | Host key changed | connect to 22, then to 2222 under the same host name | 2222 has another key set: PuTTY warns |
 | Algorithm choice | PuTTY Connection > SSH > Kex / Cipher / Host keys order; then `info` | `ssh.kex`, `ssh.cipher`, `ssh.mac`, `ssh.hostkey` match the first common choice; `ssh.client-offer.*` shows PuTTY's full lists |
 | Old algorithms | port 2222, move "Diffie-Hellman group 1" or "3DES" to the top | negotiated there; refused on 22 |
-| Password, key, keyboard-interactive | users `test` (password), a key added to `keys`, PuTTY's "Attempt keyboard-interactive auth" | `ssh.auth` shows the method; `extra_prompt` adds a second question |
-| Banner | set `banner` | shown before the password |
+| Password, key, keyboard-interactive | users `test` (password), a key added to the account (Accounts > SSH keys), PuTTY's "Attempt keyboard-interactive auth" | `ssh.auth` shows the method; `extra_prompt` adds a second question |
+| Banner | set the server's Banner (Servers > ssh) | shown before the password |
 | Terminal type | Connection > Data > Terminal-type string | `TERM` in `info`; the menu picks that terminal type |
 | Terminal modes | Connection > SSH > TTY, Terminal > Keyboard > Backspace key | `ssh.modes` and `stty` show them; with Control-H, `erase = ^H` |
 | Resize | resize the window | `info` and the menu follow (the menu redraws) |

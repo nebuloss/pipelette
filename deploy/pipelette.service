@@ -6,12 +6,14 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStartPre=/usr/local/bin/pipelette check-config -config /etc/pipelette/pipelette.json
-ExecStart=/usr/local/bin/pipelette run -config /etc/pipelette/pipelette.json -state /var/lib/pipelette
+ExecStartPre=/usr/local/bin/pipelette check-config -config /etc/pipelette/pipelette.yaml
+ExecStart=/usr/local/bin/pipelette run -config /etc/pipelette/pipelette.yaml -state /var/lib/pipelette
 Restart=on-failure
 RestartSec=2s
 
-# Never root: the system user "pipelette" (config is root:pipelette 0640),
+# Never root: the system user "pipelette" (config is root:pipelette 0640,
+# read only; the servers and accounts live in the database in the state
+# directory, the one place it writes),
 # with only the right to bind ports below 1024.
 User=pipelette
 Group=pipelette

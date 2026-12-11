@@ -50,19 +50,24 @@ inspected with `stty`.
 ## Quick start
 
 ```sh
-go build -o pipelette ./cmd/pipelette
-./pipelette list                                   # what is built in, with the specifications
-cp pipelette.example.json pipelette.json           # passwords: change-me
-./pipelette check-config -config pipelette.json -state ./state
-sudo ./pipelette run -config pipelette.json -state ./state
+make build                                         # dist/pipelette, admin UI built in (Go 1.26, Node 20)
+dist/pipelette list                                # what is built in, with the specifications
+cp pipelette.example.yaml pipelette.yaml           # admin password: change-me
+sed -i 's#/var/lib/pipelette#./state#' pipelette.yaml
+sudo dist/pipelette run -config pipelette.yaml
 ```
 
-The example listens on the usual ports (22, 23, 7, 19...), hence `sudo`
-for a quick try; change the ports to run unprivileged. Then:
+Open the admin UI at http://127.0.0.1:8080/ and sign in. A new state
+directory starts with the usual servers (SSH on 22 and 2222, telnet on 23
+and 2323, raw TCP on 5000 to 5002, the small services on 7, 9, 13, 19 and
+37, hence `sudo` for a quick try) and a `guest` account. In **Servers**,
+add, change or remove servers: type, address, port and every setting of
+the protocol, applied at once. In **Accounts**, add logins with a
+password, SSH keys, or as guests. Then:
 
 ```sh
-ssh menu@localhost                 # test menu over SSH (password change-me)
-ssh -p 2222 -o KexAlgorithms=diffie-hellman-group1-sha1 test@localhost   # legacy algorithms
+ssh guest@localhost                # test menu over SSH (any password)
+ssh -p 2222 -o KexAlgorithms=diffie-hellman-group1-sha1 test@localhost   # legacy algorithms (add test first)
 sftp test@localhost                # in-memory files
 telnet localhost                   # full option negotiation
 nc localhost 5002                  # raw TCP straight into the menu
@@ -93,8 +98,12 @@ what to try and what to expect.
 - **No home-made cryptography.** Crypto comes only from the Go standard
   library (its FIPS 140-3 validated, audited cryptographic module) and
   `golang.org/x/crypto/ssh`. Passwords are stored as PBKDF2-SHA256 hashes.
-- **Dependencies are the Go team's only**: `golang.org/x/crypto` and
-  `golang.org/x/sys`.
+- **Few dependencies**: the Go team's `golang.org/x/crypto` and
+  `golang.org/x/sys`, plus `go.yaml.in/yaml/v3` for the configuration
+  file and `modernc.org/sqlite` (pure Go) for the state database.
+- **The admin UI** is off unless `admin.listen` is set, signs in with a
+  password stored as a hash in `pipelette.yaml`, and refuses cross-site
+  requests; keep it on a management address.
 - **Never root**: `deploy/pipelette.service` runs it as an unprivileged
   user with only the right to bind ports below 1024, and a hardened
   systemd sandbox.
@@ -105,10 +114,10 @@ what to try and what to expect.
 
 ```sh
 useradd --system --no-create-home --shell /usr/sbin/nologin pipelette
-CGO_ENABLED=0 go build -trimpath -o pipelette ./cmd/pipelette
-install -m 0755 pipelette /usr/local/bin/pipelette
+make build
+install -m 0755 dist/pipelette /usr/local/bin/pipelette
 install -d -m 0750 -g pipelette /etc/pipelette
-install -m 0640 -g pipelette pipelette.json /etc/pipelette/pipelette.json
+install -m 0640 -g pipelette pipelette.yaml /etc/pipelette/pipelette.yaml   # set admin.password
 install -m 0644 deploy/pipelette.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now pipelette
 ```
@@ -119,10 +128,14 @@ Go 1.26 (`go.mod` pins the toolchain). Protocol tests run a real server
 on loopback and speak real protocol bytes:
 
 ```sh
-go vet ./... && go test ./...                 # quick local check
-scripts/remote.sh                             # gofmt, build, vet, test -race on the build machine
-scripts/remote.sh scripts/interop.sh          # OpenSSH ssh/sftp/scp, telnet, raw against a built server
+make verify                                   # gofmt, vet, test -race, tsc over the UI
+make build                                    # static binary with the UI
+scripts/remote.sh                             # make verify on the build machine
+scripts/remote.sh scripts/interop.sh          # OpenSSH ssh/sftp/scp, telnet, raw, admin API against a built server
 ```
+
+The admin UI (`web/`) is TypeScript, React and Tailwind, compiled into
+the binary.
 
 Every protocol, backend, option, command, terminal type and screen is an
 extension registered in a registry; [docs/EXTENDING.md](docs/EXTENDING.md)
@@ -134,6 +147,7 @@ is the contract.
 |---|---|
 | 1. Core, line discipline, in-memory files, raw TCP, small services, shell | done |
 | 2. Terminal types, test menu, telnet, SSH with SFTP and SCP | done |
+| 2b. Admin UI: servers and accounts changed live, state database | done |
 | 3. Deployment in its test container | next |
 | 4. Telnet over TLS, rlogin, serial over telnet (RFC 2217) with baud rate simulation, SOCKS and HTTP CONNECT proxies | |
 | 5. SUPDUP, WebSocket, rsh/rexec | |

@@ -3,6 +3,72 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-11: admin UI, state database, live changes
+
+Asked for: an admin UI in claudication's style (TypeScript, object
+oriented), servers added and removed like claudication's clients (type,
+port, every setting), accounts and their credentials, changes live,
+"a database + config yaml like the other projects", the admin password
+in the configuration.
+
+- **pipelette.yaml replaces pipelette.json**, and keeps only the
+  process's settings: `state_dir`, `log`, `admin` (`listen`, `password`
+  hash, `session_hours`), `files`. pipelette never writes it (comments
+  survive; `/etc` stays read-only under `ProtectSystem=strict`). The JSON
+  file, its `version` and its `users`/`listeners` are gone, with no
+  importer: nothing was deployed yet (milestone 3).
+- **Servers (listeners) and accounts live in SQLite**,
+  `<state_dir>/pipelette.db`, schema in `internal/store/migrations/`,
+  versioned with `PRAGMA user_version`. One connection, WAL.
+- **Two non-Go-team dependencies**, a deviation from the rule in PLAN.md
+  and MODULES.md, asked for by the user: `go.yaml.in/yaml/v3` (the
+  maintained yaml.v3, as ozone) and `modernc.org/sqlite` (pure Go, as
+  ozone and claudication, so the binary stays static with
+  `CGO_ENABLED=0`). They bring their own indirect modules
+  (`modernc.org/libc`, ...). No cryptography comes from them.
+- **YAML keys are snake_case**, like ozone and like pipelette's own
+  extension options, not claudication's kebab-case.
+- **A new database is seeded** from `internal/control/defaults.json`: the
+  listener set of the old example file and a `guest` account (menu). No
+  password account is seeded: passwords are set in the UI.
+- **Live changes.** `server` became a mutable set: `Open` (a listener of
+  the same name is closed first, with its connections; if the new one
+  cannot bind, the old one is reopened), `Close`, `Shutdown`, `Running`.
+  `auth.Users` is swapped whole (atomic pointer) and parses SSH keys
+  itself, so the SSH handler no longer caches keys at construction.
+  Sessions already logged in are not affected by account changes.
+- **`control` is the only writer**: validate with the real registries
+  (`server.Check` builds the handler), write the database, apply. A
+  stored server that cannot bind stays stored and enabled, shown as
+  failed with the error, rather than refused: the cause (port in use,
+  missing capability) is outside pipelette and may go away.
+- **A server logged in as a removed account** (`login: false`) refuses
+  connections (logged) until changed; the account delete is not refused,
+  since options are opaque to the core.
+- **Extensions describe their options** in `options.json`
+  (`[]plugin.Field`), carried in `plugin.Info.Options` and served by
+  `/api/catalog`; the UI draws forms from it. `plugintest.CheckFields`
+  keeps file and struct in step. Field types are generic (string, text,
+  int, bool, choice, strings, account, terminal, json), so a new
+  extension needs no UI change.
+- **`config.Decode` became `plugin.DecodeOptions`**; the data model moved
+  to `internal/model` (`Listener`, `Account`, `Key`); `Listener.Term` is
+  a string (was `term.default`). Names may now contain colons (the
+  default `proto@host:port` does) but no space or control character.
+- **Admin authentication:** one password, its hash in pipelette.yaml
+  (asked for, rather than a first-run setup page); cookie sessions in
+  memory (a restart signs out), `SameSite=Strict`, idle timeout; five
+  failures per address per 15 minutes; non-GET requests from another
+  origin (`Sec-Fetch-Site`, `Origin`) refused; CSP `default-src 'self'`.
+  Plain HTTP: `admin.listen` belongs on a management address.
+- **The UI** is React 18, Tailwind 4, Vite 6, TypeScript in `web/`,
+  compiled into `internal/admin/webdist/` by `make web` and embedded; npm
+  packages are build tools only. A Makefile (as ozone) now drives web,
+  typecheck, build and verify; `scripts/remote.sh` with no argument runs
+  `make verify`.
+- `scripts/interop.sh` sets its servers and account up through the admin
+  API, and checks that removing a server closes its port.
+
 ## 2026-12-11: milestone 2 (terminal types, menu, telnet, SSH)
 
 ### Terminal types are data

@@ -1,77 +1,87 @@
 # Configuration reference
 
-pipelette reads one JSON file (`-config`, default
-`/etc/pipelette/pipelette.json`). Parsing is strict: an unknown field is an
-error, so a typo never goes unnoticed. Check a file without starting
-anything:
+pipelette has two kinds of settings:
+
+- **`pipelette.yaml`** (`-config`, default `/etc/pipelette/pipelette.yaml`):
+  the process itself: where its state lives, logging, the admin UI and its
+  password. pipelette only reads it, so comments survive. Parsing is
+  strict: an unknown field is an error.
+- **The state database** (`<state_dir>/pipelette.db`, SQLite): the
+  **servers** (listeners) and **accounts**. They are changed in the admin
+  UI (or its API) and take effect at once, without a restart. A new
+  database starts with the classic set of servers (SSH on 22 and 2222,
+  telnet on 23 and 2323, raw TCP on 5000 to 5002, the small services on 7,
+  9, 13, 19 and 37) and a `guest` account (test menu, any password).
+
+Check both without starting anything:
 
 ```sh
-pipelette check-config -config pipelette.json
+pipelette check-config -config pipelette.yaml
 ```
 
-`check-config` also builds every listener, so a wrong option of a
-protocol, transport or backend is reported too. `pipelette.example.json`
-is a complete example.
+It validates the file and, when the database exists, builds every stored
+server, so a wrong option of a protocol, transport or backend is reported.
 
-## Top level
+## pipelette.yaml
 
-```json
-{
-  "version": 1,
-  "log": { ... },
-  "files": { ... },
-  "users": [ ... ],
-  "listeners": [ ... ]
-}
-```
+`pipelette.example.yaml` shows every field with its default.
 
 | Field | Meaning |
 |---|---|
-| `version` | must be `1` |
+| `state_dir` | database, SSH host keys, certificates; default `/var/lib/pipelette`. `-state` overrides it |
 | `log.level` | `debug`, `info` (default), `warn`, `error`. `debug` logs every resize, telnet option and SSH request |
 | `log.format` | `text` (default) or `json` |
 | `log.file` | file to append to; standard error if absent |
+| `admin.listen` | `host:port` of the admin UI; empty (default): no admin UI |
+| `admin.password` | the admin password as a stored hash, never in clear: `read -rs p; printf '%s\n' "$p" \| pipelette hash-password`. Required with `admin.listen` |
+| `admin.session_hours` | a sign-in ends after this long without use; default 8 |
 | `files.quota_bytes` | bytes one session (one SSH connection) may upload into the in-memory files; default 64 MiB |
 
-## Users
+The admin UI is plain HTTP: keep `admin.listen` on a management address
+(`127.0.0.1` and an SSH tunnel, or the DEV network). Whoever signs in can
+open servers and create accounts. Five wrong passwords from one address
+block it for a quarter of an hour.
 
-Accounts exist only in this file; pipelette never looks at the host's
-accounts.
+## Accounts
 
-```json
-{ "name": "test", "password": "pbkdf2-sha256$600000$...", "keys": ["ssh-ed25519 AAAA... me@pc"],
-  "backend": "shell", "backend_options": { } }
-```
-
-| Field | Meaning |
-|---|---|
-| `name` | login name |
-| `password` | a stored hash, never a clear password. Make one with `read -rs p; printf '%s\n' "$p" \| pipelette hash-password` |
-| `guest` | `true`: any password (or none, over SSH) is accepted; no `password` then |
-| `keys` | SSH public keys, one `authorized_keys` line each |
-| `backend`, `backend_options` | what the user gets after login, unless the listener forces a backend; default `shell` |
-
-A user needs a password, a key or `guest`.
-
-## Listeners
-
-```json
-{ "name": "ssh", "proto": "ssh", "addr": ":22", "transport": "tcp",
-  "options": { }, "transport_options": { },
-  "backend": "", "backend_options": { },
-  "term": { "default": "vt100" }, "max_conns": 32 }
-```
+Accounts exist only in pipelette's database; pipelette never looks at the
+host's accounts. In the admin UI, **Accounts**:
 
 | Field | Meaning |
 |---|---|
-| `name` | shown in logs; default `<proto>@<addr>` |
-| `proto` | the protocol: see below, or `pipelette list` |
-| `addr` | `host:port`; `:23` listens on every address |
-| `transport` | `tcp` (default) |
-| `options` | the protocol's options (below) |
-| `backend` | forces a backend for everyone on this listener; otherwise the user's |
-| `term.default` | TERM when the protocol carries none (raw TCP, SSH exec) |
-| `max_conns` | concurrent connections; more are closed at once; default 32 |
+| name | login name |
+| password | typed in clear in the UI, stored as a PBKDF2-SHA256 hash; can be removed |
+| guest | any password (or none, over SSH) is accepted; a guest has no password |
+| SSH keys | public keys, one `authorized_keys` line each; added and removed one by one |
+| backend, backend options | what the account gets after login, unless the server forces a backend; default `shell` |
+
+An account with no password, no key and not a guest cannot log in (the UI
+says so). Changes apply to the next login; sessions already open go on.
+Removing an account that a server logs everyone in as (`login: false`)
+makes that server refuse connections until it is changed.
+
+## Servers
+
+In the admin UI, **Servers**. Each has a type (the protocol) and its
+settings; saving restarts that server alone, closing its open
+connections. A server whose address cannot be bound (in use, or a port
+below 1024 without the capability) is kept, shown as failed with the
+reason, and retried when it is saved again or at the next start.
+
+| Field | API field | Meaning |
+|---|---|---|
+| Name | `name` | shown in logs; default `<proto>@<addr>` |
+| Type | `proto` | the protocol: see below, or `pipelette list` |
+| Host, Port | `addr` | `host:port`; an empty host (`:23`) listens on every address |
+| Enabled | `enabled` | a disabled server is kept but closed |
+| Settings | `options` | the protocol's options (below) |
+| Backend | `backend`, `backend_options` | forces a backend for everyone on this server; otherwise each account's own |
+| Terminal type | `term` | TERM when the protocol carries none (raw TCP, SSH exec); default `vt100` |
+| Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
+| Transport | `transport`, `transport_options` | `tcp` (default) |
+
+The forms in the UI are drawn from each extension's `options.json`
+(`internal/**/options.json`); the tables below say the same.
 
 ### `ssh`
 
@@ -139,15 +149,39 @@ No options. RFC 862, 863, 864, 867 and 868 over TCP.
 |---|---|---|
 | `hex` | false | show a hex dump of each read instead of echoing (three ^D quit) |
 
+### `tcp` transport
+
+| Option | Default | Meaning |
+|---|---|---|
+| `keepalive` | 0 | TCP keep-alive period in seconds; 0 keeps Go's default (15 s), negative turns keep-alives off |
+
+## Admin API
+
+The UI is a client of a JSON API under `/api/`, usable with `curl`
+(`scripts/interop.sh` does). Sign in with `POST /api/login`
+`{"password": "..."}`, keep the `pipelette_session` cookie, and send
+`Content-Type: application/json` with every body. Errors are
+`{"error": {"type", "message"}}` with the matching status (400 invalid
+settings, 404, 409 name already used, 401, 429).
+
+| Call | |
+|---|---|
+| `GET /api/session`, `POST /api/login`, `POST /api/logout` | sign in and out |
+| `GET /api/overview` | counts by state, open connections, version |
+| `GET /api/catalog` | every extension with its specifications and option descriptions |
+| `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
+| `GET`, `POST /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | accounts (the password hash is never returned) |
+| `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
+| `POST /api/accounts/{id}/keys`, `DELETE /api/accounts/{id}/keys/{key}` | `{"line": "ssh-ed25519 AAAA... me@pc"}` |
+
 ## Command line
 
 ```text
-pipelette run          -config FILE -state DIR   serve
-pipelette check-config -config FILE -state DIR   validate
-pipelette list                                   extensions and specifications
-pipelette hash-password                          read a password on stdin
+pipelette run          [-config FILE] [-state DIR]   serve
+pipelette check-config [-config FILE] [-state DIR]   validate the file and the database
+pipelette list                                       extensions and specifications
+pipelette hash-password                              read a password on stdin, print its hash
 pipelette version
 ```
 
-`-state` (default `/var/lib/pipelette`) holds generated host keys. The
-service needs to write there and nowhere else.
+The service needs to write in the state directory and nowhere else.

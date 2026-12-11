@@ -19,8 +19,12 @@ the protocol is emulated: no shell, no host account, no disk access.
 - **No home-made cryptography.** Crypto comes only from the Go standard
   library and `golang.org/x/crypto` (SSH). Never implement a primitive or
   a protocol's crypto layer.
-- **Dependencies: Go team modules only** (`golang.org/x/...`): today
-  `golang.org/x/crypto` (SSH) and, through it, `golang.org/x/sys`.
+- **Dependencies: Go team modules, plus two.** `golang.org/x/crypto`
+  (SSH) and `golang.org/x/sys`; `go.yaml.in/yaml/v3` (pipelette.yaml) and
+  `modernc.org/sqlite` (the state database, pure Go, so builds stay
+  static). Nothing else without an entry in DECISIONS.md. The admin UI's
+  npm packages (React, Tailwind, Vite, TypeScript) are build tools: only
+  their compiled output is embedded.
 - **Nothing reaches the host.** No `os/exec`, no PTY, no host files
   outside the state directory, no outgoing connections from protocol or
   backend code.
@@ -37,14 +41,23 @@ rsyncs the working tree, uncommitted changes included, to `~/pipelette`
 there.
 
 ```sh
-scripts/remote.sh                               # gofmt -l, build, vet, test -race
+scripts/remote.sh                               # make verify: gofmt -l, vet, test -race, tsc
 scripts/remote.sh go test -race ./internal/ldisc/...
-scripts/remote.sh go build -trimpath -o dist/pipelette ./cmd/pipelette
-scripts/remote.sh scripts/interop.sh                  # real clients against a built server
+scripts/remote.sh make build                    # dist/pipelette, static, admin UI built in
+scripts/remote.sh scripts/interop.sh            # real clients against a built server
 ```
 
-- Local `go build`, `go vet`, `go test` (no `-race`: no cgo here) are fine
-  for a quick look; only a pass on dev-build counts.
+- dev-code has neither Go nor Node: everything goes through `remote.sh`.
+  `go mod tidy` and `npm install` run there too; copy `go.mod`, `go.sum`
+  and `web/package-lock.json` back (`ssh ... cat`), since the next rsync
+  overwrites the remote copies.
+- **The admin UI** is TypeScript (React 18, Tailwind 4, Vite 6) in
+  `web/`, in claudication's style: API objects per resource, domain
+  classes, thin components. `make web` builds it into
+  `internal/admin/webdist/` (git keeps only `.gitkeep`), which `go:embed`
+  puts in the binary; without it the UI answers 503 "not built" and the
+  API still works. For hot reload: `npm run dev` in `web/` against a
+  pipelette whose `admin.listen` is 127.0.0.1:8080.
 - `go.mod` asks for Go 1.26 (`toolchain go1.26.12`); both machines
   switch to it by themselves (`GOTOOLCHAIN=auto`, already cached).
 - Release binaries are static: `CGO_ENABLED=0 go build -trimpath
@@ -54,13 +67,15 @@ scripts/remote.sh scripts/interop.sh                  # real clients against a b
 
 ```sh
 pipelette list                                   # extensions and their specifications
-pipelette check-config -config pipelette.json
-pipelette run -config pipelette.json -state /var/lib/pipelette
+pipelette check-config -config pipelette.yaml   # the file, and the database if any
+pipelette run -config pipelette.yaml             # servers, accounts, admin UI
 read -rs p; printf '%s\n' "$p" | pipelette hash-password
 ```
 
-`pipelette.example.json` is the tracked example (its passwords are
-`change-me`). A real `pipelette.json` stays out of git.
+`pipelette.example.yaml` is the tracked example (admin password
+`change-me`). A real `pipelette.yaml` and state directory stay out of git.
+Servers (listeners) and accounts are not in the file: they live in
+`<state_dir>/pipelette.db` and are edited live in the admin UI.
 
 Deployment target: CT 316 `dev-pipelette` on the Proxmox host (DEV VLAN),
 created at milestone 3; see `PLAN.md`, "Target container", and
@@ -71,10 +86,15 @@ created at milestone 3; see `PLAN.md`, "Target container", and
 | Path | What |
 |---|---|
 | `cmd/pipelette` | run, check-config, list, hash-password, version |
-| `internal/plugin` | registries (transports, protocols, backends), metadata, the interfaces extensions implement |
+| `internal/plugin` | registries (transports, protocols, backends), metadata, option descriptions (`Field`), `DecodeOptions`, the interfaces extensions implement |
 | `internal/plugins` | blank imports of every built-in extension |
-| `internal/config` | JSON configuration, strict; extension options stay raw JSON |
-| `internal/server` | resolves extensions, listens, accepts, max_conns, shutdown |
+| `internal/config` | pipelette.yaml: state dir, log, admin address and password hash; read only |
+| `internal/model` | what the admin edits: `Listener` (a server), `Account`, `Key`; defaults and validation |
+| `internal/store` | SQLite state database, schema in `migrations/*.sql` |
+| `internal/control` | the one path for changes: validate, write the database, apply to the server; `defaults.json` seeds a new database |
+| `internal/admin` | admin JSON API, sign-in sessions, the embedded UI (`webdist/`) |
+| `internal/server` | runs listeners live: open, replace, close (with their connections), accounts swap, max_conns, status |
+| `web/` | the admin UI (TypeScript, React, Tailwind, Vite) |
 | `internal/session` | the protocol-independent session: data, size, TERM, env, events |
 | `internal/ldisc` | emulated line discipline (POSIX termios): echo, line editing, signals, output processing |
 | `internal/login` | getty/login-style prompts for protocols without their own authentication |
@@ -94,11 +114,17 @@ created at milestone 3; see `PLAN.md`, "Target container", and
 | `internal/plugintest` | the test kit: a real server on loopback, a scripted client |
 | `scripts/interop.sh` | real-client checks (OpenSSH ssh, sftp, scp, netcat); run on dev-build |
 | `deploy/pipelette.service` | hardened systemd unit (unprivileged user) |
+| `Makefile` | web, typecheck, build, test, verify (run through remote.sh) |
 
 ## Conventions
 
 - **Formatting:** `gofmt`; the default `remote.sh` run fails on any
-  unformatted file.
+  unformatted file. To fix from here:
+  `scripts/remote.sh 'gofmt -d .' > fmt.diff && patch -p0 < fmt.diff`.
+- **Options are described for the UI:** an extension with options keeps
+  an `options.json` (`[]plugin.Field`) next to its code, registered with
+  `plugin.MustFields`; its `options_test.go` calls
+  `plugintest.CheckFields` so the file and the struct stay in step.
 - **Tests:** every package has tests, run with `-race` on dev-build.
   Protocol tests go through `plugintest.Start`, a real server.
 - **Tests come from the specifications:** RFC examples first (RFC 864
