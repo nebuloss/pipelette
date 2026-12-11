@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Nothing here writes anything back.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: fmt, vet, test, typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          # go.mod is the one place the version is written.
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: make web-deps
+
+      # Fails rather than rewriting, so drift is reported, not hidden.
+      - run: make tidy-check
+
+      # gofmt, vet, test -race (the race detector needs cgo; releases do
+      # not use it), tsc over the UI.
+      - run: make verify
+
+      # The UI must also build, and the binary embed it.
+      - run: make build
+
+  build:
+    name: reproducible cross-compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # `git describe` needs the tags, or every build is called "dev".
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: make web-deps
+
+      # Two builds of the same source must be byte-identical, or the
+      # published checksums cannot be checked by rebuilding.
+      - run: make repro
+
+      # Every release platform, so a broken target shows here, not at tag
+      # time.
+      - run: make dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pipelette-${{ github.sha }}
+          path: dist/release/
+          retention-days: 14

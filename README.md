@@ -112,15 +112,34 @@ what to try and what to expect.
 
 ## Install
 
+On Alpine (OpenRC) or Debian/Ubuntu (systemd), as root; the same command
+updates:
+
 ```sh
-useradd --system --no-create-home --shell /usr/sbin/nologin pipelette
-make build
-install -m 0755 dist/pipelette /usr/local/bin/pipelette
-install -d -m 0750 -g pipelette /etc/pipelette
-install -m 0640 -g pipelette pipelette.yaml /etc/pipelette/pipelette.yaml   # set admin.password
-install -m 0644 deploy/pipelette.service /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now pipelette
+wget -qO- https://raw.githubusercontent.com/nebuloss/pipelette/main/scripts/install.sh | sh
+# or, choosing the admin address and password on a first install:
+wget -qO- https://raw.githubusercontent.com/nebuloss/pipelette/main/scripts/install.sh | \
+  ADMIN_LISTEN=10.0.50.30:8080 ADMIN_PASSWORD=... sh
 ```
+
+It installs the latest release (checked against its `SHA256SUMS`) in
+`/usr/local/bin`, creates the `pipelette` system user, writes
+`/etc/pipelette/pipelette.yaml` once (with a generated admin password,
+shown once, unless `ADMIN_PASSWORD` is given), and starts the service
+with only the right to bind ports below 1024. An update snapshots
+`/var/lib/pipelette` first and puts the previous version back if the new
+one does not answer. Logs: `/var/log/pipelette.log` (Alpine) or
+`journalctl -u pipelette`.
+
+From a commit not yet released, built on the build machine:
+
+```sh
+TARGET=root@<container> scripts/deploy.sh                 # HEAD, over SSH
+TARGET=root@<proxmox-host> PCT=<ctid> scripts/deploy.sh   # through pct
+```
+
+`deploy/pipelette.service` is the reference systemd unit; install.sh
+writes the same.
 
 ## Development
 
@@ -133,6 +152,13 @@ make build                                    # static binary with the UI
 scripts/remote.sh                             # make verify on the build machine
 scripts/remote.sh scripts/interop.sh          # OpenSSH ssh/sftp/scp, telnet, raw, admin API against a built server
 ```
+
+CI (`.github/workflows/ci.yml`) runs `make tidy-check verify build`,
+checks the build is reproducible and cross-compiles every release
+platform on each push and pull request. Pushing a `v*` tag runs
+`release.yml`, which publishes `pipelette-linux-amd64`,
+`pipelette-linux-arm64` and `SHA256SUMS`; the annotated tag's message is
+the release notes.
 
 The admin UI (`web/`) is TypeScript, React and Tailwind, compiled into
 the binary.

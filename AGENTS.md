@@ -60,8 +60,18 @@ scripts/remote.sh scripts/interop.sh            # real clients against a built s
   pipelette whose `admin.listen` is 127.0.0.1:8080.
 - `go.mod` asks for Go 1.26 (`toolchain go1.26.12`); both machines
   switch to it by themselves (`GOTOOLCHAIN=auto`, already cached).
-- Release binaries are static: `CGO_ENABLED=0 go build -trimpath
-  -ldflags "-X github.com/nebuloss/pipelette/internal/version.Version=<v>"`.
+- **Shipping is GitHub's job.** CI (`.github/workflows/ci.yml`) runs
+  `make tidy-check verify build`, `make repro` and `make dist` on every
+  push to `main` and every pull request. A `v*` tag runs `release.yml`,
+  which publishes the static binaries and `SHA256SUMS`;
+  `scripts/install.sh` installs them (Alpine/OpenRC or Debian/systemd).
+  Tag with an annotated tag: its message is the release notes.
+- **Deploying a commit not yet released:** push it, then
+  `TARGET=root@<host> [PCT=<ctid>] scripts/deploy.sh [ref]`: built on
+  dev-build through rtk from the pushed commit, streamed to the target,
+  installed by install.sh (checksum, state snapshot, rollback).
+- Release binaries are static and reproducible (`make repro`): keep
+  `-trimpath -buildvcs=false -buildid=` in the Makefile.
 
 ## Running it
 
@@ -77,9 +87,9 @@ read -rs p; printf '%s\n' "$p" | pipelette hash-password
 Servers (listeners) and accounts are not in the file: they live in
 `<state_dir>/pipelette.db` and are edited live in the admin UI.
 
-Deployment target: CT 316 `dev-pipelette` on the Proxmox host (DEV VLAN),
-created at milestone 3; see `PLAN.md`, "Target container", and
-`deploy/pipelette.service`.
+Deployment target: an Alpine container on the Proxmox host (DEV VLAN),
+installed with `scripts/install.sh` (see DECISIONS.md, "CI and
+deployment").
 
 ## Layout
 
@@ -114,7 +124,9 @@ created at milestone 3; see `PLAN.md`, "Target container", and
 | `internal/plugintest` | the test kit: a real server on loopback, a scripted client |
 | `scripts/interop.sh` | real-client checks (OpenSSH ssh, sftp, scp, netcat); run on dev-build |
 | `deploy/pipelette.service` | hardened systemd unit (unprivileged user) |
-| `Makefile` | web, typecheck, build, test, verify (run through remote.sh) |
+| `Makefile` | web, typecheck, build, dist, repro, test, verify, tidy-check |
+| `.github/workflows/` | `ci.yml` (checks, reproducible cross-compile), `release.yml` (binaries on a `v*` tag) |
+| `scripts/install.sh`, `scripts/deploy.sh` | install/update a release or a build on Alpine or Debian; build a pushed commit and install it on a host or Proxmox container |
 
 ## Conventions
 

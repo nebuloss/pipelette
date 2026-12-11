@@ -3,6 +3,33 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-11: CI and deployment
+
+- **GitHub Actions, as claudication:** `ci.yml` (tidy-check, verify,
+  build; then `make repro` and `make dist` with the artifacts kept 14
+  days) and `release.yml` (a `v*` tag publishes plain binaries and
+  `SHA256SUMS`, notes from the annotated tag). Platforms: linux amd64 and
+  arm64 (pure Go, cross-compiled).
+- **An Alpine container instead of PLAN.md's Debian 13 CT,** at the
+  user's request. `scripts/install.sh` supports both: OpenRC with
+  `supervise-daemon` and `capabilities="^cap_net_bind_service"` (ambient,
+  as systemd's `AmbientCapabilities`), `no_new_privs`, a log file with
+  logrotate; or the systemd unit of `deploy/pipelette.service`.
+- **install.sh writes pipelette.yaml once**, with `ADMIN_LISTEN`
+  (default `0.0.0.0:8080`: the container is on DEV, and the UI has to be
+  reached) and `ADMIN_PASSWORD` or a generated one shown once. It never
+  rewrites the file.
+- **Updates stop, snapshot, swap, start**, and roll back the binary and
+  the state if the new version does not answer `/api/session` within
+  `BOOT_TIMEOUT`. No handover as in claudication: a test server can be
+  down for a second, and its sessions are throwaway.
+- The OpenRC script does not run `check-config` before starting:
+  `start_pre` runs as root and would leave the database root's; `run`
+  validates everything before serving anyway.
+- **deploy.sh builds on dev-build through rtk** (`BUILD_WRAP`, as the
+  workstation rules ask), from a pushed commit in a separate clone
+  (`~/pipelette-deploy`), and installs through `pct` or SSH.
+
 ## 2026-12-11: admin UI, state database, live changes
 
 Asked for: an admin UI in claudication's style (TypeScript, object
