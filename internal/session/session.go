@@ -1,0 +1,351 @@
+// Package session is the contract between protocols and backends.
+//
+// A protocol creates a Session when a client connects, feeds it what the
+// client sends (Input) and what it negotiated (SetTerm, SetSize...), and
+// gives it a writer towards the client. A backend reads and writes the
+// session and never knows which protocol carried it.
+package session
+
+import (
+	"errors"
+	"io"
+	"log/slog"
+	"maps"
+	"net"
+	"sort"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/vfs"
+)
+
+// Size is the terminal size.
+type Size struct {
+	Cols, Rows       int
+	XPixels, YPixels int
+}
+
+// Speed is the line speed in bits per second.
+type Speed struct{ Tx, Rx int }
+
+// EventKind says what changed.
+type EventKind int
+
+const (
+	EventResize EventKind = iota + 1
+	EventTerm
+	EventSpeed
+	EventEnv
+	EventBreak
+	EventSignal
+)
+
+func (k EventKind) String() string {
+	switch k {
+	case EventResize:
+		return "resize"
+	case EventTerm:
+		return "term"
+	case EventSpeed:
+		return "speed"
+	case EventEnv:
+		return "env"
+	case EventBreak:
+		return "break"
+	case EventSignal:
+		return "signal"
+	}
+	return "unknown"
+}
+
+// Event is a change a backend may react to.
+type Event struct {
+	Kind  EventKind
+	Size  Size
+	Term  string
+	Speed Speed
+	Name  string
+	Value string
+}
+
+// Params are fixed when the session is created.
+type Params struct {
+	Protocol string
+	Listener string
+	Local    net.Addr
+	Remote   net.Addr
+	// Output is the protocol's writer towards the client (it encodes
+	// the protocol's framing, e.g. telnet IAC doubling).
+	Output io.Writer
+	Log    *slog.Logger
+	Files  *vfs.FS
+	Term   string
+	Size   Size
+	// Modes are the initial line discipline modes; zero means Sane.
+	Modes *ldisc.Modes
+}
+
+var lastID atomic.Uint64
+
+// Session is one client's terminal session.
+type Session struct {
+	id      uint64
+	p       Params
+	started time.Time
+	ld      *ldisc.Discipline
+	log     *slog.Logger
+	events  chan Event
+
+	mu      sync.Mutex
+	user    string
+	term    string
+	size    Size
+	speed   Speed
+	env     map[string]string
+	facts   map[string]string
+	dropped int
+
+	closeOnce sync.Once
+	done      chan struct{}
+	reason    string
+}
+
+// DefaultSize is used until the client tells its size.
+var DefaultSize = Size{Cols: 80, Rows: 24}
+
+// New creates a session.
+func New(p Params) *Session {
+	if p.Log == nil {
+		p.Log = slog.New(slog.DiscardHandler)
+	}
+	if p.Files == nil {
+		p.Files = vfs.New(0)
+	}
+	if p.Output == nil {
+		p.Output = io.Discard
+	}
+	if p.Size.Cols <= 0 || p.Size.Rows <= 0 {
+		p.Size = DefaultSize
+	}
+	modes := ldisc.Sane()
+	if p.Modes != nil {
+		modes = *p.Modes
+	}
+	s := &Session{
+		id:      lastID.Add(1),
+		p:       p,
+		started: time.Now(),
+		events:  make(chan Event, 64),
+		term:    p.Term,
+		size:    p.Size,
+		env:     map[string]string{},
+		facts:   map[string]string{},
+		done:    make(chan struct{}),
+	}
+	s.log = p.Log.With("session", s.id, "proto", p.Protocol)
+	if p.Remote != nil {
+		s.log = s.log.With("remote", p.Remote.String())
+	}
+	s.ld = ldisc.New(p.Output, modes, func(sig ldisc.Signal) {
+		s.post(Event{Kind: EventSignal, Name: string(sig)})
+	})
+	return s
+}
+
+func (s *Session) ID() uint64                  { return s.id }
+func (s *Session) Protocol() string            { return s.p.Protocol }
+func (s *Session) Listener() string            { return s.p.Listener }
+func (s *Session) Remote() net.Addr            { return s.p.Remote }
+func (s *Session) Local() net.Addr             { return s.p.Local }
+func (s *Session) Started() time.Time          { return s.started }
+func (s *Session) Log() *slog.Logger           { return s.log }
+func (s *Session) Files() *vfs.FS              { return s.p.Files }
+func (s *Session) LD() *ldisc.Discipline       { return s.ld }
+func (s *Session) Events() <-chan Event        { return s.events }
+func (s *Session) Done() <-chan struct{}       { return s.done }
+func (s *Session) Read(p []byte) (int, error)  { return s.ld.Read(p) }
+func (s *Session) Write(p []byte) (int, error) { return s.ld.Write(p) }
+
+// Input feeds bytes received from the client.
+func (s *Session) Input(p []byte) { s.ld.Input(p) }
+
+// post delivers an event without ever blocking the protocol: when the
+// backend does not keep up, events are counted and dropped.
+func (s *Session) post(e Event) {
+	select {
+	case s.events <- e:
+	default:
+		s.mu.Lock()
+		s.dropped++
+		s.mu.Unlock()
+	}
+}
+
+// SetUser records who logged in.
+func (s *Session) SetUser(u string) {
+	s.mu.Lock()
+	s.user = u
+	s.mu.Unlock()
+	s.log.Info("login", "user", u)
+}
+
+func (s *Session) User() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.user
+}
+
+// SetTerm records the terminal type the client announced.
+func (s *Session) SetTerm(t string) {
+	s.mu.Lock()
+	changed := s.term != t
+	s.term = t
+	s.mu.Unlock()
+	if changed {
+		s.log.Info("term", "term", t)
+		s.post(Event{Kind: EventTerm, Term: t})
+	}
+}
+
+func (s *Session) Term() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.term
+}
+
+// SetSize records a window size. Sizes the client cannot mean (zero or
+// absurd) are logged and ignored.
+func (s *Session) SetSize(z Size) {
+	if z.Cols <= 0 || z.Rows <= 0 || z.Cols > 4096 || z.Rows > 4096 {
+		s.log.Warn("ignored window size", "cols", z.Cols, "rows", z.Rows)
+		return
+	}
+	s.mu.Lock()
+	changed := s.size != z
+	s.size = z
+	s.mu.Unlock()
+	if changed {
+		s.log.Debug("resize", "cols", z.Cols, "rows", z.Rows, "xpixels", z.XPixels, "ypixels", z.YPixels)
+		s.post(Event{Kind: EventResize, Size: z})
+	}
+}
+
+func (s *Session) Size() Size {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.size
+}
+
+// SetSpeed records the line speed.
+func (s *Session) SetSpeed(sp Speed) {
+	s.mu.Lock()
+	s.speed = sp
+	s.mu.Unlock()
+	s.log.Debug("speed", "tx", sp.Tx, "rx", sp.Rx)
+	s.post(Event{Kind: EventSpeed, Speed: sp})
+}
+
+func (s *Session) Speed() Speed {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.speed
+}
+
+// SetEnv records an environment variable the client sent.
+func (s *Session) SetEnv(name, value string) {
+	s.mu.Lock()
+	s.env[name] = value
+	s.mu.Unlock()
+	s.log.Debug("env", "name", name, "value", value)
+	s.post(Event{Kind: EventEnv, Name: name, Value: value})
+}
+
+// Env returns a copy of the environment.
+func (s *Session) Env() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.env)
+}
+
+// Break reports a BREAK from the client.
+func (s *Session) Break() {
+	s.log.Info("break")
+	s.post(Event{Kind: EventBreak})
+}
+
+// Signal reports a signal the protocol carried (SSH "signal", telnet IP).
+func (s *Session) Signal(name string) {
+	s.log.Info("signal", "signal", name)
+	s.post(Event{Kind: EventSignal, Name: name})
+}
+
+// SetFact records something the protocol negotiated, for display
+// ("telnet.naws" = "yes", "ssh.kex" = "curve25519-sha256").
+func (s *Session) SetFact(key, value string) {
+	s.mu.Lock()
+	s.facts[key] = value
+	s.mu.Unlock()
+}
+
+// Fact is one negotiated item.
+type Fact struct{ Key, Value string }
+
+// Facts returns the negotiated items sorted by key.
+func (s *Session) Facts() []Fact {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Fact, 0, len(s.facts))
+	for k, v := range s.facts {
+		out = append(out, Fact{k, v})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out
+}
+
+// DroppedEvents counts events the backend did not consume in time.
+func (s *Session) DroppedEvents() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dropped
+}
+
+// Close ends the session: readers get io.EOF, writers an error.
+func (s *Session) Close(reason string) {
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		s.reason = reason
+		s.mu.Unlock()
+		s.ld.Close()
+		close(s.done)
+		s.log.Info("session closed", "reason", reason, "duration", time.Since(s.started).Round(time.Millisecond))
+	})
+}
+
+// ErrLineTooLong is returned by ReadLine for a line over ldisc.MaxLine.
+var ErrLineTooLong = errors.New("session: line too long")
+
+// ReadLine reads one line in canonical mode, without its terminator.
+// It returns io.EOF on the EOF character or when the session ends, and
+// ldisc.ErrInterrupted after a signal character.
+func (s *Session) ReadLine() (string, error) {
+	var line []byte
+	buf := make([]byte, 512)
+	for {
+		n, err := s.Read(buf)
+		line = append(line, buf[:n]...)
+		if err != nil {
+			if err == io.EOF && len(line) > 0 {
+				return string(line), nil
+			}
+			return "", err
+		}
+		if n > 0 && (line[len(line)-1] == '\n' || line[len(line)-1] == '\r') {
+			return string(line[:len(line)-1]), nil
+		}
+		if len(line) > ldisc.MaxLine+1 {
+			return "", ErrLineTooLong
+		}
+	}
+}

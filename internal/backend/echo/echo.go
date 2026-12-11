@@ -1,0 +1,104 @@
+// Package echo is the echo backend: everything the client sends comes
+// back, either unchanged or as a hex dump that shows the exact bytes a
+// key produces.
+package echo
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/session"
+)
+
+// Options are "backend_options".
+type Options struct {
+	// Hex shows a hex dump of each read instead of echoing the bytes.
+	Hex bool `json:"hex,omitempty"`
+}
+
+func init() {
+	plugin.Backends.Register(plugin.Info{
+		Name:      "echo",
+		Summary:   "echoes input unchanged, or as a hex dump",
+		Reference: "built-in test tool",
+		Maturity:  plugin.Stable,
+	}, func(raw json.RawMessage) (plugin.Backend, error) {
+		var o Options
+		if err := config.Decode(raw, &o); err != nil {
+			return nil, err
+		}
+		return Backend{o}, nil
+	})
+}
+
+// Backend is the echo backend.
+type Backend struct{ o Options }
+
+// Run puts the line discipline in raw mode and echoes until the session
+// ends. In hex mode, three ^D in a row end it.
+func (b Backend) Run(ctx context.Context, s *session.Session) error {
+	ld := s.LD()
+	saved := ld.Modes()
+	defer ld.SetModes(saved)
+	raw := ldisc.MakeRaw(saved)
+	if b.o.Hex {
+		// Keep output processing so dump lines end properly.
+		raw.Set(ldisc.OPOST|ldisc.ONLCR, true)
+		fmt.Fprint(s, "pipelette echo: each read is shown in hex. Three ^D in a row to quit.\n")
+	}
+	ld.SetModes(raw)
+	buf := make([]byte, 4096)
+	eofs := 0
+	for {
+		n, err := s.Read(buf)
+		if err != nil {
+			return nil
+		}
+		if !b.o.Hex {
+			if _, err := s.Write(buf[:n]); err != nil {
+				return nil
+			}
+			continue
+		}
+		fmt.Fprint(s, Dump(buf[:n]))
+		for _, c := range buf[:n] {
+			if c == 0x04 {
+				eofs++
+			} else {
+				eofs = 0
+			}
+		}
+		if eofs >= 3 {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return nil
+		}
+	}
+}
+
+// Dump formats bytes as hex and caret notation, 16 bytes per line.
+func Dump(p []byte) string {
+	var sb strings.Builder
+	for len(p) > 0 {
+		row := p[:min(16, len(p))]
+		p = p[len(row):]
+		var hex, txt strings.Builder
+		for _, c := range row {
+			fmt.Fprintf(&hex, "%02x ", c)
+			if c == 0 {
+				txt.WriteString("^@")
+			} else {
+				txt.WriteString(ldisc.CaretNotation(c))
+			}
+			txt.WriteByte(' ')
+		}
+		fmt.Fprintf(&sb, "%-48s %s\n", hex.String(), strings.TrimRight(txt.String(), " "))
+	}
+	return sb.String()
+}

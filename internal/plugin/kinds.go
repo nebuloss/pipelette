@@ -1,0 +1,95 @@
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net"
+
+	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/session"
+	"github.com/nebuloss/pipelette/internal/vfs"
+)
+
+// Transport opens a listener: TCP, TLS over TCP, later others. opts are
+// the listener's "transport_options".
+type Transport func(ctx context.Context, addr string, opts json.RawMessage, env TransportEnv) (net.Listener, error)
+
+// TransportEnv is what a transport may use.
+type TransportEnv struct {
+	Log *slog.Logger
+	// StateDir is where generated state (certificates) is kept.
+	StateDir string
+}
+
+// Protocol builds the handler of one listener from its "options".
+type Protocol func(opts json.RawMessage, env Env) (Handler, error)
+
+// Handler serves connections. Serve owns conn and returns when the
+// connection is finished; the server closes conn afterwards anyway.
+type Handler interface {
+	Serve(ctx context.Context, conn net.Conn) error
+}
+
+// HandlerFunc adapts a function to Handler.
+type HandlerFunc func(ctx context.Context, conn net.Conn) error
+
+func (f HandlerFunc) Serve(ctx context.Context, conn net.Conn) error { return f(ctx, conn) }
+
+// Backend runs behind a logged-in session until it ends.
+type Backend interface {
+	Run(ctx context.Context, s *session.Session) error
+}
+
+// BackendFactory builds a backend from "backend_options".
+type BackendFactory func(opts json.RawMessage) (Backend, error)
+
+// Env is what a protocol receives.
+type Env struct {
+	Log      *slog.Logger
+	Listener config.Listener
+	Users    *auth.Users
+	// StateDir is where generated state (host keys) is kept.
+	StateDir string
+	// NewFiles returns a fresh copy of the test file system for a session.
+	NewFiles func() *vfs.FS
+	// RunBackend runs the backend chosen for the session's user: the
+	// listener's backend if set, else the user's, else "shell".
+	RunBackend func(ctx context.Context, s *session.Session, u auth.User) error
+}
+
+// NewSession creates a session with the listener's defaults filled in.
+func (e Env) NewSession(p session.Params) *session.Session {
+	if p.Listener == "" {
+		p.Listener = e.Listener.Name
+	}
+	if p.Log == nil {
+		p.Log = e.Log
+	}
+	if p.Files == nil && e.NewFiles != nil {
+		p.Files = e.NewFiles()
+	}
+	if p.Term == "" {
+		p.Term = e.Listener.Term.Default
+	}
+	return session.New(p)
+}
+
+// The registries.
+var (
+	Transports = NewRegistry[Transport]("transport")
+	Protocols  = NewRegistry[Protocol]("protocol")
+	Backends   = NewRegistry[BackendFactory]("backend")
+)
+
+// Listers are every registry, for `pipelette list` and the test kit.
+// Extensions with registries of their own (shell commands, telnet
+// options) add theirs with AddLister from their init.
+var listers = []Lister{Transports, Protocols, Backends}
+
+// AddLister makes another registry visible to `pipelette list`.
+func AddLister(l Lister) { listers = append(listers, l) }
+
+// AllListers returns every registry.
+func AllListers() []Lister { return append([]Lister(nil), listers...) }

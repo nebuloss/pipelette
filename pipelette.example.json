@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "log": { "level": "info", "format": "text" },
+  "files": { "quota_bytes": 67108864 },
+  "users": [
+    { "name": "test", "password": "pbkdf2-sha256$600000$RxF1UVoDiLm3t95hcwYlWQ$SIkRZIhhH1TnQ21TUw5DWMv49DSr9YgE2e3LXnUFncs" },
+    { "name": "echo", "password": "pbkdf2-sha256$600000$RxF1UVoDiLm3t95hcwYlWQ$SIkRZIhhH1TnQ21TUw5DWMv49DSr9YgE2e3LXnUFncs", "backend": "echo", "backend_options": { "hex": true } },
+    { "name": "guest", "guest": true }
+  ],
+  "listeners": [
+    { "name": "raw", "proto": "raw", "addr": ":5000", "options": { "banner": "pipelette raw TCP (no negotiation)\n" } },
+    { "name": "raw-echo", "proto": "raw", "addr": ":5001", "backend": "echo", "options": { "login": false, "user": "guest" } },
+    { "proto": "echo", "addr": ":7" },
+    { "proto": "discard", "addr": ":9" },
+    { "proto": "daytime", "addr": ":13" },
+    { "proto": "chargen", "addr": ":19" },
+    { "proto": "time", "addr": ":37" }
+  ]
+}

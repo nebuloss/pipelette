@@ -1,0 +1,189 @@
+package vfs
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"io/fs"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+func small(t *testing.T) *FS {
+	t.Helper()
+	f := New(0)
+	for _, err := range []error{
+		f.WriteFile("/a.txt", []byte("alpha"), 0o644),
+		f.Mkdir("/dir", 0o755),
+		f.WriteFile("/dir/b.txt", []byte("beta"), 0o644),
+		f.AddGenerated("/gen.txt", 100, TextPattern),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return f
+}
+
+func TestIOFS(t *testing.T) {
+	if err := fstest.TestFS(small(t), "a.txt", "dir/b.txt", "gen.txt"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCloneIsolation(t *testing.T) {
+	base := small(t)
+	c := base.Clone(0)
+	if err := c.WriteFile("/a.txt", []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.WriteAt("/dir/b.txt", []byte("B"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Remove("/gen.txt"); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := base.ReadFile("/a.txt", 0)
+	b, _ := base.ReadFile("/dir/b.txt", 0)
+	if string(a) != "alpha" || string(b) != "beta" {
+		t.Errorf("base changed: %q %q", a, b)
+	}
+	if _, err := base.Stat("/gen.txt"); err != nil {
+		t.Error("remove in clone removed from base")
+	}
+}
+
+func TestQuota(t *testing.T) {
+	f := small(t).Clone(10)
+	if err := f.WriteFile("/x", []byte("12345678"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := f.WriteFile("/y", []byte("123"), 0o644)
+	if !errors.Is(err, ErrQuota) {
+		t.Errorf("want ErrQuota, got %v", err)
+	}
+	if f.Used() != 8 {
+		t.Errorf("used %d", f.Used())
+	}
+}
+
+func TestWriteAtGrowAndTruncate(t *testing.T) {
+	f := New(0)
+	f.WriteFile("/f", nil, 0o644)
+	if _, err := f.WriteAt("/f", []byte("xyz"), 5); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := f.ReadFile("/f", 0)
+	if !bytes.Equal(b, []byte("\x00\x00\x00\x00\x00xyz")) {
+		t.Errorf("got %q", b)
+	}
+	if err := f.Truncate("/f", 2); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := f.Stat("/f"); st.Size() != 2 {
+		t.Errorf("size %d", st.Size())
+	}
+}
+
+func TestErrors(t *testing.T) {
+	f := Seed()
+	cases := []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"missing", func() error { _, e := f.Stat("/nope"); return e }(), fs.ErrNotExist},
+		{"readonly dir", f.WriteFile("/readonly/new", []byte("x"), 0o644), fs.ErrPermission},
+		{"readonly file", func() error { _, e := f.WriteAt("/readonly/locked.txt", []byte("x"), 0); return e }(), fs.ErrPermission},
+		{"generated file", func() error { _, e := f.WriteAt("/big/10MiB.bin", []byte("x"), 0); return e }(), fs.ErrPermission},
+		{"mkdir exists", f.Mkdir("/upload", 0o755), fs.ErrExist},
+		{"remove root", f.Remove("/"), fs.ErrInvalid},
+		{"rename into itself", f.Rename("/deep", "/deep/1/x"), fs.ErrInvalid},
+	}
+	for _, c := range cases {
+		if !errors.Is(c.err, c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, c.err, c.want)
+		}
+	}
+	if err := f.Remove("/deep"); err == nil {
+		t.Error("removed a non-empty directory")
+	}
+}
+
+func TestRename(t *testing.T) {
+	f := Seed().Clone(0)
+	if err := f.Rename("/one-byte", "/upload/moved"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := f.ReadFile("/upload/moved", 0); string(b) != "x" {
+		t.Errorf("content %q", b)
+	}
+	if st, err := f.Stat("/upload/moved"); err != nil || st.Name() != "moved" {
+		t.Errorf("stat %v %v", st, err)
+	}
+}
+
+func TestSeed(t *testing.T) {
+	f := Seed()
+	st, err := f.Stat("/big/100MiB.txt")
+	if err != nil || st.Size() != BigTextSize {
+		t.Fatalf("big text %v %v", st, err)
+	}
+	b := make([]byte, 42)
+	if _, err := f.ReadAt("/big/100MiB.txt", b, 21*1000); err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != "pipelette 0000021000\npipelette 0000021021\n" {
+		t.Errorf("pattern %q", b)
+	}
+	end := make([]byte, 10)
+	n, err := f.ReadAt("/big/10MiB.bin", end, BigBinarySize-4)
+	if n != 4 || err != io.EOF {
+		t.Errorf("read past end: %d %v", n, err)
+	}
+	if _, err := f.ReadFile("/big/100MiB.txt", 1<<20); err == nil {
+		t.Error("ReadFile limit ignored")
+	}
+	list, err := f.List("/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range list {
+		names = append(names, e.Name())
+	}
+	if got := strings.Join(names, " "); !strings.Contains(got, "README.txt") || !strings.Contains(got, "upload") {
+		t.Errorf("root: %s", got)
+	}
+	if _, err := f.Stat("/deep/1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/bottom.txt"); err != nil {
+		t.Error(err)
+	}
+	if f.Used() != 0 {
+		t.Errorf("seed counts against quota: %d", f.Used())
+	}
+	if err := fstest.TestFS(Seed().subForTest(t), "README.txt"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// subForTest drops /big so fstest does not read 110 MiB several times, and
+// the backslash name, valid here (SFTP clients must cope with it) but not
+// in io/fs.
+func (f *FS) subForTest(t *testing.T) *FS {
+	c := f.Clone(0)
+	c.root.children["big"].children = map[string]*node{}
+	delete(c.root.children["names"].children, `back\slash.txt`)
+	return c
+}
+
+func TestJoinClean(t *testing.T) {
+	cases := [][3]string{
+		{"/", "a", "/a"}, {"/a", "../..", "/"}, {"/a", "/b", "/b"}, {"/a/b", "./c//d", "/a/b/c/d"},
+	}
+	for _, c := range cases {
+		if got := Join(c[0], c[1]); got != c[2] {
+			t.Errorf("Join(%q,%q)=%q want %q", c[0], c[1], got, c[2])
+		}
+	}
+}

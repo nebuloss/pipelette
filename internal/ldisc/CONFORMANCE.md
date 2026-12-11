@@ -1,0 +1,41 @@
+# Conformance: emulated line discipline
+
+Implements the parts of the **POSIX General Terminal Interface** (IEEE
+Std 1003.1-2017, Base Definitions chapter 11, and `<termios.h>`) that
+exist without hardware, with **Linux** behaviour where POSIX leaves a
+choice (ECHOCTL, ECHOKE, IUTF8 are Linux extensions).
+
+| Section | Requirement | Status | Test |
+|---|---|---|---|
+| 11.1.6 canonical mode | input assembled in lines, delimited by NL, EOL, EOL2 or EOF; a read returns at most one line | done | `TestCanonicalLineAndEcho`, `TestOneLinePerRead` |
+| 11.1.6 | ERASE and KILL edit the current line | done | `TestEraseDELAndCaret`, `TestWordEraseAndKill` |
+| 11.1.6 | MAX_CANON limit: excess characters discarded | done (4095, Linux) | `TestLineLimitAndOverrun` |
+| 11.1.7 non-canonical mode | input available without line assembly | done (MIN=1, TIME=0 behaviour) | `TestRawMode` |
+| 11.1.7 | MIN / TIME values | todo (no protocol needs them yet) | |
+| 11.1.9 special characters | INTR, QUIT, SUSP generate signals with ISIG and are discarded | done (signal is a session event; Read returns ErrInterrupted) | `TestInterrupt` |
+| 11.1.9 | ERASE, KILL, EOF, EOL, START, STOP | done | `TestEOF`, `TestFlowControl` |
+| 11.1.9 | `_POSIX_VDISABLE` disables a character | done (value 0) | `TestStty` (shell) |
+| 11.1.9 | NL and CR are not changeable | done | |
+| 11.2.2 input modes | ICRNL, INLCR, IGNCR, ISTRIP, IXON, IXANY | done | `TestInputMapping`, `TestFlowControl` |
+| 11.2.2 | IXOFF, BRKINT, IGNBRK, INPCK, PARMRK, IGNPAR | n/a (no line; BREAK is a session event) | |
+| 11.2.3 output modes | OPOST, ONLCR, OCRNL, ONOCR, ONLRET | done | `TestOutputProcessing` |
+| 11.2.3 | delays (NLDLY, CRDLY...), OFILL | n/a | |
+| 11.2.4 control modes | baud rate, CSIZE, parity | todo (milestone 5, `linespeed`) | |
+| 11.2.5 local modes | ECHO, ECHOE, ECHOK, ECHONL, ICANON, ISIG, IEXTEN, NOFLSH | done | `TestServerEchoOff`, `TestEchoNL`, `TestInterrupt` |
+| 11.2.5 | TOSTOP | n/a (no job control) | |
+| Linux | ECHOCTL (^X echo), ECHOKE, IUTF8 (erase a whole UTF-8 character), VWERASE, VREPRINT, VLNEXT, VDISCARD | done | `TestEraseUTF8`, `TestReprint`, `TestLiteralNext`, `TestDiscard` |
+
+## Deviations
+
+- Input not read within 1 MiB is dropped and counted (`Overruns`); a
+  kernel drops at a smaller buffer size.
+- With ECHOE, erasing a tab moves back one column (Linux recomputes the
+  tab's width).
+- Wide characters erase as one column.
+
+## Interoperability notes
+
+SSH clients send their special characters in `pty-req`; PuTTY sends
+`VERASE` = `^?` by default and `^H` when "Backspace key" is set to
+Control-H. A mismatch with what the key actually sends is visible with
+the shell's `keys` and `stty` commands.

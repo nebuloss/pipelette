@@ -1,0 +1,10 @@
+# Built binaries.
+/dist/
+/pipelette
+
+# A real configuration holds password hashes; only the example is tracked.
+/pipelette.json
+
+# Keys and certificates never belong in git.
+*.key
+*.pem

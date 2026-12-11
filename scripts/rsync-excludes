@@ -1,0 +1,8 @@
+# What scripts/remote.sh never syncs to dev-build.
+# A leading / anchors a pattern to the tree root, so it cannot match a
+# same-named entry deeper in the tree.
+/.git/
+/dist/
+/pipelette
+# A real configuration holds password hashes; only the example is tracked.
+/pipelette.json
