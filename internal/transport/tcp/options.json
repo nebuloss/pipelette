@@ -1,0 +1,4 @@
+[
+  { "name": "keepalive", "label": "TCP keep-alive (s)", "type": "int", "default": 0, "advanced": true,
+    "help": "Keep-alive period in seconds. 0 keeps Go's default (15 s), a negative value turns keep-alives off." }
+]

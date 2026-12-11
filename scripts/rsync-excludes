@@ -6,3 +6,10 @@
 /pipelette
 # A real configuration holds password hashes; only the example is tracked.
 /pipelette.json
+/pipelette.yaml
+/state/
+# The admin UI's dependencies and build stay on dev-build (make web).
+/web/node_modules/
+/web/dist/
++ /internal/admin/webdist/.gitkeep
+/internal/admin/webdist/*

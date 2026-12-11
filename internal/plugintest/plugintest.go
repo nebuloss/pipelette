@@ -4,17 +4,18 @@ package plugintest
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/secret"
 	"github.com/nebuloss/pipelette/internal/server"
@@ -33,20 +34,20 @@ const (
 var Timeout = 5 * time.Second
 
 // Users returns the test accounts (cheap password hashes).
-func Users(t testing.TB) []config.User {
+func Users(t testing.TB) []model.Account {
 	t.Helper()
 	h, err := secret.HashIterations(Password, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []config.User{
+	return []model.Account{
 		{Name: User, Password: h},
 		{Name: Guest, Guest: true},
 		{Name: EchoUser, Password: h, Backend: "echo"},
 	}
 }
 
-// Options marshals extension options for a config.Listener.
+// Options marshals extension options for a model.Listener.
 func Options(t testing.TB, v any) json.RawMessage {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -59,62 +60,39 @@ func Options(t testing.TB, v any) json.RawMessage {
 // Start runs a server with the given listeners on 127.0.0.1 (an empty
 // Addr gets a free port) and returns their addresses by listener name.
 // The server stops when the test ends.
-func Start(t testing.TB, listeners ...config.Listener) map[string]string {
+func Start(t testing.TB, listeners ...model.Listener) map[string]string {
 	t.Helper()
 	return start(t, nil, t.TempDir(), listeners)
 }
 
 // StartWith is Start with the test accounts changed by edit (to add SSH
 // keys, for example).
-func StartWith(t testing.TB, edit func([]config.User) []config.User, listeners ...config.Listener) map[string]string {
+func StartWith(t testing.TB, edit func([]model.Account) []model.Account, listeners ...model.Listener) map[string]string {
 	t.Helper()
 	return start(t, edit, t.TempDir(), listeners)
 }
 
 // StartIn is Start with a given state directory (host keys survive
 // between servers).
-func StartIn(t testing.TB, stateDir string, listeners ...config.Listener) map[string]string {
+func StartIn(t testing.TB, stateDir string, listeners ...model.Listener) map[string]string {
 	t.Helper()
 	return start(t, nil, stateDir, listeners)
 }
 
-func start(t testing.TB, edit func([]config.User) []config.User, stateDir string, listeners []config.Listener) map[string]string {
+// NewServer returns a server with the test accounts and no listener,
+// shut down when the test ends: for tests that open and close listeners
+// themselves.
+func NewServer(t testing.TB, stateDir string) *server.Server {
 	t.Helper()
-	for i := range listeners {
-		if listeners[i].Addr == "" {
-			listeners[i].Addr = "127.0.0.1:0"
-		}
-		if listeners[i].Name == "" {
-			listeners[i].Name = listeners[i].Proto
-		}
-	}
-	users := Users(t)
-	if edit != nil {
-		users = edit(users)
-	}
-	cfg := &config.Config{Version: config.Version, Users: users, Listeners: listeners}
-	if err := cfg.Finish(); err != nil {
-		t.Fatal(err)
-	}
 	tw := &testWriter{t: t}
 	log := slog.New(slog.NewTextHandler(tw, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	srv, err := server.New(cfg, log, server.Options{StateDir: stateDir})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	ready := make(chan server.Addrs, 1)
-	done := make(chan error, 1)
-	go func() { done <- srv.Run(ctx, ready) }()
-	var addrs server.Addrs
-	select {
-	case addrs = <-ready:
-	case err := <-done:
-		cancel()
+	srv := server.New(log, server.Options{StateDir: stateDir})
+	if err := srv.SetAccounts(Users(t)); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		cancel()
+		done := make(chan struct{})
+		go func() { srv.Shutdown(); close(done) }()
 		select {
 		case <-done:
 		case <-time.After(Timeout):
@@ -122,9 +100,30 @@ func start(t testing.TB, edit func([]config.User) []config.User, stateDir string
 		}
 		tw.stop()
 	})
+	return srv
+}
+
+func start(t testing.TB, edit func([]model.Account) []model.Account, stateDir string, listeners []model.Listener) map[string]string {
+	t.Helper()
+	srv := NewServer(t, stateDir)
+	if edit != nil {
+		if err := srv.SetAccounts(edit(Users(t))); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out := map[string]string{}
-	for name, a := range addrs {
-		out[name] = a.String()
+	for _, l := range listeners {
+		if l.Addr == "" {
+			l.Addr = "127.0.0.1:0"
+		}
+		if l.Name == "" {
+			l.Name = l.Proto
+		}
+		a, err := srv.Open(l)
+		if err != nil {
+			t.Fatalf("listener %s: %v", l.Name, err)
+		}
+		out[l.Name] = a.String()
 	}
 	return out
 }
@@ -275,14 +274,46 @@ func CheckRegistries(t testing.TB) {
 	}
 }
 
-// Prepare builds a server for the listeners without starting it, and
-// returns the error, to test option validation.
-func Prepare(t testing.TB, listeners ...config.Listener) error {
+// Prepare checks listeners against a server with the test accounts,
+// without opening them, and returns the error, to test option validation.
+func Prepare(t testing.TB, listeners ...model.Listener) error {
 	t.Helper()
-	cfg := &config.Config{Version: config.Version, Users: Users(t), Listeners: listeners}
-	if err := cfg.Finish(); err != nil {
-		return err
+	srv := server.New(slog.New(slog.DiscardHandler), server.Options{StateDir: t.TempDir()})
+	if err := srv.SetAccounts(Users(t)); err != nil {
+		t.Fatal(err)
 	}
-	_, err := server.New(cfg, slog.New(slog.DiscardHandler), server.Options{StateDir: t.TempDir()})
-	return err
+	var errs []error
+	for _, l := range listeners {
+		if err := srv.Check(l); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// CheckFields makes sure an extension's options.json describes exactly
+// the JSON fields of its options struct (opts, a struct value), so the
+// admin UI offers every option and nothing the extension would refuse.
+func CheckFields(t testing.TB, info plugin.Info, opts any) {
+	t.Helper()
+	want := map[string]bool{}
+	typ := reflect.TypeOf(opts)
+	for i := 0; i < typ.NumField(); i++ {
+		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		if name != "" && name != "-" {
+			want[name] = true
+		}
+	}
+	have := map[string]bool{}
+	for _, f := range info.Options {
+		have[f.Name] = true
+		if !want[f.Name] {
+			t.Errorf("%s: options.json describes %q, which the options struct does not have", info.Name, f.Name)
+		}
+	}
+	for n := range want {
+		if !have[n] {
+			t.Errorf("%s: option %q is not described in options.json", info.Name, n)
+		}
+	}
 }

@@ -1,0 +1,23 @@
+[
+  { "name": "algorithms", "label": "Algorithms", "type": "choice", "choices": ["modern", "legacy", "custom"], "default": "modern",
+    "help": "modern: secure algorithms without SHA-1. legacy: adds SHA-1 key exchange, CBC, 3DES, arcfour and ssh-rsa, to test old clients. custom: the lists below." },
+  { "name": "custom", "label": "Custom algorithms", "type": "json", "show_if": { "algorithms": "custom" },
+    "help": "An object with any of kex, ciphers, macs, host_keys: lists of algorithm names known to x/crypto/ssh, e.g. {\"kex\": [\"diffie-hellman-group14-sha1\"]}." },
+  { "name": "banner", "label": "Banner", "type": "text", "help": "Sent before authentication (RFC 4252 section 5.4)." },
+  { "name": "key_set", "label": "Host key set", "type": "string", "default": "default",
+    "help": "Directory of host keys under the state directory. A server with another set presents other keys, to test the \"host key changed\" warning." },
+  { "name": "host_key_types", "label": "Host key types", "type": "strings", "choices": ["ed25519", "ecdsa", "rsa"], "default": ["ed25519", "ecdsa", "rsa"] },
+  { "name": "keyboard_interactive", "label": "Keyboard-interactive", "type": "bool", "default": true, "help": "Offer RFC 4256 keyboard-interactive authentication." },
+  { "name": "extra_prompt", "label": "Extra prompt", "type": "string", "show_if": { "keyboard_interactive": true },
+    "help": "A second question asked after the password, to test multi-prompt dialogs." },
+  { "name": "forwarding", "label": "Port forwarding", "type": "bool", "default": true, "help": "Accept local and remote forwards, served inside pipelette." },
+  { "name": "forward_ports", "label": "Forward ports", "type": "json", "advanced": true, "show_if": { "forwarding": true },
+    "help": "Which built-in service a forwarded port reaches: {\"7\": \"echo\", \"19\": \"chargen\"}. Default: 7 echo, 9 discard, 13 daytime, 19 chargen, 37 time." },
+  { "name": "agent", "label": "Agent forwarding", "type": "bool", "default": true, "help": "List the forwarded agent's public keys. No signature is ever asked." },
+  { "name": "sftp", "label": "SFTP", "type": "bool", "default": true },
+  { "name": "scp", "label": "SCP", "type": "bool", "default": true },
+  { "name": "hostname", "label": "Hostname", "type": "string", "help": "Shown in the shell prompt." },
+  { "name": "server_version", "label": "Server version", "type": "string", "advanced": true,
+    "help": "The identification string (RFC 4253 section 4.2); must start with SSH-2.0-." },
+  { "name": "max_auth_tries", "label": "Max authentication tries", "type": "int", "default": 6, "advanced": true }
+]

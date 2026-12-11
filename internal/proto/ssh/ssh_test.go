@@ -16,7 +16,7 @@ import (
 	xssh "golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 
-	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
 	_ "github.com/nebuloss/pipelette/internal/proto/ssh"
@@ -24,7 +24,7 @@ import (
 
 func startSSH(t *testing.T, opts map[string]any) string {
 	t.Helper()
-	l := config.Listener{Proto: "ssh"}
+	l := model.Listener{Proto: "ssh"}
 	if opts != nil {
 		l.Options = plugintest.Options(t, opts)
 	}
@@ -173,9 +173,9 @@ func TestPublicKeyAndAgent(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	signer, _ := xssh.NewSignerFromKey(priv)
 	sshPub, _ := xssh.NewPublicKey(pub)
-	l := config.Listener{Proto: "ssh"}
-	addr := plugintest.StartWith(t, func(users []config.User) []config.User {
-		users[0].Keys = []string{string(xssh.MarshalAuthorizedKey(sshPub))}
+	l := model.Listener{Proto: "ssh"}
+	addr := plugintest.StartWith(t, func(users []model.Account) []model.Account {
+		users[0].Keys = []model.Key{{Line: string(xssh.MarshalAuthorizedKey(sshPub))}}
 		return users
 	}, l)["ssh"]
 	c := dial(t, addr, &xssh.ClientConfig{User: plugintest.User, Auth: []xssh.AuthMethod{xssh.PublicKeys(signer)}})
@@ -266,7 +266,7 @@ func TestHostKeysPersistAndKeySets(t *testing.T) {
 	state := t.TempDir()
 	get := func(set string) xssh.PublicKey {
 		var key xssh.PublicKey
-		addr := plugintest.StartIn(t, state, config.Listener{Proto: "ssh", Options: plugintest.Options(t, map[string]any{"key_set": set})})["ssh"]
+		addr := plugintest.StartIn(t, state, model.Listener{Proto: "ssh", Options: plugintest.Options(t, map[string]any{"key_set": set})})["ssh"]
 		cfg := password()
 		cfg.HostKeyCallback = func(_ string, _ net.Addr, k xssh.PublicKey) error { key = k; return nil }
 		cfg.HostKeyAlgorithms = []string{xssh.KeyAlgoED25519}
@@ -297,7 +297,7 @@ func TestOptionErrors(t *testing.T) {
 		{"forward_ports": map[string]string{"7": "gopher"}},
 		{"bogus": true},
 	} {
-		if err := plugintest.Prepare(t, config.Listener{Proto: "ssh", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}); err == nil {
+		if err := plugintest.Prepare(t, model.Listener{Proto: "ssh", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}); err == nil {
 			t.Errorf("%v accepted", o)
 		}
 	}

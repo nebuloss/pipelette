@@ -4,14 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
 	"github.com/nebuloss/pipelette/internal/proto/raw"
 )
 
 func TestLoginAndShell(t *testing.T) {
-	addr := plugintest.Start(t, config.Listener{Proto: "raw", Options: plugintest.Options(t, raw.Options{Banner: "hi\n"})})["raw"]
+	addr := plugintest.Start(t, model.Listener{Proto: "raw", Options: plugintest.Options(t, raw.Options{Banner: "hi\n"})})["raw"]
 	c := plugintest.Dial(t, addr)
 	c.Expect("hi\r\nlogin: ")
 	c.Send("test\r\n")
@@ -31,7 +31,7 @@ func TestLoginAndShell(t *testing.T) {
 }
 
 func TestBadPassword(t *testing.T) {
-	addr := plugintest.Start(t, config.Listener{Proto: "raw"})["raw"]
+	addr := plugintest.Start(t, model.Listener{Proto: "raw"})["raw"]
 	c := plugintest.Dial(t, addr)
 	c.Expect("login: ")
 	c.Send("test\r\nwrong\r\n")
@@ -40,7 +40,7 @@ func TestBadPassword(t *testing.T) {
 
 func TestNoLoginEcho(t *testing.T) {
 	f := false
-	addr := plugintest.Start(t, config.Listener{
+	addr := plugintest.Start(t, model.Listener{
 		Proto:   "raw",
 		Options: plugintest.Options(t, raw.Options{Login: &f, User: plugintest.EchoUser}),
 	})["raw"]
@@ -55,7 +55,7 @@ func TestNoLoginEcho(t *testing.T) {
 }
 
 func TestServerEchoOption(t *testing.T) {
-	addr := plugintest.Start(t, config.Listener{Proto: "raw", Options: plugintest.Options(t, raw.Options{Echo: true})})["raw"]
+	addr := plugintest.Start(t, model.Listener{Proto: "raw", Options: plugintest.Options(t, raw.Options{Echo: true})})["raw"]
 	c := plugintest.Dial(t, addr)
 	c.Expect("login: ")
 	c.Send("test\r\n")
@@ -70,7 +70,7 @@ func TestOptionErrors(t *testing.T) {
 		raw.Options{Login: &f, User: "nobody"},
 	}
 	for _, o := range cases {
-		cfg := config.Listener{Proto: "raw", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
+		cfg := model.Listener{Proto: "raw", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err == nil {
 			t.Errorf("options %+v accepted", o)
 		}

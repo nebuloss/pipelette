@@ -7,7 +7,7 @@ import (
 	"net"
 
 	"github.com/nebuloss/pipelette/internal/auth"
-	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/vfs"
 )
@@ -48,7 +48,7 @@ type BackendFactory func(opts json.RawMessage) (Backend, error)
 // Env is what a protocol receives.
 type Env struct {
 	Log      *slog.Logger
-	Listener config.Listener
+	Listener model.Listener
 	Users    *auth.Users
 	// StateDir is where generated state (host keys) is kept.
 	StateDir string
@@ -71,7 +71,7 @@ func (e Env) NewSession(p session.Params) *session.Session {
 		p.Files = e.NewFiles()
 	}
 	if p.Term == "" {
-		p.Term = e.Listener.Term.Default
+		p.Term = e.Listener.Term
 	}
 	return session.New(p)
 }

@@ -1,0 +1,3 @@
+[
+  { "name": "hex", "label": "Hex dump", "type": "bool", "default": false, "help": "Show a hex dump of each read instead of echoing the bytes back." }
+]

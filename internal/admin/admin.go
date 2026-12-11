@@ -1,0 +1,481 @@
+// Package admin serves the admin UI and the JSON API behind it: sign in
+// with the password from pipelette.yaml, then add, change and remove
+// listeners and accounts while pipelette runs (through package control).
+//
+// Every API answer is JSON; an error is {"error":{"type","message"}} with
+// the matching status. The UI is a single-page app compiled from web/ and
+// embedded from webdist/; any path that is not an API path or a file
+// answers index.html, so the app's own routes survive a reload.
+package admin
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/control"
+	"github.com/nebuloss/pipelette/internal/model"
+	"github.com/nebuloss/pipelette/internal/store"
+	"github.com/nebuloss/pipelette/internal/version"
+)
+
+//go:embed all:webdist
+var webdist embed.FS
+
+// Options configure the admin handler.
+type Options struct {
+	// PasswordHash is the admin password (package secret form).
+	PasswordHash string
+	// SessionIdle signs a browser out after this long without use.
+	SessionIdle time.Duration
+	// Secure marks the cookie Secure (the UI is reached over HTTPS).
+	Secure bool
+}
+
+// Admin is the HTTP handler.
+type Admin struct {
+	ctl      *control.Control
+	log      *slog.Logger
+	hash     string
+	secure   bool
+	sessions *sessions
+	throttle *throttle
+	mux      *http.ServeMux
+	static   http.Handler
+	index    []byte
+}
+
+// New builds the handler.
+func New(ctl *control.Control, log *slog.Logger, opt Options) *Admin {
+	if opt.SessionIdle <= 0 {
+		opt.SessionIdle = 8 * time.Hour
+	}
+	a := &Admin{
+		ctl: ctl, log: log, hash: opt.PasswordHash, secure: opt.Secure,
+		sessions: newSessions(opt.SessionIdle), throttle: newThrottle(), mux: http.NewServeMux(),
+	}
+	sub, _ := fs.Sub(webdist, "webdist")
+	a.static = http.FileServerFS(sub)
+	a.index, _ = fs.ReadFile(sub, "index.html")
+	a.routes()
+	return a
+}
+
+func (a *Admin) routes() {
+	open := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
+		a.mux.HandleFunc(pattern, a.wrap(h, false))
+	}
+	authed := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
+		a.mux.HandleFunc(pattern, a.wrap(h, true))
+	}
+	open("GET /api/session", a.getSession)
+	open("POST /api/login", a.login)
+	open("POST /api/logout", a.logout)
+
+	authed("GET /api/overview", a.overview)
+	authed("GET /api/catalog", a.catalog)
+
+	authed("GET /api/listeners", a.listListeners)
+	authed("POST /api/listeners", a.createListener)
+	authed("GET /api/listeners/{id}", a.getListener)
+	authed("PUT /api/listeners/{id}", a.updateListener)
+	authed("PUT /api/listeners/{id}/enabled", a.enableListener)
+	authed("DELETE /api/listeners/{id}", a.deleteListener)
+
+	authed("GET /api/accounts", a.listAccounts)
+	authed("POST /api/accounts", a.createAccount)
+	authed("GET /api/accounts/{id}", a.getAccount)
+	authed("PUT /api/accounts/{id}", a.updateAccount)
+	authed("PUT /api/accounts/{id}/password", a.setPassword)
+	authed("POST /api/accounts/{id}/keys", a.addKey)
+	authed("DELETE /api/accounts/{id}/keys/{key}", a.deleteKey)
+	authed("DELETE /api/accounts/{id}", a.deleteAccount)
+
+	a.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found", "no such API endpoint")
+	})
+	a.mux.HandleFunc("/", a.serveUI)
+}
+
+// ServeHTTP implements http.Handler.
+func (a *Admin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "same-origin")
+	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+	a.mux.ServeHTTP(w, r)
+}
+
+func (a *Admin) wrap(h func(http.ResponseWriter, *http.Request) error, needAuth bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method != http.MethodGet && crossSite(r) {
+			writeError(w, http.StatusForbidden, "cross_site", "request from another site refused")
+			return
+		}
+		if needAuth && !a.authenticated(r) {
+			writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in first")
+			return
+		}
+		if err := h(w, r); err != nil {
+			a.fail(w, r, err)
+		}
+	}
+}
+
+func (a *Admin) authenticated(r *http.Request) bool {
+	c, err := r.Cookie(cookieName)
+	return err == nil && a.sessions.touch(c.Value)
+}
+
+func (a *Admin) fail(w http.ResponseWriter, r *http.Request, err error) {
+	var inv *control.Invalid
+	var bad *badRequest
+	switch {
+	case errors.As(err, &bad):
+		writeError(w, http.StatusBadRequest, "bad_request", bad.Error())
+	case errors.As(err, &inv):
+		writeError(w, http.StatusBadRequest, "invalid", inv.Error())
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, store.ErrConflict):
+		writeError(w, http.StatusConflict, "conflict", "the name (or key) is already used")
+	case errors.Is(err, context.Canceled):
+	default:
+		a.log.Error("admin api", "method", r.Method, "path", r.URL.Path, "err", err)
+		writeError(w, http.StatusInternalServerError, "internal", err.Error())
+	}
+}
+
+// ---- session
+
+type sessionInfo struct {
+	Authenticated bool   `json:"authenticated"`
+	Version       string `json:"version"`
+}
+
+func (a *Admin) getSession(w http.ResponseWriter, r *http.Request) error {
+	return writeJSON(w, http.StatusOK, sessionInfo{Authenticated: a.authenticated(r), Version: version.Version})
+}
+
+func (a *Admin) login(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	ip := clientIP(r)
+	if a.throttle.blocked(ip) {
+		writeError(w, http.StatusTooManyRequests, "throttled", "too many wrong passwords: wait a quarter of an hour")
+		return nil
+	}
+	if !a.checkPassword(in.Password) {
+		a.throttle.fail(ip)
+		a.log.Warn("admin sign-in refused", "remote", ip)
+		writeError(w, http.StatusUnauthorized, "wrong_password", "wrong password")
+		return nil
+	}
+	a.throttle.clear(ip)
+	id := a.sessions.create()
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: a.secure, SameSite: http.SameSiteStrictMode})
+	a.log.Info("admin signed in", "remote", ip)
+	return writeJSON(w, http.StatusOK, sessionInfo{Authenticated: true, Version: version.Version})
+}
+
+func (a *Admin) logout(w http.ResponseWriter, r *http.Request) error {
+	if c, err := r.Cookie(cookieName); err == nil {
+		a.sessions.end(c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.secure, SameSite: http.SameSiteStrictMode})
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// ---- overview and catalog
+
+func (a *Admin) overview(w http.ResponseWriter, r *http.Request) error {
+	o, err := a.ctl.Overview(r.Context())
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, struct {
+		control.Overview
+		Version string `json:"version"`
+	}{o, version.Version})
+}
+
+func (a *Admin) catalog(w http.ResponseWriter, r *http.Request) error {
+	return writeJSON(w, http.StatusOK, a.ctl.Catalog())
+}
+
+// ---- listeners
+
+func (a *Admin) listListeners(w http.ResponseWriter, r *http.Request) error {
+	ls, err := a.ctl.Listeners(r.Context())
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, ls)
+}
+
+func (a *Admin) getListener(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	l, err := a.ctl.Listener(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, l)
+}
+
+func (a *Admin) createListener(w http.ResponseWriter, r *http.Request) error {
+	var l model.Listener
+	if err := readJSON(r, &l); err != nil {
+		return err
+	}
+	v, err := a.ctl.CreateListener(r.Context(), l)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusCreated, v)
+}
+
+func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var l model.Listener
+	if err := readJSON(r, &l); err != nil {
+		return err
+	}
+	l.ID = id
+	v, err := a.ctl.UpdateListener(r.Context(), l)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, v)
+}
+
+func (a *Admin) enableListener(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	v, err := a.ctl.SetListenerEnabled(r.Context(), id, in.Enabled)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, v)
+}
+
+func (a *Admin) deleteListener(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.ctl.DeleteListener(r.Context(), id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// ---- accounts
+
+func (a *Admin) listAccounts(w http.ResponseWriter, r *http.Request) error {
+	as, err := a.ctl.Accounts(r.Context())
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, as)
+}
+
+func (a *Admin) getAccount(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	v, err := a.ctl.Account(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, v)
+}
+
+func (a *Admin) createAccount(w http.ResponseWriter, r *http.Request) error {
+	var n control.NewAccount
+	if err := readJSON(r, &n); err != nil {
+		return err
+	}
+	v, err := a.ctl.CreateAccount(r.Context(), n)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusCreated, v)
+}
+
+func (a *Admin) updateAccount(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var ch control.AccountChange
+	if err := readJSON(r, &ch); err != nil {
+		return err
+	}
+	v, err := a.ctl.UpdateAccount(r.Context(), id, ch)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, v)
+}
+
+func (a *Admin) setPassword(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	v, err := a.ctl.SetPassword(r.Context(), id, in.Password)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, v)
+}
+
+func (a *Admin) addKey(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Line string `json:"line"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	v, err := a.ctl.AddKey(r.Context(), id, in.Line)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, v)
+}
+
+func (a *Admin) deleteKey(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	key, err := pathID(r, "key")
+	if err != nil {
+		return err
+	}
+	v, err := a.ctl.DeleteKey(r.Context(), id, key)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, v)
+}
+
+func (a *Admin) deleteAccount(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.ctl.DeleteAccount(r.Context(), id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// ---- the UI
+
+func (a *Admin) serveUI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if a.index == nil {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		io.WriteString(w, "pipelette: the admin UI is not built into this binary (make web); the API is under /api/.\n")
+		return
+	}
+	p := strings.TrimPrefix(r.URL.Path, "/")
+	if p != "" && p != "index.html" {
+		if f, err := fs.Stat(webdist, "webdist/"+p); err == nil && !f.IsDir() {
+			if strings.HasPrefix(p, "assets/") {
+				// Vite names assets by content hash.
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			a.static.ServeHTTP(w, r)
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Write(a.index)
+}
+
+// ---- JSON helpers
+
+type badRequest struct{ msg string }
+
+func (e *badRequest) Error() string { return e.msg }
+
+func readJSON(r *http.Request, v any) error {
+	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		return &badRequest{"Content-Type must be application/json"}
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return &badRequest{"invalid JSON: " + err.Error()}
+	}
+	return nil
+}
+
+func pathID(r *http.Request, name string) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, &badRequest{"invalid " + name}
+	}
+	return id, nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	return json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, typ, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"type": typ, "message": msg}})
+}

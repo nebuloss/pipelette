@@ -42,15 +42,19 @@ func (s Spec) String() string {
 type Info struct {
 	// Name is the key used in the configuration: lower case letters,
 	// digits and dashes.
-	Name string
+	Name string `json:"name"`
 	// Summary is one line for `pipelette list`.
-	Summary string
+	Summary string `json:"summary"`
 	// Specs lists the documents implemented.
-	Specs []Spec
+	Specs []Spec `json:"specs"`
 	// Reference replaces Specs when no specification exists, and says
 	// what is followed instead.
-	Reference string
-	Maturity  Maturity
+	Reference string   `json:"reference,omitempty"`
+	Maturity  Maturity `json:"maturity"`
+	// Options describes the extension's options for the admin UI
+	// (MustFields of its options.json); none for an extension without
+	// options.
+	Options []Field `json:"options,omitempty"`
 }
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)

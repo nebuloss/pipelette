@@ -8,3 +8,11 @@
 # Keys and certificates never belong in git.
 *.key
 *.pem
+/pipelette.yaml
+/state/
+
+# The admin UI: dependencies, and the build go:embed picks up.
+/web/node_modules/
+/web/dist/
+/internal/admin/webdist/*
+!/internal/admin/webdist/.gitkeep

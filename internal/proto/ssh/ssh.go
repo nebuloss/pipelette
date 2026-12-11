@@ -22,7 +22,6 @@ import (
 	xssh "golang.org/x/crypto/ssh"
 
 	"github.com/nebuloss/pipelette/internal/auth"
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/ssh/kexlog"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -72,6 +71,11 @@ var DefaultForwardPorts = map[int]string{7: "echo", 9: "discard", 13: "daytime",
 //go:embed text/forwarded.txt
 var forwardedGreeting string
 
+// optionsJSON describes the options for the admin UI.
+//
+//go:embed options.json
+var optionsJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "ssh",
@@ -82,16 +86,16 @@ func init() {
 			{ID: "draft-ietf-secsh-filexfer-02", Title: "SFTP version 3"},
 		},
 		Maturity: plugin.Experimental,
+		Options:  plugin.MustFields(optionsJSON),
 	}, New)
 }
 
 type handler struct {
-	o       Options
-	env     plugin.Env
-	cfg     *xssh.ServerConfig
-	ports   map[int]string
-	algos   xssh.Algorithms
-	keyAuth map[string][]xssh.PublicKey
+	o     Options
+	env   plugin.Env
+	cfg   *xssh.ServerConfig
+	ports map[int]string
+	algos xssh.Algorithms
 	// negotiated holds what was chosen, by client address: x/crypto/ssh
 	// exposes it to the authentication callbacks only. Serve deletes the
 	// entry whatever happens.
@@ -101,7 +105,7 @@ type handler struct {
 // New builds an SSH handler; host keys are generated here if missing.
 func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	o := Options{KeySet: "default", HostKeyTypes: HostKeyTypes, MaxAuthTries: 6}
-	if err := config.Decode(raw, &o); err != nil {
+	if err := plugin.DecodeOptions(raw, &o); err != nil {
 		return nil, err
 	}
 	algos, err := algorithms(o.Algorithms, o.Custom)
@@ -116,7 +120,7 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &handler{o: o, env: env, algos: algos, ports: DefaultForwardPorts, keyAuth: map[string][]xssh.PublicKey{}}
+	h := &handler{o: o, env: env, algos: algos, ports: DefaultForwardPorts}
 	if o.ForwardPorts != nil {
 		h.ports = o.ForwardPorts
 	}
@@ -124,9 +128,6 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 		if _, _, err := plugin.Protocols.Lookup(proto); err != nil {
 			return nil, fmt.Errorf("forward_ports %d: %w", port, err)
 		}
-	}
-	if err := h.loadUserKeys(); err != nil {
-		return nil, err
 	}
 	if o.ServerVersion == "" {
 		o.ServerVersion = "SSH-2.0-pipelette_" + strings.ReplaceAll(version.Version, " ", "_")
@@ -140,21 +141,6 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 		h.cfg.AddHostKey(s)
 	}
 	return h, nil
-}
-
-// loadUserKeys parses every user's authorized keys once.
-func (h *handler) loadUserKeys() error {
-	for _, name := range h.env.Users.Names() {
-		u, _ := h.env.Users.Lookup(name)
-		for i, line := range u.Keys {
-			k, _, _, _, err := xssh.ParseAuthorizedKey([]byte(line))
-			if err != nil {
-				return fmt.Errorf("user %s key %d: %w", name, i, err)
-			}
-			h.keyAuth[name] = append(h.keyAuth[name], k)
-		}
-	}
-	return nil
 }
 
 const permUser = "pipelette-user"
@@ -177,16 +163,13 @@ func (h *handler) serverConfig() *xssh.ServerConfig {
 			return perms(u, "password"), nil
 		},
 		PublicKeyCallback: func(c xssh.ConnMetadata, key xssh.PublicKey) (*xssh.Permissions, error) {
-			want := key.Marshal()
-			for _, k := range h.keyAuth[c.User()] {
-				if string(k.Marshal()) == string(want) {
-					u, _ := users.Lookup(c.User())
-					p := perms(u, "publickey")
-					p.Extensions["pipelette-key"] = xssh.FingerprintSHA256(key)
-					return p, nil
-				}
+			u, ok := users.PublicKey(c.User(), key.Marshal())
+			if !ok {
+				return nil, errors.New("unknown key")
 			}
-			return nil, errors.New("unknown key")
+			p := perms(u, "publickey")
+			p.Extensions["pipelette-key"] = xssh.FingerprintSHA256(key)
+			return p, nil
 		},
 		NoClientAuthCallback: func(c xssh.ConnMetadata) (*xssh.Permissions, error) {
 			if u, ok := users.Lookup(c.User()); ok && u.Guest {
@@ -274,7 +257,11 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 	}
 	defer sc.Close()
 	c.sc = sc
-	c.user, _ = h.env.Users.Lookup(sc.Permissions.Extensions[permUser])
+	u, ok := h.env.Users.Lookup(sc.Permissions.Extensions[permUser])
+	if !ok {
+		return errors.New("ssh: account removed during login")
+	}
+	c.user = u
 	c.files = h.env.NewFiles()
 	c.setFact("ssh.client-version", string(sc.ClientVersion()))
 	c.setFact("ssh.auth", sc.Permissions.Extensions["pipelette-method"])

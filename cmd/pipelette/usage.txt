@@ -1,8 +1,15 @@
 usage: pipelette <command> [flags]
 
 Commands:
-  run            serve the configured listeners
-  check-config   validate a configuration file, extensions and options included
+  run            serve the servers and accounts kept in the state database,
+                 and the admin UI (admin.listen in the configuration)
+  check-config   validate the configuration file, and the state database if
+                 there is one (every server's type and settings, every account)
   list           list the extensions built in, with the specifications they implement
   hash-password  read a password on standard input, print its stored form
+                 (for admin.password)
   version        print the version
+
+Flags of run and check-config:
+  -config FILE   the configuration (default /etc/pipelette/pipelette.yaml)
+  -state DIR     the state directory, overriding state_dir in the configuration

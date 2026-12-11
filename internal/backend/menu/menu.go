@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/screens"
@@ -67,15 +66,21 @@ type Options struct {
 	EscTimeoutMs int `json:"esc_timeout_ms,omitempty"`
 }
 
+// optionsJSON describes the options for the admin UI.
+//
+//go:embed options.json
+var optionsJSON []byte
+
 func init() {
 	plugin.Backends.Register(plugin.Info{
 		Name:      "menu",
 		Summary:   "full-screen test menu: test screens, key inspector, terminal identification",
 		Reference: "built-in; screens listed under \"test screen\"",
 		Maturity:  plugin.Experimental,
+		Options:   plugin.MustFields(optionsJSON),
 	}, func(raw json.RawMessage) (plugin.Backend, error) {
 		o := Options{FallbackTerm: "vt100", IdentifyTimeoutMs: 1500, EscTimeoutMs: 50}
-		if err := config.Decode(raw, &o); err != nil {
+		if err := plugin.DecodeOptions(raw, &o); err != nil {
 			return nil, err
 		}
 		if p, _ := term.Lookup(o.FallbackTerm); p == nil {

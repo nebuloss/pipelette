@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/pattern"
+	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
 
@@ -25,7 +25,7 @@ type generator struct {
 }
 
 // decodeArgs decodes arguments strictly into v (which holds defaults).
-func decodeArgs(raw json.RawMessage, v any) error { return config.Decode(raw, v) }
+func decodeArgs(raw json.RawMessage, v any) error { return plugin.DecodeOptions(raw, v) }
 
 func checker[T any](defaults func() T) func(json.RawMessage) error {
 	return func(raw json.RawMessage) error {

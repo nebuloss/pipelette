@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -27,15 +26,21 @@ type Options struct {
 	Hex bool `json:"hex,omitempty"`
 }
 
+// optionsJSON describes the options for the admin UI.
+//
+//go:embed options.json
+var optionsJSON []byte
+
 func init() {
 	plugin.Backends.Register(plugin.Info{
 		Name:      "echo",
 		Summary:   "echoes input unchanged, or as a hex dump",
 		Reference: "built-in test tool",
 		Maturity:  plugin.Stable,
+		Options:   plugin.MustFields(optionsJSON),
 	}, func(raw json.RawMessage) (plugin.Backend, error) {
 		var o Options
-		if err := config.Decode(raw, &o); err != nil {
+		if err := plugin.DecodeOptions(raw, &o); err != nil {
 			return nil, err
 		}
 		return Backend{o}, nil

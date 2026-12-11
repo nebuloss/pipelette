@@ -12,7 +12,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -81,6 +80,11 @@ type Options struct {
 	Hostname string `json:"hostname,omitempty"`
 }
 
+// optionsJSON describes the options for the admin UI.
+//
+//go:embed options.json
+var optionsJSON []byte
+
 func init() {
 	plugin.AddLister(Commands)
 	plugin.Backends.Register(plugin.Info{
@@ -88,9 +92,10 @@ func init() {
 		Summary:   "emulated shell with built-in commands (nothing runs on the host)",
 		Reference: "built-in; commands listed under \"shell command\"",
 		Maturity:  plugin.Experimental,
+		Options:   plugin.MustFields(optionsJSON),
 	}, func(raw json.RawMessage) (plugin.Backend, error) {
 		o := Options{Hostname: "pipelette"}
-		if err := config.Decode(raw, &o); err != nil {
+		if err := plugin.DecodeOptions(raw, &o); err != nil {
 			return nil, err
 		}
 		return &Backend{o: o}, nil

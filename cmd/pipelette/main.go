@@ -11,16 +11,23 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/nebuloss/pipelette/internal/admin"
 	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/control"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/secret"
 	"github.com/nebuloss/pipelette/internal/server"
+	"github.com/nebuloss/pipelette/internal/store"
 	"github.com/nebuloss/pipelette/internal/version"
 )
 
@@ -66,8 +73,8 @@ type common struct {
 func flags(name string, args []string) (common, error) {
 	var c common
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.StringVar(&c.config, "config", "/etc/pipelette/pipelette.json", "configuration file")
-	fs.StringVar(&c.state, "state", "/var/lib/pipelette", "directory for generated host keys and certificates")
+	fs.StringVar(&c.config, "config", "/etc/pipelette/pipelette.yaml", "configuration file")
+	fs.StringVar(&c.state, "state", "", "state directory (database, host keys); overrides state_dir")
 	err := fs.Parse(args)
 	if err == nil && fs.NArg() > 0 {
 		err = fmt.Errorf("unexpected argument %q", fs.Arg(0))
@@ -75,12 +82,26 @@ func flags(name string, args []string) (common, error) {
 	return c, err
 }
 
+func load(c common) (*config.Config, error) {
+	cfg, err := config.Load(c.config)
+	if err != nil {
+		return nil, err
+	}
+	if c.state != "" {
+		cfg.StateDir = c.state
+	}
+	return cfg, nil
+}
+
+// dbFile is the state database inside the state directory.
+func dbFile(stateDir string) string { return filepath.Join(stateDir, "pipelette.db") }
+
 func run(args []string) error {
 	c, err := flags("run", args)
 	if err != nil {
 		return err
 	}
-	cfg, err := config.Load(c.config)
+	cfg, err := load(c)
 	if err != nil {
 		return err
 	}
@@ -89,16 +110,59 @@ func run(args []string) error {
 		return err
 	}
 	defer closeLog()
-	srv, err := server.New(cfg, log, server.Options{StateDir: c.state})
-	if err != nil {
+	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	log.Info("pipelette starting", "version", version.Version, "listeners", len(cfg.Listeners), "users", len(cfg.Users))
-	err = srv.Run(ctx, nil)
-	log.Info("pipelette stopped")
-	return err
+
+	st, created, err := store.Open(ctx, dbFile(cfg.StateDir))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	srv := server.New(log, server.Options{StateDir: cfg.StateDir, QuotaBytes: cfg.Files.QuotaBytes})
+	defer srv.Shutdown()
+	ctl := control.New(st, srv, log)
+	if created {
+		if err := ctl.Seed(ctx); err != nil {
+			return err
+		}
+	}
+	log.Info("pipelette starting", "version", version.Version, "state", cfg.StateDir)
+	if err := ctl.Load(ctx); err != nil {
+		return err
+	}
+
+	errc := make(chan error, 1)
+	if cfg.Admin.Listen != "" {
+		h := admin.New(ctl, log.With("component", "admin"), admin.Options{
+			PasswordHash: cfg.Admin.Password,
+			SessionIdle:  time.Duration(cfg.Admin.SessionHours) * time.Hour,
+		})
+		hs := &http.Server{Addr: cfg.Admin.Listen, Handler: h, ReadHeaderTimeout: 10 * time.Second,
+			ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn)}
+		nl, err := net.Listen("tcp", cfg.Admin.Listen)
+		if err != nil {
+			return fmt.Errorf("admin.listen: %w", err)
+		}
+		log.Info("admin UI", "url", "http://"+nl.Addr().String()+"/")
+		go func() { errc <- hs.Serve(nl) }()
+		defer func() {
+			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			hs.Shutdown(sctx)
+		}()
+	} else {
+		log.Warn("no admin UI: admin.listen is not set; servers and accounts can only be read from the database")
+	}
+	select {
+	case <-ctx.Done():
+	case err := <-errc:
+		return fmt.Errorf("admin UI: %w", err)
+	}
+	log.Info("pipelette stopping")
+	return nil
 }
 
 func checkConfig(args []string) error {
@@ -106,14 +170,44 @@ func checkConfig(args []string) error {
 	if err != nil {
 		return err
 	}
-	cfg, err := config.Load(c.config)
+	cfg, err := load(c)
 	if err != nil {
 		return err
 	}
-	if _, err := server.New(cfg, slog.New(slog.DiscardHandler), server.Options{StateDir: c.state}); err != nil {
+	fmt.Printf("%s: ok\n", c.config)
+	db := dbFile(cfg.StateDir)
+	if _, err := os.Stat(db); errors.Is(err, os.ErrNotExist) {
+		fmt.Printf("%s: none yet (run creates it with the default servers)\n", db)
+		return nil
+	}
+	ctx := context.Background()
+	st, _, err := store.Open(ctx, db)
+	if err != nil {
 		return err
 	}
-	fmt.Printf("%s: ok (%d listeners, %d users)\n", c.config, len(cfg.Listeners), len(cfg.Users))
+	defer st.Close()
+	srv := server.New(slog.New(slog.DiscardHandler), server.Options{StateDir: cfg.StateDir})
+	accounts, err := st.Accounts(ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	if err := srv.SetAccounts(accounts); err != nil {
+		errs = append(errs, err)
+	}
+	listeners, err := st.Listeners(ctx)
+	if err != nil {
+		return err
+	}
+	for _, l := range listeners {
+		if err := srv.Check(l); err != nil {
+			errs = append(errs, fmt.Errorf("server %s: %w", l.Name, err))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	fmt.Printf("%s: ok (%d servers, %d accounts)\n", db, len(listeners), len(accounts))
 	return nil
 }
 

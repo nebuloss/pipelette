@@ -4,9 +4,9 @@
 #
 #   scripts/remote.sh scripts/interop.sh
 #
-# It builds pipelette, starts it on high ports with a throwaway state
-# directory and key, runs each client against it and fails on the first
-# unexpected answer.
+# It builds pipelette, starts it with a throwaway state directory, sets
+# up servers on high ports and an account through the admin API, runs
+# each client against them and fails on the first unexpected answer.
 set -euo pipefail
 
 work=$(mktemp -d)
@@ -14,26 +14,50 @@ trap 'kill "${pid:-0}" 2>/dev/null || true; rm -rf "$work"' EXIT
 
 go build -o "$work/pipelette" ./cmd/pipelette
 ssh-keygen -q -t ed25519 -N '' -C interop -f "$work/id"
-hash=$(printf 'interop\n' | "$work/pipelette" hash-password)
+admin_hash=$(printf 'admin-pw\n' | "$work/pipelette" hash-password)
 pub=$(cat "$work/id.pub")
 
-cat >"$work/pipelette.json" <<EOF
-{
-  "version": 1,
-  "users": [{ "name": "test", "password": "$hash", "keys": ["$pub"] }],
-  "listeners": [
-    { "name": "ssh", "proto": "ssh", "addr": "127.0.0.1:12222" },
-    { "name": "ssh-legacy", "proto": "ssh", "addr": "127.0.0.1:12223", "options": { "algorithms": "legacy", "key_set": "legacy" } },
-    { "name": "telnet", "proto": "telnet", "addr": "127.0.0.1:12323", "options": { "negotiation_timeout_ms": 200 } },
-    { "name": "raw", "proto": "raw", "addr": "127.0.0.1:15000" },
-    { "name": "echo", "proto": "echo", "addr": "127.0.0.1:15007" }
-  ]
-}
+cat >"$work/pipelette.yaml" <<EOF
+state_dir: $work/state
+log: { level: debug }
+admin:
+  listen: "127.0.0.1:18080"
+  password: "$admin_hash"
 EOF
-"$work/pipelette" check-config -config "$work/pipelette.json" -state "$work/state"
-"$work/pipelette" run -config "$work/pipelette.json" -state "$work/state" 2>"$work/log" &
+"$work/pipelette" check-config -config "$work/pipelette.yaml"
+"$work/pipelette" run -config "$work/pipelette.yaml" 2>"$work/log" &
 pid=$!
 sleep 1
+
+# Everything below is set up through the admin API, as the UI does.
+api="http://127.0.0.1:18080/api"
+jar="$work/cookies"
+call() { # method, path, [json body]
+	curl -fsS -b "$jar" -c "$jar" -X "$1" -H 'Content-Type: application/json' ${3:+--data "$3"} "$api$2"
+}
+ids() { # names... -> their server ids (all servers without names)
+	call GET /listeners | python3 -c 'import json,sys; n=sys.argv[1:]; print(" ".join(str(l["id"]) for l in json.load(sys.stdin) if not n or l["name"] in n))' "$@"
+}
+call POST /login '{"password":"admin-pw"}' >/dev/null
+# The seeded servers use the usual low ports: remove them all.
+for id in $(ids); do
+	call DELETE "/listeners/$id"
+done
+call POST /accounts "{\"name\":\"test\",\"password\":\"interop\",\"keys\":[\"$pub\"]}" >/dev/null
+for l in \
+	'{"name":"ssh","enabled":true,"proto":"ssh","addr":"127.0.0.1:12222"}' \
+	'{"name":"ssh-legacy","enabled":true,"proto":"ssh","addr":"127.0.0.1:12223","options":{"algorithms":"legacy","key_set":"legacy"}}' \
+	'{"name":"telnet","enabled":true,"proto":"telnet","addr":"127.0.0.1:12323","options":{"negotiation_timeout_ms":200}}' \
+	'{"name":"raw","enabled":true,"proto":"raw","addr":"127.0.0.1:15000"}' \
+	'{"name":"echo","enabled":true,"proto":"echo","addr":"127.0.0.1:15007"}'; do
+	state=$(call POST /listeners "$l" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+	if [[ $state != running ]]; then
+		echo "FAIL: server not running: $l" >&2
+		tail -n 30 "$work/log" >&2
+		exit 1
+	fi
+done
+echo "ok   admin API: servers and account created"
 
 ssh_opts=(-F /dev/null -i "$work/id" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no
 	-o UserKnownHostsFile="$work/known_hosts" -o BatchMode=yes -o LogLevel=ERROR)
@@ -111,5 +135,10 @@ check "raw login" "test" "$out"
 
 out=$(printf 'echo me\n' | nc -q1 127.0.0.1 15007)
 check "echo service" "echo me" "$out"
+
+# Removing a server closes its port at once.
+call DELETE "/listeners/$(ids echo)"
+if printf 'x\n' | nc -q1 127.0.0.1 15007 >/dev/null 2>&1; then fail "echo still answers after removal"; fi
+echo "ok   admin API: server removed live"
 
 echo "all interop checks passed"

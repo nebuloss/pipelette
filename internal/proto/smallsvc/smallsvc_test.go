@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/pattern"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
@@ -15,11 +15,11 @@ import (
 
 func start(t *testing.T) map[string]string {
 	return plugintest.Start(t,
-		config.Listener{Proto: "echo"},
-		config.Listener{Proto: "discard"},
-		config.Listener{Proto: "chargen"},
-		config.Listener{Proto: "daytime"},
-		config.Listener{Proto: "time"},
+		model.Listener{Proto: "echo"},
+		model.Listener{Proto: "discard"},
+		model.Listener{Proto: "chargen"},
+		model.Listener{Proto: "daytime"},
+		model.Listener{Proto: "time"},
 	)
 }
 

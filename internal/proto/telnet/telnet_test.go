@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
@@ -57,7 +57,7 @@ func start(t *testing.T, cfg any) string {
 	if cfg != nil {
 		opts = plugintest.Options(t, cfg)
 	}
-	return plugintest.Start(t, config.Listener{Proto: "telnet", Options: opts})["telnet"]
+	return plugintest.Start(t, model.Listener{Proto: "telnet", Options: opts})["telnet"]
 }
 
 // dial connects with the default offers answered by acceptBasic, and
@@ -455,7 +455,7 @@ func TestOptionErrors(t *testing.T) {
 		map[string]any{"negotiation_timeout_ms": 600000},
 	}
 	for _, o := range cases {
-		cfg := config.Listener{Proto: "telnet", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
+		cfg := model.Listener{Proto: "telnet", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err == nil {
 			t.Errorf("options %+v accepted", o)
 		}
@@ -466,7 +466,7 @@ func TestOptionErrors(t *testing.T) {
 		map[string]any{"linemode": true, "offer": []string{"linemode"}},
 	}
 	for _, o := range ok {
-		cfg := config.Listener{Proto: "telnet", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
+		cfg := model.Listener{Proto: "telnet", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err != nil {
 			t.Errorf("options %+v refused: %v", o, err)
 		}

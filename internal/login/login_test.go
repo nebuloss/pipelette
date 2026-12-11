@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/auth"
-	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/secret"
 	"github.com/nebuloss/pipelette/internal/session"
 )
@@ -33,7 +33,7 @@ func (b *syncBuf) String() string {
 
 func users(t *testing.T) *auth.Users {
 	h, _ := secret.HashIterations("pw", 10)
-	us, err := auth.New([]config.User{{Name: "test", Password: h}})
+	us, err := auth.New([]model.Account{{Name: "test", Password: h}})
 	if err != nil {
 		t.Fatal(err)
 	}

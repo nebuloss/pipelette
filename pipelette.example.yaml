@@ -1,0 +1,29 @@
+# pipelette configuration. Every field is optional; this file shows the
+# defaults, except admin, which is off until admin.listen is set.
+#
+# pipelette never writes this file, so comments survive. The servers
+# (listeners) and accounts are not here: they live in the state database
+# and are edited in the admin UI, live. A new database starts with the
+# classic set of servers and a guest account.
+
+# The database (pipelette.db), SSH host keys and certificates. -state overrides it.
+state_dir: /var/lib/pipelette
+
+log:
+  level: info    # debug | info | warn | error
+  format: text   # text | json
+  # file: /var/log/pipelette/pipelette.log   # default: standard error
+
+admin:
+  # The admin UI. Keep it on a management address: whoever signs in can
+  # open servers and create accounts. Empty: no admin UI.
+  listen: "127.0.0.1:8080"
+  # The admin password, as stored by:  read -rs p; printf '%s\n' "$p" | pipelette hash-password
+  # This one is "change-me".
+  password: "pbkdf2-sha256$600000$RxF1UVoDiLm3t95hcwYlWQ$SIkRZIhhH1TnQ21TUw5DWMv49DSr9YgE2e3LXnUFncs"
+  # A sign-in lasts this long without use.
+  session_hours: 8
+
+files:
+  # What one session may upload to its in-memory file tree (64 MiB).
+  quota_bytes: 67108864

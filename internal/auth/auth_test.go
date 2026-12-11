@@ -1,18 +1,36 @@
 package auth
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"testing"
 
-	"github.com/nebuloss/pipelette/internal/config"
+	xssh "golang.org/x/crypto/ssh"
+
+	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/secret"
 )
 
+func newKey(t *testing.T) (line string, wire []byte) {
+	t.Helper()
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := xssh.NewPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(xssh.MarshalAuthorizedKey(k)), k.Marshal()
+}
+
 func TestPassword(t *testing.T) {
 	h, _ := secret.HashIterations("pw", 10)
-	us, err := New([]config.User{
+	line, _ := newKey(t)
+	us, err := New([]model.Account{
 		{Name: "test", Password: h, Backend: "echo"},
 		{Name: "guest", Guest: true},
-		{Name: "keyonly", Keys: []string{"ssh-ed25519 AAAA"}},
+		{Name: "keyonly", Keys: []model.Key{{Line: line}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -30,5 +48,42 @@ func TestPassword(t *testing.T) {
 	}
 	if u, _ := us.Lookup("keyonly"); u.HasPassword() {
 		t.Error("key-only user has a password")
+	}
+}
+
+func TestPublicKey(t *testing.T) {
+	line, wire := newKey(t)
+	_, other := newKey(t)
+	us, err := New([]model.Account{{Name: "k", Keys: []model.Key{{Line: line}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := us.PublicKey("k", wire); !ok {
+		t.Error("key refused")
+	}
+	if _, ok := us.PublicKey("k", other); ok {
+		t.Error("other key accepted")
+	}
+	if _, ok := us.PublicKey("nobody", wire); ok {
+		t.Error("unknown user accepted")
+	}
+}
+
+func TestReplace(t *testing.T) {
+	us, _ := New([]model.Account{{Name: "a", Guest: true}})
+	if err := us.Replace([]model.Account{{Name: "b", Guest: true}, {Name: "bad", Keys: []model.Key{{Line: "ssh-ed25519 AAAA"}}}}); err == nil {
+		t.Fatal("bad key accepted")
+	}
+	if _, ok := us.Lookup("a"); !ok {
+		t.Error("a failed Replace changed the table")
+	}
+	if err := us.Replace([]model.Account{{Name: "b", Guest: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := us.Lookup("a"); ok {
+		t.Error("a still there")
+	}
+	if _, ok := us.Password("b", "x"); !ok {
+		t.Error("b refused")
 	}
 }

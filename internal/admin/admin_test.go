@@ -1,0 +1,365 @@
+package admin_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/admin"
+	"github.com/nebuloss/pipelette/internal/control"
+	_ "github.com/nebuloss/pipelette/internal/plugins"
+	"github.com/nebuloss/pipelette/internal/plugintest"
+	"github.com/nebuloss/pipelette/internal/secret"
+	"github.com/nebuloss/pipelette/internal/server"
+	"github.com/nebuloss/pipelette/internal/store"
+)
+
+type client struct {
+	t    *testing.T
+	base string
+	http *http.Client
+}
+
+func setup(t *testing.T) (*client, *control.Control) {
+	t.Helper()
+	ctx := context.Background()
+	dir := t.TempDir()
+	st, created, err := store.Open(ctx, filepath.Join(dir, "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	log := slog.New(slog.DiscardHandler)
+	srv := server.New(log, server.Options{StateDir: dir})
+	t.Cleanup(srv.Shutdown)
+	ctl := control.New(st, srv, log)
+	if !created {
+		t.Fatal("new database not reported created")
+	}
+	if err := ctl.Seed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctl.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	h, err := secret.HashIterations("admin-pw", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(admin.New(ctl, log, admin.Options{PasswordHash: h}))
+	t.Cleanup(ts.Close)
+	jar, _ := cookiejar.New(nil)
+	return &client{t: t, base: ts.URL, http: &http.Client{Jar: jar, Timeout: 10 * time.Second}}, ctl
+}
+
+// do sends a request and decodes the answer into out (if not nil); it
+// returns the status.
+func (c *client) do(method, path string, body, out any) int {
+	c.t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, c.base+path, r)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if out != nil {
+		json.NewDecoder(resp.Body).Decode(out)
+	}
+	return resp.StatusCode
+}
+
+func (c *client) login() {
+	c.t.Helper()
+	if st := c.do("POST", "/api/login", map[string]string{"password": "admin-pw"}, nil); st != 200 {
+		c.t.Fatalf("login: %d", st)
+	}
+}
+
+func freeAddr(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().String()
+}
+
+func TestNeedsSignIn(t *testing.T) {
+	c, _ := setup(t)
+	var e struct{ Error struct{ Type string } }
+	if st := c.do("GET", "/api/listeners", nil, &e); st != 401 || e.Error.Type != "unauthenticated" {
+		t.Errorf("anonymous: %d %+v", st, e)
+	}
+	if st := c.do("POST", "/api/login", map[string]string{"password": "wrong"}, nil); st != 401 {
+		t.Errorf("wrong password: %d", st)
+	}
+	var s struct{ Authenticated bool }
+	c.do("GET", "/api/session", nil, &s)
+	if s.Authenticated {
+		t.Error("authenticated after a wrong password")
+	}
+	c.login()
+	c.do("GET", "/api/session", nil, &s)
+	if !s.Authenticated {
+		t.Error("not authenticated after login")
+	}
+	if st := c.do("POST", "/api/logout", map[string]string{}, nil); st != 204 {
+		t.Errorf("logout: %d", st)
+	}
+	if st := c.do("GET", "/api/listeners", nil, nil); st != 401 {
+		t.Errorf("after logout: %d", st)
+	}
+}
+
+func TestThrottle(t *testing.T) {
+	c, _ := setup(t)
+	for range 5 {
+		c.do("POST", "/api/login", map[string]string{"password": "wrong"}, nil)
+	}
+	if st := c.do("POST", "/api/login", map[string]string{"password": "admin-pw"}, nil); st != 429 {
+		t.Errorf("sixth try: %d", st)
+	}
+}
+
+func TestCrossSiteRefused(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	req, _ := http.NewRequest("DELETE", c.base+"/api/listeners/1", nil)
+	req.Header.Set("Origin", "http://evil.example")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 403 {
+		t.Errorf("cross-site delete: %d", resp.StatusCode)
+	}
+}
+
+type listenerView struct {
+	ID      int64           `json:"id"`
+	Name    string          `json:"name"`
+	Enabled bool            `json:"enabled"`
+	Proto   string          `json:"proto"`
+	Addr    string          `json:"addr"`
+	Options json.RawMessage `json:"options"`
+	State   string          `json:"state"`
+	Error   string          `json:"error"`
+	Bound   string          `json:"bound"`
+}
+
+func TestServerLifecycle(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	// The seeded servers are there (most cannot bind low ports here).
+	var ls []listenerView
+	c.do("GET", "/api/listeners", nil, &ls)
+	if len(ls) < 5 {
+		t.Fatalf("seeded servers: %d", len(ls))
+	}
+
+	addr := freeAddr(t)
+	var v listenerView
+	if st := c.do("POST", "/api/listeners", map[string]any{"name": "e", "enabled": true, "proto": "echo", "addr": addr}, &v); st != 201 {
+		t.Fatalf("create: %d %+v", st, v)
+	}
+	if v.State != "running" || v.Bound != addr {
+		t.Fatalf("created: %+v", v)
+	}
+	conn := plugintest.Dial(t, addr)
+	conn.Send("hi")
+	conn.Expect("hi")
+
+	// Bad settings are refused, and nothing changes.
+	var e struct {
+		Error struct{ Type, Message string }
+	}
+	if st := c.do("POST", "/api/listeners", map[string]any{"name": "s", "enabled": true, "proto": "ssh", "addr": freeAddr(t), "options": map[string]any{"algorithms": "ancient"}}, &e); st != 400 || e.Error.Type != "invalid" {
+		t.Errorf("bad option: %d %+v", st, e)
+	}
+	if st := c.do("POST", "/api/listeners", map[string]any{"name": "e", "enabled": true, "proto": "echo", "addr": freeAddr(t)}, &e); st != 409 {
+		t.Errorf("duplicate name: %d %+v", st, e)
+	}
+
+	// Disable: the port closes, open connections end.
+	path := fmt.Sprintf("/api/listeners/%d", v.ID)
+	if st := c.do("PUT", path+"/enabled", map[string]bool{"enabled": false}, &v); st != 200 || v.State != "disabled" {
+		t.Fatalf("disable: %d %+v", st, v)
+	}
+	conn.ExpectClosed()
+	if _, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
+		t.Error("disabled server still accepts")
+	}
+	// Change it to chargen and enable it again.
+	if st := c.do("PUT", path, map[string]any{"name": "e", "enabled": true, "proto": "chargen", "addr": addr}, &v); st != 200 || v.State != "running" {
+		t.Fatalf("update: %d %+v", st, v)
+	}
+	ch := plugintest.Dial(t, addr)
+	ch.Expect("!\"#$")
+	ch.Close()
+	// Remove it.
+	if st := c.do("DELETE", path, nil, nil); st != 204 {
+		t.Fatalf("delete: %d", st)
+	}
+	if st := c.do("GET", path, nil, nil); st != 404 {
+		t.Errorf("get deleted: %d", st)
+	}
+}
+
+func TestBusyAddressShowsFailure(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	var v listenerView
+	if st := c.do("POST", "/api/listeners", map[string]any{"name": "b", "enabled": true, "proto": "echo", "addr": busy.Addr().String()}, &v); st != 201 {
+		t.Fatalf("create: %d", st)
+	}
+	if v.State != "failed" || !strings.Contains(v.Error, "address already in use") {
+		t.Errorf("busy address: %+v", v)
+	}
+}
+
+type accountView struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Guest       bool   `json:"guest"`
+	HasPassword bool   `json:"has_password"`
+	CanLogIn    bool   `json:"can_log_in"`
+	Keys        []struct {
+		ID   int64  `json:"id"`
+		Line string `json:"line"`
+	} `json:"keys"`
+}
+
+func TestAccountsLive(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	addr := freeAddr(t)
+	var v listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "r", "enabled": true, "proto": "raw", "addr": addr}, &v)
+	if v.State != "running" {
+		t.Fatalf("raw: %+v", v)
+	}
+	var a accountView
+	if st := c.do("POST", "/api/accounts", map[string]any{"name": "bob", "password": "pw1", "backend": "echo"}, &a); st != 201 || !a.HasPassword {
+		t.Fatalf("create account: %d %+v", st, a)
+	}
+	// The hash never leaves the server.
+	var raw []map[string]any
+	c.do("GET", "/api/accounts", nil, &raw)
+	for _, r := range raw {
+		if _, ok := r["password"]; ok {
+			t.Errorf("password field in %+v", r)
+		}
+	}
+	login := func(pw string) *plugintest.Conn {
+		conn := plugintest.Dial(t, addr)
+		conn.Expect("login: ")
+		conn.Send("bob\r\n")
+		conn.Expect("Password: ")
+		conn.Send(pw + "\r\n")
+		return conn
+	}
+	conn := login("pw1")
+	conn.Send("ping\r\n")
+	conn.Expect("ping")
+	conn.Close()
+
+	path := fmt.Sprintf("/api/accounts/%d", a.ID)
+	if st := c.do("PUT", path+"/password", map[string]string{"password": "pw2"}, &a); st != 200 {
+		t.Fatalf("set password: %d", st)
+	}
+	conn = login("pw1")
+	conn.Expect("Login incorrect")
+	conn.Close()
+	conn = login("pw2")
+	conn.Send("pong\r\n")
+	conn.Expect("pong")
+	conn.Close()
+
+	// Keys: a bad one is refused, a good one added and removed.
+	var e struct{ Error struct{ Type string } }
+	if st := c.do("POST", path+"/keys", map[string]string{"line": "ssh-ed25519 AAAA"}, &e); st != 400 {
+		t.Errorf("bad key: %d %+v", st, e)
+	}
+	key := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl test"
+	if st := c.do("POST", path+"/keys", map[string]string{"line": key}, &a); st != 200 || len(a.Keys) != 1 {
+		t.Fatalf("add key: %d %+v", st, a)
+	}
+	if st := c.do("DELETE", fmt.Sprintf("%s/keys/%d", path, a.Keys[0].ID), nil, &a); st != 200 || len(a.Keys) != 0 {
+		t.Errorf("delete key: %d %+v", st, a)
+	}
+	// Guest drops the password.
+	if st := c.do("PUT", path, map[string]any{"name": "bob", "guest": true, "backend": "echo"}, &a); st != 200 || !a.Guest || a.HasPassword {
+		t.Errorf("guest: %d %+v", st, a)
+	}
+	if st := c.do("DELETE", path, nil, nil); st != 204 {
+		t.Errorf("delete account: %d", st)
+	}
+	conn = login("anything")
+	conn.Expect("Login incorrect")
+}
+
+func TestCatalogDescribesOptions(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var kinds []struct {
+		Kind       string `json:"kind"`
+		Extensions []struct {
+			Name    string `json:"name"`
+			Options []struct {
+				Name string `json:"name"`
+				Type string `json:"type"`
+			} `json:"options"`
+		} `json:"extensions"`
+	}
+	c.do("GET", "/api/catalog", nil, &kinds)
+	found := false
+	for _, k := range kinds {
+		for _, e := range k.Extensions {
+			if k.Kind == "protocol" && e.Name == "ssh" {
+				found = len(e.Options) > 5
+			}
+		}
+	}
+	if !found {
+		t.Errorf("ssh options not described: %+v", kinds)
+	}
+}
+
+func TestUINotBuilt(t *testing.T) {
+	c, _ := setup(t)
+	resp, err := c.http.Get(c.base + "/servers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	// Without make web, the UI answers 503; with it, index.html.
+	if resp.StatusCode != 503 && resp.StatusCode != 200 {
+		t.Errorf("UI: %d", resp.StatusCode)
+	}
+}

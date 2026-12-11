@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/auth"
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -52,6 +51,11 @@ const DefaultNegotiationTimeout = time.Second
 // MaxNegotiationTimeout bounds negotiation_timeout_ms.
 const MaxNegotiationTimeout = time.Minute
 
+// optionsJSON describes the options for the admin UI.
+//
+//go:embed options.json
+var optionsJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "telnet",
@@ -62,6 +66,7 @@ func init() {
 			{ID: "RFC 1143", Title: "The Q Method of Implementing TELNET Option Negotiation"},
 		},
 		Maturity: plugin.Experimental,
+		Options:  plugin.MustFields(optionsJSON),
 	}, New)
 }
 
@@ -75,7 +80,7 @@ type handler struct {
 // New builds a telnet handler, validating every option.
 func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	cfg := Config{}
-	if err := config.Decode(raw, &cfg); err != nil {
+	if err := plugin.DecodeOptions(raw, &cfg); err != nil {
 		return nil, err
 	}
 	if cfg.Login != nil && !*cfg.Login {
@@ -159,7 +164,11 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 			return err
 		}
 	} else {
-		u, _ = h.env.Users.Lookup(h.cfg.User)
+		var ok bool
+		if u, ok = h.env.Users.Lookup(h.cfg.User); !ok {
+			// The account was removed after the listener was set up.
+			return fmt.Errorf("account %q no longer exists", h.cfg.User)
+		}
 		s.SetUser(u.Name)
 		if h.cfg.Banner != "" {
 			fmt.Fprint(s, h.cfg.Banner)

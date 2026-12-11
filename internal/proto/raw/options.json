@@ -1,0 +1,6 @@
+[
+  { "name": "login", "label": "Login prompt", "type": "bool", "default": true, "help": "Ask for a name and password. Off: everyone is logged in as the account below." },
+  { "name": "user", "label": "Account", "type": "account", "show_if": { "login": false }, "help": "The account every connection uses." },
+  { "name": "echo", "label": "Server echo", "type": "bool", "default": false, "help": "The server echoes what is typed. Off: the client echoes locally, as netcat does." },
+  { "name": "banner", "label": "Banner", "type": "text", "help": "Sent first." }
+]

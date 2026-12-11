@@ -1,0 +1,4 @@
+[
+  { "name": "hostname", "label": "Hostname", "type": "string", "default": "pipelette", "help": "Shown in the prompt." },
+  { "name": "motd", "label": "Welcome text", "type": "text", "help": "Replaces the welcome text shown at login." }
+]

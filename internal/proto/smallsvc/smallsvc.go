@@ -18,7 +18,6 @@ import (
 	"net"
 	"time"
 
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/pattern"
 	"github.com/nebuloss/pipelette/internal/plugin"
 )
@@ -28,7 +27,7 @@ func init() {
 		plugin.Protocols.Register(plugin.Info{
 			Name: name, Summary: summary, Specs: []plugin.Spec{spec}, Maturity: plugin.Stable,
 		}, func(opts json.RawMessage, env plugin.Env) (plugin.Handler, error) {
-			if err := config.Decode(opts, &struct{}{}); err != nil {
+			if err := plugin.DecodeOptions(opts, &struct{}{}); err != nil {
 				return nil, err
 			}
 			return plugin.HandlerFunc(h), nil

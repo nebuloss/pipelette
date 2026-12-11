@@ -10,13 +10,13 @@ package raw
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 
 	"github.com/nebuloss/pipelette/internal/auth"
-	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/plugin"
@@ -35,12 +35,18 @@ type Options struct {
 	Banner string `json:"banner,omitempty"`
 }
 
+// optionsJSON describes the options for the admin UI.
+//
+//go:embed options.json
+var optionsJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "raw",
 		Summary:   "raw TCP: bytes in, bytes out, no negotiation",
 		Reference: "none exists; PuTTY's \"Raw\" connection type",
 		Maturity:  plugin.Stable,
+		Options:   plugin.MustFields(optionsJSON),
 	}, New)
 }
 
@@ -52,7 +58,7 @@ type handler struct {
 // New builds a raw handler.
 func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	o := Options{}
-	if err := config.Decode(raw, &o); err != nil {
+	if err := plugin.DecodeOptions(raw, &o); err != nil {
 		return nil, err
 	}
 	if o.Login != nil && !*o.Login {
@@ -86,7 +92,11 @@ func (h *handler) Serve(ctx context.Context, conn net.Conn) error {
 			return err
 		}
 	} else {
-		u, _ = h.env.Users.Lookup(h.o.User)
+		var ok bool
+		if u, ok = h.env.Users.Lookup(h.o.User); !ok {
+			// The account was removed after the listener was set up.
+			return fmt.Errorf("account %q no longer exists", h.o.User)
+		}
 		s.SetUser(u.Name)
 		if h.o.Banner != "" {
 			fmt.Fprint(s, h.o.Banner)
