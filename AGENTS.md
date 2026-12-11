@@ -20,10 +20,11 @@ the protocol is emulated: no shell, no host account, no disk access.
   library and `golang.org/x/crypto` (SSH). Never implement a primitive or
   a protocol's crypto layer.
 - **Dependencies: Go team modules, plus two.** `golang.org/x/crypto`
-  (SSH) and `golang.org/x/sys`; `go.yaml.in/yaml/v3` (pipelette.yaml) and
+  (SSH), `golang.org/x/sys` and `golang.org/x/net` (the admin
+  terminal's WebSocket); `go.yaml.in/yaml/v3` (pipelette.yaml) and
   `modernc.org/sqlite` (the state database, pure Go, so builds stay
   static). Nothing else without an entry in DECISIONS.md. The admin UI's
-  npm packages (React, Tailwind, Vite, TypeScript) are build tools: only
+  npm packages (React, Tailwind, Vite, TypeScript, xterm.js) are build tools: only
   their compiled output is embedded.
 - **Nothing reaches the host.** No `os/exec`, no PTY, no host files
   outside the state directory, no outgoing connections from protocol or

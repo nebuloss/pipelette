@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"sync"
 	"time"
@@ -315,6 +316,12 @@ func (c *Control) DeleteListener(ctx context.Context, id int64) error {
 	c.close(l)
 	c.log.Info("listener removed", "listener", l.Name)
 	return nil
+}
+
+// Connect opens an in-process connection to a running listener, for the
+// admin UI's terminal (see server.Connect).
+func (c *Control) Connect(name string, remote net.Addr) (net.Conn, error) {
+	return c.srv.Connect(name, remote)
 }
 
 // ---- accounts

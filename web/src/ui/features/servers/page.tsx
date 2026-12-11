@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { api, type ListenerView } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { Account } from '../../domain/account'
@@ -28,6 +28,9 @@ import { DetailHeader } from '../detail'
 import { AccountsCard } from './accounts'
 import { ServerEditor } from './editor'
 import { EnableSwitch, POLL_MS, StateChip } from './parts'
+
+// xterm.js is most of a bundle by itself: loaded with the first server page.
+const TerminalCard = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalCard })))
 
 /** Every account, null until read; reload after one is added. */
 function useAccounts() {
@@ -186,6 +189,9 @@ function ExistingServer({ id }: { id: number }) {
 
       {saved !== null && !dirty && <SavedBanner view={saved} />}
       <StatusCard server={server} />
+      <Suspense fallback={null}>
+        <TerminalCard server={server} />
+      </Suspense>
       <AccountsCard
         server={server}
         accounts={accounts}

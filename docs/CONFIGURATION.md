@@ -180,6 +180,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/catalog` | every extension with its specifications and option descriptions |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
 | `GET`, `POST /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | accounts; `POST` needs `proto` (the server type); the password hash is never returned |
+| `GET /api/listeners/{id}/terminal?cols=&rows=` | WebSocket: a terminal session on a running server, made inside the process (see the admin terminal in DECISIONS.md) |
 | `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
 | `POST /api/accounts/{id}/keys`, `DELETE /api/accounts/{id}/keys/{key}` | `{"line": "ssh-ed25519 AAAA... me@pc"}` |
 

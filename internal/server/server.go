@@ -14,10 +14,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"os"
 	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/model"
@@ -61,6 +64,7 @@ type listener struct {
 	slots     chan struct{}
 
 	nl      net.Listener
+	ctx     context.Context
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup // the accept loop and every connection
 	since   time.Time
@@ -282,7 +286,7 @@ func (s *Server) start(l *listener) error {
 		cancel()
 		return err
 	}
-	l.nl, l.cancel, l.since = nl, cancel, time.Now()
+	l.nl, l.ctx, l.cancel, l.since = nl, ctx, cancel, time.Now()
 	l.log.Info("listening", "addr", nl.Addr().String(), "proto", l.cfg.Proto, "transport", l.cfg.Transport)
 	l.wg.Add(1)
 	go func() {
@@ -389,29 +393,111 @@ func (l *listener) accept(ctx context.Context) {
 			l.log.Error("accept", "err", err)
 			return
 		}
-		select {
-		case l.slots <- struct{}{}:
-		default:
-			l.refused.Add(1)
-			l.log.Warn("connection refused: max_conns reached", "remote", c.RemoteAddr().String(), "max_conns", l.cfg.MaxConns)
+		if !l.take(c) {
 			c.Close()
 			continue
 		}
-		l.total.Add(1)
-		l.conns.Add(1)
-		l.wg.Add(1)
-		go func() {
-			defer l.wg.Done()
-			defer l.conns.Add(-1)
-			defer func() { <-l.slots }()
-			defer c.Close()
-			// Closing the connection on shutdown unblocks the protocol.
-			stop := context.AfterFunc(ctx, func() { c.Close() })
-			defer stop()
-			l.log.Debug("connection", "remote", c.RemoteAddr().String())
-			if err := l.handler.Serve(ctx, c); err != nil && ctx.Err() == nil {
-				l.log.Info("connection ended", "remote", c.RemoteAddr().String(), "err", err)
-			}
-		}()
+		go l.serve(ctx, c)
 	}
 }
+
+// take books a slot for a connection; false when max_conns is reached.
+func (l *listener) take(c net.Conn) bool {
+	select {
+	case l.slots <- struct{}{}:
+	default:
+		l.refused.Add(1)
+		l.log.Warn("connection refused: max_conns reached", "remote", c.RemoteAddr().String(), "max_conns", l.cfg.MaxConns)
+		return false
+	}
+	l.total.Add(1)
+	l.conns.Add(1)
+	l.wg.Add(1)
+	return true
+}
+
+// serve runs the protocol on a connection that holds a slot.
+func (l *listener) serve(ctx context.Context, c net.Conn) {
+	defer l.wg.Done()
+	defer l.conns.Add(-1)
+	defer func() { <-l.slots }()
+	defer c.Close()
+	// Closing the connection on shutdown unblocks the protocol.
+	stop := context.AfterFunc(ctx, func() { c.Close() })
+	defer stop()
+	l.log.Debug("connection", "remote", c.RemoteAddr().String())
+	if err := l.handler.Serve(ctx, c); err != nil && ctx.Err() == nil {
+		l.log.Info("connection ended", "remote", c.RemoteAddr().String(), "err", err)
+	}
+}
+
+// ErrNotRunning is Connect's error for a listener that is not open.
+var ErrNotRunning = errors.New("this server is not running")
+
+// ErrFull is Connect's error when the listener has max_conns connections.
+var ErrFull = errors.New("this server has max_conns connections already")
+
+// Connect opens a connection to a running listener inside the process,
+// as if a client had connected from remote (the admin UI's browser): the
+// listener's protocol serves the other end, counted, limited by
+// max_conns and closed with the listener like any connection. Nothing
+// touches the network.
+func (s *Server) Connect(name string, remote net.Addr) (net.Conn, error) {
+	// Under s.mu: a listener is taken out of running before it stops, so
+	// the slot is booked before stop can wait for the connections.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.running[name]
+	if !ok || l.ctx.Err() != nil {
+		return nil, ErrNotRunning
+	}
+	client, srv, err := socketPair()
+	if err != nil {
+		return nil, err
+	}
+	sc := &addrConn{Conn: srv, local: l.nl.Addr(), remote: remote}
+	if !l.take(sc) {
+		client.Close()
+		srv.Close()
+		return nil, ErrFull
+	}
+	go l.serve(l.ctx, sc)
+	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr()}, nil
+}
+
+// socketPair returns the two ends of an AF_UNIX stream socket pair: a
+// connection inside the process, buffered by the kernel both ways (a
+// net.Pipe is not, and two ends writing at once, as telnet negotiation
+// does, would block each other) and with deadlines.
+func socketPair() (net.Conn, net.Conn, error) {
+	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	var conns [2]net.Conn
+	for i, fd := range fds {
+		f := os.NewFile(uintptr(fd), "pipelette-admin")
+		c, err := net.FileConn(f)
+		f.Close() // FileConn holds its own copy
+		if err != nil {
+			for _, o := range conns[:i] {
+				o.Close()
+			}
+			for _, o := range fds[i+1:] {
+				unix.Close(o)
+			}
+			return nil, nil, err
+		}
+		conns[i] = c
+	}
+	return conns[0], conns[1], nil
+}
+
+// addrConn gives a pipe end the addresses of the connection it stands for.
+type addrConn struct {
+	net.Conn
+	local, remote net.Addr
+}
+
+func (c *addrConn) LocalAddr() net.Addr  { return c.local }
+func (c *addrConn) RemoteAddr() net.Addr { return c.remote }

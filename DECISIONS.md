@@ -3,6 +3,28 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-11: a terminal in the admin UI
+
+- **The server page connects to the server**, so a server can be tried
+  without a client. The admin API asks the server for a connection to
+  the listener (`server.Connect`) and speaks the listener's protocol over
+  it: telnet through a small client (ECHO, SGA, TTYPE xterm-256color,
+  NAWS; everything else refused), SSH through x/crypto/ssh's client with
+  a pty ("login as:" and the password asked in the terminal, as PuTTY
+  does), anything else as bytes. The browser runs xterm.js.
+- **Nothing touches the network:** the connection is an AF_UNIX socket
+  pair given to the listener's handler as if accepted, with the
+  browser's address as its remote address; it counts against max_conns
+  and closes with the listener. A net.Pipe was tried first: unbuffered,
+  so telnet's two sides negotiating at once blocked each other.
+- **golang.org/x/net/websocket** carries it: a Go team module, within the
+  dependency rule; the standard library has no WebSocket. The upgrade is
+  a GET, so it is refused without an Origin of the admin UI's own host
+  (the session cookie is SameSite=Strict as well).
+- **xterm.js** (`@xterm/xterm`, `@xterm/addon-fit`) is built in like
+  React: only its compiled output is embedded. CSP already allowed
+  inline styles, which it uses.
+
 ## 2026-12-11: accounts belong to a server type
 
 - **An account has a type (`proto`): SSH accounts sign in to every SSH

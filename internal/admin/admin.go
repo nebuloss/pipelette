@@ -89,6 +89,7 @@ func (a *Admin) routes() {
 	authed("PUT /api/listeners/{id}", a.updateListener)
 	authed("PUT /api/listeners/{id}/enabled", a.enableListener)
 	authed("DELETE /api/listeners/{id}", a.deleteListener)
+	authed("GET /api/listeners/{id}/terminal", a.terminal)
 
 	authed("GET /api/accounts", a.listAccounts)
 	authed("POST /api/accounts", a.createAccount)
