@@ -16,8 +16,8 @@ the protocol is emulated: no shell, no host account, no disk access.
 - **No home-made cryptography.** Crypto comes only from the Go standard
   library and `golang.org/x/crypto` (SSH). Never implement a primitive or
   a protocol's crypto layer.
-- **Dependencies: Go team modules only** (`golang.org/x/...`). Today
-  `go.mod` has none; x/crypto arrives with SSH.
+- **Dependencies: Go team modules only** (`golang.org/x/...`): today
+  `golang.org/x/crypto` (SSH) and, through it, `golang.org/x/sys`.
 - **Nothing reaches the host.** No `os/exec`, no PTY, no host files
   outside the state directory, no outgoing connections from protocol or
   backend code.
@@ -37,6 +37,7 @@ there.
 scripts/remote.sh                               # gofmt -l, build, vet, test -race
 scripts/remote.sh go test -race ./internal/ldisc/...
 scripts/remote.sh go build -trimpath -o dist/pipelette ./cmd/pipelette
+scripts/remote.sh scripts/interop.sh                  # real clients against a built server
 ```
 
 - Local `go build`, `go vet`, `go test` (no `-race`: no cgo here) are fine
@@ -78,9 +79,17 @@ created at milestone 3; see `PLAN.md`, "Target container", and
 | `internal/vfs` | in-memory file system, seeded test tree, per-session clones |
 | `internal/transport/tcp` | TCP transport |
 | `internal/proto/raw`, `internal/proto/smallsvc` | raw TCP; echo, discard, chargen, daytime, time |
+| `internal/proto/telnet`, `.../telnet/opts` | telnet core (RFC 854/855, Q method RFC 1143) and one file per option, option registry |
+| `internal/proto/ssh` | SSH-2 policy and connection layer on x/crypto/ssh: profiles, host keys, auth, pty, exec, forwarding, agent |
+| `internal/proto/ssh/sftp`, `.../scp`, `.../kexlog` | SFTP v3 server, scp/rcp server side, reader of the client's clear-text KEXINIT |
+| `internal/term` | terminal types: terminfo entries (`profiles/*.ti`) + `profiles.json`, tparm, key decoder, identification |
+| `internal/term/screen`, `internal/term/vtparse` | the abstract drawing operations; ECMA-48 sequence splitter |
+| `internal/screens` | test screens: data files in `defs/`, texts in `text/`, generators |
+| `internal/backend/menu` | full-screen test menu: screens, key inspector, identification, session info |
 | `internal/backend/shell`, `internal/backend/echo` | emulated shell and its command registry; echo / hex dump |
 | `internal/pattern` | shared test patterns (RFC 864 chargen) |
 | `internal/plugintest` | the test kit: a real server on loopback, a scripted client |
+| `scripts/interop.sh` | real-client checks (OpenSSH ssh, sftp, scp, netcat); run on dev-build |
 | `deploy/pipelette.service` | hardened systemd unit (unprivileged user) |
 
 ## Conventions

@@ -1,0 +1,13 @@
+{
+  "id": "colors-256",
+  "title": "256 colours",
+  "description": ["The 16 system colours, the 6x6x6 colour cube (16-231) and the grey ramp (232-255)."],
+  "order": 30,
+  "requires": ["colors-256"],
+  "specs": [{ "id": "ITU T.416 / ISO 8613-6", "title": "SGR 38;5 and 48;5 (indexed colour)" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "generate", "name": "palette", "row": 3, "col": 2, "args": { "from": 0, "count": 16, "per_row": 16, "background": true } },
+    { "op": "generate", "name": "cube256", "row": 5, "col": 2 }
+  ]
+}

@@ -37,11 +37,15 @@ type node struct {
 	size     int64
 	gen      Generator
 	children map[string]*node
+	// owned means data belongs to this tree alone and may be changed in
+	// place; Clone clears it on both sides.
+	owned bool
 }
 
 func (n *node) isDir() bool { return n.mode.IsDir() }
 
 func (n *node) clone() *node {
+	n.owned = false
 	c := *n
 	if n.children != nil {
 		c.children = make(map[string]*node, len(n.children))
@@ -73,8 +77,9 @@ func New(quota int64) *FS {
 
 // Clone returns an independent copy with its own quota.
 func (f *FS) Clone(quota int64) *FS {
-	f.mu.RLock()
-	defer f.mu.RUnlock()
+	// A write lock: cloning marks the shared contents as not owned.
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return &FS{root: f.root.clone(), quota: quota, now: f.now}
 }
 
@@ -297,7 +302,7 @@ func (f *FS) WriteFile(p string, data []byte, perm fs.FileMode) error {
 	if err := f.charge(int64(len(data))); err != nil {
 		return pathErr("write", Clean(p), err)
 	}
-	d.children[name] = &node{name: name, mode: perm.Perm(), mod: f.now(), data: append([]byte(nil), data...), size: int64(len(data))}
+	d.children[name] = &node{name: name, mode: perm.Perm(), mod: f.now(), data: append([]byte(nil), data...), size: int64(len(data)), owned: true}
 	d.mod = f.now()
 	return nil
 }
@@ -321,16 +326,29 @@ func (f *FS) WriteAt(p string, b []byte, off int64) (int, error) {
 		return 0, pathErr("write", Clean(p), fs.ErrInvalid)
 	}
 	end := off + int64(len(b))
+	// A write far past the end would allocate the gap: bound the size
+	// by the quota (or MaxFileSize) before allocating anything.
+	if limit := f.maxSize(); end > limit {
+		return 0, pathErr("write", Clean(p), ErrQuota)
+	}
 	if err := f.charge(int64(len(b))); err != nil {
 		return 0, pathErr("write", Clean(p), err)
 	}
-	// Materialise generated or shared content before changing it.
-	data := make([]byte, max(end, n.size))
-	if _, err := readAt(n.data, n.size, n.gen, data[:n.size], 0); err != nil && err != io.EOF {
-		return 0, err
+	if !n.owned || n.gen != nil {
+		// Materialise generated or shared content before changing it.
+		data := make([]byte, n.size, max(end, n.size))
+		if _, err := readAt(n.data, n.size, n.gen, data, 0); err != nil && err != io.EOF {
+			return 0, err
+		}
+		n.data, n.gen, n.owned = data, nil, true
 	}
-	copy(data[off:], b)
-	n.data, n.size, n.gen, n.mod = data, int64(len(data)), nil, f.now()
+	if end > int64(len(n.data)) {
+		// append grows the slice geometrically, so a sequential upload
+		// costs linear time.
+		n.data = append(n.data, make([]byte, end-int64(len(n.data)))...)
+	}
+	copy(n.data[off:], b)
+	n.size, n.mod = int64(len(n.data)), f.now()
 	return len(b), nil
 }
 
@@ -345,6 +363,9 @@ func (f *FS) Truncate(p string, size int64) error {
 	if n.isDir() || n.mode.Perm()&0o200 == 0 || size < 0 {
 		return pathErr("truncate", Clean(p), fs.ErrPermission)
 	}
+	if size > f.maxSize() {
+		return pathErr("truncate", Clean(p), ErrQuota)
+	}
 	if err := f.charge(size - n.size); err != nil {
 		return pathErr("truncate", Clean(p), err)
 	}
@@ -352,7 +373,7 @@ func (f *FS) Truncate(p string, size int64) error {
 	if _, err := readAt(n.data, n.size, n.gen, data[:min(size, n.size)], 0); err != nil && err != io.EOF {
 		return err
 	}
-	n.data, n.size, n.gen, n.mod = data, size, nil, f.now()
+	n.data, n.size, n.gen, n.owned, n.mod = data, size, nil, true, f.now()
 	return nil
 }
 
@@ -457,4 +478,14 @@ func (f *FS) AddGenerated(p string, size int64, gen Generator) error {
 	}
 	d.children[name] = &node{name: name, mode: 0o444, mod: f.now(), size: size, gen: gen}
 	return nil
+}
+
+// MaxFileSize bounds a file when the tree has no quota.
+const MaxFileSize = 1 << 30
+
+func (f *FS) maxSize() int64 {
+	if f.quota > 0 {
+		return f.quota
+	}
+	return MaxFileSize
 }

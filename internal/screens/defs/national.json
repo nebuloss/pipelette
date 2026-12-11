@@ -1,0 +1,13 @@
+{
+  "id": "national",
+  "title": "National character set (UK)",
+  "description": ["The same text in the US set, then in the UK set, where # becomes a pound sign."],
+  "order": 95,
+  "requires": ["national-charsets"],
+  "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "SCS - Select Character Set" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 4, "col": 2 }, { "op": "text", "text": "US: price #12, item #3" },
+    { "op": "move", "row": 5, "col": 2 }, { "op": "charset", "set": "uk" }, { "op": "text", "text": "UK: price #12, item #3" }, { "op": "charset", "set": "ascii" }
+  ]
+}

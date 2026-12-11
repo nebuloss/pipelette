@@ -9,8 +9,16 @@ import (
 	// Protocols.
 	_ "github.com/nebuloss/pipelette/internal/proto/raw"
 	_ "github.com/nebuloss/pipelette/internal/proto/smallsvc"
+	_ "github.com/nebuloss/pipelette/internal/proto/ssh"
+	_ "github.com/nebuloss/pipelette/internal/proto/telnet"
+	_ "github.com/nebuloss/pipelette/internal/proto/telnet/opts"
 
 	// Backends.
 	_ "github.com/nebuloss/pipelette/internal/backend/echo"
+	_ "github.com/nebuloss/pipelette/internal/backend/menu"
 	_ "github.com/nebuloss/pipelette/internal/backend/shell"
+
+	// Terminal profiles and test screens (data, embedded).
+	_ "github.com/nebuloss/pipelette/internal/screens"
+	_ "github.com/nebuloss/pipelette/internal/term"
 )

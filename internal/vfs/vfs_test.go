@@ -223,3 +223,32 @@ func TestManifestErrors(t *testing.T) {
 		}
 	}
 }
+
+// In-place writes must not leak into a clone, in either direction.
+func TestInPlaceWritesStayPrivate(t *testing.T) {
+	base := New(0)
+	base.WriteFile("/f", []byte("aaaa"), 0o644)
+	base.WriteAt("/f", []byte("b"), 4) // base owns and grows the file
+	c := base.Clone(0)
+	base.WriteAt("/f", []byte("X"), 0)
+	c.WriteAt("/f", []byte("Y"), 1)
+	b1, _ := base.ReadFile("/f", 0)
+	b2, _ := c.ReadFile("/f", 0)
+	if string(b1) != "Xaaab" || string(b2) != "aYaab" {
+		t.Errorf("base %q clone %q", b1, b2)
+	}
+	if _, err := base.WriteAt("/f", []byte("z"), 1<<40); !errors.Is(err, ErrQuota) {
+		t.Errorf("write at 1 TiB: %v", err)
+	}
+}
+
+func BenchmarkSequentialUpload(b *testing.B) {
+	chunk := make([]byte, 32<<10)
+	for range b.N {
+		f := New(0)
+		f.WriteFile("/f", nil, 0o644)
+		for off := int64(0); off < 32<<20; off += int64(len(chunk)) {
+			f.WriteAt("/f", chunk, off)
+		}
+	}
+}

@@ -23,6 +23,7 @@ choice (ECHOCTL, ECHOKE, IUTF8 are Linux extensions).
 | 11.2.4 control modes | baud rate, CSIZE, parity | todo (milestone 5, `linespeed`) | |
 | 11.2.5 local modes | ECHO, ECHOE, ECHOK, ECHONL, ICANON, ISIG, IEXTEN, NOFLSH | done | `TestServerEchoOff`, `TestEchoNL`, `TestInterrupt` |
 | 11.2.5 | TOSTOP | n/a (no job control) | |
+| protocol hooks | functions carried as commands (telnet IP, EC, EL, ABORT, SUSP, EOF) act as typing the special character, even when it is disabled (`Special`); AO's output discarding (`SetDiscard`); "program waits for input" notification (`OnIdle`, `Waiting`) | done (pipelette extension, no POSIX equivalent) | `TestSpecialInterrupt`, `TestSpecialEraseAndKill`, `TestSpecialEOF`, `TestSetDiscard`, `TestOnIdle`, `TestWaiting` |
 | Linux | ECHOCTL (^X echo), ECHOKE, IUTF8 (erase a whole UTF-8 character), VWERASE, VREPRINT, VLNEXT, VDISCARD | done | `TestEraseUTF8`, `TestReprint`, `TestLiteralNext`, `TestDiscard` |
 
 ## Deviations

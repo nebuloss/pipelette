@@ -1,0 +1,192 @@
+package telnet
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/config"
+	"github.com/nebuloss/pipelette/internal/login"
+	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/session"
+)
+
+// The answer to AYT is a text users see: a resource.
+//
+//go:embed text/ayt.txt
+var aytText string
+
+var aytReply = strings.TrimSpace(aytText)
+
+// Config is the listener's "options".
+type Config struct {
+	// Login asks for a name and password (default true).
+	Login *bool `json:"login,omitempty"`
+	// User is the account used when Login is false.
+	User string `json:"user,omitempty"`
+	// Banner is sent before the login prompt.
+	Banner string `json:"banner,omitempty"`
+	// Offer lists the options the server proposes at connection, by
+	// name or alias; absent means DefaultOffer(), an empty list means
+	// none. Options not offered are still accepted when the client asks,
+	// if the option allows it.
+	Offer []string `json:"offer,omitempty"`
+	// Linemode offers LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, to
+	// test clients' local line editing (default false).
+	Linemode bool `json:"linemode,omitempty"`
+	// NegotiationTimeoutMS is how long the server waits for answers to
+	// its offers before the login prompt, so TERM and USER are known
+	// (default 1000; 0 does not wait).
+	NegotiationTimeoutMS *int `json:"negotiation_timeout_ms,omitempty"`
+}
+
+// DefaultNegotiationTimeout is used when the listener does not set one.
+const DefaultNegotiationTimeout = time.Second
+
+// MaxNegotiationTimeout bounds negotiation_timeout_ms.
+const MaxNegotiationTimeout = time.Minute
+
+func init() {
+	plugin.Protocols.Register(plugin.Info{
+		Name:    "telnet",
+		Summary: "telnet server: NVT, Q-method negotiation, options registered under \"telnet option\"",
+		Specs: []plugin.Spec{
+			{ID: "RFC 854", Title: "Telnet Protocol Specification"},
+			{ID: "RFC 855", Title: "Telnet Option Specifications"},
+			{ID: "RFC 1143", Title: "The Q Method of Implementing TELNET Option Negotiation"},
+		},
+		Maturity: plugin.Experimental,
+	}, New)
+}
+
+type handler struct {
+	cfg     Config
+	env     plugin.Env
+	offers  []Option
+	timeout time.Duration
+}
+
+// New builds a telnet handler, validating every option.
+func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
+	cfg := Config{}
+	if err := config.Decode(raw, &cfg); err != nil {
+		return nil, err
+	}
+	if cfg.Login != nil && !*cfg.Login {
+		if cfg.User == "" {
+			return nil, errors.New(`"login": false needs "user"`)
+		}
+		if _, ok := env.Users.Lookup(cfg.User); !ok {
+			return nil, fmt.Errorf("user %q is not defined", cfg.User)
+		}
+	} else if cfg.User != "" {
+		return nil, errors.New(`"user" is only used with "login": false`)
+	}
+	h := &handler{cfg: cfg, env: env, timeout: DefaultNegotiationTimeout}
+	if t := cfg.NegotiationTimeoutMS; t != nil {
+		h.timeout = time.Duration(*t) * time.Millisecond
+		if *t < 0 || h.timeout > MaxNegotiationTimeout {
+			return nil, fmt.Errorf("negotiation_timeout_ms %d: must be between 0 and %d", *t, MaxNegotiationTimeout.Milliseconds())
+		}
+	}
+	names := cfg.Offer
+	if names == nil {
+		names = DefaultOffer()
+		if len(names) == 0 {
+			// The options live in opts/: without it the server could
+			// not even echo.
+			return nil, errors.New("no telnet option is registered (import internal/proto/telnet/opts)")
+		}
+	}
+	if cfg.Linemode {
+		names = append(append([]string(nil), names...), "linemode", "toggle-flow-control")
+	}
+	seen := map[byte]bool{}
+	for _, n := range names {
+		o, info, err := LookupName(n)
+		if err != nil {
+			return nil, fmt.Errorf("offer: %w", err)
+		}
+		if o.Refused != "" {
+			return nil, fmt.Errorf("offer: telnet option %s cannot be offered: %s", info.Name, o.Refused)
+		}
+		if !o.OfferUs && !o.OfferHim {
+			return nil, fmt.Errorf("offer: telnet option %s is only enabled at the client's request", info.Name)
+		}
+		if seen[o.Code] {
+			if cfg.Linemode && (o.Code == OptLinemode || o.Code == OptLFlow) {
+				continue
+			}
+			return nil, fmt.Errorf("offer: telnet option %s listed twice", info.Name)
+		}
+		seen[o.Code] = true
+		h.offers = append(h.offers, o)
+	}
+	return h, nil
+}
+
+func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
+	c := newConn(nc, h.offers)
+	s := h.env.NewSession(session.Params{
+		Protocol: "telnet",
+		Local:    nc.LocalAddr(),
+		Remote:   nc.RemoteAddr(),
+		Output:   c.w,
+	})
+	defer s.Close("backend ended")
+	// The NVT default: the client echoes until ECHO is agreed (RFC 857).
+	s.LD().SetServerEcho(false)
+	c.attach(s)
+	s.LD().OnIdle(c.idle)
+	go c.read()
+
+	c.offer(h.offers)
+	h.wait(ctx, c)
+
+	var u auth.User
+	if h.cfg.Login == nil || *h.cfg.Login {
+		var err error
+		// RFC 1572 USER: only the password is asked.
+		name := strings.TrimSpace(s.Env()["USER"])
+		u, err = login.Prompt(ctx, s, h.env.Users, login.Options{Banner: h.cfg.Banner, User: name})
+		if err != nil {
+			return err
+		}
+	} else {
+		u, _ = h.env.Users.Lookup(h.cfg.User)
+		s.SetUser(u.Name)
+		if h.cfg.Banner != "" {
+			fmt.Fprint(s, h.cfg.Banner)
+		}
+	}
+	return h.env.RunBackend(ctx, s, u)
+}
+
+// wait gives the client the negotiation timeout to answer the offers
+// (and to finish TERMINAL-TYPE cycling, NEW-ENVIRON...), so the login
+// dialog knows TERM and USER.
+func (h *handler) wait(ctx context.Context, c *Conn) {
+	if h.timeout <= 0 {
+		return
+	}
+	t := time.NewTimer(h.timeout)
+	defer t.Stop()
+	for !c.settled() {
+		select {
+		case <-c.kick:
+		case <-t.C:
+			c.log.Info("telnet.negotiation-timeout", "after", h.timeout)
+			return
+		case <-ctx.Done():
+			return
+		case <-c.s.Done():
+			return
+		}
+	}
+}

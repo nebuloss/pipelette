@@ -1,0 +1,12 @@
+{
+  "id": "ruler",
+  "title": "Ruler",
+  "description": [],
+  "order": 110,
+  "ops": [
+    { "op": "clear" },
+    { "op": "generate", "name": "ruler", "row": 0 },
+    { "op": "move", "row": 4, "col": 6 }, { "op": "text", "text": "Columns are numbered along the top, rows down the left." },
+    { "op": "move", "row": 5, "col": 6 }, { "op": "text", "text": "The last number on each must match the size the terminal reported." }
+  ]
+}

@@ -160,9 +160,12 @@ func New(s *session.Session, hostname string) *Shell {
 
 // Run is the interactive loop.
 func (b *Backend) Run(ctx context.Context, s *session.Session) error {
+	// Line mode is needed to read commands; echo and output processing
+	// stay as the protocol negotiated them (an SSH session without a
+	// terminal has neither).
 	ld := s.LD()
 	m := ld.Modes()
-	m.Set(ldisc.ICANON|ldisc.ECHO|ldisc.ISIG|ldisc.IEXTEN|ldisc.OPOST|ldisc.ONLCR, true)
+	m.Set(ldisc.ICANON, true)
 	ld.SetModes(m)
 	sh := New(s, b.o.Hostname)
 	motd := DefaultMotd

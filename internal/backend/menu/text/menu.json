@@ -1,0 +1,26 @@
+{
+  "title": "pipelette test menu",
+  "status": "Terminal %s (profile %s, %s)   %dx%d   protocol %s",
+  "exact": "exact match",
+  "fallback": "closest match",
+  "unknown": "unknown TERM, using the fallback",
+  "help": "Arrows + Enter, or the key shown. Ctrl-L redraws.",
+  "needs": "(needs %s)",
+  "items": {
+    "info": "Session information",
+    "keys": "Key inspector",
+    "identify": "Identify the terminal (device attributes)",
+    "quit": "Quit"
+  },
+  "footer": "Press any key to return to the menu.",
+  "drawn_anyway": "%s does not declare %s: drawn anyway.",
+  "unsupported": "Not supported by %s: %s.",
+  "keys_help": "Press keys to see what they send. Press q twice to return.",
+  "identify_sent": "Sent %s, waiting for the reply...",
+  "identify_reply": "Reply: %s",
+  "identify_none": "No reply within %s.",
+  "identify_matches": "Profiles answering this way: %s",
+  "identify_nomatch": "No known profile answers this way.",
+  "identify_da2": "Secondary attributes reply: %s",
+  "info_title": "Session information"
+}

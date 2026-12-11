@@ -1,0 +1,11 @@
+{
+  "id": "chargen",
+  "title": "Character generator pattern",
+  "description": ["The RFC 864 pattern: every printable ASCII character, rotating one place per line."],
+  "order": 120,
+  "specs": [{ "id": "RFC 864", "title": "Character Generator Protocol" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "generate", "name": "chargen", "row": 3, "col": 0 }
+  ]
+}

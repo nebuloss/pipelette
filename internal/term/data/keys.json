@@ -1,0 +1,16 @@
+{
+  "_comment": "Display names of the terminfo key capabilities (terminfo(5), 'key_*' strings).",
+  "kcuu1": "Up", "kcud1": "Down", "kcuf1": "Right", "kcub1": "Left",
+  "khome": "Home", "kend": "End", "kich1": "Insert", "kdch1": "Delete",
+  "kpp": "PageUp", "knp": "PageDown", "kbs": "Backspace", "kent": "KeypadEnter",
+  "kcbt": "BackTab", "kb2": "KeypadCenter", "ka1": "KeypadUpperLeft", "ka3": "KeypadUpperRight",
+  "kc1": "KeypadLowerLeft", "kc3": "KeypadLowerRight", "kfnd": "Find", "kslt": "Select",
+  "kf0": "F0", "kf1": "F1", "kf2": "F2", "kf3": "F3", "kf4": "F4", "kf5": "F5", "kf6": "F6",
+  "kf7": "F7", "kf8": "F8", "kf9": "F9", "kf10": "F10", "kf11": "F11", "kf12": "F12",
+  "kf13": "Shift-F1", "kf14": "Shift-F2", "kf15": "Shift-F3", "kf16": "Shift-F4",
+  "kf17": "Shift-F5", "kf18": "Shift-F6", "kf19": "Shift-F7", "kf20": "Shift-F8",
+  "kf21": "Shift-F9", "kf22": "Shift-F10", "kf23": "Shift-F11", "kf24": "Shift-F12",
+  "kmous": "Mouse", "kHOM": "Shift-Home", "kEND": "Shift-End", "kLFT": "Shift-Left", "kRIT": "Shift-Right",
+  "kIC": "Shift-Insert", "kDC": "Shift-Delete", "kNXT": "Shift-PageDown", "kPRV": "Shift-PageUp",
+  "kind": "Shift-Down", "kri": "Shift-Up"
+}

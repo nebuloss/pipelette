@@ -1,0 +1,19 @@
+{
+  "id": "colors-16",
+  "title": "16 colours",
+  "description": ["Foreground then background, colours 0 to 15 (8 to 15 need a 16-colour terminal)."],
+  "order": 20,
+  "requires": ["colors-8"],
+  "specs": [{ "id": "ECMA-48 8.3.117", "title": "SGR 30-37, 40-47" }, { "id": "xterm ctlseqs", "title": "SGR 90-97, 100-107" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 3, "col": 2 }, { "op": "text", "text": "Foreground:" },
+    { "op": "generate", "name": "palette", "row": 4, "col": 2, "args": { "from": 0, "count": 16, "per_row": 8 } },
+    { "op": "move", "row": 7, "col": 2 }, { "op": "text", "text": "Background:" },
+    { "op": "generate", "name": "palette", "row": 8, "col": 2, "args": { "from": 0, "count": 16, "per_row": 8, "background": true } },
+    { "op": "move", "row": 11, "col": 2 }, { "op": "text", "text": "Bold foreground (often the bright colours on old terminals):" },
+    { "op": "attr", "attr": { "bold": true, "fg": 1 } }, { "op": "move", "row": 12, "col": 2 }, { "op": "text", "text": " red " },
+    { "op": "attr", "attr": { "bold": true, "fg": 2 } }, { "op": "text", "text": " green " },
+    { "op": "attr", "attr": { "bold": true, "fg": 4 } }, { "op": "text", "text": " blue " }, { "op": "reset" }
+  ]
+}

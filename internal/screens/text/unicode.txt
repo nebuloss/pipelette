@@ -1,0 +1,11 @@
+Latin-1     : déjà vu, naïve, Ærøskøbing, Œuvre, ß, ¿¡, ©®°±µ¶·
+Greek       : Καλημέρα κόσμε, αβγδεζηθ ΑΒΓΔ
+Cyrillic    : Съешь же ещё этих мягких французских булок
+Box drawing : ┌─┬─┐ ╔═╦═╗ ╭─╮ ░▒▓█ ▁▂▃▄▅▆▇█
+Wide (CJK)  : 日本語 中文 한국어 |<- the bar must line up
+              ab cd ef  ab cd    |<- with this one
+Combining   : e+U+0301: é   a+U+0300: à   o+U+0302: ô
+Emoji       : 😀 🎉 👍 👍🏽 🇫🇷 👨‍👩‍👧 (sequences and modifiers)
+Right-to-L. : שלום עולם  مرحبا بالعالم
+Symbols     : → ← ↑ ↓ ✓ ✗ € £ ¥ ∞ ≠ ≤ ≥ π Ω
+Zero width  : a​b (zero width space between a and b)

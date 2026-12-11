@@ -67,8 +67,11 @@ type Discipline struct {
 	stopped    bool
 	discard    bool
 	closed     bool
+	inputDone  bool
 	overruns   int
 	onSignal   func(Signal)
+	onIdle     func()
+	waiting    bool
 
 	outMu sync.Mutex
 	out   io.Writer
@@ -135,6 +138,15 @@ func (l *Discipline) Close() {
 	l.mu.Lock()
 	l.closed = true
 	l.stopped = false
+	l.cond.Broadcast()
+	l.mu.Unlock()
+}
+
+// CloseInput marks the end of the client's input (an SSH channel EOF):
+// once the queue is drained Read returns io.EOF, but output still works.
+func (l *Discipline) CloseInput() {
+	l.mu.Lock()
+	l.inputDone = true
 	l.cond.Broadcast()
 	l.mu.Unlock()
 }
@@ -406,6 +418,7 @@ func (l *Discipline) enqueue(data []byte, eof bool) {
 func (l *Discipline) Read(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	idled := false
 	for {
 		if l.interrupt {
 			l.interrupt = false
@@ -414,8 +427,22 @@ func (l *Discipline) Read(p []byte) (int, error) {
 		if len(l.queue) > 0 {
 			break
 		}
-		if l.closed {
+		if l.closed || l.inputDone {
 			return 0, io.EOF
+		}
+		if !l.waiting {
+			l.waiting = true
+			// Deferred after the unlock, so it runs first, locked.
+			defer func() { l.waiting = false }()
+		}
+		if f := l.onIdle; f != nil && !idled {
+			// The hook may write to the client or change modes: call
+			// it unlocked, then look at the queue again.
+			idled = true
+			l.mu.Unlock()
+			f()
+			l.mu.Lock()
+			continue
 		}
 		l.cond.Wait()
 	}

@@ -1,0 +1,25 @@
+{
+  "id": "scroll-region",
+  "title": "Scrolling region",
+  "description": ["Rows 6 to 12 form a scrolling region: lines 1 to 7 were written, then it scrolled up twice.", "The two lines above and below the region must not move."],
+  "order": 70,
+  "requires": ["scroll-region"],
+  "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "DECSTBM - Set Top and Bottom Margins" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 4, "col": 0 }, { "op": "text", "text": "---- above the region: must stay ----" },
+    { "op": "move", "row": 13, "col": 0 }, { "op": "text", "text": "---- below the region: must stay ----" },
+    { "op": "scroll_region", "top": 5, "bottom": 11 },
+    { "op": "move", "row": 5, "col": 0 }, { "op": "text", "text": "region line 1 (scrolled away)" },
+    { "op": "move", "row": 6, "col": 0 }, { "op": "text", "text": "region line 2 (scrolled away)" },
+    { "op": "move", "row": 7, "col": 0 }, { "op": "text", "text": "region line 3" },
+    { "op": "move", "row": 8, "col": 0 }, { "op": "text", "text": "region line 4" },
+    { "op": "move", "row": 9, "col": 0 }, { "op": "text", "text": "region line 5" },
+    { "op": "move", "row": 10, "col": 0 }, { "op": "text", "text": "region line 6" },
+    { "op": "move", "row": 11, "col": 0 }, { "op": "text", "text": "region line 7" },
+    { "op": "move", "row": 11, "col": 0 }, { "op": "scroll_up" }, { "op": "scroll_up" },
+    { "op": "move", "row": 10, "col": 0 }, { "op": "text", "text": "added after scrolling (row 11)" },
+    { "op": "move", "row": 11, "col": 0 }, { "op": "text", "text": "added after scrolling (row 12)" },
+    { "op": "reset_scroll_region" }
+  ]
+}

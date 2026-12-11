@@ -358,3 +358,19 @@ func TestModesString(t *testing.T) {
 		t.Error("CCByName")
 	}
 }
+
+func TestCloseInputKeepsOutput(t *testing.T) {
+	l, out, _ := newSane(t)
+	l.Input([]byte("last\r"))
+	l.CloseInput()
+	if got, _ := read(t, l); got != "last\n" {
+		t.Errorf("queued line lost: %q", got)
+	}
+	if _, err := read(t, l); err != io.EOF {
+		t.Errorf("after CloseInput: %v", err)
+	}
+	out.take()
+	if _, err := l.Write([]byte("still\n")); err != nil || out.take() != "still\r\n" {
+		t.Error("output stopped after CloseInput")
+	}
+}

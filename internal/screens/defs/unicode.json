@@ -1,0 +1,12 @@
+{
+  "id": "unicode",
+  "title": "Unicode",
+  "description": ["Accents, scripts, box drawing, wide characters, combining marks, emoji, right-to-left."],
+  "order": 100,
+  "requires": ["utf-8"],
+  "specs": [{ "id": "RFC 3629", "title": "UTF-8" }, { "id": "Unicode UAX #11", "title": "East Asian Width" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "text_file", "src": "unicode.txt", "row": 3, "col": 0 }
+  ]
+}

@@ -17,6 +17,7 @@ existing extension updated, and an entry in `DECISIONS.md`.
    | protocol | `plugin.Protocols` | `plugin.Protocol` (builds a `plugin.Handler` from options) |
    | backend | `plugin.Backends` | `plugin.BackendFactory` (builds a `plugin.Backend`) |
    | shell command | `shell.Commands` (via `shell.Register`) | `shell.Command` |
+   | telnet option | `telnet.Options` (via `telnet.Register`, one file in `internal/proto/telnet/opts/`) | `telnet.Option` (code, offer/accept policy, per-connection `telnet.Handler`) |
 
    Packages that offer their own extension points (a future telnet option
    registry, for instance) create a `plugin.NewRegistry` and call

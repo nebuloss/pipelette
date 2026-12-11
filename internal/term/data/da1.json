@@ -1,0 +1,33 @@
+{
+  "_comment": "Meaning of the parameters of a Primary Device Attributes reply (CSI ? Ps ; ... c). The first parameter is the conformance class, the others the extensions present. Sources: VT100 User Guide (DA reply), VT220 Programmer Reference Manual (DA), DEC STD 070, xterm ctlseqs.",
+  "class": {
+    "1": "VT100 class (1;0 = no options, 1;2 = advanced video option)",
+    "6": "VT102",
+    "62": "VT200 family (level 2)",
+    "63": "VT300 family (level 3)",
+    "64": "VT400 family (level 4)",
+    "65": "VT500 family (level 5)"
+  },
+  "attributes": {
+    "1": "132 columns",
+    "2": "printer port",
+    "3": "ReGIS graphics",
+    "4": "Sixel graphics",
+    "6": "selective erase",
+    "7": "soft character set (DRCS)",
+    "8": "user-defined keys (UDK)",
+    "9": "national replacement character sets",
+    "15": "DEC technical set",
+    "16": "locator port",
+    "17": "terminal state interrogation",
+    "18": "user windows",
+    "21": "horizontal scrolling",
+    "22": "ANSI colour",
+    "28": "rectangular editing",
+    "29": "ANSI text locator",
+    "42": "ISO Latin-2",
+    "44": "PC term",
+    "45": "soft key mapping",
+    "46": "ASCII emulation"
+  }
+}

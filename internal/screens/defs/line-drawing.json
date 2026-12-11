@@ -1,0 +1,12 @@
+{
+  "id": "line-drawing",
+  "title": "DEC Special Graphics (line drawing)",
+  "description": ["Each line: the letter sent, the glyph in the line-drawing set, its name."],
+  "order": 50,
+  "requires": ["line-drawing"],
+  "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "VT100 User Guide, Table 3-9 Special Graphics Characters" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "generate", "name": "acs", "row": 3, "col": 2 }
+  ]
+}

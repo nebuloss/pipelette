@@ -6,8 +6,9 @@ against it. Everything behind the protocols is emulated (shell, files,
 terminal), so a test password leaking over telnet gives access to
 nothing.
 
-Status: milestone 1 (core, raw TCP, small services, emulated shell).
-Telnet and SSH come next; see [PLAN.md](PLAN.md).
+Status: milestone 2 (telnet, SSH with SFTP and SCP, terminal types, test
+menu). Next: the CT 316 deployment, then telnet over TLS, rlogin, serial
+over telnet (RFC 2217) and proxies; see [PLAN.md](PLAN.md).
 
 ## Try it
 
@@ -18,11 +19,16 @@ cp pipelette.example.json pipelette.json      # passwords: change-me
 ./pipelette run -config pipelette.json -state ./state
 ```
 
-Connect with PuTTY, connection type **Raw**, port 5000 (user `test`), or:
+Connect with PuTTY or any client (users `test` (shell), `menu` (test
+menu), `echo` (hex dump), password `change-me`; `guest` needs none):
 
 ```sh
-nc localhost 5000          # login: test / change-me, then `help`
-nc localhost 19            # RFC 864 chargen (^C to stop)
+ssh -p 22 menu@host            # the test menu over SSH
+ssh -p 2222 -o KexAlgorithms=diffie-hellman-group1-sha1 test@host   # legacy algorithms
+sftp -P 22 test@host           # in-memory files; uploads vanish at logout
+telnet host 23                 # full option negotiation
+nc host 5002                   # raw TCP straight into the menu (vt100)
+nc host 19                     # RFC 864 chargen
 ```
 
 The example binds ports below 1024; run it as root for a quick test, or
@@ -33,12 +39,22 @@ change the ports. In production it runs as an unprivileged user with
 
 | Listener `proto` | What |
 |---|---|
+| `ssh` | SSH-2 (Go team's x/crypto/ssh): password, keys, keyboard-interactive, pty, exec, SFTP, SCP, in-process forwarding, agent listing; `modern`, `legacy` or `custom` algorithms |
+| `telnet` | RFC 854/855 with the Q method (RFC 1143) and 17 options: TTYPE, NAWS, TSPEED, NEW-ENVIRON, LINEMODE, ... |
 | `raw` | raw TCP; login prompt, then a backend |
 | `echo`, `discard`, `chargen`, `daytime`, `time` | RFC 862, 863, 864, 867, 868 |
 
-Backends: `shell` (emulated prompt: `help`, `info`, `stty`, `keys`,
-`chargen`, `ls`, `cat`... on an in-memory file tree) and `echo` (exact
-bytes back, or a hex dump).
+Backends:
+
+- `menu`: full-screen test menu. Test screens (attributes, 16/256/direct
+  colours, DEC line drawing, double width and height lines, scrolling
+  region, insert/delete, DECALN, UK character set, Unicode, ruler) drawn
+  in the language of the session's terminal type (ansi, vt52, vt100,
+  vt102, vt220, xterm, putty, linux: terminfo entries), a key inspector and
+  terminal identification (device attributes).
+- `shell`: emulated prompt (`help`, `info`, `stty`, `keys`, `chargen`,
+  `ls`, `cat`...) on an in-memory file tree.
+- `echo`: exact bytes back, or a hex dump.
 
 `info` shows what the session negotiated; `stty` shows and changes the
 emulated line discipline (POSIX termios), `keys` shows the bytes each key

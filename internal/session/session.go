@@ -171,6 +171,9 @@ func (s *Session) Write(p []byte) (int, error) { return s.ld.Write(p) }
 // Input feeds bytes received from the client.
 func (s *Session) Input(p []byte) { s.ld.Input(p) }
 
+// CloseInput says the client will send nothing more; output continues.
+func (s *Session) CloseInput() { s.ld.CloseInput() }
+
 // post delivers an event without ever blocking the protocol: when the
 // backend does not keep up, events are counted and dropped.
 func (s *Session) post(e Event) {

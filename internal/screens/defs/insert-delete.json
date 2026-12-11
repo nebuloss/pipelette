@@ -1,0 +1,23 @@
+{
+  "id": "insert-delete",
+  "title": "Insert and delete lines and characters",
+  "description": ["Each pair shows the expected result above the terminal's own result."],
+  "order": 80,
+  "requires": ["insert-delete"],
+  "specs": [{ "id": "ECMA-48", "title": "IL, DL, ICH, DCH" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 4, "col": 2 }, { "op": "text", "text": "expected: ABC-DEF" },
+    { "op": "move", "row": 5, "col": 2 }, { "op": "text", "text": "result:   ABCDEF" },
+    { "op": "move", "row": 5, "col": 15 }, { "op": "insert_char" }, { "op": "text", "text": "-" },
+    { "op": "move", "row": 7, "col": 2 }, { "op": "text", "text": "expected: ABCDEF" },
+    { "op": "move", "row": 8, "col": 2 }, { "op": "text", "text": "result:   ABCXDEF" },
+    { "op": "move", "row": 8, "col": 15 }, { "op": "delete_char" },
+    { "op": "move", "row": 10, "col": 2 }, { "op": "text", "text": "line one" },
+    { "op": "move", "row": 11, "col": 2 }, { "op": "text", "text": "line three (a line must appear above)" },
+    { "op": "move", "row": 11, "col": 0 }, { "op": "insert_line" }, { "op": "text", "text": "  line two (inserted)" },
+    { "op": "move", "row": 14, "col": 2 }, { "op": "text", "text": "THIS LINE MUST DISAPPEAR" },
+    { "op": "move", "row": 15, "col": 2 }, { "op": "text", "text": "this line moves up one row" },
+    { "op": "move", "row": 14, "col": 0 }, { "op": "delete_line" }
+  ]
+}

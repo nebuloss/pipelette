@@ -1,0 +1,17 @@
+{
+  "id": "line-size",
+  "title": "Double width and double height lines",
+  "description": ["DECDWL, DECDHL (top and bottom halves) and DECSWL."],
+  "order": 60,
+  "requires": ["line-size"],
+  "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "VT100 User Guide, DECDHL / DECDWL / DECSWL" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 4, "col": 0 }, { "op": "line_size", "size": "single-width" }, { "op": "text", "text": "Single width line" },
+    { "op": "move", "row": 6, "col": 0 }, { "op": "line_size", "size": "double-width" }, { "op": "text", "text": "Double width line" },
+    { "op": "move", "row": 8, "col": 0 }, { "op": "line_size", "size": "double-height-top" }, { "op": "text", "text": "Double height" },
+    { "op": "move", "row": 9, "col": 0 }, { "op": "line_size", "size": "double-height-bottom" }, { "op": "text", "text": "Double height" },
+    { "op": "move", "row": 11, "col": 0 }, { "op": "line_size", "size": "double-height-top" }, { "op": "attr", "attr": { "reverse": true } }, { "op": "text", "text": "Reverse too" }, { "op": "reset" },
+    { "op": "move", "row": 12, "col": 0 }, { "op": "line_size", "size": "double-height-bottom" }, { "op": "attr", "attr": { "reverse": true } }, { "op": "text", "text": "Reverse too" }, { "op": "reset" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "frame",
+  "title": "Screen frame",
+  "description": ["A line-drawing frame on the outermost rows and columns: all four sides must be complete."],
+  "order": 55,
+  "requires": ["line-drawing"],
+  "ops": [
+    { "op": "clear" },
+    { "op": "generate", "name": "box" },
+    { "op": "move", "row": 2, "col": 3 }, { "op": "text", "text": "Screen frame" },
+    { "op": "move", "row": 4, "col": 3 }, { "op": "text", "text": "All four sides must be complete and touch the edges." },
+    { "op": "move", "row": 5, "col": 3 }, { "op": "text", "text": "A missing right column or bottom row means the size is wrong." }
+  ]
+}

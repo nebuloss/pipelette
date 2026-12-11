@@ -61,6 +61,25 @@ func Options(t testing.TB, v any) json.RawMessage {
 // The server stops when the test ends.
 func Start(t testing.TB, listeners ...config.Listener) map[string]string {
 	t.Helper()
+	return start(t, nil, t.TempDir(), listeners)
+}
+
+// StartWith is Start with the test accounts changed by edit (to add SSH
+// keys, for example).
+func StartWith(t testing.TB, edit func([]config.User) []config.User, listeners ...config.Listener) map[string]string {
+	t.Helper()
+	return start(t, edit, t.TempDir(), listeners)
+}
+
+// StartIn is Start with a given state directory (host keys survive
+// between servers).
+func StartIn(t testing.TB, stateDir string, listeners ...config.Listener) map[string]string {
+	t.Helper()
+	return start(t, nil, stateDir, listeners)
+}
+
+func start(t testing.TB, edit func([]config.User) []config.User, stateDir string, listeners []config.Listener) map[string]string {
+	t.Helper()
 	for i := range listeners {
 		if listeners[i].Addr == "" {
 			listeners[i].Addr = "127.0.0.1:0"
@@ -69,13 +88,17 @@ func Start(t testing.TB, listeners ...config.Listener) map[string]string {
 			listeners[i].Name = listeners[i].Proto
 		}
 	}
-	cfg := &config.Config{Version: config.Version, Users: Users(t), Listeners: listeners}
+	users := Users(t)
+	if edit != nil {
+		users = edit(users)
+	}
+	cfg := &config.Config{Version: config.Version, Users: users, Listeners: listeners}
 	if err := cfg.Finish(); err != nil {
 		t.Fatal(err)
 	}
 	tw := &testWriter{t: t}
 	log := slog.New(slog.NewTextHandler(tw, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	srv, err := server.New(cfg, log, server.Options{StateDir: t.TempDir()})
+	srv, err := server.New(cfg, log, server.Options{StateDir: stateDir})
 	if err != nil {
 		t.Fatal(err)
 	}

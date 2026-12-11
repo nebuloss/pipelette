@@ -1,0 +1,13 @@
+{
+  "id": "alignment",
+  "title": "Screen alignment (DECALN)",
+  "description": [],
+  "order": 90,
+  "requires": ["alignment"],
+  "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "DECALN - Screen Alignment Display" }],
+  "ops": [
+    { "op": "clear" },
+    { "op": "fill" },
+    { "op": "move", "row": 11, "col": 20 }, { "op": "text", "text": " The whole screen must be filled with E " }
+  ]
+}

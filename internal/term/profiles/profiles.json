@@ -1,0 +1,75 @@
+{
+  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names).",
+  "ansi": {
+    "specs": [
+      { "id": "ECMA-48", "title": "Control Functions for Coded Character Sets, 5th edition (1991)" },
+      { "id": "ANSI X3.64-1979", "title": "Additional Controls for Use with ASCII" }
+    ],
+    "maturity": "experimental"
+  },
+  "vt52": {
+    "specs": [{ "id": "DEC EK-VT5X-OP-001", "title": "DECscope (VT52) User's Manual" }],
+    "maturity": "experimental",
+    "identity": { "query": "\\EZ", "reply": "^\\x1b/[A-Z]$" }
+  },
+  "vt100": {
+    "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "VT100 User Guide" }],
+    "maturity": "experimental",
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?1;[0-7]c$" },
+    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B" }
+  },
+  "vt102": {
+    "specs": [{ "id": "DEC EK-VT102-UG-003", "title": "VT102 User Guide" }],
+    "maturity": "experimental",
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
+    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B" }
+  },
+  "vt220": {
+    "specs": [
+      { "id": "DEC EK-VT220-RM-002", "title": "VT220 Programmer Reference Manual" },
+      { "id": "DEC STD 070", "title": "Video Systems Reference Manual" }
+    ],
+    "maturity": "experimental",
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?62(;[0-9]+)*c$" },
+    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c" }
+  },
+  "xterm": {
+    "specs": [{ "id": "xterm ctlseqs", "title": "XTerm Control Sequences (Thomas E. Dickey)", "url": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html" }],
+    "maturity": "experimental",
+    "utf8": true,
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6[0-9](;[0-9]+)*c$" },
+    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
+               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+  },
+  "xterm-256color": {
+    "specs": [{ "id": "xterm ctlseqs", "title": "XTerm Control Sequences (Thomas E. Dickey)", "url": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html" }],
+    "maturity": "experimental",
+    "utf8": true,
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6[0-9](;[0-9]+)*c$" },
+    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
+               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+  },
+  "putty": {
+    "specs": [{ "id": "PuTTY manual", "title": "PuTTY User Manual, chapter 4.4 (Terminal)", "url": "https://the.earth.li/~sgtatham/putty/0.83/htmldoc/Chapter4.html" }],
+    "maturity": "experimental",
+    "utf8": true,
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
+    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
+               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+  },
+  "putty-256color": {
+    "specs": [{ "id": "PuTTY manual", "title": "PuTTY User Manual, chapter 4.4 (Terminal)", "url": "https://the.earth.li/~sgtatham/putty/0.83/htmldoc/Chapter4.html" }],
+    "maturity": "experimental",
+    "utf8": true,
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
+    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
+               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+  },
+  "linux": {
+    "specs": [{ "id": "console_codes(4)", "title": "Linux console escape and control sequences" }],
+    "maturity": "experimental",
+    "utf8": true,
+    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
+    "extra": { "XG0UK": "\\E(A", "XG0US": "\\E(B" }
+  }
+}

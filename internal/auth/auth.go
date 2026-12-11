@@ -4,6 +4,7 @@ package auth
 
 import (
 	"encoding/json"
+	"sort"
 	"sync"
 
 	"github.com/nebuloss/pipelette/internal/config"
@@ -66,6 +67,16 @@ func (us *Users) Password(name, password string) (User, bool) {
 		return u, true
 	}
 	return User{}, false
+}
+
+// Names returns the account names, sorted.
+func (us *Users) Names() []string {
+	out := make([]string, 0, len(us.byName))
+	for n := range us.byName {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Len is the number of accounts.

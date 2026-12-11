@@ -1,0 +1,22 @@
+{
+  "id": "attributes",
+  "title": "Character attributes (SGR)",
+  "description": ["Each line uses one rendition. Lines your terminal cannot show are listed at the bottom."],
+  "order": 10,
+  "specs": [{ "id": "ECMA-48 8.3.117", "title": "SGR - Select Graphic Rendition" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 3, "col": 2 }, { "op": "text", "text": "Normal text" },
+    { "op": "move", "row": 4, "col": 2 }, { "op": "attr", "attr": { "bold": true } }, { "op": "text", "text": "Bold" }, { "op": "reset" },
+    { "op": "move", "row": 5, "col": 2 }, { "op": "attr", "attr": { "dim": true } }, { "op": "text", "text": "Dim (faint)" }, { "op": "reset" },
+    { "op": "move", "row": 6, "col": 2 }, { "op": "attr", "attr": { "italic": true } }, { "op": "text", "text": "Italic" }, { "op": "reset" },
+    { "op": "move", "row": 7, "col": 2 }, { "op": "attr", "attr": { "underline": true } }, { "op": "text", "text": "Underline" }, { "op": "reset" },
+    { "op": "move", "row": 8, "col": 2 }, { "op": "attr", "attr": { "blink": true } }, { "op": "text", "text": "Blink" }, { "op": "reset" },
+    { "op": "move", "row": 9, "col": 2 }, { "op": "attr", "attr": { "reverse": true } }, { "op": "text", "text": "Reverse video" }, { "op": "reset" },
+    { "op": "move", "row": 10, "col": 2 }, { "op": "text", "text": "Invisible: [" }, { "op": "attr", "attr": { "invisible": true } }, { "op": "text", "text": "you should not see this" }, { "op": "reset" }, { "op": "text", "text": "]" },
+    { "op": "move", "row": 11, "col": 2 }, { "op": "attr", "attr": { "strike": true } }, { "op": "text", "text": "Crossed out" }, { "op": "reset" },
+    { "op": "move", "row": 13, "col": 2 }, { "op": "attr", "attr": { "bold": true, "underline": true } }, { "op": "text", "text": "Bold + underline" }, { "op": "reset" },
+    { "op": "move", "row": 14, "col": 2 }, { "op": "attr", "attr": { "bold": true, "reverse": true } }, { "op": "text", "text": "Bold + reverse" }, { "op": "reset" },
+    { "op": "move", "row": 15, "col": 2 }, { "op": "attr", "attr": { "underline": true, "blink": true, "reverse": true } }, { "op": "text", "text": "Underline + blink + reverse" }, { "op": "reset" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "truecolor",
+  "title": "Direct colour (24-bit)",
+  "description": ["Smooth red, green, blue and grey gradients. Visible steps mean the terminal reduced the colours."],
+  "order": 40,
+  "requires": ["truecolor"],
+  "specs": [{ "id": "ITU T.416 / ISO 8613-6", "title": "SGR 38;2 and 48;2 (direct colour)" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "generate", "name": "ramp", "row": 4, "col": 2, "args": { "width": 72 } }
+  ]
+}
