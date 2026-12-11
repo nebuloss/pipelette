@@ -252,7 +252,9 @@ func TestEchoOnOff(t *testing.T) {
 func TestNewlinesAndBinary(t *testing.T) {
 	f := false
 	// No ECHO: only the echo backend sends anything back.
-	c := plugintest.Dial(t, start(t, telnet.Config{Login: &f, User: plugintest.EchoUser, Offer: []string{"sga"}}))
+	addr := plugintest.Start(t, model.Listener{Proto: "telnet", Backend: "echo",
+		Options: plugintest.Options(t, telnet.Config{Login: &f, Offer: []string{"sga"}})})["telnet"]
+	c := plugintest.Dial(t, addr)
 	c.Expect(neg(DO, telnet.OptSGA))
 	c.Send(neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA))
 	// Synchronise with the echo backend's raw mode.
@@ -443,9 +445,7 @@ func TestOptionErrors(t *testing.T) {
 	cases := []any{
 		map[string]any{"bogus": 1},
 		map[string]any{"offer": "echo"},
-		telnet.Config{Login: &f},
-		telnet.Config{Login: &f, User: "nobody"},
-		telnet.Config{User: plugintest.User},
+		telnet.Config{User: plugintest.User}, // a name without login: false
 		telnet.Config{Offer: []string{"no-such-option"}},
 		telnet.Config{Offer: []string{"encrypt"}},
 		telnet.Config{Offer: []string{"authentication"}},
@@ -461,6 +461,8 @@ func TestOptionErrors(t *testing.T) {
 		}
 	}
 	ok := []any{
+		telnet.Config{Login: &f},                 // runs as guest
+		telnet.Config{Login: &f, User: "nobody"}, // no account needed
 		telnet.Config{Offer: []string{"BINARY", "NAWS", "TTYPE", "new-environ"}},
 		map[string]any{"offer": []string{}, "negotiation_timeout_ms": 0},
 		map[string]any{"linemode": true, "offer": []string{"linemode"}},

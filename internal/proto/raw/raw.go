@@ -27,7 +27,8 @@ import (
 type Options struct {
 	// Login asks for a name and password (default true).
 	Login *bool `json:"login,omitempty"`
-	// User is the account used when Login is false.
+	// User is the name sessions run as when Login is false (default
+	// DefaultUser); no account is needed.
 	User string `json:"user,omitempty"`
 	// Echo makes the server echo (default false: the client echoes).
 	Echo bool `json:"echo,omitempty"`
@@ -47,8 +48,12 @@ func init() {
 		Reference: "none exists; PuTTY's \"Raw\" connection type",
 		Maturity:  plugin.Stable,
 		Options:   plugin.MustFields(optionsJSON),
+		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
 	}, New)
 }
+
+// DefaultUser is the session name when there is no login.
+const DefaultUser = "guest"
 
 type handler struct {
 	o   Options
@@ -63,11 +68,10 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	}
 	if o.Login != nil && !*o.Login {
 		if o.User == "" {
-			return nil, errors.New(`"login": false needs "user"`)
+			o.User = DefaultUser
 		}
-		if _, ok := env.Users.Lookup(o.User); !ok {
-			return nil, fmt.Errorf("user %q is not defined", o.User)
-		}
+	} else if o.User != "" {
+		return nil, errors.New(`"user" is only used with "login": false`)
 	}
 	return &handler{o: o, env: env}, nil
 }
@@ -92,11 +96,9 @@ func (h *handler) Serve(ctx context.Context, conn net.Conn) error {
 			return err
 		}
 	} else {
-		var ok bool
-		if u, ok = h.env.Users.Lookup(h.o.User); !ok {
-			// The account was removed after the listener was set up.
-			return fmt.Errorf("account %q no longer exists", h.o.User)
-		}
+		// No login: no account either. The session runs as this name and
+		// lands where the server says (its backend, else the default).
+		u = auth.User{Name: h.o.User}
 		s.SetUser(u.Name)
 		if h.o.Banner != "" {
 			fmt.Fprint(s, h.o.Banner)

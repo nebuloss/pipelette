@@ -33,7 +33,8 @@ const (
 // Timeout bounds every wait in the kit.
 var Timeout = 5 * time.Second
 
-// Users returns the test accounts (cheap password hashes).
+// Users returns the test accounts (cheap password hashes), with no server
+// type: SetUsers gives them every type that has accounts.
 func Users(t testing.TB) []model.Account {
 	t.Helper()
 	h, err := secret.HashIterations(Password, 10)
@@ -79,6 +80,33 @@ func StartIn(t testing.TB, stateDir string, listeners ...model.Listener) map[str
 	return start(t, nil, stateDir, listeners)
 }
 
+// SetUsers installs accounts on srv. An account with no Proto is copied
+// into every server type that has accounts, so a test needs not care.
+func SetUsers(t testing.TB, srv *server.Server, accounts []model.Account) {
+	t.Helper()
+	var out []model.Account
+	for _, a := range accounts {
+		if a.Proto != "" {
+			out = append(out, a)
+			continue
+		}
+		for _, info := range plugin.Protocols.Infos() {
+			if len(info.Auth) == 0 {
+				continue
+			}
+			c := a
+			c.Proto = info.Name
+			if !info.HasAuth(plugin.AuthPublicKey) {
+				c.Keys = nil
+			}
+			out = append(out, c)
+		}
+	}
+	if err := srv.SetAccounts(out); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // NewServer returns a server with the test accounts and no listener,
 // shut down when the test ends: for tests that open and close listeners
 // themselves.
@@ -87,9 +115,7 @@ func NewServer(t testing.TB, stateDir string) *server.Server {
 	tw := &testWriter{t: t}
 	log := slog.New(slog.NewTextHandler(tw, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	srv := server.New(log, server.Options{StateDir: stateDir})
-	if err := srv.SetAccounts(Users(t)); err != nil {
-		t.Fatal(err)
-	}
+	SetUsers(t, srv, Users(t))
 	t.Cleanup(func() {
 		done := make(chan struct{})
 		go func() { srv.Shutdown(); close(done) }()
@@ -107,9 +133,7 @@ func start(t testing.TB, edit func([]model.Account) []model.Account, stateDir st
 	t.Helper()
 	srv := NewServer(t, stateDir)
 	if edit != nil {
-		if err := srv.SetAccounts(edit(Users(t))); err != nil {
-			t.Fatal(err)
-		}
+		SetUsers(t, srv, edit(Users(t)))
 	}
 	out := map[string]string{}
 	for _, l := range listeners {
@@ -279,9 +303,7 @@ func CheckRegistries(t testing.TB) {
 func Prepare(t testing.TB, listeners ...model.Listener) error {
 	t.Helper()
 	srv := server.New(slog.New(slog.DiscardHandler), server.Options{StateDir: t.TempDir()})
-	if err := srv.SetAccounts(Users(t)); err != nil {
-		t.Fatal(err)
-	}
+	SetUsers(t, srv, Users(t))
 	var errs []error
 	for _, l := range listeners {
 		if err := srv.Check(l); err != nil {

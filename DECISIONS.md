@@ -3,6 +3,35 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-11: accounts belong to a server type
+
+- **An account has a type (`proto`): SSH accounts sign in to every SSH
+  server, telnet accounts to every telnet server.** One global table made
+  the admin UI unreadable: the same account offered SSH keys to telnet,
+  "guest" meant "any password" on telnet and "no prompt" on SSH, and
+  nothing said where an account worked. The user first suggested accounts
+  inside each server, then per server type: the type is what decides how
+  one signs in, and a PuTTY test usually wants the same `test` on ssh
+  :22 and ssh-legacy :2222.
+- **A protocol declares its sign-in methods** (`plugin.Info.Auth`:
+  `password`, `publickey`); none means no accounts. The server checks an
+  account against it (keys only where `publickey` is accepted), and the
+  UI reads it from the catalog: no protocol knowledge in the UI.
+- **Login off needs no account.** telnet/raw `login: false` used to log
+  everyone in as an account, which could be deleted from under the
+  server. Now `user` is only the session's name (default `guest`) and the
+  session lands in the server's backend, else `shell`.
+- Migration 002 copies each existing account into ssh, telnet and raw
+  (keys on ssh only), so nobody loses a login. Names are unique per type.
+- Where a session lands is unchanged: the account's backend unless the
+  server sets one.
+- **A server chooses who signs in:** every account of its type (the
+  default, so accounts added later work at once), or only selected ones
+  (`accounts_only`, `accounts`: IDs, a JSON column on the listener). The
+  running server sees a filtered view of its type's table, which follows
+  account changes without reopening. IDs of another type or of deleted
+  accounts are dropped when the server is saved.
+
 ## 2026-12-11: CI and deployment
 
 - **GitHub Actions, as claudication:** `ci.yml` (tidy-check, verify,

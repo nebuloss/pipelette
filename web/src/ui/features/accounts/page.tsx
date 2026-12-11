@@ -1,13 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import { Account, AccountDraft, DEFAULT_BACKEND, type SshKey } from '../../domain/account'
+import { Account, AccountDraft, type SshKey } from '../../domain/account'
+import { openAccessPhrase } from '../../domain/catalog'
+import { Server } from '../../domain/server'
 import { useAction, useLoader } from '../../hooks'
-import { navigate, pathOf } from '../../route'
+import { navigate, pathOf, serverHref } from '../../route'
 import {
   Actions,
+  AppLink,
   Button,
   Card,
+  Chip,
   DangerZone,
   Empty,
   ErrorBanner,
@@ -19,7 +23,6 @@ import {
   Note,
   Page,
   Stack,
-  Switch,
   TextArea,
   Tip,
   UnsavedBar,
@@ -28,12 +31,12 @@ import {
   ICON,
 } from '../../primitives'
 import { DetailHeader } from '../detail'
-import { ExtensionSelect, OptionsForm } from '../options'
-import { MethodChips } from './index'
+import { LandingChoice, SignInChip, SignInChoice } from './parts'
 
 /**
- * /accounts/<id>: how an account logs in — guest, password, keys — and what
- * it gets once logged in, each in its own card; renamed in its header.
+ * /accounts/<id>: an account of one server type — how it signs in, its keys
+ * where the type takes keys, where it lands, and how it fares on each server
+ * of its type — each in its own card; renamed in its header.
  */
 export default function AccountPage({ id }: { id: number }) {
   const catalog = useCatalog()
@@ -49,6 +52,9 @@ export default function AccountPage({ id }: { id: number }) {
   }
   const account = new Account(data)
   const changed = () => void reload()
+  // Keys are an SSH thing: a type without them shows no keys card. One that
+  // has some anyway (stored before) still shows them, so they can go.
+  const keys = catalog.acceptsKeys(account.proto) || account.keys.length > 0
 
   return (
     <Page>
@@ -64,60 +70,60 @@ export default function AccountPage({ id }: { id: number }) {
             changed()
           },
         }}
-        subtitle={`backend ${account.backendLabel}`}
+        subtitle={`${account.typeLabel} account · ${account.landing}`}
         aside={
           <Figures>
-            <MethodChips account={account} />
+            <SignInChip account={account} />
           </Figures>
         }
       />
       <ErrorBanner error={error} />
       {!account.canLogIn && (
         <Note tone="warn">
-          This account cannot log in: give it a password or a key, or make it a guest.
+          This account cannot sign in: give it a password{keys ? ' or a key' : ''}, or open access.
         </Note>
       )}
-      <LoginCard account={account} onChanged={changed} />
-      <KeysCard account={account} onChanged={changed} />
-      <SessionCard account={account} onChanged={changed} />
+      <SignInCard account={account} onChanged={changed} />
+      {keys && <KeysCard account={account} onChanged={changed} />}
+      <LandsInCard account={account} onChanged={changed} />
+      <WhereCard account={account} />
       <RemoveCard account={account} />
     </Page>
   )
 }
 
-/** Guest or not, and the password. */
-function LoginCard({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
+/** Password or open access, and the password itself. */
+function SignInCard({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
   const catalog = useCatalog()
   const confirm = useConfirm()
   const { busy, error, run } = useAction()
-  const setGuest = async (guest: boolean) => {
-    const write = () => api.accounts.update(a.id, a.draft(catalog).withGuest(guest).toWire()).then(onChanged)
-    if (guest && a.view.has_password) {
+  const setOpen = async (open: boolean) => {
+    if (open === a.open) return
+    const write = () => api.accounts.update(a.id, a.draft(catalog).withGuest(open).toWire()).then(onChanged)
+    if (open && a.view.has_password) {
       await confirm({
-        title: `Make ${a.name} a guest?`,
-        body: <p>A guest logs in with any password, so its own password is removed.</p>,
-        confirmLabel: 'Make a guest',
+        title: `Open access for ${a.name}?`,
+        body: <p>Anyone may then sign in as {a.name} ({openAccessPhrase(a.proto)}), so its password is removed.</p>,
+        confirmLabel: 'Open access',
         action: write,
       })
       return
     }
-    await run('guest', write)
+    await run('open', write)
   }
   return (
-    <Card title="Login">
+    <Card title="Sign-in">
       <Stack gap={4}>
-        <div className={`${tile} px-4 py-3`}>
-          <Switch
-            checked={a.view.guest}
-            onChange={(v) => void setGuest(v)}
-            label="Guest"
-            disabled={busy !== ''}
-            info={<p>Logs in with any password, or none where the protocol allows it.</p>}
-          />
-        </div>
+        <SignInChoice
+          proto={a.proto}
+          keys={catalog.acceptsKeys(a.proto)}
+          open={a.open}
+          onChange={(v) => void setOpen(v)}
+          disabled={busy !== ''}
+        />
         <ErrorBanner error={error} />
-        {a.view.guest ? (
-          <Muted>A guest has no password of its own.</Muted>
+        {a.open ? (
+          <Muted>Open access needs no password of its own.</Muted>
         ) : (
           <PasswordForm account={a} onChanged={onChanged} />
         )}
@@ -150,7 +156,13 @@ function PasswordForm({ account: a, onChanged }: { account: Account; onChanged: 
   const remove = () =>
     void confirm({
       title: 'Remove the password?',
-      body: <p>{a.name} then logs in only with its keys{a.keys.length === 0 ? ', and it has none' : ''}.</p>,
+      body: (
+        <p>
+          {a.keys.length > 0
+            ? `${a.name} then signs in only with its keys.`
+            : `${a.name} then has no way to sign in.`}
+        </p>
+      ),
       confirmLabel: 'Remove password',
       tone: 'danger',
       action: async () => {
@@ -175,7 +187,7 @@ function PasswordForm({ account: a, onChanged }: { account: Account; onChanged: 
   return (
     <form onSubmit={(e) => void submit(e)}>
       <Stack gap={3}>
-        {!a.view.has_password && <Muted>No password: it does not log in with one.</Muted>}
+        {!a.view.has_password && <Muted>No password yet: it does not sign in with one.</Muted>}
         <div className="flex flex-wrap gap-4">
           <Field label="New password" type="password" value={password} onChange={setPassword} autoComplete="new-password" grow />
           <Field label="Repeat password" type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" grow />
@@ -215,7 +227,7 @@ function KeysCard({ account: a, onChanged }: { account: Account; onChanged: () =
       title: 'Remove this key?',
       body: (
         <p>
-          {k.shortType} {k.comment !== '' ? `“${k.comment}”` : k.excerpt} no longer logs in as {a.name}.
+          {k.shortType} {k.comment !== '' ? `“${k.comment}”` : k.excerpt} no longer signs in as {a.name}.
         </p>
       ),
       confirmLabel: 'Remove key',
@@ -227,7 +239,7 @@ function KeysCard({ account: a, onChanged }: { account: Account; onChanged: () =
     })
 
   return (
-    <Card title="SSH keys" info={<p>Public keys that log in as this account over SSH, in authorized_keys format.</p>}>
+    <Card title="SSH keys" info={<p>Public keys that sign in as this account, in authorized_keys format.</p>}>
       <Stack gap={4}>
         {a.keys.length === 0 ? (
           <Muted>No keys.</Muted>
@@ -269,15 +281,15 @@ function KeysCard({ account: a, onChanged }: { account: Account; onChanged: () =
   )
 }
 
-/** What it gets once logged in: its backend and that backend's settings. */
-function SessionCard({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
+/** Where a session lands once signed in: the backend and its settings. */
+function LandsInCard({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
   const catalog = useCatalog()
   const [base, setBase] = useState(() => a.draft(catalog))
   const [draft, setDraft] = useState(base)
   const { pending, error, setError, run } = useAction()
   const dirty = !draft.sameAs(base)
 
-  // Follow the account while nothing is changed here (a rename, the guest switch).
+  // Follow the account while nothing is changed here (a rename, the sign-in choice).
   useEffect(() => {
     const next = a.draft(catalog)
     if (draft.sameAs(base)) setDraft(next)
@@ -289,7 +301,7 @@ function SessionCard({ account: a, onChanged }: { account: Account; onChanged: (
     e.preventDefault()
     const problems = draft.errors()
     if (problems.length > 0) return setError(problems.join(' '))
-    // Name and guest as they are now: only the backend is this card's.
+    // Name and sign-in as they are now: only the landing is this card's.
     const body = { ...AccountDraft.of(a.view, catalog).toWire(), backend: draft.toWire().backend, backend_options: draft.toWire().backend_options }
     const ok = await run('save', () => api.accounts.update(a.id, body))
     if (ok) {
@@ -299,29 +311,61 @@ function SessionCard({ account: a, onChanged }: { account: Account; onChanged: (
   }
 
   return (
-    <Card title="Session" info={<p>What it gets once logged in, unless the server it logs in to forces a backend.</p>}>
+    <Card
+      title="Lands in"
+      info={<p>Where a session goes once signed in (its backend), unless the server it signs in to sets its own.</p>}
+    >
       <form onSubmit={(e) => void submit(e)}>
         <Stack gap={4}>
-          <ExtensionSelect
-            label="Backend"
+          <LandingChoice
+            catalog={catalog}
             value={draft.backend}
-            extensions={catalog.backends}
             onChange={(name) => setDraft(draft.withBackend(name, catalog))}
-            none={{ label: `Default (${DEFAULT_BACKEND})` }}
+            options={draft.backendOptions}
+            onOptionsChange={(m) => setDraft(draft.withBackendOptions(m))}
           />
-          {draft.backend !== '' && (
-            <div className="border-l-2 border-outline-variant pl-4">
-              <OptionsForm
-                model={draft.backendOptions}
-                onChange={(m) => setDraft(draft.withBackendOptions(m))}
-                empty={`${draft.backend} has no settings.`}
-              />
-            </div>
-          )}
           <ErrorBanner error={error} />
           {dirty && <UnsavedBar busy={pending} onDiscard={() => setDraft(base)} />}
         </Stack>
       </form>
+    </Card>
+  )
+}
+
+/**
+ * How it fares on each server of its type: signs in, or why not (switched
+ * off, login off, not among the server's accounts), and where the server
+ * sends it instead of its own landing.
+ */
+function WhereCard({ account: a }: { account: Account }) {
+  const catalog = useCatalog()
+  const { data, error, loading } = useLoader((signal) => api.servers.list(signal))
+  const servers = (data ?? []).filter((s) => s.proto === a.proto).map((s) => new Server(s))
+  return (
+    <Card title="Where it works" info={<p>Every {a.typeLabel} server knows this account, unless it limits who signs in.</p>}>
+      <ErrorBanner error={error} className="mb-3" />
+      {loading && data === null ? (
+        <Loading />
+      ) : servers.length === 0 ? (
+        <Muted>No {a.typeLabel} server yet: add one on the Servers page.</Muted>
+      ) : (
+        <Stack gap={2} as="ul">
+          {servers.map((s) => {
+            const st = a.on(s, catalog)
+            return (
+              <li key={s.id} className={`${tile} flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5`}>
+                <span className="min-w-0 flex-1 text-sm">
+                  <AppLink href={serverHref(s.id)} strong>
+                    {s.name}
+                  </AppLink>{' '}
+                  <span className="text-on-surface-variant">{s.where}</span>
+                </span>
+                <Chip tone={st.tone}>{st.label}</Chip>
+              </li>
+            )
+          })}
+        </Stack>
+      )}
     </Card>
   )
 }
@@ -333,8 +377,8 @@ function RemoveCard({ account: a }: { account: Account }) {
       title: `Remove ${a.name}?`,
       body: (
         <p>
-          It can no longer log in. Sessions already open go on; a server that logs everyone in as {a.name} refuses
-          connections until it is changed.
+          It can no longer sign in to {a.typeLabel} servers. Sessions already open go on. Accounts with the same name
+          on other server types are not touched.
         </p>
       ),
       confirmLabel: 'Remove account',

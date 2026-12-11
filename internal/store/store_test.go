@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -85,7 +86,7 @@ func TestListenerCRUD(t *testing.T) {
 func TestAccountsAndKeys(t *testing.T) {
 	ctx := context.Background()
 	s, _ := open(t)
-	a, err := s.CreateAccount(ctx, model.Account{Name: "u", Password: "h", Keys: []model.Key{{Line: "k1"}}})
+	a, err := s.CreateAccount(ctx, model.Account{Proto: "ssh", Name: "u", Password: "h", Keys: []model.Key{{Line: "k1"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,5 +127,64 @@ func TestAccountsAndKeys(t *testing.T) {
 	s.db.QueryRow(`SELECT count(*) FROM account_keys`).Scan(&n)
 	if n != 0 {
 		t.Errorf("%d keys left after the account went", n)
+	}
+}
+
+// A database from before accounts had a server type: each account
+// becomes one per type that had accounts, its keys kept on SSH only.
+func TestMigrateAccountsPerType(t *testing.T) {
+	ctx := context.Background()
+	file := filepath.Join(t.TempDir(), "v1.db")
+	db, err := sql.Open("sqlite", "file:"+file+"?_pragma=foreign_keys(ON)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1, err := migrations.ReadFile("migrations/001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{string(v1), `PRAGMA user_version = 1`,
+		`INSERT INTO accounts (id, name, password, guest, backend) VALUES (7, 'ann', 'h', 0, 'menu')`,
+		`INSERT INTO account_keys (account_id, line) VALUES (7, 'k1')`} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	db.Close()
+
+	s, created, err := Open(ctx, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if created {
+		t.Error("an old database reported created")
+	}
+	all, err := s.Accounts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.Account{}
+	for _, a := range all {
+		got[a.Proto] = a
+	}
+	if len(all) != 3 || len(got) != 3 {
+		t.Fatalf("accounts: %+v", all)
+	}
+	for proto, a := range got {
+		keys := 0
+		if proto == "ssh" {
+			keys = 1
+		}
+		if a.Name != "ann" || a.Password != "h" || a.Backend != "menu" || len(a.Keys) != keys {
+			t.Errorf("%s: %+v", proto, a)
+		}
+	}
+	// The name is unique per type only.
+	if _, err := s.CreateAccount(ctx, model.Account{Proto: "ssh", Name: "ann"}); !errors.Is(err, ErrConflict) {
+		t.Errorf("second ssh ann: %v", err)
+	}
+	if _, err := s.CreateAccount(ctx, model.Account{Proto: "rlogin", Name: "ann"}); err != nil {
+		t.Errorf("rlogin ann: %v", err)
 	}
 }

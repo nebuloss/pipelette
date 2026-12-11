@@ -9,6 +9,7 @@ import ServerPage from './features/servers/page'
 import SignIn from './features/sign-in'
 import ThemeToggle from './features/theme-toggle'
 import { CatalogProvider } from './catalog'
+import { typeLabel } from './domain/catalog'
 import { usePath } from './hooks'
 import { nameOf, useNames } from './names'
 import { SessionProvider } from './session'
@@ -134,5 +135,6 @@ async function siblingsOf(s: Siblings): Promise<NavLink[]> {
     return list.map((l) => ({ href: serverHref(l.id), label: l.name, detail: `${l.proto} · ${l.addr}` }))
   }
   const list = await api.accounts.list()
-  return list.map((a) => ({ href: accountHref(a.id), label: a.name }))
+  // The same name may exist on several server types: the type tells them apart.
+  return list.map((a) => ({ href: accountHref(a.id), label: a.name, detail: `${typeLabel(a.proto)} account` }))
 }

@@ -258,24 +258,33 @@ func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	// "enabled" left out keeps the stored value: the UI switches it with
-	// its own call, and a settings save must not turn a server off.
+	// its own call, and a settings save must not turn a server off. So
+	// does "accounts_only" with "accounts": who may sign in.
 	var in struct {
 		model.Listener
-		Enabled *bool `json:"enabled"`
+		Enabled      *bool    `json:"enabled"`
+		AccountsOnly *bool    `json:"accounts_only"`
+		Accounts     *[]int64 `json:"accounts"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
 	l := in.Listener
 	l.ID = id
-	if in.Enabled == nil {
-		cur, err := a.ctl.Listener(r.Context(), id)
-		if err != nil {
-			return err
-		}
-		l.Enabled = cur.Enabled
-	} else {
+	cur, err := a.ctl.Listener(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	l.Enabled = cur.Enabled
+	if in.Enabled != nil {
 		l.Enabled = *in.Enabled
+	}
+	l.AccountsOnly, l.Accounts = cur.AccountsOnly, cur.Accounts
+	if in.AccountsOnly != nil {
+		l.AccountsOnly = *in.AccountsOnly
+	}
+	if in.Accounts != nil {
+		l.Accounts = *in.Accounts
 	}
 	v, err := a.ctl.UpdateListener(r.Context(), l)
 	if err != nil {

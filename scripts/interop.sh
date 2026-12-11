@@ -43,7 +43,12 @@ call POST /login '{"password":"admin-pw"}' >/dev/null
 for id in $(ids); do
 	call DELETE "/listeners/$id"
 done
-call POST /accounts "{\"name\":\"test\",\"password\":\"interop\",\"keys\":[\"$pub\"]}" >/dev/null
+# Accounts belong to a server type: test signs in to every SSH server with
+# a password or the key, and to telnet and raw with the password.
+call POST /accounts "{\"proto\":\"ssh\",\"name\":\"test\",\"password\":\"interop\",\"keys\":[\"$pub\"]}" >/dev/null
+for proto in telnet raw; do
+	call POST /accounts "{\"proto\":\"$proto\",\"name\":\"test\",\"password\":\"interop\"}" >/dev/null
+done
 for l in \
 	'{"name":"ssh","enabled":true,"proto":"ssh","addr":"127.0.0.1:12222"}' \
 	'{"name":"ssh-legacy","enabled":true,"proto":"ssh","addr":"127.0.0.1:12223","options":{"algorithms":"legacy","key_set":"legacy"}}' \
@@ -57,7 +62,7 @@ for l in \
 		exit 1
 	fi
 done
-echo "ok   admin API: servers and account created"
+echo "ok   admin API: servers and accounts created"
 
 ssh_opts=(-F /dev/null -i "$work/id" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no
 	-o UserKnownHostsFile="$work/known_hosts" -o BatchMode=yes -o LogLevel=ERROR)

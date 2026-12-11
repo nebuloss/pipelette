@@ -218,8 +218,30 @@ func (c *Control) view(l model.Listener, running map[string]server.Status) Liste
 	return v
 }
 
-func (c *Control) checkListener(l *model.Listener) error {
+func (c *Control) checkListener(ctx context.Context, l *model.Listener) error {
 	l.Normalize()
+	// The selected accounts must be of the server's type: one that is not
+	// (the type changed, the account is gone) is dropped, not an error.
+	if len(l.Accounts) > 0 {
+		as, err := c.st.Accounts(ctx)
+		if err != nil {
+			return err
+		}
+		ok := map[int64]bool{}
+		for _, a := range as {
+			if a.Proto == l.Proto {
+				ok[a.ID] = true
+			}
+		}
+		kept := []int64{}
+		for _, id := range l.Accounts {
+			if ok[id] {
+				kept = append(kept, id)
+				delete(ok, id) // and once only
+			}
+		}
+		l.Accounts = kept
+	}
 	return invalid(c.srv.Check(*l))
 }
 
@@ -228,7 +250,7 @@ func (c *Control) CreateListener(ctx context.Context, l model.Listener) (Listene
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	l.ID = 0
-	if err := c.checkListener(&l); err != nil {
+	if err := c.checkListener(ctx, &l); err != nil {
 		return ListenerView{}, err
 	}
 	l, err := c.st.CreateListener(ctx, l)
@@ -251,7 +273,7 @@ func (c *Control) UpdateListener(ctx context.Context, l model.Listener) (Listene
 	if err != nil {
 		return ListenerView{}, err
 	}
-	if err := c.checkListener(&l); err != nil {
+	if err := c.checkListener(ctx, &l); err != nil {
 		return ListenerView{}, err
 	}
 	if err := c.st.UpdateListener(ctx, l); err != nil {
@@ -330,6 +352,8 @@ func (c *Control) Account(ctx context.Context, id int64) (AccountView, error) {
 // NewAccount is what the admin UI sends to create an account: the
 // password in clear, hashed here.
 type NewAccount struct {
+	// Proto is the server type the account signs in to (ssh, telnet...).
+	Proto          string          `json:"proto"`
 	Name           string          `json:"name"`
 	Password       string          `json:"password"`
 	Guest          bool            `json:"guest"`
@@ -340,7 +364,7 @@ type NewAccount struct {
 
 // CreateAccount validates, stores and activates an account.
 func (c *Control) CreateAccount(ctx context.Context, n NewAccount) (AccountView, error) {
-	a := model.Account{Name: n.Name, Guest: n.Guest, Backend: n.Backend, BackendOptions: n.BackendOptions}
+	a := model.Account{Proto: n.Proto, Name: n.Name, Guest: n.Guest, Backend: n.Backend, BackendOptions: n.BackendOptions}
 	for _, k := range n.Keys {
 		if strings.TrimSpace(k) != "" {
 			a.Keys = append(a.Keys, model.Key{Line: k})
@@ -366,7 +390,7 @@ func (c *Control) CreateAccount(ctx context.Context, n NewAccount) (AccountView,
 	if err != nil {
 		return AccountView{}, err
 	}
-	c.log.Info("account added", "account", a.Name)
+	c.log.Info("account added", "account", a.Name, "type", a.Proto)
 	return accountView(a), c.reloadAccounts(ctx)
 }
 
@@ -457,9 +481,7 @@ func (c *Control) DeleteKey(ctx context.Context, id, key int64) (AccountView, er
 	return c.Account(ctx, id)
 }
 
-// DeleteAccount removes an account. Sessions already logged in go on; a
-// listener that logs everyone in as this account refuses connections
-// until it is changed.
+// DeleteAccount removes an account. Sessions already logged in go on.
 func (c *Control) DeleteAccount(ctx context.Context, id int64) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -535,7 +557,7 @@ func (c *Control) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	o := Overview{Started: c.started, Listeners: len(ls), Accounts: c.srv.Users().Len()}
+	o := Overview{Started: c.started, Listeners: len(ls), Accounts: c.srv.AccountCount()}
 	for _, l := range ls {
 		switch l.State {
 		case Running:

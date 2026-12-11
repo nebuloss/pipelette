@@ -23,6 +23,26 @@ const (
 	Stable       Maturity = "stable"
 )
 
+// AuthMethod is a way an account signs in. Every protocol with accounts
+// also accepts open accounts (any password, or none where the protocol
+// has a way to say so).
+type AuthMethod string
+
+const (
+	AuthPassword  AuthMethod = "password"
+	AuthPublicKey AuthMethod = "publickey"
+)
+
+// HasAuth reports whether the protocol accepts a method.
+func (i Info) HasAuth(m AuthMethod) bool {
+	for _, a := range i.Auth {
+		if a == m {
+			return true
+		}
+	}
+	return false
+}
+
 // Spec is a document an extension implements: an RFC, an IETF draft, a
 // manufacturer's manual.
 type Spec struct {
@@ -55,6 +75,11 @@ type Info struct {
 	// (MustFields of its options.json); none for an extension without
 	// options.
 	Options []Field `json:"options,omitempty"`
+	// Auth, for a protocol, is how its accounts sign in. Empty: the
+	// protocol has no accounts (the small services). Protocols with the
+	// same Name share their accounts: every SSH server knows the SSH
+	// accounts.
+	Auth []AuthMethod `json:"auth,omitempty"`
 }
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
@@ -73,6 +98,13 @@ func (i Info) Validate() error {
 	for _, s := range i.Specs {
 		if strings.TrimSpace(s.ID) == "" {
 			return fmt.Errorf("%s: specification without an id", i.Name)
+		}
+	}
+	for _, m := range i.Auth {
+		switch m {
+		case AuthPassword, AuthPublicKey:
+		default:
+			return fmt.Errorf("%s: unknown auth method %q", i.Name, m)
 		}
 	}
 	switch i.Maturity {

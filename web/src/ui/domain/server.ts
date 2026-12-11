@@ -69,8 +69,70 @@ export class Server {
 
   /** "account's own" when no backend is forced. */
   get backendLabel(): string {
-    return this.view.backend !== undefined && this.view.backend !== '' ? this.view.backend : "account's own"
+    return this.forcedBackend !== '' ? this.forcedBackend : "account's own"
   }
+
+  /** The backend it sets for everyone, overriding the accounts'; '' for none. */
+  get forcedBackend(): string {
+    return this.view.backend ?? ''
+  }
+
+  /** Only the accounts it lists sign in, rather than every one of its type. */
+  get accountsOnly(): boolean {
+    return this.view.accounts_only === true
+  }
+
+  /** The account ids it lists, for accounts_only. */
+  get accountIds(): number[] {
+    return this.view.accounts ?? []
+  }
+
+  /** Whether an account of its type may sign in here, as far as the selection goes. */
+  allows(accountId: number): boolean {
+    return !this.accountsOnly || this.accountIds.includes(accountId)
+  }
+
+  /**
+   * The settings PUT with a new selection of who signs in: the server as it
+   * is stored, so nothing else changes. The settings editor never sends
+   * these two fields, which leaves the stored selection alone.
+   */
+  withAccounts(catalog: Catalog, only: boolean, ids: readonly number[]): ListenerBody {
+    return { ...ServerDraft.of(this.view, catalog).toWire(), enabled: this.view.enabled, accounts_only: only, accounts: [...ids] }
+  }
+
+  /** Its port, as the screens shorten it beside its name: ":2222". */
+  get portLabel(): string {
+    return `:${this.address.port}`
+  }
+
+  /**
+   * Whether its login prompt is switched off (telnet's and raw's `login`
+   * option): then nobody signs in, and every connection runs as `runsAs`.
+   * A protocol without the option always signs in, or has no accounts.
+   */
+  loginOff(catalog: Catalog): boolean {
+    const field = loginField(catalog, this.view.proto)
+    if (field === undefined) return false
+    const v = this.view.options?.[LOGIN_OPTION]
+    return (v === undefined ? field.default : v) === false
+  }
+
+  /** The name connections run as with login off (the `user` option). */
+  runsAs(catalog: Catalog): string {
+    const v = this.view.options?.[USER_OPTION]
+    if (typeof v === 'string' && v !== '') return v
+    const d = catalog.extension(KIND.protocol, this.view.proto)?.info.options?.find((f) => f.name === USER_OPTION)?.default
+    return typeof d === 'string' ? d : 'guest'
+  }
+}
+
+/** The protocol options that switch login off, and name who runs without it. */
+const LOGIN_OPTION = 'login'
+const USER_OPTION = 'user'
+
+function loginField(catalog: Catalog, proto: string) {
+  return catalog.extension(KIND.protocol, proto)?.info.options?.find((f) => f.name === LOGIN_OPTION && f.type === 'bool')
 }
 
 /** The plain fields of a draft, the ones `with` changes. */

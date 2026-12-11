@@ -95,15 +95,15 @@ export function ServerEditor({
 
       <Card
         title="Session"
-        info={<p>What a connection gets once logged in, where the protocol has a session.</p>}
+        info={<p>Where a connection lands once signed in (its backend), where the protocol has a session.</p>}
       >
         <Stack gap={4}>
           <ExtensionSelect
-            label="Backend"
+            label="Lands in"
             value={draft.backend}
             extensions={catalog.backends}
             onChange={(name) => onChange(draft.withBackend(name, catalog))}
-            none={{ label: "Account's own", hint: "each account's backend (the shell unless it names another)" }}
+            none={{ label: "Account's own", hint: 'where each account lands (the shell unless it says otherwise)' }}
           />
           {draft.backend !== '' && (
             <div className="border-l-2 border-outline-variant pl-4">

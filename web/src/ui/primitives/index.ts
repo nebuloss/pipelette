@@ -7,7 +7,7 @@
  */
 export { Button, ButtonLink, IconButton, IconLink, buttonClass } from './button'
 export type { ButtonLook, ButtonSize, ButtonTone, ButtonVariant } from './button'
-export { Segmented, SubNav } from './choice'
+export { ChoiceCards, Segmented, SubNav } from './choice'
 export { ConfirmDialog, ConfirmProvider, useConfirm, type ConfirmRequest } from './confirm'
 export { Chip, Figure, Figures, InputChip, KeyValue, Overline, Stat, StatGrid } from './data'
 export { Banner, Empty, ErrorBanner, ErrorState, Freshness, Loading, Muted, Verbatim } from './feedback'

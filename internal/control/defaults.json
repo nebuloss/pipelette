@@ -1,6 +1,8 @@
 {
   "accounts": [
-    { "name": "guest", "guest": true, "backend": "menu" }
+    { "proto": "ssh", "name": "guest", "guest": true, "backend": "menu" },
+    { "proto": "telnet", "name": "guest", "guest": true, "backend": "menu" },
+    { "proto": "raw", "name": "guest", "guest": true, "backend": "menu" }
   ],
   "listeners": [
     { "name": "ssh", "enabled": true, "proto": "ssh", "addr": ":22", "options": { "banner": "pipelette SSH test server: everything here is emulated.\n" } },
@@ -8,8 +10,8 @@
     { "name": "telnet", "enabled": true, "proto": "telnet", "addr": ":23", "options": { "banner": "pipelette telnet test server\n" } },
     { "name": "telnet-linemode", "enabled": true, "proto": "telnet", "addr": ":2323", "options": { "linemode": true } },
     { "name": "raw", "enabled": true, "proto": "raw", "addr": ":5000", "options": { "banner": "pipelette raw TCP (no negotiation)\n" } },
-    { "name": "raw-menu", "enabled": true, "proto": "raw", "addr": ":5002", "backend": "menu", "term": "vt100", "options": { "login": false, "user": "guest" } },
-    { "name": "raw-echo", "enabled": true, "proto": "raw", "addr": ":5001", "backend": "echo", "options": { "login": false, "user": "guest" } },
+    { "name": "raw-menu", "enabled": true, "proto": "raw", "addr": ":5002", "backend": "menu", "term": "vt100", "options": { "login": false } },
+    { "name": "raw-echo", "enabled": true, "proto": "raw", "addr": ":5001", "backend": "echo", "options": { "login": false } },
     { "name": "echo", "enabled": true, "proto": "echo", "addr": ":7" },
     { "name": "discard", "enabled": true, "proto": "discard", "addr": ":9" },
     { "name": "daytime", "enabled": true, "proto": "daytime", "addr": ":13" },

@@ -49,6 +49,11 @@ type Listener struct {
 	Term string `json:"term"`
 	// MaxConns bounds concurrent connections.
 	MaxConns int `json:"max_conns"`
+	// AccountsOnly limits sign-in to Accounts (account IDs, of this
+	// server's type). Off, the default: every account of the type signs
+	// in, including those added later.
+	AccountsOnly bool    `json:"accounts_only"`
+	Accounts     []int64 `json:"accounts"`
 }
 
 // Normalize fills in the defaults.
@@ -57,6 +62,9 @@ func (l *Listener) Normalize() {
 	l.Addr = strings.TrimSpace(l.Addr)
 	if l.Transport == "" {
 		l.Transport = DefaultTransport
+	}
+	if l.Accounts == nil {
+		l.Accounts = []int64{}
 	}
 	if l.Name == "" {
 		l.Name = l.Proto + "@" + l.Addr
@@ -99,11 +107,16 @@ func (l Listener) Validate() error {
 	return errors.Join(errs...)
 }
 
-// Account is a login. No account exists on the host: accounts only live
-// in pipelette's database.
+// Account is a login on every server of one type (its Proto): SSH
+// accounts are known to every SSH server, telnet accounts to every telnet
+// server. No account exists on the host: accounts only live in
+// pipelette's database.
 type Account struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID int64 `json:"id"`
+	// Proto is the server type the account belongs to (a protocol with
+	// accounts: plugin.Info.Auth not empty). Set at creation.
+	Proto string `json:"proto"`
+	Name  string `json:"name"`
 	// Password is a stored hash (package secret), never a clear-text
 	// password. Empty: no password login.
 	Password string `json:"-"`
@@ -139,6 +152,9 @@ func (a Account) Validate() error {
 	var errs []error
 	if err := checkName(a.Name); err != nil {
 		errs = append(errs, err)
+	}
+	if a.Proto == "" {
+		errs = append(errs, errors.New("proto (the server type) is required"))
 	}
 	switch {
 	case a.Guest && a.Password != "":

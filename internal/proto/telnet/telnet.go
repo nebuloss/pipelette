@@ -27,7 +27,8 @@ var aytReply = strings.TrimSpace(aytText)
 type Config struct {
 	// Login asks for a name and password (default true).
 	Login *bool `json:"login,omitempty"`
-	// User is the account used when Login is false.
+	// User is the name sessions run as when Login is false (default
+	// DefaultUser); no account is needed.
 	User string `json:"user,omitempty"`
 	// Banner is sent before the login prompt.
 	Banner string `json:"banner,omitempty"`
@@ -67,8 +68,12 @@ func init() {
 		},
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
+		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
 	}, New)
 }
+
+// DefaultUser is the session name when there is no login.
+const DefaultUser = "guest"
 
 type handler struct {
 	cfg     Config
@@ -85,10 +90,7 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	}
 	if cfg.Login != nil && !*cfg.Login {
 		if cfg.User == "" {
-			return nil, errors.New(`"login": false needs "user"`)
-		}
-		if _, ok := env.Users.Lookup(cfg.User); !ok {
-			return nil, fmt.Errorf("user %q is not defined", cfg.User)
+			cfg.User = DefaultUser
 		}
 	} else if cfg.User != "" {
 		return nil, errors.New(`"user" is only used with "login": false`)
@@ -164,11 +166,9 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 			return err
 		}
 	} else {
-		var ok bool
-		if u, ok = h.env.Users.Lookup(h.cfg.User); !ok {
-			// The account was removed after the listener was set up.
-			return fmt.Errorf("account %q no longer exists", h.cfg.User)
-		}
+		// No login: no account either. The session runs as this name and
+		// lands where the server says (its backend, else the default).
+		u = auth.User{Name: h.cfg.User}
 		s.SetUser(u.Name)
 		if h.cfg.Banner != "" {
 			fmt.Fprint(s, h.cfg.Banner)

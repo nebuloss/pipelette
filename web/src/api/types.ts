@@ -70,7 +70,16 @@ export interface ExtensionInfo {
   reference?: string
   maturity: Maturity
   options?: FieldSpec[]
+  /**
+   * A protocol's ways for its accounts to sign in. Absent or empty: that
+   * server type has no accounts (the small services). Every type with
+   * accounts also takes open ones (`guest`).
+   */
+  auth?: AuthMethod[] | null
 }
+
+/** A way an account signs in (plugin.AuthMethod). */
+export type AuthMethod = 'password' | 'publickey'
 
 /** One registry: its kind and what is registered in it. */
 export interface CatalogKind {
@@ -96,6 +105,13 @@ export interface ListenerBody {
   backend_options?: Options
   term?: string
   max_conns?: number
+  /**
+   * Who may sign in, sent only by the control that edits it: left out on a
+   * PUT, the stored selection is kept (as `enabled` is).
+   */
+  accounts_only?: boolean
+  /** Account ids of the server's type; the server drops any other. */
+  accounts?: number[]
 }
 
 /** A stored listener and what became of it (control.ListenerView). */
@@ -112,6 +128,13 @@ export interface ListenerView {
   backend_options?: Options
   term: string
   max_conns: number
+  /**
+   * false: every account of its type signs in, those added later too.
+   * true: only the accounts in `accounts`.
+   */
+  accounts_only: boolean
+  /** Account ids of its type, as the server kept them. */
+  accounts?: number[] | null
   state: ListenerState
   /** Why it is not running when it should be. */
   error?: string
@@ -137,6 +160,8 @@ export interface KeyView {
 /** An account as the admin API shows it: never the hash (control.AccountView). */
 export interface AccountView {
   id: number
+  /** Its server type (a protocol with accounts), fixed at creation. */
+  proto: string
   name: string
   guest: boolean
   keys: KeyView[] | null
@@ -148,6 +173,8 @@ export interface AccountView {
 
 /** POST /api/accounts (control.NewAccount). */
 export interface NewAccountBody {
+  /** Its server type: required, and the name is unique within it (409). */
+  proto: string
   name: string
   password?: string
   guest?: boolean

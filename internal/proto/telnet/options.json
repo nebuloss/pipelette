@@ -1,11 +1,8 @@
 [
-  { "name": "login", "label": "Login prompt", "type": "bool", "default": true, "help": "Ask for a name and password. Off: everyone is logged in as the account below." },
-  { "name": "user", "label": "Account", "type": "account", "show_if": { "login": false }, "help": "The account every connection uses." },
+  { "name": "login", "label": "Login prompt", "type": "bool", "default": true, "help": "Ask for a name and password, checked against this server type's accounts. Off: nobody signs in; every connection runs as the user name below and lands where this server's \"Lands in\" says." },
+  { "name": "user", "label": "User name", "type": "string", "show_if": { "login": false }, "help": "The name sessions run as without login (shown by info and whoami). No account is needed.", "default": "guest" },
   { "name": "banner", "label": "Banner", "type": "text", "help": "Sent before the login prompt." },
-  { "name": "linemode", "label": "LINEMODE", "type": "bool", "default": false,
-    "help": "Offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, to test clients' local line editing." },
-  { "name": "offer", "label": "Options offered", "type": "strings", "choices_from": "telnet option", "advanced": true,
-    "help": "Options the server proposes at connection. Empty: the usual set. Options not offered are still accepted when the client asks." },
-  { "name": "negotiation_timeout_ms", "label": "Negotiation wait (ms)", "type": "int", "default": 1000, "advanced": true,
-    "help": "How long to wait for answers to the offers before the login prompt, so TERM and USER are known. 0 does not wait." }
+  { "name": "linemode", "label": "LINEMODE", "type": "bool", "default": false, "help": "Offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, to test clients' local line editing." },
+  { "name": "offer", "label": "Options offered", "type": "strings", "choices_from": "telnet option", "advanced": true, "help": "Options the server proposes at connection. Empty: the usual set. Options not offered are still accepted when the client asks." },
+  { "name": "negotiation_timeout_ms", "label": "Negotiation wait (ms)", "type": "int", "default": 1000, "advanced": true, "help": "How long to wait for answers to the offers before the login prompt, so TERM and USER are known. 0 does not wait." }
 ]

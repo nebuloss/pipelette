@@ -42,7 +42,8 @@ func TestNoLoginEcho(t *testing.T) {
 	f := false
 	addr := plugintest.Start(t, model.Listener{
 		Proto:   "raw",
-		Options: plugintest.Options(t, raw.Options{Login: &f, User: plugintest.EchoUser}),
+		Backend: "echo",
+		Options: plugintest.Options(t, raw.Options{Login: &f}),
 	})["raw"]
 	c := plugintest.Dial(t, addr)
 	// Typeahead before the backend switches to raw mode is still line
@@ -66,13 +67,19 @@ func TestOptionErrors(t *testing.T) {
 	f := false
 	cases := []any{
 		map[string]any{"bogus": 1},
-		raw.Options{Login: &f},
-		raw.Options{Login: &f, User: "nobody"},
+		raw.Options{User: "nobody"}, // a name without login: false
 	}
 	for _, o := range cases {
 		cfg := model.Listener{Proto: "raw", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err == nil {
 			t.Errorf("options %+v accepted", o)
+		}
+	}
+	// Without login no account is needed.
+	for _, o := range []raw.Options{{Login: &f}, {Login: &f, User: "nobody"}} {
+		cfg := model.Listener{Proto: "raw", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
+		if err := plugintest.Prepare(t, cfg); err != nil {
+			t.Errorf("options %+v: %v", o, err)
 		}
 	}
 }

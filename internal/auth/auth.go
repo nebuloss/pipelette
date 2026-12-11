@@ -23,6 +23,7 @@ import (
 
 // User is an account after login.
 type User struct {
+	ID             int64
 	Name           string
 	Guest          bool
 	Keys           []string
@@ -35,9 +36,11 @@ type User struct {
 // HasPassword reports whether the user can log in with a password.
 func (u User) HasPassword() bool { return u.hash != "" || u.Guest }
 
-// Users is the live account table.
+// Users is the live account table, or a view of it limited to some
+// accounts (Only): a view follows every Replace of its table.
 type Users struct {
-	cur atomic.Pointer[table]
+	cur   *atomic.Pointer[table]
+	allow map[int64]bool // nil: every account
 }
 
 type table struct {
@@ -46,7 +49,7 @@ type table struct {
 
 // New builds a table from accounts.
 func New(accounts []model.Account) (*Users, error) {
-	us := &Users{}
+	us := &Users{cur: new(atomic.Pointer[table])}
 	if err := us.Replace(accounts); err != nil {
 		return nil, err
 	}
@@ -62,6 +65,9 @@ func Check(a model.Account) error {
 
 // Replace swaps the whole table. On error the table is unchanged.
 func (us *Users) Replace(accounts []model.Account) error {
+	if us.allow != nil {
+		return errors.New("a limited view cannot be replaced")
+	}
 	t := &table{byName: make(map[string]User, len(accounts))}
 	var errs []error
 	for _, a := range accounts {
@@ -81,6 +87,7 @@ func (us *Users) Replace(accounts []model.Account) error {
 
 func build(a model.Account) (User, error) {
 	u := User{
+		ID:             a.ID,
 		Name:           a.Name,
 		Guest:          a.Guest,
 		Backend:        a.Backend,
@@ -105,15 +112,30 @@ func (us *Users) table() *table {
 	return &table{}
 }
 
-// Lookup returns a user by name.
-func (us *Users) Lookup(name string) (User, bool) {
+// Only returns a view of the table limited to the accounts with these
+// IDs: a server that lets only some accounts sign in.
+func (us *Users) Only(ids []int64) *Users {
+	allow := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		allow[id] = true
+	}
+	return &Users{cur: us.cur, allow: allow}
+}
+
+func (us *Users) get(name string) (User, bool) {
 	u, ok := us.table().byName[name]
+	if ok && us.allow != nil && !us.allow[u.ID] {
+		return User{}, false
+	}
 	return u, ok
 }
 
+// Lookup returns a user by name.
+func (us *Users) Lookup(name string) (User, bool) { return us.get(name) }
+
 // Password checks a name and password.
 func (us *Users) Password(name, password string) (User, bool) {
-	u, ok := us.table().byName[name]
+	u, ok := us.get(name)
 	switch {
 	case !ok:
 		secret.Verify(dummy(), password)
@@ -131,7 +153,7 @@ func (us *Users) Password(name, password string) (User, bool) {
 
 // PublicKey checks a name and an SSH public key in wire form.
 func (us *Users) PublicKey(name string, key []byte) (User, bool) {
-	u, ok := us.table().byName[name]
+	u, ok := us.get(name)
 	if !ok {
 		return User{}, false
 	}
@@ -147,15 +169,17 @@ func (us *Users) PublicKey(name string, key []byte) (User, bool) {
 func (us *Users) Names() []string {
 	t := us.table()
 	out := make([]string, 0, len(t.byName))
-	for n := range t.byName {
-		out = append(out, n)
+	for n, u := range t.byName {
+		if us.allow == nil || us.allow[u.ID] {
+			out = append(out, n)
+		}
 	}
 	sort.Strings(out)
 	return out
 }
 
 // Len is the number of accounts.
-func (us *Users) Len() int { return len(us.table().byName) }
+func (us *Users) Len() int { return len(us.Names()) }
 
 // dummy is verified against when the name is unknown, so a wrong name
 // costs the same time as a wrong password.

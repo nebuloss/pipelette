@@ -1,4 +1,5 @@
 import { api } from '../../../api/client'
+import { landingPhrase } from '../../domain/catalog'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
 import { NEW_SERVER_HREF, navigate, serverHref } from '../../route'
@@ -70,7 +71,8 @@ export default function Servers() {
                       <span className="text-error">{s.view.error}</span>
                     ) : (
                       <>
-                        {s.where} · backend {s.backendLabel}
+                        {s.where}
+                        {s.forcedBackend !== '' && <> · everyone lands in {landingPhrase(s.forcedBackend)}</>}
                       </>
                     )
                   }

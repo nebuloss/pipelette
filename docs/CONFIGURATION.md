@@ -11,7 +11,8 @@ pipelette has two kinds of settings:
   UI (or its API) and take effect at once, without a restart. A new
   database starts with the classic set of servers (SSH on 22 and 2222,
   telnet on 23 and 2323, raw TCP on 5000 to 5002, the small services on 7,
-  9, 13, 19 and 37) and a `guest` account (test menu, any password).
+  9, 13, 19 and 37) and a `guest` account for SSH, telnet and raw (test
+  menu, any password).
 
 Check both without starting anything:
 
@@ -45,20 +46,27 @@ block it for a quarter of an hour.
 ## Accounts
 
 Accounts exist only in pipelette's database; pipelette never looks at the
-host's accounts. In the admin UI, **Accounts**:
+host's accounts. **An account belongs to a server type**: SSH accounts sign
+in to every SSH server, telnet accounts to every telnet server, raw
+accounts to every raw server. The small services have none. The same name
+can exist in several types; they are separate accounts (the UI can create
+the copies at once). A protocol says which methods its accounts use
+(`auth` in its catalog entry): SSH takes passwords and keys, telnet and
+raw passwords.
+
+In the admin UI, **Accounts**, or a server's page:
 
 | Field | Meaning |
 |---|---|
-| name | login name |
+| proto | the server type; set at creation |
+| name | login name, unique within its type |
 | password | typed in clear in the UI, stored as a PBKDF2-SHA256 hash; can be removed |
 | guest | any password (or none, over SSH) is accepted; a guest has no password |
-| SSH keys | public keys, one `authorized_keys` line each; added and removed one by one |
+| SSH keys | public keys, one `authorized_keys` line each; added and removed one by one; SSH accounts only |
 | backend, backend options | what the account gets after login, unless the server forces a backend; default `shell` |
 
 An account with no password, no key and not a guest cannot log in (the UI
 says so). Changes apply to the next login; sessions already open go on.
-Removing an account that a server logs everyone in as (`login: false`)
-makes that server refuse connections until it is changed.
 
 ## Servers
 
@@ -76,6 +84,7 @@ reason, and retried when it is saved again or at the next start.
 | Enabled | `enabled` | a disabled server is kept but closed |
 | Settings | `options` | the protocol's options (below) |
 | Backend | `backend`, `backend_options` | forces a backend for everyone on this server; otherwise each account's own |
+| Accounts | `accounts_only`, `accounts` | off: every account of the server's type signs in; on: only the listed account IDs (left out of a `PUT`, kept) |
 | Terminal type | `term` | TERM when the protocol carries none (raw TCP, SSH exec); default `vt100` |
 | Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
 | Transport | `transport`, `transport_options` | `tcp` (default) |
@@ -106,8 +115,8 @@ The forms in the UI are drawn from each extension's `options.json`
 
 | Option | Default | Meaning |
 |---|---|---|
-| `login` | true | ask a name and password; `false` needs `user` |
-| `user` | | account used when `login` is false |
+| `login` | true | ask a name and password, checked against this type's accounts; `false`: nobody signs in |
+| `user` | `guest` | with `login: false`, the name sessions run as (no account needed); they land in the server's backend, else `shell` |
 | `banner` | | text sent before the login prompt |
 | `offer` | echo, sga, terminal-type, naws, terminal-speed, x-display-location, new-environ | options proposed at connection (names or aliases: `pipelette list`); `[]` proposes nothing. Options not offered are still accepted when the client asks, if the option allows it |
 | `linemode` | false | also offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, for clients' local line editing |
@@ -117,8 +126,8 @@ The forms in the UI are drawn from each extension's `options.json`
 
 | Option | Default | Meaning |
 |---|---|---|
-| `login` | true | ask a name and password; `false` needs `user` |
-| `user` | | account used when `login` is false |
+| `login` | true | ask a name and password, checked against this type's accounts; `false`: nobody signs in |
+| `user` | `guest` | with `login: false`, the name sessions run as (no account needed); they land in the server's backend, else `shell` |
 | `echo` | false | the server echoes (raw clients usually echo themselves) |
 | `banner` | | text sent first |
 
@@ -170,7 +179,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/overview` | counts by state, open connections, version |
 | `GET /api/catalog` | every extension with its specifications and option descriptions |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
-| `GET`, `POST /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | accounts (the password hash is never returned) |
+| `GET`, `POST /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | accounts; `POST` needs `proto` (the server type); the password hash is never returned |
 | `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
 | `POST /api/accounts/{id}/keys`, `DELETE /api/accounts/{id}/keys/{key}` | `{"line": "ssh-ed25519 AAAA... me@pc"}` |
 

@@ -114,3 +114,90 @@ export function SubNav<T extends string>({
     </div>
   )
 }
+
+/**
+ * One of a few, as cards: a title and a line saying what it means, which a
+ * select's menu hides until it is opened. For a choice the reader has to
+ * understand to make (how an account signs in, where a session lands), not
+ * for one picked from a long list.
+ *
+ * A radio group: the selected card takes the secondary container and a
+ * check, the others stay tiles. Arrow keys move between them as in any
+ * radio group; the group is one tab stop.
+ */
+export function ChoiceCards<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  disabled = false,
+  columns = 2,
+}: {
+  options: { id: T; title: ReactNode; description?: ReactNode }[]
+  value: T
+  onChange: (id: T) => void
+  /** Names the group to assistive technology; the card's title says it on screen. */
+  label: string
+  disabled?: boolean
+  /** How many side by side on a wide screen; one on a phone. */
+  columns?: 2 | 3 | 4
+}) {
+  const cols = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4' }[columns]
+  // As a radio group does: the arrow picks the neighbour and focus follows it.
+  const move = (from: HTMLElement, at: number, step: number) => {
+    const to = (at + step + options.length) % options.length
+    const next = options[to]
+    if (next === undefined) return
+    onChange(next.id)
+    ;(from.parentElement?.children[to] as HTMLElement | undefined)?.focus()
+  }
+  return (
+    <div role="radiogroup" aria-label={label} className={`grid grid-cols-1 gap-2 ${cols}`}>
+      {options.map((o, i) => {
+        const on = o.id === value
+        return (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            disabled={disabled}
+            tabIndex={on || (i === 0 && !options.some((x) => x.id === value)) ? 0 : -1}
+            onClick={() => onChange(o.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                e.preventDefault()
+                move(e.currentTarget, i, 1)
+              } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                e.preventDefault()
+                move(e.currentTarget, i, -1)
+              }
+            }}
+            className={`state-layer flex items-start gap-3 rounded-md3-l border px-4 py-3 text-left transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+              on
+                ? 'border-primary bg-secondary-container text-on-secondary-container'
+                : 'border-transparent bg-surface-lowest text-on-surface'
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 ${
+                on ? 'border-primary' : 'border-outline'
+              }`}
+            >
+              {on && <span className="size-2.5 rounded-full bg-primary" />}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{o.title}</span>
+              {o.description !== undefined && (
+                <span className={`mt-0.5 block text-xs leading-relaxed ${on ? 'opacity-80' : 'text-on-surface-variant'}`}>
+                  {o.description}
+                </span>
+              )}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}

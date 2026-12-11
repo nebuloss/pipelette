@@ -87,6 +87,7 @@ func init() {
 		},
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
+		Auth:     []plugin.AuthMethod{plugin.AuthPassword, plugin.AuthPublicKey},
 	}, New)
 }
 

@@ -1,4 +1,4 @@
-import type { CatalogKind, ExtensionInfo, Spec } from '../../api/client'
+import type { AuthMethod, CatalogKind, ExtensionInfo, Spec } from '../../api/client'
 
 /** The registries a server or an account picks its extensions from. */
 export const KIND = {
@@ -7,6 +7,60 @@ export const KIND = {
   backend: 'backend',
   terminal: 'terminal',
 } as const
+
+/**
+ * What the screens call a server type, for the ones people know by another
+ * spelling than the protocol's name; any other is its name.
+ */
+const TYPE_LABELS: Record<string, string> = {
+  ssh: 'SSH',
+  telnet: 'Telnet',
+  raw: 'Raw TCP',
+  rlogin: 'rlogin',
+}
+
+/** "SSH", "Telnet", "Raw TCP": a server type as people say it. */
+export function typeLabel(proto: string): string {
+  return TYPE_LABELS[proto] ?? proto
+}
+
+/**
+ * What an open account asks for, by type: SSH can say "no password needed"
+ * in its protocol, so it asks for none; the others prompt and take any.
+ */
+const OPEN_ACCESS: Record<string, string> = {
+  ssh: 'no password asked',
+}
+
+/** "any password", or "no password asked" over SSH. */
+export function openAccessPhrase(proto: string): string {
+  return OPEN_ACCESS[proto] ?? 'any password'
+}
+
+/**
+ * Where a session lands, as a sentence ends: "lands in the test menu". The
+ * backends are the generic word for it, which the screens keep for help
+ * text; '' is the default.
+ */
+const LANDINGS: Record<string, { title: string; phrase: string }> = {
+  shell: { title: 'Shell', phrase: 'the shell' },
+  menu: { title: 'Test menu', phrase: 'the test menu' },
+  echo: { title: 'Echo', phrase: 'echo' },
+}
+
+/** The backend an account or a server lands in when it names none (model.DefaultBackend). */
+export const DEFAULT_BACKEND = 'shell'
+
+/** "the test menu"; '' is the default, "the shell". */
+export function landingPhrase(backend: string): string {
+  const b = backend === '' ? DEFAULT_BACKEND : backend
+  return LANDINGS[b]?.phrase ?? b
+}
+
+/** "Test menu": a backend as a choice's title. */
+export function landingTitle(backend: string): string {
+  return LANDINGS[backend]?.title ?? backend
+}
 
 /** One registered extension, with what the screens ask of it. */
 export class Extension {
@@ -33,6 +87,26 @@ export class Extension {
 
   get hasOptions(): boolean {
     return (this.info.options ?? []).length > 0
+  }
+
+  /** A protocol's ways for its accounts to sign in; none for one without accounts. */
+  get auth(): AuthMethod[] {
+    return this.info.auth ?? []
+  }
+
+  /** A protocol whose servers have accounts. */
+  get hasAccounts(): boolean {
+    return this.auth.length > 0
+  }
+
+  /** A protocol whose accounts can have SSH keys. */
+  get acceptsKeys(): boolean {
+    return this.auth.includes('publickey')
+  }
+
+  /** "SSH", "Telnet": as the screens name a server type. */
+  get typeLabel(): string {
+    return typeLabel(this.name)
   }
 
   /** The documents it implements, as their ids: "RFC 854, RFC 855". */
@@ -79,6 +153,25 @@ export class Catalog {
 
   get protocols(): Extension[] {
     return this.kind(KIND.protocol)
+  }
+
+  /**
+   * The server types that have accounts, in the catalog's order: one
+   * account list each, since an account belongs to one type.
+   */
+  get accountTypes(): Extension[] {
+    return this.protocols.filter((p) => p.hasAccounts)
+  }
+
+  /** The protocol of a server type that has accounts, or nothing. */
+  accountType(proto: string): Extension | undefined {
+    const p = this.extension(KIND.protocol, proto)
+    return p?.hasAccounts === true ? p : undefined
+  }
+
+  /** Whether accounts of that type can have SSH keys. */
+  acceptsKeys(proto: string): boolean {
+    return this.accountType(proto)?.acceptsKeys === true
   }
 
   get transports(): Extension[] {

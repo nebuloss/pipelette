@@ -38,17 +38,19 @@ func TestMaxConns(t *testing.T) {
 	third.Expect("y")
 }
 
-func TestUserBackendAndListenerOverride(t *testing.T) {
+// Without login, a session lands in the listener's backend, else the
+// default one, as the name in "user" (default guest).
+func TestNoLoginBackend(t *testing.T) {
 	f := false
 	addrs := plugintest.Start(t,
-		model.Listener{Name: "user", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "user": plugintest.EchoUser})},
-		model.Listener{Name: "forced", Proto: "raw", Backend: "shell", Options: plugintest.Options(t, map[string]any{"login": f, "user": plugintest.EchoUser})},
+		model.Listener{Name: "user", Proto: "raw", Backend: "echo", Options: plugintest.Options(t, map[string]any{"login": f})},
+		model.Listener{Name: "forced", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "user": "ann"})},
 	)
 	c := plugintest.Dial(t, addrs["user"])
 	c.Send("ping")
 	c.Expect("ping")
 	d := plugintest.Dial(t, addrs["forced"])
-	d.Expect("echo@pipelette:/$ ")
+	d.Expect("ann@pipelette:/$ ")
 }
 
 func TestLiveOpenReplaceClose(t *testing.T) {
@@ -109,23 +111,35 @@ func TestOpenFailureKeepsOld(t *testing.T) {
 
 func TestAccountsSwapLive(t *testing.T) {
 	srv := plugintest.NewServer(t, t.TempDir())
-	f := false
-	a, err := srv.Open(model.Listener{Name: "r", Proto: "raw", Addr: "127.0.0.1:0",
-		Options: plugintest.Options(t, map[string]any{"login": f, "user": plugintest.EchoUser})})
+	a, err := srv.Open(model.Listener{Name: "r", Proto: "raw", Addr: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := plugintest.Dial(t, a.String())
-	c.Send("ping")
-	c.Expect("ping")
-	c.Close()
-	// The account is removed: the listener refuses until it is changed.
-	if err := srv.SetAccounts(plugintest.Users(t)[:2]); err != nil {
-		t.Fatal(err)
+	login := func() *plugintest.Conn {
+		c := plugintest.Dial(t, a.String())
+		c.Expect("login: ")
+		c.Send(plugintest.User + "\r\n" + plugintest.Password + "\r\n")
+		return c
 	}
-	d := plugintest.Dial(t, a.String())
-	d.ExpectClosed()
-	if err := srv.SetAccounts([]model.Account{{Name: "x", Backend: "no-such-backend"}}); err == nil {
+	c := login()
+	c.Expect("$ ")
+	c.Close()
+	// The raw accounts lose "test": the next login fails, while the SSH
+	// accounts, another type, keep it.
+	plugintest.SetUsers(t, srv, []model.Account{{Proto: "raw", Name: "other", Guest: true}})
+	if _, ok := srv.Users("raw").Lookup(plugintest.User); ok {
+		t.Fatal("test still a raw account")
+	}
+	d := login()
+	d.Expect("Login incorrect")
+	d.Close()
+	if err := srv.SetAccounts([]model.Account{{Proto: "raw", Name: "x", Backend: "no-such-backend"}}); err == nil {
 		t.Error("unknown backend accepted")
+	}
+	if err := srv.SetAccounts([]model.Account{{Proto: "echo", Name: "x", Guest: true}}); err == nil {
+		t.Error("account on a type without accounts accepted")
+	}
+	if err := srv.SetAccounts([]model.Account{{Name: "x", Guest: true}}); err == nil {
+		t.Error("account without a type accepted")
 	}
 }

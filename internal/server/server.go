@@ -39,10 +39,14 @@ const DefaultQuota = 64 << 20
 
 // Server is the running set of listeners.
 type Server struct {
-	opt   Options
-	log   *slog.Logger
-	users *auth.Users
-	seed  *vfs.FS
+	opt  Options
+	log  *slog.Logger
+	seed *vfs.FS
+
+	// users holds one account table per server type: every SSH listener
+	// checks the SSH accounts. A table, once made, is only swapped.
+	usersMu sync.Mutex
+	users   map[string]*auth.Users
 
 	mu      sync.Mutex
 	running map[string]*listener
@@ -71,12 +75,31 @@ func New(log *slog.Logger, opt Options) *Server {
 	if opt.QuotaBytes == 0 {
 		opt.QuotaBytes = DefaultQuota
 	}
-	users, _ := auth.New(nil)
-	return &Server{opt: opt, log: log, users: users, seed: vfs.Seed(), running: map[string]*listener{}}
+	return &Server{opt: opt, log: log, users: map[string]*auth.Users{}, seed: vfs.Seed(), running: map[string]*listener{}}
 }
 
-// Users is the live account table the protocols authenticate against.
-func (s *Server) Users() *auth.Users { return s.users }
+// Users is the live account table of one server type (a protocol).
+func (s *Server) Users(proto string) *auth.Users {
+	s.usersMu.Lock()
+	defer s.usersMu.Unlock()
+	us, ok := s.users[proto]
+	if !ok {
+		us, _ = auth.New(nil)
+		s.users[proto] = us
+	}
+	return us
+}
+
+// AccountCount is the number of accounts, all types together.
+func (s *Server) AccountCount() int {
+	s.usersMu.Lock()
+	defer s.usersMu.Unlock()
+	n := 0
+	for _, us := range s.users {
+		n += us.Len()
+	}
+	return n
+}
 
 // CheckAccount reports what SetAccounts would refuse in one account.
 func (s *Server) CheckAccount(a model.Account) error {
@@ -86,6 +109,15 @@ func (s *Server) CheckAccount(a model.Account) error {
 	}
 	if err := auth.Check(a); err != nil {
 		errs = append(errs, err)
+	}
+	if a.Proto != "" {
+		if _, info, err := plugin.Protocols.Lookup(a.Proto); err != nil {
+			errs = append(errs, err)
+		} else if len(info.Auth) == 0 {
+			errs = append(errs, fmt.Errorf("%s servers have no accounts", a.Proto))
+		} else if len(a.Keys) > 0 && !info.HasAuth(plugin.AuthPublicKey) {
+			errs = append(errs, fmt.Errorf("%s accounts cannot sign in with keys", a.Proto))
+		}
 	}
 	if a.Backend != "" {
 		if _, err := s.backend(a.Backend, a.BackendOptions); err != nil {
@@ -106,7 +138,31 @@ func (s *Server) SetAccounts(accounts []model.Account) error {
 	if err := errors.Join(errs...); err != nil {
 		return err
 	}
-	return s.users.Replace(accounts)
+	byProto := map[string][]model.Account{}
+	for _, a := range accounts {
+		byProto[a.Proto] = append(byProto[a.Proto], a)
+	}
+	// Check every table before swapping any: all or nothing.
+	for proto, as := range byProto {
+		if _, err := auth.New(as); err != nil {
+			return fmt.Errorf("%s accounts: %w", proto, err)
+		}
+	}
+	s.usersMu.Lock()
+	protos := map[string]bool{}
+	for p := range s.users {
+		protos[p] = true
+	}
+	s.usersMu.Unlock()
+	for p := range byProto {
+		protos[p] = true
+	}
+	for p := range protos {
+		if err := s.Users(p).Replace(byProto[p]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Check resolves every extension a listener names and builds its handler,
@@ -147,10 +203,14 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 		}
 	}
 	log := s.log.With("listener", lc.Name)
+	users := s.Users(lc.Proto)
+	if lc.AccountsOnly {
+		users = users.Only(lc.Accounts)
+	}
 	env := plugin.Env{
 		Log:        log,
 		Listener:   lc,
-		Users:      s.users,
+		Users:      users,
 		StateDir:   s.opt.StateDir,
 		NewFiles:   func() *vfs.FS { return s.seed.Clone(s.opt.QuotaBytes) },
 		RunBackend: s.runBackend(lc),

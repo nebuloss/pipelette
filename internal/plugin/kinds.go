@@ -49,7 +49,8 @@ type BackendFactory func(opts json.RawMessage) (Backend, error)
 type Env struct {
 	Log      *slog.Logger
 	Listener model.Listener
-	Users    *auth.Users
+	// Users is the account table of the listener's type (its protocol).
+	Users *auth.Users
 	// StateDir is where generated state (host keys) is kept.
 	StateDir string
 	// NewFiles returns a fresh copy of the test file system for a session.

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, type ListenerView } from '../../../api/client'
 import { useCatalog } from '../../catalog'
+import { Account } from '../../domain/account'
+import { landingTitle } from '../../domain/catalog'
 import { Server, ServerDraft } from '../../domain/server'
 import { useAction, useLoader } from '../../hooks'
 import { navigate, pathOf, serverHref } from '../../route'
@@ -23,13 +25,19 @@ import {
   useConfirm,
 } from '../../primitives'
 import { DetailHeader } from '../detail'
+import { AccountsCard } from './accounts'
 import { ServerEditor } from './editor'
 import { EnableSwitch, POLL_MS, StateChip } from './parts'
 
-/** The account names, for the settings that name one. */
-function useAccountNames(): string[] {
-  const { data } = useLoader((signal) => api.accounts.list(signal))
-  return (data ?? []).map((a) => a.name)
+/** Every account, null until read; reload after one is added. */
+function useAccounts() {
+  const { data, reload } = useLoader((signal) => api.accounts.list(signal))
+  return { accounts: data === null ? null : data.map((a) => new Account(a)), reload }
+}
+
+/** The names of one type's accounts, for a setting that names one (an `account` field). */
+function namesOf(accounts: Account[] | null, proto: string): string[] {
+  return (accounts ?? []).filter((a) => a.proto === proto).map((a) => a.name)
 }
 
 /**
@@ -45,7 +53,7 @@ export default function ServerPage({ id }: { id: number | null }) {
 /** Adding a server: the editor, and Create. Its page opens on the outcome. */
 function NewServer() {
   const catalog = useCatalog()
-  const accounts = useAccountNames()
+  const { accounts } = useAccounts()
   const [draft, setDraft] = useState(() => ServerDraft.blank(catalog))
   const { pending, error, setError, run } = useAction()
 
@@ -66,7 +74,7 @@ function NewServer() {
     <Page>
       <DetailHeader kind="servers" id="new" title="New server" subtitle="A protocol on an address. It opens as soon as it is created." />
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-        <ServerEditor draft={draft} onChange={setDraft} catalog={catalog} accounts={accounts} creating />
+        <ServerEditor draft={draft} onChange={setDraft} catalog={catalog} accounts={namesOf(accounts, draft.proto)} creating />
         <ErrorBanner error={error} />
         <Actions end>
           <Button variant="outlined" onClick={() => navigate(pathOf('servers'))} disabled={pending}>
@@ -83,7 +91,7 @@ function NewServer() {
 
 function ExistingServer({ id }: { id: number }) {
   const catalog = useCatalog()
-  const accounts = useAccountNames()
+  const { accounts, reload: reloadAccounts } = useAccounts()
   const confirm = useConfirm()
   const { data, error, loading, reload, refreshing, updatedAt, setError: setLoadError } = useLoader(
     (signal) => api.servers.get(id, signal),
@@ -178,9 +186,21 @@ function ExistingServer({ id }: { id: number }) {
 
       {saved !== null && !dirty && <SavedBanner view={saved} />}
       <StatusCard server={server} />
+      <AccountsCard
+        server={server}
+        accounts={accounts}
+        onChanged={() => void reload()}
+        onAccountsChanged={() => void reloadAccounts()}
+      />
 
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-        <ServerEditor draft={draft} onChange={setDraft} catalog={catalog} accounts={accounts} creating={false} />
+        <ServerEditor
+          draft={draft}
+          onChange={setDraft}
+          catalog={catalog}
+          accounts={namesOf(accounts, draft.proto)}
+          creating={false}
+        />
         <ErrorBanner error={saveError} />
         {dirty && (
           <UnsavedBar busy={pending} onDiscard={() => base !== null && setDraft(base)} label="Save and restart">
@@ -251,7 +271,7 @@ function StatusCard({ server: s }: { server: Server }) {
         <Stat label="Open" value={v.conns} hint={`of ${v.max_conns} at most`} dense />
         <Stat label="Accepted" value={v.total} hint="since it started" dense />
         <Stat label="Refused" value={v.refused} hint="over the limit" tone={v.refused > 0 ? 'warn' : undefined} dense />
-        <Stat label="Backend" value={<span className="text-base">{s.backendLabel}</span>} hint={`TERM ${v.term}`} dense />
+        <Stat label="Lands in" value={<span className="text-base">{s.forcedBackend !== '' ? landingTitle(s.forcedBackend) : "account's own"}</span>} hint={`TERM ${v.term}`} dense />
       </StatGrid>
     </Card>
   )
