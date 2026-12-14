@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -42,6 +43,11 @@ func (c *Control) loadSwitches(ctx context.Context) error {
 // Other kinds (shell commands, telnet options, terminals, screens) apply
 // to the next session.
 func (c *Control) SetExtension(ctx context.Context, kind, name string, on bool) error {
+	// The transport has no switch: plain TCP is the only one, and turning
+	// it off would only stop every server.
+	if kind == plugin.Transports.Kind() {
+		return invalid(errors.New("transports are always on"))
+	}
 	l := lister(kind)
 	if l == nil {
 		return invalid(fmt.Errorf("unknown kind %q", kind))
@@ -68,8 +74,7 @@ func (c *Control) SetExtension(ctx context.Context, kind, name string, on bool) 
 		return err
 	}
 	for _, li := range ls {
-		uses := (kind == plugin.Transports.Kind() && li.Transport == name) ||
-			(kind == plugin.Protocols.Kind() && li.Proto == name) ||
+		uses := (kind == plugin.Protocols.Kind() && li.Proto == name) ||
 			(kind == plugin.Backends.Kind() && li.Backend == name)
 		if !uses || !li.Enabled {
 			continue

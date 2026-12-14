@@ -18,7 +18,7 @@ export function SettingsOverview() {
         info={
           <>
             <p>What this pipelette has built in, kind by kind: each extension can be turned off, and is then neither offered nor used.</p>
-            <p>Turning off a protocol, a transport or a backend stops the servers that use it; the other kinds apply to the next session.</p>
+            <p>Turning off a protocol or a backend stops the servers that use it; the other kinds apply to the next session.</p>
           </>
         }
       >

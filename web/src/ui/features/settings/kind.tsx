@@ -12,7 +12,6 @@ function users(servers: ListenerView[], kind: string, name: string): ListenerVie
   return servers.filter(
     (s) =>
       (kind === 'protocol' && s.proto === name) ||
-      (kind === 'transport' && s.transport === name) ||
       (kind === 'backend' && s.backend === name),
   )
 }

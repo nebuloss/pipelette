@@ -345,11 +345,13 @@ in the configuration.
 
 ## Settings, API tokens, the connection log (2026-12-14)
 
-- **Every extension can be turned off** in the admin's Settings (table
+- **Every extension but the transport can be turned off** in the
+  admin's Settings (plain TCP is the only transport; off, it would only
+  stop every server) (table
   `extensions_off`). A registry refuses an extension that is off in
   `Lookup` (`plugin.ErrOff`) and leaves it out of `Names`; `Infos` and
   `Info` still see it, for the switches and for editing what uses it.
-  Turning off a transport, protocol or backend closes the servers using
+  Turning off a protocol or backend closes the servers using
   it (they show why); turning it on opens them again. Other kinds apply
   to the next session.
 - **API tokens** for agents and scripts, as ozone's: `Authorization:

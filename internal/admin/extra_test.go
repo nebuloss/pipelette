@@ -56,6 +56,9 @@ func TestExtensionSwitches(t *testing.T) {
 	if st := c.do("PUT", "/api/extensions/protocol/nope", map[string]bool{"on": false}, nil); st != 400 {
 		t.Errorf("unknown extension: %d", st)
 	}
+	if st := c.do("PUT", "/api/extensions/transport/tcp", map[string]bool{"on": false}, nil); st != 400 {
+		t.Errorf("transport switched: %d", st)
+	}
 	// Leave the registries as found for the other tests.
 	t.Cleanup(func() { c.do("PUT", "/api/extensions/shell%20command/date", map[string]bool{"on": true}, nil) })
 	if st := c.do("PUT", "/api/extensions/shell%20command/date", map[string]bool{"on": false}, nil); st != 200 {

@@ -4,7 +4,6 @@
  */
 export const KIND_ABOUT: Record<string, string> = {
   protocol: 'What a server speaks: its type.',
-  transport: 'How a server accepts connections, under its protocol.',
   backend: 'What a session gets once logged in: where it lands.',
   terminal: 'The terminals the test screens know how to draw for.',
   'telnet option': 'The options the telnet server negotiates.',
@@ -16,4 +15,4 @@ export const KIND_ABOUT: Record<string, string> = {
  * The kinds whose switch stops servers: a server is made of one of each,
  * and one turned off cannot run. The others apply to the next session.
  */
-export const STOPS_SERVERS: readonly string[] = ['protocol', 'transport', 'backend']
+export const STOPS_SERVERS: readonly string[] = ['protocol', 'backend']

@@ -85,9 +85,9 @@ export const trafficHref = (page: TrafficPageId = '', query = '') =>
 /**
  * The extension kinds Settings has a page for, in the order its rail lists
  * them: what a server is made of first (what it speaks, where it lands,
- * the shell and telnet details, what the screens draw), the transport last,
- * rarely changed. The kinds themselves come from the catalog; a kind not
- * listed here still gets a page, after these, named after itself.
+ * the shell and telnet details, what the screens draw). The kinds come from
+ * the catalog; a kind not listed here still gets a page, after these, named
+ * after itself, except those in NO_SWITCH.
  */
 const SETTINGS_KINDS: { kind: string; id: string; label: string; icon: IconName }[] = [
   { kind: 'protocol', id: 'protocols', label: 'Protocols', icon: 'protocols' },
@@ -96,8 +96,13 @@ const SETTINGS_KINDS: { kind: string; id: string; label: string; icon: IconName 
   { kind: 'telnet option', id: 'telnet-options', label: 'Telnet options', icon: 'telnetOptions' },
   { kind: 'terminal', id: 'terminals', label: 'Terminal types', icon: 'terminals' },
   { kind: 'test screen', id: 'screens', label: 'Test screens', icon: 'screens' },
-  { kind: 'transport', id: 'transports', label: 'Transports', icon: 'transports' },
 ]
+
+/**
+ * Kinds with no Settings page: the transport (plain TCP is the only one,
+ * and turning it off would only stop every server).
+ */
+export const NO_SWITCH: readonly string[] = ['transport']
 
 /** The API keys' page under Settings, after the kinds'. */
 export const API_KEYS = 'api-keys'
@@ -122,7 +127,7 @@ export function settingsPages(kinds: readonly string[] = KNOWN_KINDS): SettingsP
     const i = SETTINGS_KINDS.findIndex((x) => x.kind === k)
     return i < 0 ? SETTINGS_KINDS.length : i
   }
-  const sorted = [...kinds].sort((a, b) => rank(a) - rank(b))
+  const sorted = kinds.filter((k) => !NO_SWITCH.includes(k)).sort((a, b) => rank(a) - rank(b))
   return [...sorted.map(settingsPageOfKind), { id: API_KEYS, label: 'API keys', icon: 'key' }]
 }
 
