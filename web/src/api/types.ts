@@ -223,6 +223,34 @@ export interface TerminalView {
   rows: number
 }
 
+/**
+ * GET /api/listeners/<id>/sessions: a live session (admin/sessions.go): a
+ * client's, or an admin terminal's (`terminal`, its id; `id` 0 before its
+ * protocol has made the session).
+ */
+export interface LiveSession {
+  id: number
+  terminal?: string
+  listener_uid: string
+  server: string
+  protocol: string
+  user?: string
+  remote: string
+  term?: string
+  cols: number
+  rows: number
+  started: string
+}
+
+/** GET /api/logs: one log record (logring.Record). */
+export interface LogRecord {
+  seq: number
+  time: string
+  level: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | string
+  msg: string
+  attrs?: Record<string, string>
+}
+
 /** GET /api/tokens: an API token, never its secret (store.Token). */
 export interface ApiToken {
   id: number

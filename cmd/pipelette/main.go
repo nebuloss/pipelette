@@ -23,6 +23,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/admin"
 	"github.com/nebuloss/pipelette/internal/config"
 	"github.com/nebuloss/pipelette/internal/control"
+	"github.com/nebuloss/pipelette/internal/logring"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/secret"
@@ -51,6 +52,8 @@ func main() {
 		list(os.Stdout)
 	case "token":
 		err = token(args, os.Stdout)
+	case "sessions":
+		err = sessions(args, os.Stdout)
 	case "hash-password":
 		err = hashPassword(os.Stdin, os.Stdout)
 	case "version", "-version", "--version":
@@ -117,6 +120,9 @@ func run(args []string) error {
 		return err
 	}
 	defer closeLog()
+	// The latest records, debug included, for the admin UI's Logs pages.
+	logs := logring.New(logRecords)
+	log = slog.New(logring.Tee(log.Handler(), logs))
 	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return err
 	}
@@ -146,6 +152,7 @@ func run(args []string) error {
 		h := admin.New(ctl, log.With("component", "admin"), admin.Options{
 			PasswordHash: cfg.Admin.Password,
 			SessionIdle:  time.Duration(cfg.Admin.SessionHours) * time.Hour,
+			Logs:         logs,
 		})
 		hs := &http.Server{Addr: cfg.Admin.Listen, Handler: h, ReadHeaderTimeout: 10 * time.Second,
 			ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn)}
@@ -222,6 +229,9 @@ func checkConfig(args []string) error {
 	fmt.Printf("%s: ok (%d servers, %d accounts)\n", db, len(listeners), len(accounts))
 	return nil
 }
+
+// logRecords is how many log records the admin UI's Logs pages can show.
+const logRecords = 5000
 
 func newLogger(c config.Log) (*slog.Logger, func(), error) {
 	var w io.Writer = os.Stderr

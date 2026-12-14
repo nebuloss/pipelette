@@ -185,9 +185,13 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/interfaces` | the machine's network interfaces and their addresses, for the server editor's interface choice |
 | (any `{id}`) | a server or account is named by its UUID (`uid`) or its number |
 | `POST /api/listeners/{id}/terminals` | open a terminal session on a running server, made inside the process: `{"account": id or UID, "cols", "rows"}`, all optional; with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md); 409 when the server is off or full, or 32 sessions are open |
-| `GET /api/listeners/{id}/terminals`, `GET /api/terminals` | a server's terminal sessions, or all; ended ones stay listed 10 minutes |
+| `GET /api/listeners/{id}/terminals`, `GET /api/terminals` | a server's open admin terminals, or all; an ended one is gone |
+| `GET /api/listeners/{id}/sessions` | every live session on a running server, clients' and admin terminals' (`terminal`: its id) |
+| `GET /api/sessions/{sid}`, `DELETE /api/sessions/{sid}` | one live session; close it (the client is disconnected) |
+| `GET /api/sessions/{sid}/watch` | WebSocket, read only: what the session showed its client lately (64 KiB), then what it shows |
+| `GET /api/logs`, `GET /api/listeners/{id}/logs` | the latest log records (5000 kept in memory, debug included), newest first; `?level=debug\|info\|warn\|error`, `?q=` text, `?limit=` (500), `?after=` a `seq` |
 | `GET /api/terminals/{tid}` | one session: server, account, started, ended and why, tabs attached, size |
-| `DELETE /api/terminals/{tid}` | close a running session; forget an ended one |
+| `DELETE /api/terminals/{tid}` | close an admin terminal |
 | `GET /api/terminals/{tid}/attach` | WebSocket: the session's last 256 KiB of output, then its output; text frames `{"t":"d","d":…}` type, `{"t":"r","cols","rows"}` resize |
 | `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
 | `POST /api/accounts/{id}/keys`, `DELETE /api/accounts/{id}/keys/{key}` | `{"line": "ssh-ed25519 AAAA... me@pc"}` |

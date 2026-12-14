@@ -61,6 +61,9 @@ type Env struct {
 	// SignedIn, if set, is told who signed in on the connection from
 	// remote (the connection log); NewSession wires it to the session.
 	SignedIn func(remote net.Addr, user string)
+	// OnSession, if set, is told of every session NewSession makes: the
+	// server lists the live ones, to be watched from the admin UI.
+	OnSession func(s *session.Session)
 }
 
 // NewSession creates a session with the listener's defaults filled in.
@@ -81,7 +84,11 @@ func (e Env) NewSession(p session.Params) *session.Session {
 		remote := p.Remote
 		p.OnUser = func(u string) { e.SignedIn(remote, u) }
 	}
-	return session.New(p)
+	s := session.New(p)
+	if e.OnSession != nil {
+		e.OnSession(s)
+	}
+	return s
 }
 
 // The registries.

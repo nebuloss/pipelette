@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +17,7 @@ import (
 
 	"github.com/nebuloss/pipelette/internal/admin/termclient"
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/logring"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/server"
 	"github.com/nebuloss/pipelette/internal/store"
@@ -23,20 +27,18 @@ import (
 // pipelette, not in the browser tab. It keeps running when the page is
 // left, any number of tabs attach to it (each gets what it printed
 // lately, then what comes), and a link names it. It ends when its
-// connection does, or when it is closed; an ended one is listed a while.
+// connection does, or when it is closed, and is forgotten then.
 //
 //	POST   /api/listeners/{id}/terminals  {account?, cols?, rows?}  open one
 //	GET    /api/listeners/{id}/terminals  a server's;  GET /api/terminals  all
 //	GET    /api/terminals/{tid}            one
-//	DELETE /api/terminals/{tid}            close it (an ended one: forget it)
+//	DELETE /api/terminals/{tid}            close it
 //	GET    /api/terminals/{tid}/attach     WebSocket, as the direct terminal's
 
 const (
 	// scrollback is what a session keeps of its output for a tab that
 	// attaches later.
 	scrollback = 256 << 10
-	// keepEnded is how long an ended session stays listed.
-	keepEnded = 10 * time.Minute
 	// maxTerminals bounds the sessions open at once.
 	maxTerminals = 32
 )
@@ -146,18 +148,14 @@ func (t *termSession) detach(v chan []byte) {
 	}
 }
 
-// list returns the sessions, of one server (listener > 0) or all, the
-// newest first, forgetting those ended long enough ago.
+// list returns the open sessions, of one server (listener > 0) or all,
+// the newest first.
 func (ts *terminals) list(listener int64) []termView {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
 	out := []termView{}
-	for id, t := range ts.byID {
+	for _, t := range ts.byID {
 		v := t.view()
-		if !v.Ended.IsZero() && time.Since(v.Ended) > keepEnded {
-			delete(ts.byID, id)
-			continue
-		}
 		if listener == 0 || v.ListenerID == listener {
 			out = append(out, v)
 		}
@@ -205,8 +203,11 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 		if user, err = a.accountOf(r, l.Listener, ref); err != nil {
 			return err
 		}
-		remote = &auth.SignedInAddr{Addr: remote, User: user}
 	}
+	tid := store.NewUID()
+	// Marked as the admin terminal's, with its id: its session is listed
+	// as this terminal (sessions.go); with a user, signed in already.
+	remote = &auth.SignedInAddr{Addr: remote, User: user, Terminal: tid}
 	if len(a.terms.list(0)) >= maxTerminals {
 		writeError(w, http.StatusConflict, "unavailable", "too many terminals open: close some first")
 		return nil
@@ -221,7 +222,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t := &termSession{
-		ID: store.NewUID(), Listener: l.Listener, Account: user, Opener: r.RemoteAddr, Started: time.Now(),
+		ID: tid, Listener: l.Listener, Account: user, Opener: r.RemoteAddr, Started: time.Now(),
 		input: make(chan []byte, 64), resize: make(chan termclient.Size, 4), cancel: cancel,
 		size: termclient.Size{Cols: clampInt(in.Cols, 80), Rows: clampInt(in.Rows, 24)},
 	}
@@ -240,7 +241,11 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 			reason = "closed from the admin UI"
 		}
 		t.end(reason)
-		a.log.Info("admin terminal ended", "terminal", t.ID, "reason", reason)
+		// Ended, it is not listed: its tabs have been told why.
+		a.terms.mu.Lock()
+		delete(a.terms.byID, t.ID)
+		a.terms.mu.Unlock()
+		a.log.Info("admin terminal ended", "terminal", t.ID, "listener", l.Name, "reason", reason)
 	}()
 	return writeJSON(w, http.StatusCreated, t.view())
 }
@@ -295,7 +300,6 @@ func (a *Admin) listTerminals(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) getTerminal(w http.ResponseWriter, r *http.Request) error {
-	a.terms.list(0) // forgets the old ones
 	t, err := a.terms.get(r.PathValue("tid"))
 	if err != nil {
 		return err
@@ -303,19 +307,13 @@ func (a *Admin) getTerminal(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, t.view())
 }
 
-// closeTerminal ends a session, or forgets one that has ended.
+// closeTerminal ends a session.
 func (a *Admin) closeTerminal(w http.ResponseWriter, r *http.Request) error {
 	t, err := a.terms.get(r.PathValue("tid"))
 	if err != nil {
 		return err
 	}
-	if t.view().Ended.IsZero() {
-		t.cancel()
-	} else {
-		a.terms.mu.Lock()
-		delete(a.terms.byID, t.ID)
-		a.terms.mu.Unlock()
-	}
+	t.cancel()
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -397,4 +395,61 @@ func (a *Admin) attachTerminal(w http.ResponseWriter, r *http.Request) error {
 	}
 	ws.ServeHTTP(w, r)
 	return nil
+}
+
+// listLogs answers GET /api/logs and /api/listeners/{id}/logs: the latest
+// log records, newest first. ?level= the lowest kept (debug, info, warn,
+// error; default debug), ?limit= (default 500, at most 5000), ?after= a
+// sequence number, for only what is newer, ?q= text in the message or an
+// attribute.
+func (a *Admin) listLogs(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	f := logring.Filter{Min: slog.LevelDebug, Limit: 500}
+	if s := q.Get("level"); s != "" {
+		if err := f.Min.UnmarshalText([]byte(s)); err != nil {
+			return &badRequest{msg: "level: use debug, info, warn or error"}
+		}
+	}
+	if n, err := strconv.Atoi(q.Get("limit")); err == nil && n > 0 {
+		f.Limit = min(n, 5000)
+	}
+	if n, err := strconv.ParseUint(q.Get("after"), 10, 64); err == nil {
+		f.After = n
+	}
+	if r.PathValue("id") != "" {
+		id, err := a.pathID(r, "id")
+		if err != nil {
+			return err
+		}
+		l, err := a.ctl.Listener(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		f.Attr, f.Value = "listener", l.Name
+	}
+	text := strings.ToLower(q.Get("q"))
+	recs := a.logs.Records(logring.Filter{Min: f.Min, Attr: f.Attr, Value: f.Value, After: f.After})
+	out := []logring.Record{}
+	for _, rec := range recs {
+		if text != "" && !matches(rec, text) {
+			continue
+		}
+		out = append(out, rec)
+		if len(out) >= f.Limit {
+			break
+		}
+	}
+	return writeJSON(w, http.StatusOK, out)
+}
+
+func matches(rec logring.Record, text string) bool {
+	if strings.Contains(strings.ToLower(rec.Msg), text) {
+		return true
+	}
+	for k, v := range rec.Attrs {
+		if strings.Contains(strings.ToLower(k+"="+v), text) {
+			return true
+		}
+	}
+	return false
 }

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/control"
+	"github.com/nebuloss/pipelette/internal/logring"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/store"
 	"github.com/nebuloss/pipelette/internal/version"
@@ -40,6 +41,8 @@ type Options struct {
 	SessionIdle time.Duration
 	// Secure marks the cookie Secure (the UI is reached over HTTPS).
 	Secure bool
+	// Logs is the latest log records, for GET /api/logs; none: empty.
+	Logs *logring.Ring
 }
 
 // Admin is the HTTP handler.
@@ -57,6 +60,7 @@ type Admin struct {
 	static   http.Handler
 	index    []byte
 	terms    terminals
+	logs     *logring.Ring
 }
 
 // New builds the handler.
@@ -67,7 +71,10 @@ func New(ctl *control.Control, log *slog.Logger, opt Options) *Admin {
 	a := &Admin{
 		ctl: ctl, log: log, hash: opt.PasswordHash, secure: opt.Secure,
 		sessions: newSessions(opt.SessionIdle), throttle: newThrottle(), mux: http.NewServeMux(),
-		terms: terminals{byID: map[string]*termSession{}},
+		terms: terminals{byID: map[string]*termSession{}}, logs: opt.Logs,
+	}
+	if a.logs == nil {
+		a.logs = logring.New(1)
 	}
 	sub, _ := fs.Sub(webdist, "webdist")
 	a.static = http.FileServerFS(sub)
@@ -117,6 +124,12 @@ func (a *Admin) routes() {
 	authed("GET /api/listeners/{id}/terminals", a.listTerminals)
 	authed("POST /api/listeners/{id}/terminals", a.openTerminal)
 	authed("GET /api/terminals", a.listTerminals)
+	authed("GET /api/logs", a.listLogs)
+	authed("GET /api/listeners/{id}/sessions", a.listSessions)
+	authed("GET /api/sessions/{sid}", a.getLiveSession)
+	authed("DELETE /api/sessions/{sid}", a.closeSession)
+	authed("GET /api/sessions/{sid}/watch", a.watchSession)
+	authed("GET /api/listeners/{id}/logs", a.listLogs)
 	authed("GET /api/terminals/{tid}", a.getTerminal)
 	authed("DELETE /api/terminals/{tid}", a.closeTerminal)
 	authed("GET /api/terminals/{tid}/attach", a.attachTerminal)

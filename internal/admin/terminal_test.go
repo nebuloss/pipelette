@@ -3,6 +3,7 @@ package admin_test
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -272,14 +273,44 @@ func TestTerminalSessions(t *testing.T) {
 	if r := one.ended(); r != "closed from the admin UI" {
 		t.Errorf("ended: %q", r)
 	}
-	var got terminalView
-	if c.do("GET", "/api/terminals/"+v.ID, nil, &got); got.Ended.IsZero() {
-		t.Errorf("not ended: %+v", got)
+	// Ended, it is gone from the list.
+	deadline := time.Now().Add(5 * time.Second)
+	for c.do("GET", "/api/terminals/"+v.ID, nil, nil) != 404 {
+		if time.Now().After(deadline) {
+			t.Fatal("an ended session is still there")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
-	// An ended session: DELETE forgets it.
-	c.do("DELETE", "/api/terminals/"+v.ID, nil, nil)
-	if st := c.do("GET", "/api/terminals/"+v.ID, nil, nil); st != 404 {
-		t.Errorf("forgotten: %d", st)
+	c.do("GET", "/api/terminals", nil, &list)
+	if len(list) != 0 {
+		t.Errorf("listed after its end: %+v", list)
+	}
+
+	// The logs say it: the server's, and every one's.
+	var logs []struct {
+		Seq   uint64
+		Level string
+		Msg   string
+		Attrs map[string]string
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/logs?q=admin+terminal", l.ID), nil, &logs)
+	var msgs []string
+	for _, r := range logs {
+		if r.Attrs["listener"] != "s" {
+			t.Errorf("another server's: %+v", r)
+		}
+		msgs = append(msgs, r.Msg)
+	}
+	got := strings.Join(msgs, ",")
+	if !strings.Contains(got, "admin terminal ended") || !strings.Contains(got, "admin terminal opened") || !strings.Contains(got, "login") {
+		t.Errorf("server logs: %s", got)
+	}
+	c.do("GET", "/api/logs?level=warn&q=admin+terminal", nil, &logs)
+	if len(logs) != 0 {
+		t.Errorf("warn and above: %+v", logs)
+	}
+	if st := c.do("GET", "/api/logs?level=loud", nil, nil); st != 400 {
+		t.Errorf("bad level: %d", st)
 	}
 }
 
@@ -299,4 +330,83 @@ func (tm *term) ended() string {
 		}
 	}
 	return tm.end
+}
+
+// A client's session is listed, watched (its past, then what follows)
+// and closed from the admin UI; an admin terminal is listed by its id.
+func TestLiveSessions(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	addr := freeAddr(t)
+	c.do("POST", "/api/listeners", map[string]any{"name": "w", "enabled": true, "proto": "raw", "addr": addr}, &l)
+	var acc accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "zoe", "password": "secret"}, &acc)
+
+	// A real client, over TCP.
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.Write([]byte("zoe\r\nsecret\r\necho before\r\n"))
+	type sess struct {
+		ID       uint64
+		Terminal string
+		User     string
+		Protocol string
+	}
+	var list []sess
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		c.do("GET", fmt.Sprintf("/api/listeners/%d/sessions", l.ID), nil, &list)
+		if len(list) == 1 && list[0].User == "zoe" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("sessions %+v", list)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if list[0].Terminal != "" || list[0].Protocol != "raw" {
+		t.Errorf("client session %+v", list[0])
+	}
+	sid := list[0].ID
+	u, _ := url.Parse(c.base)
+	cfg, _ := websocket.NewConfig(fmt.Sprintf("ws://%s/api/sessions/%d/watch", u.Host, sid), c.base)
+	cfg.Header = http.Header{}
+	for _, ck := range c.http.Jar.Cookies(u) {
+		cfg.Header.Add("Cookie", ck.String())
+	}
+	ws, err := websocket.DialConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.Close()
+	w := &term{t: t, ws: ws}
+	w.expect("before\r\n")
+	conn.Write([]byte("echo after\r\n"))
+	w.expect("after\r\n")
+
+	// An admin terminal is listed beside it, by its terminal id.
+	tm, err := c.terminalAs(l.ID, acc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.expect("$ ")
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/sessions", l.ID), nil, &list)
+	if len(list) != 2 || list[1].Terminal == "" || list[1].User != "zoe" {
+		t.Errorf("with the terminal: %+v", list)
+	}
+
+	// Closed from here: the client is disconnected, the watcher told.
+	if st := c.do("DELETE", fmt.Sprintf("/api/sessions/%d", sid), nil, nil); st != 204 {
+		t.Fatalf("close: %d", st)
+	}
+	if r := w.ended(); r != "session ended" {
+		t.Errorf("watcher: %q", r)
+	}
+	if st := c.do("GET", fmt.Sprintf("/api/sessions/%d", sid), nil, nil); st != 404 {
+		t.Errorf("closed session: %d", st)
+	}
 }

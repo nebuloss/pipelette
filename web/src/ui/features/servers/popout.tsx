@@ -1,30 +1,28 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../../api/client'
-import { useLoader } from '../../hooks'
-import { Empty, ErrorBanner, Loading } from '../../primitives'
-import { sessionLabel, SessionTerminal } from './terminal'
+import { Empty, Loading } from '../../primitives'
+import { SessionTerminal, useSessionTarget } from './sessions'
 
 /**
- * /popout/terminal/<session-id>: one terminal session alone, filling a
- * window of its own (a session page's "Open in a window").
+ * /popout/terminal/<id>: one session alone, filling a window of its own (a
+ * session's "Open in a window"): an admin terminal to use, or any session
+ * to watch.
  */
 export default function TerminalPopout({ id }: { id: string }) {
-  const { data, error, loading, reload } = useLoader((signal) => api.terminals.get(id, signal), { deps: [id] })
-  const [attach, setAttach] = useState(0)
+  const { target, loading, reload } = useSessionTarget(id)
+  const [round, setRound] = useState(0)
 
-  const title = data !== null ? `${data.server} · ${sessionLabel(data)}` : undefined
+  const title = target?.title
   useEffect(() => {
     if (title !== undefined) document.title = `${title} · pipelette`
   }, [title])
 
-  if (data === null) {
+  if (target === null) {
     if (loading) return <Loading />
     return (
       <div className="p-6">
-        <ErrorBanner error={error} />
-        <Empty>No such session: it was closed, or ended a while ago.</Empty>
+        <Empty>This session has ended.</Empty>
       </div>
     )
   }
-  return <SessionTerminal key={attach} session={data} onReattach={() => setAttach(attach + 1)} onEnded={() => void reload()} fill />
+  return <SessionTerminal key={round} target={target} onReattach={() => setRound(round + 1)} onEnded={() => void reload()} fill />
 }

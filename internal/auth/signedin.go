@@ -8,10 +8,16 @@ import "net"
 // protocol may let User in without asking (SignedIn).
 type SignedInAddr struct {
 	net.Addr
+	// User is the account; empty, the protocol asks as for anyone.
 	User string
+	// Terminal is the admin terminal session's id.
+	Terminal string
 }
 
 func (a *SignedInAddr) String() string {
+	if a.User == "" {
+		return a.Addr.String() + " (admin terminal)"
+	}
 	return a.Addr.String() + " (admin terminal, as " + a.User + ")"
 }
 

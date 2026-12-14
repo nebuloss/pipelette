@@ -7,7 +7,8 @@
  *   /servers/<uid>       one server's overview: its state and connections
  *   /servers/<uid>/<page>  its accounts, its terminal, its settings
  *   /servers/<uid>/accounts/<account-uid>  one of its accounts
- *   /servers/<uid>/terminal/<session-id>   one of its terminal sessions
+ *   /servers/<uid>/sessions/<session-id>   one of its live sessions (an admin
+ *                                          terminal's UUID, or a session's number)
  *   /servers/<uid>/requests  its connections, open and past
  *   /traffic             every server's connections: figures, per server
  *   /traffic/<page>      the connection log, the admin API's calls
@@ -59,7 +60,9 @@ export const SERVER_PAGES = [
   // What came to it, after who may: as claudication's Requests, among an
   // item's traffic pages.
   { id: 'requests', label: 'Requests', icon: 'requests' },
-  { id: 'terminal', label: 'Terminal', icon: 'terminal' },
+  // Who is on it now, clients and admin terminals: watched, or opened.
+  { id: 'sessions', label: 'Sessions', icon: 'terminal' },
+  { id: 'logs', label: 'Logs', icon: 'logs' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ] as const satisfies readonly Section[]
 
@@ -68,6 +71,8 @@ export type ServerPageId = (typeof SERVER_PAGES)[number]['id'] | ''
 
 /** A path segment as one of a server's pages, or '' (its overview) for anything else. */
 export function serverPageOf(segment: string | undefined): ServerPageId {
+  // What Sessions was called before.
+  if (segment === 'terminal') return 'sessions'
   return SERVER_PAGES.find((p) => p.id === segment)?.id ?? ''
 }
 
@@ -79,6 +84,7 @@ export function serverPageOf(segment: string | undefined): ServerPageId {
 export const TRAFFIC_PAGES = [
   { id: 'connections', label: 'Connections', icon: 'requests' },
   { id: 'api', label: 'API calls', icon: 'api' },
+  { id: 'logs', label: 'Logs', icon: 'logs' },
 ] as const satisfies readonly Section[]
 export type TrafficPageId = (typeof TRAFFIC_PAGES)[number]['id'] | ''
 
@@ -189,7 +195,7 @@ export function canonical(pathname: string): string {
       if (a === undefined) return pathOf(top)
       if (a === NEW) return NEW_SERVER_HREF
       if (isItemId(a) && b === 'accounts' && isItemId(c)) return accountHref(a, c)
-      if (isItemId(a) && b === 'terminal' && isItemId(c)) return terminalHref(a, c)
+      if (isItemId(a) && (b === 'sessions' || b === 'terminal') && isItemId(c)) return sessionHref(a, c)
       // A page it does not have lands on its overview.
       return isItemId(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
     // What it was called before Settings.
@@ -202,7 +208,7 @@ export function canonical(pathname: string): string {
     case 'settings':
       return a !== undefined && /^[a-z0-9-]+$/.test(a) ? pathOf(top, a) : pathOf(top)
     case POPOUT:
-      // /popout/terminal/<session-id>: a terminal session alone, in its own window.
+      // /popout/terminal/<session-id>: a session alone, in its own window.
       return a === 'terminal' && isItemId(b) ? pathOf(POPOUT, 'terminal', b) : '/'
   }
   return '/'
@@ -211,11 +217,11 @@ export function canonical(pathname: string): string {
 /** The top segment of pages shown alone, in a window of their own. */
 export const POPOUT = 'popout'
 
-/** A terminal session in a window of its own, nothing else around it. */
-export const terminalPopoutHref = (session: string) => pathOf(POPOUT, 'terminal', session)
+/** A session in a window of its own, nothing else around it. */
+export const sessionPopoutHref = (session: string) => pathOf(POPOUT, 'terminal', session)
 
-/** One terminal session of a server: /servers/<uid>/terminal/<session-id>. */
-export const terminalHref = (server: string, session: string) => pathOf('servers', server, 'terminal', session)
+/** One live session of a server: /servers/<uid>/sessions/<id>, an admin terminal's UUID or a session's number. */
+export const sessionHref = (server: string, session: string) => pathOf('servers', server, 'sessions', session)
 
 /** A path as a whole URL, to copy or open elsewhere. */
 export const absoluteUrl = (href: string) => new URL(href, location.origin).href
@@ -336,7 +342,7 @@ export function trailOf(pathname: string, name: Namer, kinds?: readonly string[]
       const section = SERVER_PAGES.find((s) => s.id === p)
       if (section !== undefined) out.push({ href: serverHref(id, p), label: section.label })
       if (p === 'accounts' && account !== undefined) out.push({ href: accountHref(id, account), label: name('accounts', account) })
-      if (p === 'terminal' && account !== undefined) out.push({ href: terminalHref(id, account), label: name('terminals', account) })
+      if (p === 'sessions' && account !== undefined) out.push({ href: sessionHref(id, account), label: name('terminals', account) })
     }
   }
   if (top === 'traffic' && id !== undefined) {

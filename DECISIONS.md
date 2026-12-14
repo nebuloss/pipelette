@@ -406,3 +406,24 @@ Terminal page, which lists its sessions), "open in a new tab", "copy
 link" and a pop-out window on the same session. Sessions are kept in
 memory only, at most 32 open, and an ended one is listed for 10 minutes;
 a restart of pipelette ends them all, as it does every connection.
+
+## Live sessions: listed, watched, closed; logs in memory
+
+A server's Terminal page became Sessions: every live session on it, a
+client's (PuTTY, ssh...) as well as the admin terminals. Each session
+mirrors what it sends its client (the terminal's bytes, before the
+protocol's framing) to watchers, keeping the latest 64 KiB, so the admin
+UI or `pipelette sessions watch ID` shows it live, read only; it can be
+closed from there too. Sessions register with their listener through
+`plugin.Env.OnSession`; an admin terminal marks its connection's remote
+address (`auth.SignedInAddr.Terminal`) so its session is listed as that
+terminal, which opens read-write. Ended sessions are not listed.
+
+`pipelette sessions list|watch|close` goes through the running process's
+admin API (admin.listen): it is the only place live sessions are. Without
+`-token`, it makes a temporary token in the database for the call.
+
+Logs: `logring` tees the logger into a ring of the latest 5000 records,
+debug included whatever log.level writes out, for the Logs pages (per
+server, filtered on the `listener` attribute, and under Traffic). Memory
+only, like the sessions.

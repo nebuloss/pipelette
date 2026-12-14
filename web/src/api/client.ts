@@ -14,6 +14,8 @@ import type {
   Connection,
   NetInterface,
   NewApiToken,
+  LiveSession,
+  LogRecord,
   TerminalView,
   TokenScope,
   AccountChangeBody,
@@ -233,6 +235,49 @@ export class TerminalsApi extends Resource {
   }
 }
 
+/** Live sessions: every session open on a server now, a client's or an admin terminal's. */
+export class SessionsApi extends Resource {
+  async of(serverId: ItemId, signal?: AbortSignal): Promise<LiveSession[]> {
+    return (await this.http.get<LiveSession[] | null>(path`/api/listeners/${serverId}/sessions`, signal)) ?? []
+  }
+
+  get(id: number | string, signal?: AbortSignal): Promise<LiveSession> {
+    return this.http.get<LiveSession>(path`/api/sessions/${id}`, signal)
+  }
+
+  /** Disconnects it. */
+  close(id: number | string): Promise<void> {
+    return this.http.send('DELETE', path`/api/sessions/${id}`)
+  }
+}
+
+/** What to read of the logs. */
+export interface LogQuery {
+  level?: 'debug' | 'info' | 'warn' | 'error'
+  q?: string
+  limit?: number
+}
+
+/** pipelette's latest log records, newest first: every server's, or one's. */
+export class LogsApi extends Resource {
+  private static query(q: LogQuery): string {
+    const p = new URLSearchParams()
+    if (q.level !== undefined) p.set('level', q.level)
+    if (q.q !== undefined && q.q !== '') p.set('q', q.q)
+    if (q.limit !== undefined) p.set('limit', String(q.limit))
+    const s = p.toString()
+    return s === '' ? '' : `?${s}`
+  }
+
+  async all(q: LogQuery, signal?: AbortSignal): Promise<LogRecord[]> {
+    return (await this.http.get<LogRecord[] | null>('/api/logs' + LogsApi.query(q), signal)) ?? []
+  }
+
+  async of(serverId: ItemId, q: LogQuery, signal?: AbortSignal): Promise<LogRecord[]> {
+    return (await this.http.get<LogRecord[] | null>(path`/api/listeners/${serverId}/logs` + LogsApi.query(q), signal)) ?? []
+  }
+}
+
 /** The whole API, one resource per field. */
 export class Api {
   readonly session: SessionApi
@@ -243,8 +288,12 @@ export class Api {
   readonly apiCalls: ApiCallsApi
   readonly tokens: TokensApi
   readonly terminals: TerminalsApi
+  readonly sessions: SessionsApi
+  readonly logs: LogsApi
 
   constructor(http: HttpTransport) {
+    this.sessions = new SessionsApi(http)
+    this.logs = new LogsApi(http)
     this.terminals = new TerminalsApi(http)
     this.connections = new ConnectionsApi(http)
     this.apiCalls = new ApiCallsApi(http)

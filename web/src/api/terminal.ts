@@ -1,6 +1,6 @@
 /**
- * One tab on a terminal session: GET /api/terminals/<id>/attach, a
- * WebSocket. The session lives in pipelette (TerminalsApi opens it): the
+ * One tab on a session: GET /api/terminals/<id>/attach, a WebSocket on an
+ * admin terminal, or GET /api/sessions/<id>/watch, read only, on any. The session lives in pipelette (TerminalsApi opens it): the
  * socket first gets what it printed lately, then its output; what is typed
  * goes to it. Closing the socket leaves the session running.
  *
@@ -18,12 +18,22 @@ export class TerminalSocket {
   private readonly ws: WebSocket
   private done = false
 
-  constructor(
-    sessionId: string,
+  /** An admin terminal, read-write. */
+  static attach(terminalId: string, on: TerminalHandlers) {
+    return new TerminalSocket(`/api/terminals/${encodeURIComponent(terminalId)}/attach`, on)
+  }
+
+  /** Any live session, read only: what it shows its client. */
+  static watch(sessionId: number, on: TerminalHandlers) {
+    return new TerminalSocket(`/api/sessions/${sessionId}/watch`, on)
+  }
+
+  private constructor(
+    path: string,
     private readonly on: TerminalHandlers,
   ) {
     const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    this.ws = new WebSocket(`${scheme}//${location.host}/api/terminals/${encodeURIComponent(sessionId)}/attach`)
+    this.ws = new WebSocket(`${scheme}//${location.host}${path}`)
     this.ws.binaryType = 'arraybuffer'
     this.ws.onmessage = (e) => {
       if (typeof e.data === 'string') {

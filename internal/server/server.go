@@ -80,6 +80,9 @@ type listener struct {
 	onConn func(Conn)
 	openMu sync.Mutex
 	open   map[string]*liveConn // by remote address: the connections now
+
+	sessMu   sync.Mutex
+	sessions map[uint64]*session.Session // the live ones
 }
 
 // Conn is one connection of a listener, for the connection log: who,
@@ -258,6 +261,7 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 	}
 	l := &listener{cfg: lc, transport: tr, log: log, slots: make(chan struct{}, lc.MaxConns), onConn: s.opt.OnConn, open: map[string]*liveConn{}}
 	env.SignedIn = l.signedIn
+	env.OnSession = l.addSession
 	h, err := proto(lc.Options, env)
 	if err != nil {
 		return nil, fmt.Errorf("protocol %s: %w", lc.Proto, err)
@@ -522,6 +526,59 @@ func (c *liveConn) snapshot() Conn {
 	out := c.Conn
 	out.In, out.Out = c.in.Load(), c.out.Load()
 	return out
+}
+
+// addSession lists a session until it ends.
+func (l *listener) addSession(s *session.Session) {
+	l.sessMu.Lock()
+	if l.sessions == nil {
+		l.sessions = map[uint64]*session.Session{}
+	}
+	l.sessions[s.ID()] = s
+	l.sessMu.Unlock()
+	go func() {
+		<-s.Done()
+		l.sessMu.Lock()
+		delete(l.sessions, s.ID())
+		l.sessMu.Unlock()
+	}()
+}
+
+// Sessions returns a running listener's live sessions, oldest first.
+func (s *Server) Sessions(name string) []*session.Session {
+	s.mu.Lock()
+	l, ok := s.running[name]
+	s.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	l.sessMu.Lock()
+	defer l.sessMu.Unlock()
+	out := make([]*session.Session, 0, len(l.sessions))
+	for _, x := range l.sessions {
+		out = append(out, x)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID() < out[j].ID() })
+	return out
+}
+
+// Session finds a live session of any running listener by its id.
+func (s *Server) Session(id uint64) *session.Session {
+	s.mu.Lock()
+	ls := make([]*listener, 0, len(s.running))
+	for _, l := range s.running {
+		ls = append(ls, l)
+	}
+	s.mu.Unlock()
+	for _, l := range ls {
+		l.sessMu.Lock()
+		x := l.sessions[id]
+		l.sessMu.Unlock()
+		if x != nil {
+			return x
+		}
+	}
+	return nil
 }
 
 // Open returns a listener's connections now, oldest first.

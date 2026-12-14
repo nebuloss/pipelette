@@ -99,6 +99,7 @@ type Session struct {
 	ld      *ldisc.Discipline
 	log     *slog.Logger
 	events  chan Event
+	mirror  *mirror
 
 	mu      sync.Mutex
 	user    string
@@ -150,7 +151,8 @@ func New(p Params) *Session {
 	if p.Remote != nil {
 		s.log = s.log.With("remote", p.Remote.String())
 	}
-	s.ld = ldisc.New(p.Output, modes, func(sig ldisc.Signal) {
+	s.mirror = &mirror{out: p.Output}
+	s.ld = ldisc.New(s.mirror, modes, func(sig ldisc.Signal) {
 		s.post(Event{Kind: EventSignal, Name: string(sig)})
 	})
 	return s
@@ -326,6 +328,7 @@ func (s *Session) Close(reason string) {
 		s.reason = reason
 		s.mu.Unlock()
 		s.ld.Close()
+		s.mirror.close()
 		close(s.done)
 		s.log.Info("session closed", "reason", reason, "duration", time.Since(s.started).Round(time.Millisecond))
 	})

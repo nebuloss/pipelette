@@ -1,4 +1,5 @@
 import type { TrafficPageId } from '../../route'
+import { LogsCard } from '../logs'
 import { ApiCalls } from './api-calls'
 import { TrafficConnections, TrafficOverview } from './overview'
 
@@ -15,5 +16,7 @@ export default function Traffic({ page }: { page: TrafficPageId }) {
       return <TrafficConnections />
     case 'api':
       return <ApiCalls />
+    case 'logs':
+      return <LogsCard />
   }
 }

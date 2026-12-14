@@ -9,14 +9,15 @@ import { redirect, segments, serverHref, pathOf, type ServerPageId } from '../..
 import { Banner, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
 import { AccountPage, AccountsCard } from './accounts'
+import { LogsCard } from '../logs'
 import { ServerOverview } from './overview'
 import { RequestsCard } from './requests'
 import { EnableSwitch, POLL_MS, StateChip } from './parts'
 import { ServerSettings, useServerDraft } from './settings'
 
 // xterm.js is most of a bundle by itself: loaded with the Terminal page.
-const TerminalsCard = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalsCard })))
-const TerminalSessionPage = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalSessionPage })))
+const SessionsCard = lazy(() => import('./sessions').then((m) => ({ default: m.SessionsCard })))
+const SessionPage = lazy(() => import('./sessions').then((m) => ({ default: m.SessionPage })))
 
 /** A server's accounts, null until read; reload after a change. */
 function useAccounts(id: string) {
@@ -172,13 +173,10 @@ function ExistingServer({
           />
         ))}
       {page === 'requests' && <RequestsCard server={server} />}
-      {page === 'terminal' && (
+      {page === 'logs' && <LogsCard server={server} />}
+      {page === 'sessions' && (
         <Suspense fallback={<Loading />}>
-          {session === null ? (
-            <TerminalsCard server={server} accounts={accounts} />
-          ) : (
-            <TerminalSessionPage server={server} id={session} />
-          )}
+          {session === null ? <SessionsCard server={server} accounts={accounts} /> : <SessionPage server={server} id={session} />}
         </Suspense>
       )}
       {page === 'settings' && (

@@ -47,6 +47,7 @@ export const ICON = {
   // Traffic (route.ts, TABS): a line going up; its pages and a server's
   // Requests: claudication's two-way arrows, and braces for the API.
   traffic: 'M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z',
+  logs: 'M14 17H4v2h10v-2zm6-8H4v2h16V9zM4 15h16v-2H4v2zM4 5v2h16V5H4z',
   requests: 'M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
   api: 'M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z',
   // Settings' pages, one per extension kind (route.ts, SETTINGS_KINDS).

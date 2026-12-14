@@ -11,10 +11,16 @@ Commands:
                    token list
                    token remove NAME
                  run as the user that owns the state database
+  sessions       the live sessions of the running pipelette, through its admin API:
+                   sessions list [SERVER]
+                   sessions watch ID     what it shows its client, live
+                   sessions close ID     disconnect it
+                 -url (default: admin.listen), -token (default $PIPELETTE_TOKEN;
+                 none: a temporary token, as the user that owns the database)
   hash-password  read a password on standard input, print its stored form
                  (for admin.password)
   version        print the version
 
-Flags of run, check-config and token:
+Flags of run, check-config, token and sessions:
   -config FILE   the configuration (default /etc/pipelette/pipelette.yaml)
   -state DIR     the state directory, overriding state_dir in the configuration

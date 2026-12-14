@@ -18,6 +18,7 @@ import (
 
 	"github.com/nebuloss/pipelette/internal/admin"
 	"github.com/nebuloss/pipelette/internal/control"
+	"github.com/nebuloss/pipelette/internal/logring"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
 	"github.com/nebuloss/pipelette/internal/secret"
@@ -40,7 +41,8 @@ func setup(t *testing.T) (*client, *control.Control) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	log := slog.New(slog.DiscardHandler)
+	logs := logring.New(1000)
+	log := slog.New(logring.Tee(slog.DiscardHandler, logs))
 	srv := server.New(log, server.Options{StateDir: dir})
 	t.Cleanup(srv.Shutdown)
 	ctl := control.New(st, srv, log)
@@ -57,7 +59,7 @@ func setup(t *testing.T) (*client, *control.Control) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(admin.New(ctl, log, admin.Options{PasswordHash: h}))
+	ts := httptest.NewServer(admin.New(ctl, log, admin.Options{PasswordHash: h, Logs: logs}))
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
 	return &client{t: t, base: ts.URL, http: &http.Client{Jar: jar, Timeout: 10 * time.Second}}, ctl

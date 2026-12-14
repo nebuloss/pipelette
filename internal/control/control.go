@@ -27,6 +27,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/secret"
 	"github.com/nebuloss/pipelette/internal/server"
+	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/store"
 )
 
@@ -342,6 +343,12 @@ func (c *Control) DeleteListener(ctx context.Context, id int64) error {
 func (c *Control) Connect(name string, remote net.Addr) (net.Conn, error) {
 	return c.srv.Connect(name, remote)
 }
+
+// Sessions are a running server's live sessions.
+func (c *Control) Sessions(name string) []*session.Session { return c.srv.Sessions(name) }
+
+// Session is a live session by its id; nil when there is none.
+func (c *Control) Session(id uint64) *session.Session { return c.srv.Session(id) }
 
 // ---- accounts
 
