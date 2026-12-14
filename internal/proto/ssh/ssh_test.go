@@ -301,6 +301,10 @@ func TestOptionErrors(t *testing.T) {
 			t.Errorf("%v accepted", o)
 		}
 	}
+	// A rejected server leaves the defaults as they were.
+	if err := plugintest.Prepare(t, model.Listener{Proto: "ssh", Addr: "127.0.0.1:0"}); err != nil {
+		t.Errorf("defaults changed by a rejected server: %v", err)
+	}
 }
 
 type syncBuf struct {

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 
@@ -105,7 +106,8 @@ type handler struct {
 
 // New builds an SSH handler; host keys are generated here if missing.
 func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
-	o := Options{KeySet: "default", HostKeyTypes: HostKeyTypes, MaxAuthTries: 6}
+	// A copy: decoding fills the slice in place, and the defaults are shared.
+	o := Options{KeySet: "default", HostKeyTypes: slices.Clone(HostKeyTypes), MaxAuthTries: 6}
 	if err := plugin.DecodeOptions(raw, &o); err != nil {
 		return nil, err
 	}
