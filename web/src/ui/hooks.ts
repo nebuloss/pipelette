@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { NEW_BUILD_EVENT } from '../api/transport'
 import { messageOf } from '../api/client'
 import { canonical, segments } from './route'
 import { Runs } from './runs'
@@ -228,43 +229,22 @@ export function useNow(everyMs = 1000): number {
   return now
 }
 
-/** The entry script a copy of index.html loads, or '' when there is none. */
-function entryScript(html: string): string {
-  return /<script[^>]*type="module"[^>]*src="([^"]+)"/.exec(html)?.[1] ?? ''
-}
-
 /**
  * Whether pipelette now serves a newer UI than the one this tab runs (as
  * claudication's): polling re-reads data, never the code, so a tab opened
  * before a deploy kept the old bundle until a forced reload.
  *
- * Compares the entry script this page loaded with the one index.html names
- * now: asset names carry a content hash, so it changes exactly when the UI
- * does. Checked every minute while the tab is visible, and when it becomes
- * visible again.
+ * Every API answer names the UI build pipelette serves (X-Pipelette-UI,
+ * the entry script's hashed name); the transport fires NEW_BUILD_EVENT when
+ * it is not this tab's. The UI polls every few seconds, so a deploy is
+ * heard of at once.
  */
 export function useUpdateAvailable(): boolean {
   const [stale, setStale] = useState(false)
   useEffect(() => {
-    const running = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? ''
-    if (running === '' || stale) return
-    const check = async () => {
-      if (document.visibilityState !== 'visible') return
-      try {
-        const res = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' })
-        if (!res.ok) return
-        const served = entryScript(await res.text())
-        if (served !== '' && served !== running) setStale(true)
-      } catch {
-        // Offline, or pipelette restarting: the next check tells.
-      }
-    }
-    const timer = window.setInterval(() => void check(), 60_000)
-    document.addEventListener('visibilitychange', check)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', check)
-    }
-  }, [stale])
+    const on = () => setStale(true)
+    window.addEventListener(NEW_BUILD_EVENT, on)
+    return () => window.removeEventListener(NEW_BUILD_EVENT, on)
+  }, [])
   return stale
 }

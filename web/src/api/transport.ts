@@ -161,6 +161,7 @@ export class HttpTransport {
       signal?.removeEventListener('abort', cancel)
     }
 
+    noteBuild(response.headers.get('X-Pipelette-UI'))
     const text = await response.text()
     let payload: unknown = null
     if (text.length > 0) {
@@ -186,4 +187,22 @@ export class HttpTransport {
     }
     return payload as T
   }
+}
+
+/** The entry script this tab was loaded with ('' in development). */
+const running = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? ''
+
+/** Fired once when an API answer names another UI build than this tab's. */
+export const NEW_BUILD_EVENT = 'pipelette:new-build'
+let newBuild = false
+
+/**
+ * Every API answer says which UI build pipelette serves (X-Pipelette-UI);
+ * the UI polls, so a deploy is heard of within seconds, as claudication
+ * hears of one when its live stream comes back.
+ */
+function noteBuild(served: string | null) {
+  if (newBuild || served === null || served === '' || running === '' || served === running) return
+  newBuild = true
+  window.dispatchEvent(new Event(NEW_BUILD_EVENT))
 }

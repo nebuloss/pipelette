@@ -6,10 +6,15 @@ Commands:
   check-config   validate the configuration file, and the state database if
                  there is one (every server's type and settings, every account)
   list           list the extensions built in, with the specifications they implement
+  token          API tokens for agents and scripts (Authorization: Bearer):
+                   token add NAME [-scope read|full]   print the secret, once
+                   token list
+                   token remove NAME
+                 run as the user that owns the state database
   hash-password  read a password on standard input, print its stored form
                  (for admin.password)
   version        print the version
 
-Flags of run and check-config:
+Flags of run, check-config and token:
   -config FILE   the configuration (default /etc/pipelette/pipelette.yaml)
   -state DIR     the state directory, overriding state_dir in the configuration

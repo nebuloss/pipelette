@@ -49,6 +49,8 @@ func main() {
 		err = checkConfig(args)
 	case "list":
 		list(os.Stdout)
+	case "token":
+		err = token(args, os.Stdout)
 	case "hash-password":
 		err = hashPassword(os.Stdin, os.Stdout)
 	case "version", "-version", "--version":
@@ -71,15 +73,20 @@ type common struct {
 }
 
 func flags(name string, args []string) (common, error) {
-	var c common
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.StringVar(&c.config, "config", "/etc/pipelette/pipelette.yaml", "configuration file")
-	fs.StringVar(&c.state, "state", "", "state directory (database, host keys); overrides state_dir")
+	c, fs := flagSet(name)
 	err := fs.Parse(args)
 	if err == nil && fs.NArg() > 0 {
 		err = fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
-	return c, err
+	return *c, err
+}
+
+func flagSet(name string) (*common, *flag.FlagSet) {
+	c := &common{}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.StringVar(&c.config, "config", "/etc/pipelette/pipelette.yaml", "configuration file")
+	fs.StringVar(&c.state, "state", "", "state directory (database, host keys); overrides state_dir")
+	return c, fs
 }
 
 func load(c common) (*config.Config, error) {

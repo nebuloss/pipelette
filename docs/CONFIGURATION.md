@@ -209,3 +209,12 @@ everything the UI changes, except tokens.
 ```sh
 curl -H "Authorization: Bearer plt_…" https://pipelette.example/api/listeners
 ```
+
+From the command line, as the user that owns the state database (as
+ozone's `ozone token`); a token works at once, pipelette running or not:
+
+```sh
+su -s /bin/sh pipelette -c 'pipelette token add my-agent -scope full'   # prints the secret, once
+su -s /bin/sh pipelette -c 'pipelette token list'
+su -s /bin/sh pipelette -c 'pipelette token remove my-agent'
+```

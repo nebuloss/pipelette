@@ -2,9 +2,7 @@ package control
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -100,19 +98,14 @@ func remove(list []string, name string) []string {
 
 // ---- API tokens
 
-var tokenName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
-
 // Tokens lists the API tokens, without their secrets.
 func (c *Control) Tokens(ctx context.Context) ([]store.Token, error) { return c.st.Tokens(ctx) }
 
 // AddToken creates an API token; the secret is returned once.
 func (c *Control) AddToken(ctx context.Context, name, scope string) (store.Token, string, error) {
 	name = strings.TrimSpace(name)
-	if !tokenName.MatchString(name) {
-		return store.Token{}, "", invalid(errors.New("a token's name is 1 to 64 letters, digits, dots, dashes or underscores"))
-	}
-	if scope != store.ScopeRead && scope != store.ScopeFull {
-		return store.Token{}, "", invalid(fmt.Errorf("scope %q: read or full", scope))
+	if err := store.CheckToken(name, scope); err != nil {
+		return store.Token{}, "", invalid(err)
 	}
 	t, secret, err := c.st.AddToken(ctx, name, scope)
 	if err == nil {

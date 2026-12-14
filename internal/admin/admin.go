@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +44,9 @@ type Options struct {
 
 // Admin is the HTTP handler.
 type Admin struct {
+	// build is the UI's entry script ("/assets/index-….js"), sent with
+	// every API answer.
+	build    string
 	ctl      *control.Control
 	log      *slog.Logger
 	hash     string
@@ -66,9 +70,15 @@ func New(ctl *control.Control, log *slog.Logger, opt Options) *Admin {
 	sub, _ := fs.Sub(webdist, "webdist")
 	a.static = http.FileServerFS(sub)
 	a.index, _ = fs.ReadFile(sub, "index.html")
+	if m := entryRE.FindSubmatch(a.index); m != nil {
+		a.build = string(m[1])
+	}
 	a.routes()
 	return a
 }
+
+// entryRE finds the entry script of the built index.html.
+var entryRE = regexp.MustCompile(`<script[^>]*type="module"[^>]*src="([^"]+)"`)
 
 func (a *Admin) routes() {
 	open := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
@@ -144,6 +154,11 @@ func (a *Admin) wrap(h func(http.ResponseWriter, *http.Request) error, needAuth 
 				Status: w.code(), DurationMS: time.Since(start).Milliseconds(), Remote: r.RemoteAddr})
 		}()
 		w.Header().Set("Cache-Control", "no-store")
+		// Which UI this binary serves: a tab running another reloads (the
+		// UI polls, so it hears of a deploy within seconds).
+		if a.build != "" {
+			w.Header().Set("X-Pipelette-UI", a.build)
+		}
 		// An API token (Authorization: Bearer): an agent or a script. It
 		// carries no cookie, so no cross-site check; its scope decides.
 		if secret, ok := bearer(r); ok && needAuth {

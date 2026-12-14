@@ -124,7 +124,9 @@ function ExtensionRow({ ext, stops }: { ext: Extension; stops: boolean }) {
           <span className="font-mono text-sm font-medium text-on-surface">{ext.name}</span>
           {!checked && <Chip>off</Chip>}
         </div>
-        <div className="text-sm text-on-surface-variant">{ext.summary}</div>
+        {/* A protocol is said by its name: its one-line description only
+            repeated it (2026-12-14). */}
+        {ext.kind !== 'protocol' && <div className="text-sm text-on-surface-variant">{ext.summary}</div>}
       </div>
       <SpecChips ext={ext} />
       {error !== '' && (

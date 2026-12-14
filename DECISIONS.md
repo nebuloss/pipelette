@@ -366,3 +366,17 @@ in the configuration.
   made with an API token (refused ones too) and every change made signed
   in, sign-in attempts included; the UI's own reads, polled every few
   seconds, would drown the rest and are left out. No body is logged.
+
+## The UI hears of a new build from every API answer (2026-12-14)
+
+Every API answer carries `X-Pipelette-UI`, the UI's hashed entry script.
+claudication hears of a deploy when its live stream comes back; pipelette
+has no stream but polls every few seconds, so the first answer after a
+deploy tells the tab. It reloads at once unless something is being typed,
+a dialog is open or a terminal is connected; then at the next move to
+another page, or when the tab is left. (A check of index.html once a
+minute, waiting for a page without any form, left tabs stale.)
+
+`pipelette token add|list|remove` manages API tokens from the command
+line, as ozone's; it refuses to open a database owned by another user, so
+root cannot leave journal files the service cannot write.

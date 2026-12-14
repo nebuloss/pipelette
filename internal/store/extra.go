@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -52,6 +53,19 @@ const (
 	ScopeRead = "read"
 	ScopeFull = "full"
 )
+
+var tokenNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// CheckToken says why a token cannot have this name or scope.
+func CheckToken(name, scope string) error {
+	if !tokenNameRE.MatchString(name) {
+		return errors.New("a token's name is 1 to 64 letters, digits, dots, dashes or underscores")
+	}
+	if scope != ScopeRead && scope != ScopeFull {
+		return fmt.Errorf("scope %q: read or full", scope)
+	}
+	return nil
+}
 
 // TokenPrefix starts every secret, so a leaked one is recognizable.
 const TokenPrefix = "plt_"

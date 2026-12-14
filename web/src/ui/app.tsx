@@ -55,7 +55,11 @@ export default function App() {
   useEffect(() => {
     if (!updated) return
     reloadOnNextNavigation()
-    const safe = () => document.querySelector('form, [role="dialog"], [aria-modal="true"], .xterm') === null
+    // Not while typing, in a dialog, or with a terminal connected.
+    const safe = () => {
+      const typing = document.activeElement?.matches('input, textarea, select, [contenteditable="true"]') === true
+      return !typing && document.querySelector('[role="dialog"], [aria-modal="true"], .xterm') === null
+    }
     if (safe()) {
       window.location.reload()
       return

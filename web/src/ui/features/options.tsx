@@ -262,7 +262,10 @@ export function ExtensionSelect({
       if (e.name === value) options.push({ value: e.name, label: e.name, hint: OFF_HINT, disabled: true })
       continue
     }
-    options.push({ value: e.name, label: e.name, hint: [e.summary, e.specLine].filter((x) => x !== '').join(' · ') })
+    // A protocol is said by its name and its specification, without its
+    // description, which only repeated the name.
+    const summary = e.kind === 'protocol' ? '' : e.summary
+    options.push({ value: e.name, label: e.name, hint: [summary, e.specLine].filter((x) => x !== '').join(' · ') })
   }
   if (value !== '' && !extensions.some((e) => e.name === value)) {
     options.push({ value, label: `${value} (not built in)`, disabled: true })
@@ -273,7 +276,7 @@ export function ExtensionSelect({
       <Select label={label} value={value} onChange={onChange} options={options} />
       {ext !== undefined && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4">
-          <span className="text-sm text-on-surface-variant">{ext.summary}</span>
+          {ext.kind !== 'protocol' && <span className="text-sm text-on-surface-variant">{ext.summary}</span>}
           <SpecChips ext={ext} />
         </div>
       )}
