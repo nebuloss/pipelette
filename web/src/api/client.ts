@@ -9,6 +9,7 @@
  */
 import { HttpTransport, path, sessionExpiry, type CallOptions } from './transport'
 import type {
+  NetInterface,
   AccountChangeBody,
   AccountView,
   CatalogKind,
@@ -54,6 +55,11 @@ export class StatusApi extends Resource {
   /** Every registry and its extensions: protocols, backends, terminals… */
   async catalog(signal?: AbortSignal): Promise<CatalogKind[]> {
     return (await this.http.get<CatalogKind[] | null>('/api/catalog', signal)) ?? []
+  }
+
+  /** This machine's network interfaces, for a server's interface choice. */
+  async interfaces(signal?: AbortSignal): Promise<NetInterface[]> {
+    return (await this.http.get<NetInterface[] | null>('/api/interfaces', signal)) ?? []
   }
 }
 

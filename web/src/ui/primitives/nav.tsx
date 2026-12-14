@@ -371,10 +371,14 @@ function RailHeading({ heading: h, row }: { heading: NavHeading; row: boolean })
 export function BrandMark() {
   return (
     <span className="grid size-10 shrink-0 place-items-center rounded-md3-m bg-primary-container text-on-primary-container">
-      <svg viewBox="0 0 32 32" className="size-5" aria-hidden>
-        <g fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 9l7 7-7 7" />
-          <path d="M16 24h11" />
+      {/* A chatterbox (une pipelette): a speech bubble, a block cursor and a
+          dot still typing. Same drawing as favicon.svg. */}
+      <svg viewBox="0 0 32 32" className="size-6" aria-hidden>
+        <path d="M7 4h18a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H15l-6 5v-5H7a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z" fill="currentColor" />
+        <g className="fill-primary-container">
+          <rect x="8" y="9" width="4.5" height="10" rx="1" />
+          <circle cx="19" cy="17" r="2" />
+          <circle cx="25" cy="17" r="2" opacity=".55" />
         </g>
       </svg>
     </span>

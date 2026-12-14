@@ -82,6 +82,7 @@ func (a *Admin) routes() {
 
 	authed("GET /api/overview", a.overview)
 	authed("GET /api/catalog", a.catalog)
+	authed("GET /api/interfaces", a.interfaces)
 
 	authed("GET /api/listeners", a.listListeners)
 	authed("POST /api/listeners", a.createListener)

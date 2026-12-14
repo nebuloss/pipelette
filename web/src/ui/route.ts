@@ -91,8 +91,20 @@ export function canonical(pathname: string): string {
       return /^\d+$/.test(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
     case 'extensions':
       return pathOf(top)
+    case POPOUT:
+      // /popout/terminal/<id>: a server's terminal alone, in its own window.
+      return a === 'terminal' && b !== undefined && /^\d+$/.test(b) ? pathOf(POPOUT, 'terminal', b) : '/'
   }
   return '/'
+}
+
+/** The top segment of pages shown alone, in a window of their own. */
+export const POPOUT = 'popout'
+
+/** A server's terminal in a window of its own; account: the one to sign in as. */
+export function terminalPopoutHref(serverId: number, account?: number): string {
+  const q = account !== undefined ? `?account=${account}` : ''
+  return pathOf(POPOUT, 'terminal', serverId) + q
 }
 
 /** The top-level screen a canonical path is on. */

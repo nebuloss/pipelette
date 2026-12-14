@@ -7,10 +7,11 @@ import { useCatalog } from '../../catalog'
 import type { Account } from '../../domain/account'
 import type { Server } from '../../domain/server'
 import { ASK, TerminalLogin } from '../../domain/terminal'
+import { terminalPopoutHref } from '../../route'
 import { Actions, Button, Card, Muted, Select } from '../../primitives'
 
 /** What a session was opened as: the account to sign in as, and how the status line says it. */
-type Opened = { account?: number; mode: string }
+export type Opened = { account?: number; mode: string }
 
 /**
  * /servers/<id>/terminal: connecting to the server from the admin UI, to test
@@ -93,6 +94,16 @@ export function TerminalCard({ server, accounts }: { server: Server; accounts: A
                 {!changed ? 'Reconnect' : login?.account(choice) !== undefined ? `Reconnect as ${login.account(choice)!.name}` : 'Reconnect, asking at login'}
               </Button>
             )}
+            <Button
+              variant="text"
+              icon="open"
+              onClick={() => {
+                const account = login === null ? undefined : login.account(choice)?.id
+                window.open(terminalPopoutHref(server.id, account), `pipelette-terminal-${server.id}-${account ?? 'ask'}`, 'popup,width=980,height=640')
+              }}
+            >
+              Open in a window
+            </Button>
             {opened === null && <Muted>{hint}</Muted>}
           </div>
         ) : (
@@ -130,7 +141,18 @@ function useLoginChoice(serverId: number, login: TerminalLogin | null): [string,
 }
 
 /** One session: the terminal, sized to its box, its WebSocket, and a status line. */
-function Session({ server, opened, onReconnect }: { server: Server; opened: Opened; onReconnect: () => void }) {
+export function Session({
+  server,
+  opened,
+  onReconnect,
+  fill = false,
+}: {
+  server: Server
+  opened: Opened
+  onReconnect: () => void
+  /** Takes the whole window (the pop-out), rather than the page's room. */
+  fill?: boolean
+}) {
   const box = useRef<HTMLDivElement>(null)
   const [ended, setEnded] = useState<string | null>(null)
   const [size, setSize] = useState('')
@@ -139,7 +161,8 @@ function Session({ server, opened, onReconnect }: { server: Server; opened: Open
     const el = box.current
     if (el === null) return
     const term = new Terminal({
-      cursorBlink: true,
+      // Steady: a blinking cursor in a test terminal only distracts.
+      cursorBlink: false,
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
       fontSize: 14,
       scrollback: 5000,
@@ -182,10 +205,13 @@ function Session({ server, opened, onReconnect }: { server: Server; opened: Open
   }, [server.id])
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${fill ? 'h-dvh p-2' : ''}`}>
       {/* The page is the terminal's: as tall as the window leaves it, never
           less than a classic 24 rows. */}
-      <div ref={box} className="h-[calc(100dvh-24rem)] min-h-[26rem] overflow-hidden rounded-lg bg-[#111318] p-2" />
+      <div
+        ref={box}
+        className={`${fill ? 'min-h-0 flex-1' : 'h-[calc(100dvh-24rem)] min-h-[26rem] rounded-lg'} overflow-hidden bg-[#111318] p-2`}
+      />
       <Actions>
         <Muted>
           {opened.mode} · xterm-256color{size !== '' ? ` ${size}` : ''}

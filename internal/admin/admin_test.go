@@ -212,15 +212,20 @@ func TestServerLifecycle(t *testing.T) {
 	if _, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
 		t.Error("disabled server still accepts")
 	}
-	// Change it to chargen and enable it again.
-	if st := c.do("PUT", path, map[string]any{"name": "e", "enabled": true, "proto": "chargen", "addr": addr}, &v); st != 200 || v.State != "running" {
+	// It keeps its type: echo cannot become chargen.
+	if st := c.do("PUT", path, map[string]any{"name": "e", "enabled": true, "proto": "chargen", "addr": addr}, nil); st != 400 {
+		t.Fatalf("type change: %d", st)
+	}
+	// Rename it and enable it again.
+	if st := c.do("PUT", path, map[string]any{"name": "e2", "enabled": true, "proto": "echo", "addr": addr}, &v); st != 200 || v.State != "running" {
 		t.Fatalf("update: %d %+v", st, v)
 	}
 	ch := plugintest.Dial(t, addr)
-	ch.Expect("!\"#$")
+	ch.Send("ping\r\n")
+	ch.Expect("ping")
 	ch.Close()
 	// A settings save without "enabled" leaves it running.
-	if st := c.do("PUT", path, map[string]any{"name": "e", "proto": "chargen", "addr": addr, "max_conns": 4}, &v); st != 200 || !v.Enabled || v.State != "running" {
+	if st := c.do("PUT", path, map[string]any{"name": "e2", "proto": "echo", "addr": addr, "max_conns": 4}, &v); st != 200 || !v.Enabled || v.State != "running" {
 		t.Errorf("update without enabled: %d %+v", st, v)
 	}
 	// Remove it.
@@ -331,9 +336,9 @@ func TestAccountsLive(t *testing.T) {
 	if st := c.do("POST", spath+"/keys", map[string]string{"line": key}, &s); st != 200 || len(s.Keys) != 1 || !s.CanLogIn {
 		t.Fatalf("add key: %d %+v", st, s)
 	}
-	// The SSH server cannot become a telnet one while its account has a key.
+	// A server keeps its type.
 	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", sv.ID), map[string]any{"name": "s", "proto": "telnet", "addr": freeAddr(t)}, &e); st != 400 {
-		t.Errorf("ssh to telnet with a keyed account: %d %+v", st, e)
+		t.Errorf("ssh server changed to telnet: %d %+v", st, e)
 	}
 	if st := c.do("DELETE", fmt.Sprintf("%s/keys/%d", spath, s.Keys[0].ID), nil, &s); st != 200 || len(s.Keys) != 0 {
 		t.Errorf("delete key: %d %+v", st, s)
@@ -408,4 +413,25 @@ func TestUINotBuilt(t *testing.T) {
 	if resp.StatusCode != 503 && resp.StatusCode != 200 {
 		t.Errorf("UI: %d", resp.StatusCode)
 	}
+}
+
+// The interfaces the editor offers: loopback at least, 127.0.0.1 on it.
+func TestInterfaces(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var ifs []struct {
+		Loopback bool     `json:"loopback"`
+		Addrs    []string `json:"addrs"`
+	}
+	if st := c.do("GET", "/api/interfaces", nil, &ifs); st != 200 {
+		t.Fatalf("GET /api/interfaces: %d", st)
+	}
+	for _, i := range ifs {
+		for _, a := range i.Addrs {
+			if a == "127.0.0.1" && i.Loopback {
+				return
+			}
+		}
+	}
+	t.Errorf("no loopback with 127.0.0.1 in %+v", ifs)
 }

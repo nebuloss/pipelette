@@ -243,22 +243,6 @@ func (c *Control) view(l model.Listener, running map[string]server.Status) Liste
 
 func (c *Control) checkListener(ctx context.Context, l *model.Listener) error {
 	l.Normalize()
-	// Its accounts must suit its protocol: keys only where taken.
-	if l.ID != 0 {
-		as, err := c.st.AccountsOf(ctx, l.ID)
-		if err != nil {
-			return err
-		}
-		var errs []error
-		for _, a := range as {
-			if err := c.srv.CheckAccount(l.Proto, a); err != nil {
-				errs = append(errs, fmt.Errorf("account %s: %w", a.Name, err))
-			}
-		}
-		if err := errors.Join(errs...); err != nil {
-			return invalid(fmt.Errorf("this server's accounts do not suit %s: %w", l.Proto, err))
-		}
-	}
 	return invalid(c.srv.Check(*l))
 }
 
@@ -289,6 +273,11 @@ func (c *Control) UpdateListener(ctx context.Context, l model.Listener) (Listene
 	old, err := c.st.Listener(ctx, l.ID)
 	if err != nil {
 		return ListenerView{}, err
+	}
+	// A server's type is chosen when it is added: its accounts and
+	// settings are the protocol's. Another protocol is another server.
+	if l.Proto != old.Proto {
+		return ListenerView{}, invalid(fmt.Errorf("a server keeps its type (%s): add a %s server instead", old.Proto, l.Proto))
 	}
 	if err := c.checkListener(ctx, &l); err != nil {
 		return ListenerView{}, err

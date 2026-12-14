@@ -185,3 +185,12 @@ export interface AccountChangeBody {
   backend?: string
   backend_options?: Options
 }
+
+/** GET /api/interfaces: one of the machine's network interfaces. */
+export interface NetInterface {
+  name: string
+  loopback: boolean
+  up: boolean
+  /** IPv4 first, no prefix length. */
+  addrs: string[]
+}

@@ -45,7 +45,7 @@ function StatusCard({ server: s }: { server: Server }) {
   return (
     <Card title="Status" aside={<StateChip server={s} />}>
       <StatGrid columns={5}>
-        <Stat label="Listening on" value={<span className="font-mono text-base">{v.bound ?? v.addr}</span>} hint={since(v.since)} dense />
+        <Stat label="Listening on" value={<span className="font-mono text-base">{s.where}</span>} hint={since(v.since)} dense />
         <Stat label="Open" value={v.conns} hint={`of ${v.max_conns} at most`} dense />
         <Stat label="Accepted" value={v.total} hint="since it started" dense />
         <Stat label="Refused" value={v.refused} hint="over the limit" tone={v.refused > 0 ? 'warn' : undefined} dense />

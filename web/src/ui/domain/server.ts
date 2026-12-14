@@ -36,9 +36,12 @@ export class Server {
     return Address.parse(this.view.addr)
   }
 
-  /** Where it can be reached: the bound address once running, else what is configured. */
+  /**
+   * Where it can be reached: the bound address once running, else what is
+   * configured, the wildcards said (see listeningLabel).
+   */
   get where(): string {
-    return this.view.state === 'running' && this.view.bound !== undefined ? this.view.bound : this.view.addr
+    return listeningLabel(this.view.state === 'running' && this.view.bound !== undefined ? this.view.bound : this.view.addr)
   }
 
   get tone(): Tone {
@@ -291,4 +294,18 @@ export class ServerDraft {
   sameAs(other: ServerDraft): boolean {
     return JSON.stringify(this.toWire()) === JSON.stringify(other.toWire())
   }
+}
+
+/**
+ * An address with its wildcard host said. A server set to ":port" is one
+ * dual-stack socket, which Go reports as "[::]:port" although it takes IPv4
+ * as well; "0.0.0.0:port" takes IPv4 only, "[::]" on a v6-only host IPv6 only.
+ */
+export function listeningLabel(addr: string): string {
+  const m = /^(.*):(\d+)$/.exec(addr)
+  if (m === null) return addr
+  const [, host, port] = m
+  if (host === '' || host === '[::]' || host === '::') return `*:${port} (IPv4 + IPv6)`
+  if (host === '0.0.0.0') return `0.0.0.0:${port} (IPv4 only)`
+  return addr
 }

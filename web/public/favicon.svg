@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="pipelette">
-  <!-- A terminal prompt: the chevron and the cursor a test server answers. -->
-  <rect x="1.5" y="4" width="29" height="24" rx="5" fill="none" stroke="#c96442" stroke-width="3" />
-  <path d="M8 12l5 4-5 4" fill="none" stroke="#c96442" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M16 21h8" stroke="#c96442" stroke-width="3" stroke-linecap="round" />
+  <!-- A chatterbox (une pipelette): a speech bubble, a block cursor and a
+       dot still typing, the server that talks to every client. -->
+  <path d="M7 4h18a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H15l-6 5v-5H7a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z" fill="#c96442" />
+  <rect x="8" y="9" width="4.5" height="10" rx="1" fill="#fff" />
+  <circle cx="19" cy="17" r="2" fill="#fff" />
+  <circle cx="25" cy="17" r="2" fill="#fff" opacity=".55" />
 </svg>

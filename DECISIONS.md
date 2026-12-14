@@ -329,3 +329,16 @@ in the configuration.
   come with a UDP transport).
 - **systemd unit:** a static system user `pipelette` rather than
   `DynamicUser`, so the configuration can be `root:pipelette 0640`.
+
+## A server keeps its type; its address is a port and an interface (2026-12-14)
+
+- A server's protocol is chosen when it is added and cannot change: its
+  accounts and options are that protocol's. The PUT refuses another
+  protocol (400); the UI shows it read-only. For another protocol, add
+  another server.
+- The editor asks for a port and an interface, chosen from
+  `GET /api/interfaces` (`net.Interfaces`, read by the admin only),
+  "every interface" by default so a server is reachable from outside.
+  A server set to ":port" is one dual-stack socket that Go reports as
+  "[::]:port"; the UI says "*:port (IPv4 + IPv6)" rather than showing an
+  address that reads as IPv6 only.

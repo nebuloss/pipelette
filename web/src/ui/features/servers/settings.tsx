@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, type ListenerView } from '../../../api/client'
 import type { Catalog } from '../../domain/catalog'
-import { ServerDraft, type Server } from '../../domain/server'
+import { ServerDraft, listeningLabel, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { navigate, pathOf } from '../../route'
 import { Banner, Button, DangerZone, ErrorBanner, UnsavedBar, useConfirm } from '../../primitives'
@@ -148,5 +148,5 @@ function SavedBanner({ view }: { view: ListenerView }) {
     return <Banner tone="warn">Saved, but it did not open: {view.error}</Banner>
   }
   if (view.state === 'disabled') return <Banner>Saved. It is switched off.</Banner>
-  return <Banner tone="ok">Saved and restarted: listening on {view.bound ?? view.addr}.</Banner>
+  return <Banner tone="ok">Saved and restarted: listening on {listeningLabel(view.bound ?? view.addr)}.</Banner>
 }

@@ -5,6 +5,7 @@ import Overview from './features/overview'
 import Servers from './features/servers'
 import ServerPage from './features/servers/page'
 import SignIn from './features/sign-in'
+import TerminalPopout from './features/servers/popout'
 import ThemeToggle from './features/theme-toggle'
 import { CatalogProvider } from './catalog'
 import { usePath } from './hooks'
@@ -21,6 +22,7 @@ import {
   trailOf,
   type NavLink,
   type Siblings,
+  POPOUT,
 } from './route'
 import { AppTitle, Breadcrumbs, Button, ConfirmProvider, IconLink, NavRail, Spinner, VersionTag } from './primitives'
 
@@ -83,6 +85,16 @@ export default function App() {
       // Signing out locally matters more than the round trip succeeding.
     }
     void probe()
+  }
+  // A page alone in its own window: no chrome.
+  if (path[0] === POPOUT) {
+    return (
+      <SessionProvider onExpired={expired}>
+        <CatalogProvider>
+          <TerminalPopout id={Number(path[2])} />
+        </CatalogProvider>
+      </SessionProvider>
+    )
   }
   const level = navLevel(here, nameOf, factsOf)
   const trail = trailOf(here, nameOf)

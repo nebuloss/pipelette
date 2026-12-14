@@ -63,8 +63,8 @@ catalog entry): SSH takes passwords and keys, telnet and raw passwords.
 
 An account with no password, no key and not a guest cannot log in (the UI
 says so). Changes apply to the next login; sessions already open go on. A
-server's protocol cannot be changed to one its accounts don't suit (keys on
-a telnet server): remove what doesn't fit first.
+server's protocol is chosen when it is added and kept: its accounts and
+options are that protocol's. For another protocol, add another server.
 
 ## Servers
 
@@ -178,6 +178,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |
+| `GET /api/interfaces` | the machine's network interfaces and their addresses, for the server editor's interface choice |
 | `GET /api/listeners/{id}/terminal?cols=&rows=[&account=]` | WebSocket: a terminal session on a running server, made inside the process; with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md) |
 | `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
 | `POST /api/accounts/{id}/keys`, `DELETE /api/accounts/{id}/keys/{key}` | `{"line": "ssh-ed25519 AAAA... me@pc"}` |
