@@ -3,6 +3,7 @@ import { Server } from '../domain/server'
 import { useLoader, useNow } from '../hooks'
 import { serverHref } from '../route'
 import { AppLink, Card, ErrorBanner, Freshness, Loading, Page, Stat, StatGrid, Stack, tile } from '../primitives'
+import { HealthCard } from './health'
 import { POLL_MS } from './servers/parts'
 
 /** "3 d 4 h", "12 min": how long since an instant. */
@@ -41,13 +42,15 @@ export default function Overview() {
             <Stat label="Servers running" value={o.running} hint={`of ${o.listeners}`} tone={o.running > 0 ? 'ok' : undefined} />
             <Stat label="Failed" value={o.failed} hint="should run and do not" tone={o.failed > 0 ? 'error' : undefined} />
             <Stat label="Switched off" value={o.disabled} />
-            <Stat label="Open connections" value={o.conns} />
+            <Stat label="Open connections" value={o.conns} hint={`${o.sessions} live session${o.sessions === 1 ? '' : 's'}`} />
             <Stat label="Accounts" value={o.accounts} hint="over every server" />
             <Stat label="Up for" value={uptime(o.started, now)} hint={`since ${new Date(o.started).toLocaleString()}`} />
             <Stat label="Version" value={<span className="font-mono text-base">{o.version}</span>} />
           </StatGrid>
         )}
       </Card>
+
+      {o !== null && o.process !== undefined && <HealthCard p={o.process} />}
 
       {failed.length > 0 && (
         <Card title="Failed servers" info={<p>Stored and switched on, but not listening. Open one to see why and fix it.</p>}>

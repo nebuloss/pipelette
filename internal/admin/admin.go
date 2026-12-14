@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/control"
+	"github.com/nebuloss/pipelette/internal/health"
 	"github.com/nebuloss/pipelette/internal/logring"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/store"
@@ -43,6 +44,8 @@ type Options struct {
 	Secure bool
 	// Logs is the latest log records, for GET /api/logs; none: empty.
 	Logs *logring.Ring
+	// StateDir is where the database lives: the overview says the room left there.
+	StateDir string
 }
 
 // Admin is the HTTP handler.
@@ -61,6 +64,7 @@ type Admin struct {
 	index    []byte
 	terms    terminals
 	logs     *logring.Ring
+	stateDir string
 }
 
 // New builds the handler.
@@ -71,7 +75,7 @@ func New(ctl *control.Control, log *slog.Logger, opt Options) *Admin {
 	a := &Admin{
 		ctl: ctl, log: log, hash: opt.PasswordHash, secure: opt.Secure,
 		sessions: newSessions(opt.SessionIdle), throttle: newThrottle(), mux: http.NewServeMux(),
-		terms: terminals{byID: map[string]*termSession{}}, logs: opt.Logs,
+		terms: terminals{byID: map[string]*termSession{}}, logs: opt.Logs, stateDir: opt.StateDir,
 	}
 	if a.logs == nil {
 		a.logs = logring.New(1)
@@ -287,10 +291,18 @@ func (a *Admin) overview(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	sessions := 0
+	if ls, err := a.ctl.Listeners(r.Context()); err == nil {
+		for _, l := range ls {
+			sessions += len(a.ctl.Sessions(l.Name))
+		}
+	}
 	return writeJSON(w, http.StatusOK, struct {
 		control.Overview
-		Version string `json:"version"`
-	}{o, version.Version})
+		Version  string          `json:"version"`
+		Sessions int             `json:"sessions"`
+		Process  health.Snapshot `json:"process"`
+	}{o, version.Version, sessions, health.Read(a.stateDir)})
 }
 
 func (a *Admin) catalog(w http.ResponseWriter, r *http.Request) error {

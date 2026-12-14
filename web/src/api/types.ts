@@ -21,6 +21,27 @@ export interface Overview {
   conns: number
   accounts: number
   version: string
+  /** Live sessions, over every server. */
+  sessions: number
+  process: ProcessHealth
+}
+
+/** The pipelette process's health (internal/health). */
+export interface ProcessHealth {
+  /** Resident now; 0 when unknown. */
+  rss_bytes: number
+  /** The most it may use (GOMEMLIMIT, else its cgroup's); 0 when none is known. */
+  limit_bytes: number
+  limit_from?: 'GOMEMLIMIT' | 'cgroup'
+  heap_in_use_bytes: number
+  heap_idle_bytes: number
+  goroutines: number
+  gc_cycles: number
+  go_version: string
+  cpus: number
+  /** Of the file system holding the state directory; 0 when unknown. */
+  disk_free_bytes: number
+  disk_total_bytes: number
 }
 
 /** A document an extension implements: an RFC, a draft, a manual. */

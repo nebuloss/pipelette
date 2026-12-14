@@ -440,3 +440,17 @@ A server's everyday settings — its address, where sessions land, its
 terminal type and max connections — are on its Overview, under its
 status; its Settings page keeps the protocol's own settings, the
 transport and removing it. Both edit one draft, saved by one bar.
+
+## Health on the overview
+
+The overview shows the pipelette process's health, as claudication's:
+memory resident against the limit it runs under (a ring; warn at 75%,
+error at 90%), split into Go heap in use, idle heap and the rest;
+goroutines, collections, CPUs, Go version; and the room left on the disk
+holding the state directory. `internal/health` reads the process's own
+`/proc/self/statm` and `/proc/self/cgroup`, and its cgroup's
+`memory.max` under `/sys/fs/cgroup` (as claudication's memlimit): read
+only, the admin side only, about pipelette itself. This is the one
+exception to "no host files outside the state directory", which keeps
+holding for protocol and backend code. No limit is applied; GOMEMLIMIT,
+when set, is shown as the limit.

@@ -153,6 +153,7 @@ func run(args []string) error {
 			PasswordHash: cfg.Admin.Password,
 			SessionIdle:  time.Duration(cfg.Admin.SessionHours) * time.Hour,
 			Logs:         logs,
+			StateDir:     cfg.StateDir,
 		})
 		hs := &http.Server{Addr: cfg.Admin.Listen, Handler: h, ReadHeaderTimeout: 10 * time.Second,
 			ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn)}
