@@ -374,3 +374,37 @@ func TestCloseInputKeepsOutput(t *testing.T) {
 		t.Error("output stopped after CloseInput")
 	}
 }
+
+// Raw input hands bytes over untouched — no echo, no CR translation, no
+// signal — and a telnet EC as the erase character; the modes stay as set.
+func TestRawInput(t *testing.T) {
+	l, out, sigs := newSane(t)
+	l.SetRawInput(true)
+	l.Input([]byte("a\r\x03"))
+	l.Special(VERASE)
+	var got string
+	for len(got) < 4 {
+		s, err := read(t, l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got += s
+	}
+	if got != "a\r\x03\x7f" {
+		t.Errorf("read %q", got)
+	}
+	if e := out.take(); e != "" {
+		t.Errorf("echoed %q", e)
+	}
+	if len(*sigs) != 0 {
+		t.Errorf("signals %v", *sigs)
+	}
+	if m := l.Modes(); !m.Has(ICANON) || !m.Has(ECHO) {
+		t.Errorf("modes changed: %+v", m)
+	}
+	l.SetRawInput(false)
+	l.Input([]byte("b\r"))
+	if s, _ := read(t, l); s != "b\n" {
+		t.Errorf("canonical again: %q", s)
+	}
+}

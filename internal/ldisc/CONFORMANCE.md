@@ -40,3 +40,12 @@ SSH clients send their special characters in `pty-req`; PuTTY sends
 `VERASE` = `^?` by default and `^H` when "Backspace key" is set to
 Control-H. A mismatch with what the key actually sends is visible with
 the shell's `keys` and `stty` commands.
+
+## Raw input for a program's own line editor
+
+`SetRawInput` is not a termios mode: it stands for a program that puts
+the terminal in raw mode for its own line editing (bash's readline) and
+back afterwards, without touching the stored modes, so `stty` and the
+protocol's changes made meanwhile hold. Bytes reach `Read` untouched; a
+telnet EC, EL or IP (`Special`) arrives as the erase, kill or interrupt
+character.

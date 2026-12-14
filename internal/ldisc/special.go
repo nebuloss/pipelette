@@ -27,6 +27,19 @@ func (l *Discipline) Special(f CC) {
 	c := m.CC[f]
 	var echo []byte
 	var sigs []Signal
+	// Raw input (SetRawInput): the program editing its own line gets the
+	// function as its character, or the usual one when none is set.
+	if l.rawInput {
+		if c == Disabled {
+			c = Sane().CC[f]
+		}
+		if c != Disabled {
+			l.enqueue([]byte{c}, false)
+		}
+		l.cond.Broadcast()
+		l.mu.Unlock()
+		return
+	}
 	switch {
 	case m.Has(ISIG) && (f == VINTR || f == VQUIT || f == VSUSP):
 		sig := map[CC]Signal{VINTR: SIGINT, VQUIT: SIGQUIT, VSUSP: SIGTSTP}[f]

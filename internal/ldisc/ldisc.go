@@ -73,9 +73,10 @@ type Discipline struct {
 	onIdle     func()
 	waiting    bool
 
-	outMu sync.Mutex
-	out   io.Writer
-	col   int
+	outMu    sync.Mutex
+	out      io.Writer
+	col      int
+	rawInput bool // SetRawInput: bytes go to Read untouched
 }
 
 // New returns a discipline writing to out with modes m. onSignal, if not
@@ -174,9 +175,24 @@ func (l *Discipline) Input(p []byte) {
 
 func (l *Discipline) echoing() bool { return l.serverEcho && l.modes.Has(ECHO) }
 
+// SetRawInput hands every byte received to Read as it is — no echo, no
+// line editing, no signal, no translation — without changing the modes:
+// a program that edits its own line (the shell, as readline does) reads
+// raw while stty and the protocol go on changing the modes it will run
+// in afterwards.
+func (l *Discipline) SetRawInput(on bool) {
+	l.mu.Lock()
+	l.rawInput = on
+	l.mu.Unlock()
+}
+
 // input handles one byte with l.mu held, appending what must be echoed.
 func (l *Discipline) input(c byte, echo []byte, sigs []Signal) ([]byte, []Signal) {
 	m := &l.modes
+	if l.rawInput {
+		l.enqueue([]byte{c}, false)
+		return echo, sigs
+	}
 	if l.lnext {
 		l.lnext = false
 		if l.echoing() {

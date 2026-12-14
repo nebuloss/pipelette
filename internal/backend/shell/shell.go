@@ -115,6 +115,8 @@ type Shell struct {
 	Hostname string
 	exit     bool
 	status   int
+	history  []string // the lines typed, for ↑ and ↓
+	afterCR  bool     // the last key was CR: an LF next is the same Enter
 }
 
 // Context is what a command receives.
@@ -183,11 +185,12 @@ func (b *Backend) Run(ctx context.Context, s *session.Session) error {
 		if user == "" {
 			user = "guest"
 		}
-		fmt.Fprintf(s, "%s@%s:%s$ ", user, sh.Hostname, sh.Cwd)
-		line, err := s.ReadLine()
+		line, err := sh.readLine(fmt.Sprintf("%s@%s:%s$ ", user, sh.Hostname, sh.Cwd))
 		switch {
 		case errors.Is(err, ldisc.ErrInterrupted):
-			fmt.Fprint(s, "\n")
+			if !s.LD().Modes().Has(ldisc.ECHO) {
+				fmt.Fprint(s, "\n") // the editor wrote its own ^C and newline
+			}
 			continue
 		case err == io.EOF:
 			select {

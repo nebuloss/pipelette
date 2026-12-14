@@ -189,3 +189,60 @@ func TestInteractiveLoop(t *testing.T) {
 		}
 	}
 }
+
+// The line editor: Tab completes a command, then a path (listing the
+// candidates on a second Tab), ↑ brings the last line back, ← and
+// Backspace edit in the middle, CR LF is one Enter.
+func TestLineEditor(t *testing.T) {
+	out := &syncBuf{}
+	s := session.New(session.Params{Protocol: "test", Output: out, Files: vfs.Seed().Clone(1 << 20), Term: "xterm"})
+	s.SetUser("test")
+	b := &Backend{o: Options{Hostname: "h"}}
+	done := make(chan error)
+	go func() { done <- b.Run(context.Background(), s) }()
+	var all strings.Builder
+	wait := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(all.String(), want) {
+			if time.Now().After(deadline) {
+				t.Fatalf("no %q in %q", want, all.String())
+			}
+			time.Sleep(time.Millisecond)
+			all.WriteString(out.take())
+		}
+	}
+	prompts := func(n int) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for strings.Count(all.String(), "$ ") < n {
+			if time.Now().After(deadline) {
+				t.Fatalf("no prompt %d in %q", n, all.String())
+			}
+			time.Sleep(time.Millisecond)
+			all.WriteString(out.take())
+		}
+	}
+	prompts(1)
+	// "whoa" + Tab → "whoami ": the command runs.
+	s.Input([]byte("whoa\t\r\n"))
+	wait("whoami \r\ntest\r\n")
+	prompts(2) // CR LF was one Enter: no empty line between
+	// ↑ brings it back.
+	s.Input([]byte("\x1b[A\r"))
+	prompts(3)
+	if strings.Count(all.String(), "\r\ntest\r\n") != 2 {
+		t.Errorf("history: %q", all.String())
+	}
+	// A path: "ls /em" + Tab → "/empty".
+	s.Input([]byte("ls /em\t"))
+	wait("ls /empty")
+	s.Input([]byte("\x15")) // ^U
+	// Editing in the middle: "eXcho hi", ← × 6, Backspace → "echo hi".
+	s.Input([]byte("eXcho hi\x1b[D\x1b[D\x1b[D\x1b[D\x1b[D\x1b[D\x7f\r"))
+	wait("\r\nhi\r\n")
+	s.Input([]byte{0x04})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
