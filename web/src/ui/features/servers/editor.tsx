@@ -138,7 +138,7 @@ export function ServerEditor({
       </Card>
       <Card title="Connection">
         <Stack gap={4}>
-          <Muted>How connections are accepted, under the protocol. Rarely changed.</Muted>
+          <Muted>How many at once, and how they are accepted (TCP). Rarely changed.</Muted>
           <div className="w-full sm:w-56">
             <Field
               label="Max connections"
@@ -150,12 +150,8 @@ export function ServerEditor({
               At once; more are refused. 0: {SERVER_DEFAULTS.maxConns}.
             </p>
           </div>
-          <ExtensionSelect
-            label="Transport"
-            value={draft.transport}
-            extensions={catalog.transports}
-            onChange={(name) => onChange(draft.withTransport(name, catalog))}
-          />
+          {/* No transport choice: a server keeps the one it was made with (TCP);
+              only its settings, such as keep-alive. */}
           <OptionsForm model={draft.transportOptions} onChange={(m) => onChange(draft.withTransportOptions(m))} />
         </Stack>
       </Card>
