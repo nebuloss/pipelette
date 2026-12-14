@@ -3,7 +3,7 @@ import type { NetInterface } from '../../../api/types'
 import { OFF_HINT, type Catalog } from '../../domain/catalog'
 import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
-import { Card, Field, Muted, Note, Select, type SelectOption, Stack, Switch } from '../../primitives'
+import { Card, Field, Muted, Note, Select, type SelectOption, Stack } from '../../primitives'
 import { ExtensionSelect, OptionsForm } from '../options'
 
 /**
@@ -34,17 +34,27 @@ export function ServerEditor({
   const addr = draft.address
   const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
   const addrProblem = draft.plain.port === '' ? '' : addr.problem()
-  // Those turned off in Settings are not offered; still the one set, listed and disabled.
-  const terminals: SelectOption[] = catalog.terminals
-    .filter((t) => t.on || t.name === draft.plain.term)
+  // The client's offer first (the default), then a specific one, which every
+  // session gets. Those turned off in Settings are not offered; still the
+  // one set, listed and disabled.
+  const forced = draft.plain.termForce ? draft.plain.term : ''
+  const terminals: SelectOption[] = [
+    {
+      value: '',
+      label: "Client's offer",
+      hint: `what the client asks for (telnet TTYPE, SSH pty); ${draft.plain.termForce ? SERVER_DEFAULTS.term : draft.plain.term} when it sends none`,
+    },
+  ]
+  terminals.push(...catalog.terminals
+    .filter((t) => t.on || t.name === forced)
     .map((t) => ({
       value: t.name,
       label: t.name,
       hint: t.off ? OFF_HINT : t.summary,
       disabled: t.off,
-    }))
-  if (!terminals.some((t) => t.value === draft.plain.term)) {
-    terminals.push({ value: draft.plain.term, label: `${draft.plain.term} (not built in)`, disabled: true })
+    })))
+  if (!terminals.some((t) => t.value === forced)) {
+    terminals.push({ value: forced, label: `${forced} (not built in)`, disabled: true })
   }
 
   return (
@@ -111,26 +121,17 @@ export function ServerEditor({
             <div className="min-w-0 flex-1 basis-64">
               <Select
                 label="Terminal type"
-                value={draft.plain.term}
-                onChange={(term) => onChange(draft.with({ term }))}
+                value={forced}
+                onChange={(t) =>
+                  onChange(draft.with(t === '' ? { term: SERVER_DEFAULTS.term, termForce: false } : { term: t, termForce: true }))
+                }
                 options={terminals}
               />
               <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
                 {draft.plain.termForce
-                  ? 'The TERM of every session, whatever the client asks for.'
-                  : `The TERM used when the client sends none (an account may set its own). Default: ${SERVER_DEFAULTS.term}.`}
+                  ? 'Every session gets this one, whatever the client asks for; what it asked for shows in Sessions.'
+                  : 'What the client asks for; an account may set the one used when it sends none.'}
               </p>
-            </div>
-            <div className="basis-64 pt-2">
-              <Switch
-                label="Force it"
-                checked={draft.plain.termForce}
-                onChange={(termForce) => onChange(draft.with({ termForce }))}
-                info={[
-                  'Off: the client chooses (telnet TTYPE, the SSH pty request); this one when it sends none.',
-                  'On: every session gets this one; what the client asked for is still shown in Sessions.',
-                ]}
-              />
             </div>
           </div>
         </Stack>

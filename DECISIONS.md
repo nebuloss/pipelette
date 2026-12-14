@@ -491,4 +491,6 @@ every session then gets the server's TERM whatever the client asks for
 (telnet TTYPE, SSH pty request), to test how a client copes with a
 terminal it did not choose. By default the client's choice wins and the
 configured TERM is only a fallback. Either way the TERM the client asked
-for is kept and shown (`requested_term` in the sessions list).
+for is kept and shown (`requested_term` in the sessions list). The UI
+shows this as one "Terminal type" list: "Client's offer" (the default),
+then the specific types, choosing one forcing it.
