@@ -208,10 +208,11 @@ export function Session({
     <div className={`flex flex-col gap-2 ${fill ? 'h-dvh p-2' : ''}`}>
       {/* The page is the terminal's: as tall as the window leaves it, never
           less than a classic 24 rows. */}
-      <div
-        ref={box}
-        className={`${fill ? 'min-h-0 flex-1' : 'h-[calc(100dvh-24rem)] min-h-[26rem] rounded-lg'} overflow-hidden bg-[#111318] p-2`}
-      />
+      {/* The padding is the wrapper's: xterm's fit measures its own box
+          whole, padding included, and a padded box lost the last row. */}
+      <div className={`${fill ? 'min-h-0 flex-1' : 'h-[calc(100dvh-24rem)] min-h-[26rem] rounded-lg'} bg-[#111318] p-2`}>
+        <div ref={box} className="h-full w-full overflow-hidden" />
+      </div>
       <Actions>
         <Muted>
           {opened.mode} · xterm-256color{size !== '' ? ` ${size}` : ''}

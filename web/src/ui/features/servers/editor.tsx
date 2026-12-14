@@ -40,22 +40,14 @@ export function ServerEditor({
 
   return (
     <>
-      {creating ? (
+      {/* The type is chosen once, here; afterwards the header says it. */}
+      {creating && (
         <Card title="Type" info={<p>The protocol it speaks, chosen once: a server keeps its type. For another one, add another server.</p>}>
           <ExtensionSelect
             label="Protocol"
             value={draft.proto}
             extensions={catalog.protocols}
             onChange={(name) => onChange(draft.withProto(name, catalog))}
-          />
-        </Card>
-      ) : (
-        <Card title="Type" info={<p>Chosen when the server was added, and kept: for another protocol, add another server.</p>}>
-          <Field
-            label="Protocol"
-            value={proto !== undefined ? `${proto.name} — ${proto.summary}` : draft.proto}
-            onChange={() => {}}
-            readOnly
           />
         </Card>
       )}
