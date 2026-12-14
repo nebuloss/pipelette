@@ -85,3 +85,47 @@ func TestPromptFailures(t *testing.T) {
 		t.Errorf("output %q", out.String())
 	}
 }
+
+func guests(t *testing.T) *auth.Users {
+	h, _ := secret.HashIterations("pw", 10)
+	us, err := auth.New([]model.Account{{Name: "test", Password: h}, {Name: "menu", Guest: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return us
+}
+
+func TestPromptGuestCarriedNameNoPassword(t *testing.T) {
+	out := &syncBuf{}
+	s := session.New(session.Params{Protocol: "test", Output: out})
+	u, err := Prompt(context.Background(), s, guests(t), Options{User: "menu"})
+	if err != nil || u.Name != "menu" || s.User() != "menu" {
+		t.Fatalf("%+v %v", u, err)
+	}
+	if got := out.String(); got != "" {
+		t.Errorf("output %q", got)
+	}
+}
+
+func TestPromptGuestTypedNameNoPassword(t *testing.T) {
+	out := &syncBuf{}
+	s := session.New(session.Params{Protocol: "test", Output: out})
+	feed(t, s, out, [][2]string{{"login: ", "menu\r"}})
+	u, err := Prompt(context.Background(), s, guests(t), Options{})
+	if err != nil || u.Name != "menu" {
+		t.Fatalf("%+v %v", u, err)
+	}
+	if got := out.String(); got != "login: menu\r\n" {
+		t.Errorf("output %q", got)
+	}
+}
+
+func TestPromptUnknownNameStillAsksPassword(t *testing.T) {
+	out := &syncBuf{}
+	s := session.New(session.Params{Protocol: "test", Output: out})
+	feed(t, s, out, [][2]string{{"Password: ", "x\r"}})
+	_, err := Prompt(context.Background(), s, guests(t), Options{User: "nobody", Attempts: 1, Delay: time.Millisecond})
+	if err != ErrFailed {
+		t.Fatalf("got %v", err)
+	}
+}

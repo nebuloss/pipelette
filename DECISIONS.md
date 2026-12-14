@@ -3,6 +3,21 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-14: a guest is asked no password, on any protocol
+
+- **The login prompt skips the password for a guest account**, whether
+  the name was typed or carried by the protocol (telnet NEW-ENVIRON USER,
+  rlogin). SSH already let a guest in through "none"; telnet asked
+  `Password:` and accepted anything, so a PuTTY session with a user name
+  set still stopped at a prompt that checked nothing. This replaces "the
+  password is still asked" (milestone 2, 2026-12-11).
+- An unknown name still gets the password prompt, as before, so a name
+  that does not exist is not told apart from a wrong password.
+- **An SSH session the client ended says "client closed"**, as telnet and
+  raw already did. The client's EOF reaches the backend as end of input,
+  and the backend then returned before the channel's request loop saw the
+  connection go, so a closed PuTTY window was logged as "backend ended".
+
 ## 2026-12-14: accounts belong to a server
 
 - **Each server has its own accounts**, made on its page; the Accounts

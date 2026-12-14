@@ -259,7 +259,11 @@ func (c *conn) start(ch xssh.Channel, st *chanState, r *xssh.Request, finish fun
 			if err != nil && !errors.Is(err, io.EOF) {
 				s.Log().Info("backend ended", "err", err)
 			}
-			s.Close("backend ended")
+			if s.InputClosed() {
+				s.Close("client closed")
+			} else {
+				s.Close("backend ended")
+			}
 			finish(0)
 		}()
 		return true

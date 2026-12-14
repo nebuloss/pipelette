@@ -23,7 +23,8 @@ type Options struct {
 	// Banner is written before the first prompt.
 	Banner string
 	// User is a name the protocol already carried (rlogin header, telnet
-	// NEW-ENVIRON USER); only the password is asked for it.
+	// NEW-ENVIRON USER); only the password is asked for it, and none for
+	// a guest account.
 	User string
 	// Attempts before giving up; 0 means 3.
 	Attempts int
@@ -70,6 +71,10 @@ func Prompt(ctx context.Context, s *session.Session, users *auth.Users, opt Opti
 				attempt--
 				continue
 			}
+		}
+		if u, ok := users.Lookup(name); ok && u.Guest {
+			s.SetUser(u.Name)
+			return u, nil
 		}
 		silent := cooked
 		silent.Set(ldisc.ECHO, false)

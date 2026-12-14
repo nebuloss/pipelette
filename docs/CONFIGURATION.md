@@ -57,7 +57,7 @@ catalog entry): SSH takes passwords and keys, telnet and raw passwords.
 |---|---|
 | name | login name, unique on its server |
 | password | typed in clear in the UI, stored as a PBKDF2-SHA256 hash; can be removed |
-| guest | open access: any password (or none, over SSH) is accepted; a guest has no password |
+| guest | open access: no password is asked (the login prompt, and SSH, let a guest straight in); a guest has no password |
 | SSH keys | public keys, one `authorized_keys` line each; added and removed one by one; SSH servers only |
 | backend, backend options | where the account lands after login, unless the server forces a backend; default `shell` |
 

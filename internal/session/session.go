@@ -178,6 +178,9 @@ func (s *Session) Input(p []byte) { s.ld.Input(p) }
 // CloseInput says the client will send nothing more; output continues.
 func (s *Session) CloseInput() { s.ld.CloseInput() }
 
+// InputClosed reports whether the client said it will send nothing more.
+func (s *Session) InputClosed() bool { return s.ld.InputClosed() }
+
 // post delivers an event without ever blocking the protocol: when the
 // backend does not keep up, events are counted and dropped.
 func (s *Session) post(e Event) {

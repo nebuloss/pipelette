@@ -152,6 +152,13 @@ func (l *Discipline) CloseInput() {
 	l.mu.Unlock()
 }
 
+// InputClosed reports whether CloseInput was called.
+func (l *Discipline) InputClosed() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.inputDone
+}
+
 // Input processes bytes received from the client.
 func (l *Discipline) Input(p []byte) {
 	l.mu.Lock()
