@@ -410,3 +410,30 @@ func TestLiveSessions(t *testing.T) {
 		t.Errorf("closed session: %d", st)
 	}
 }
+
+// A new admin terminal may land elsewhere than its account's choice; an
+// unknown backend is refused.
+func TestTerminalLandsIn(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "b", "enabled": true, "proto": "raw", "addr": freeAddr(t)}, &l)
+	var a accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "zoe", "password": "secret"}, &a)
+	var v terminalView
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", l.ID), map[string]any{"account": a.UID, "backend": "echo"}, &v); st != 201 {
+		t.Fatalf("open: %d", st)
+	}
+	tm, err := c.attach(v.ID, c.base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.send("hello\r")
+	tm.expect("hello")
+	if strings.Contains(tm.seen+tm.buf.String(), "$ ") {
+		t.Errorf("landed in the shell: %q", tm.seen)
+	}
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", l.ID), map[string]any{"backend": "nonesuch"}, nil); st != 400 {
+		t.Errorf("unknown backend: %d", st)
+	}
+}

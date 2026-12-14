@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/logring"
 	"github.com/nebuloss/pipelette/internal/model"
+	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/server"
 	"github.com/nebuloss/pipelette/internal/store"
 )
@@ -186,8 +188,12 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	}
 	var in struct {
 		Account json.RawMessage `json:"account"` // an id or a UID; none: asks at login
-		Cols    int             `json:"cols"`
-		Rows    int             `json:"rows"`
+		// Backend: where it lands instead of the account's choice; none:
+		// the account's. With its options.
+		Backend        string          `json:"backend"`
+		BackendOptions json.RawMessage `json:"backend_options"`
+		Cols           int             `json:"cols"`
+		Rows           int             `json:"rows"`
 	}
 	if r.ContentLength != 0 {
 		if err := readJSON(r, &in); err != nil {
@@ -204,10 +210,19 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
+	if in.Backend != "" {
+		factory, _, err := plugin.Backends.Lookup(in.Backend)
+		if err != nil {
+			return &badRequest{msg: err.Error()}
+		}
+		if _, err := factory(in.BackendOptions); err != nil {
+			return &badRequest{msg: fmt.Sprintf("backend %s: %v", in.Backend, err)}
+		}
+	}
 	tid := store.NewUID()
 	// Marked as the admin terminal's, with its id: its session is listed
 	// as this terminal (sessions.go); with a user, signed in already.
-	remote = &auth.SignedInAddr{Addr: remote, User: user, Terminal: tid}
+	remote = &auth.SignedInAddr{Addr: remote, User: user, Terminal: tid, Backend: in.Backend, BackendOptions: in.BackendOptions}
 	if len(a.terms.list(0)) >= maxTerminals {
 		writeError(w, http.StatusConflict, "unavailable", "too many terminals open: close some first")
 		return nil

@@ -12,6 +12,11 @@ type SignedInAddr struct {
 	User string
 	// Terminal is the admin terminal session's id.
 	Terminal string
+	// Backend, if set, is where its session lands instead of the
+	// account's choice (a server that sends every session to its own
+	// still does), with BackendOptions.
+	Backend        string
+	BackendOptions []byte
 }
 
 func (a *SignedInAddr) String() string {

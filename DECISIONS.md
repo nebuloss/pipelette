@@ -427,3 +427,8 @@ Logs: `logring` tees the logger into a ring of the latest 5000 records,
 debug included whatever log.level writes out, for the Logs pages (per
 server, filtered on the `listener` attribute, and under Traffic). Memory
 only, like the sessions.
+
+An admin terminal may also land elsewhere than its account's choice
+(`backend` when it is opened, carried on `auth.SignedInAddr`); a server
+that sends every session to one backend still does. An account's "Lands
+in" saves as it is chosen, without a Save button.

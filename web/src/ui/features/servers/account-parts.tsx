@@ -85,15 +85,20 @@ export function LandingChoice({
   draft,
   onChange,
   disabled,
+  defaultOption,
 }: {
   catalog: Catalog
   draft: LandingDraft
   onChange: (d: LandingDraft) => void
   disabled?: boolean
+  /** What the '' choice means here, in place of the default backend. */
+  defaultOption?: { label: string; hint: string }
 }) {
   const value = draft.backend
   const options: SelectOption[] = [
-    { value: '', label: `Default (${landingTitle(DEFAULT_BACKEND).toLowerCase()})`, hint: 'what a session that names nothing else gets' },
+    defaultOption !== undefined
+      ? { value: '', ...defaultOption }
+      : { value: '', label: `Default (${landingTitle(DEFAULT_BACKEND).toLowerCase()})`, hint: 'what a session that names nothing else gets' },
     // Those turned off in Settings are not offered; still the one set, listed and disabled.
     ...catalog.backends
       .filter((b) => b.on || b.name === value)

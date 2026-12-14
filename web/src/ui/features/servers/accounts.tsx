@@ -490,8 +490,10 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
   const catalog = useCatalog()
   const [base, setBase] = useState(() => a.landingDraft(catalog))
   const [draft, setDraft] = useState(base)
-  const { pending, error, setError, run } = useAction()
+  const { pending, error, run } = useAction()
+  const [saved, setSaved] = useState(false)
   const dirty = !draft.sameAs(base)
+  const problems = draft.errors()
 
   // Follow the account as it is read again while nothing is changed here.
   useEffect(() => {
@@ -501,36 +503,37 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a.view, catalog])
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const problems = draft.errors()
-    if (problems.length > 0) return setError(problems.join(' '))
-    if (await run('save', () => api.accounts.update(a.uid, draft.toWire()))) {
-      setBase(draft)
-      onChanged()
-    }
-  }
+  // Saved as it is chosen, no button: a moment after the last change, so
+  // typing in one of its settings is one save, and only once it is valid.
+  useEffect(() => {
+    if (!dirty || problems.length > 0) return
+    const timer = window.setTimeout(() => {
+      void run('save', () => api.accounts.update(a.uid, draft.toWire())).then((ok) => {
+        if (!ok) return
+        setBase(draft)
+        setSaved(true)
+        onChanged()
+      })
+    }, 600)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft])
+  useEffect(() => {
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [saved])
 
   return (
-    <form onSubmit={(e) => void submit(e)}>
-      <Stack gap={4}>
-        {s.forcedBackend !== '' && (
-          <Muted>Kept with the account; this server sends every session to {landingPhrase(s.forcedBackend)} instead.</Muted>
-        )}
-        <LandingChoice catalog={catalog} draft={draft} onChange={setDraft} disabled={pending} />
-        <ErrorBanner error={error} />
-        {dirty && (
-          <Actions end>
-            <Button variant="text" onClick={() => setDraft(base)} disabled={pending}>
-              Discard
-            </Button>
-            <Button type="submit" busy={pending}>
-              Save
-            </Button>
-          </Actions>
-        )}
-      </Stack>
-    </form>
+    <Stack gap={4}>
+      {s.forcedBackend !== '' && (
+        <Muted>Kept with the account; this server sends every session to {landingPhrase(s.forcedBackend)} instead.</Muted>
+      )}
+      <LandingChoice catalog={catalog} draft={draft} onChange={setDraft} />
+      {dirty && problems.length > 0 && <Muted size="xs">{problems.join(' ')}</Muted>}
+      <ErrorBanner error={error} />
+      {(pending || saved) && <Muted size="xs">{pending ? 'Saving…' : 'Saved'}</Muted>}
+    </Stack>
   )
 }
 

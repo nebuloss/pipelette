@@ -275,9 +275,12 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 func (s *Server) runBackend(lc model.Listener) func(context.Context, *session.Session, auth.User) error {
 	return func(ctx context.Context, sess *session.Session, u auth.User) error {
 		name, opts := model.DefaultBackend, []byte(nil)
+		admin, _ := sess.Remote().(*auth.SignedInAddr)
 		switch {
 		case lc.Backend != "":
 			name, opts = lc.Backend, lc.BackendOptions
+		case admin != nil && admin.Backend != "":
+			name, opts = admin.Backend, admin.BackendOptions
 		case u.Backend != "":
 			name, opts = u.Backend, u.BackendOptions
 		}

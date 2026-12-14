@@ -225,7 +225,10 @@ export class TerminalsApi extends Resource {
   }
 
   /** account: its UID, to be signed in as already; none to be asked at login. 409 when the server is off or full. */
-  open(serverId: ItemId, body: { account?: string; cols?: number; rows?: number }): Promise<TerminalView> {
+  open(
+    serverId: ItemId,
+    body: { account?: string; backend?: string; backend_options?: Record<string, unknown>; cols?: number; rows?: number },
+  ): Promise<TerminalView> {
     return this.http.post<TerminalView>(path`/api/listeners/${serverId}/terminals`, body)
   }
 

@@ -6,8 +6,9 @@ import { api } from '../../../api/client'
 import type { LiveSession, TerminalView } from '../../../api/types'
 import { TerminalSocket, type TerminalHandlers } from '../../../api/terminal'
 import { useCatalog } from '../../catalog'
-import type { Account } from '../../domain/account'
+import { LandingDraft, type Account } from '../../domain/account'
 import type { Server } from '../../domain/server'
+import { landingPhrase } from '../../domain/catalog'
 import { ASK, TerminalLogin } from '../../domain/terminal'
 import { ago } from '../../format/time'
 import { useAction, useLoader } from '../../hooks'
@@ -37,6 +38,7 @@ import {
   useConfirm,
 } from '../../primitives'
 import { copyText } from '../../primitives/copy'
+import { LandingChoice } from './account-parts'
 import { POLL_MS } from './parts'
 
 /** A glyph inside an IconButton. */
@@ -205,16 +207,25 @@ function NewSession({
   const signsIn = catalog.accountType(server.view.proto) !== undefined && !server.loginOff(catalog)
   const login = useMemo(() => (signsIn ? new TerminalLogin(accounts ?? []) : null), [signsIn, accounts])
   const [choice, choose] = useLoginChoice(server.id, login)
-  const { pending, error, run } = useAction()
+  const { pending, error, setError, run } = useAction()
   const ssh = server.view.proto === 'ssh'
+  // Where it lands: '' for the account's own choice.
+  const [landing, setLanding] = useState(() => LandingDraft.of('', undefined, catalog))
 
-  const open = (go: boolean) =>
+  const open = (go: boolean) => {
+    const problems = landing.errors()
+    if (problems.length > 0) return setError(problems.join(' '))
     void run('open', async () => {
-      const t = await api.terminals.open(server.uid, { account: login?.account(choice)?.uid })
+      const wire = landing.toWire()
+      const t = await api.terminals.open(server.uid, {
+        account: login?.account(choice)?.uid,
+        ...(landing.backend !== '' ? { backend: landing.backend, backend_options: wire.backend_options } : {}),
+      })
       onClose()
       onOpened()
       if (go) navigate(sessionHref(server.uid, t.id))
     })
+  }
 
   const hint = (() => {
     if (login === null) return 'Opens a session as a client connecting now.'
@@ -237,6 +248,20 @@ function NewSession({
             <Select label="Sign in as" value={choice} options={login.options} onChange={choose} />
           )}
           <Muted>{hint}</Muted>
+          {server.forcedBackend !== '' ? (
+            <Muted>Lands in {landingPhrase(server.forcedBackend)}: this server sends every session there.</Muted>
+          ) : (
+            <LandingChoice
+              catalog={catalog}
+              draft={landing}
+              onChange={setLanding}
+              defaultOption={
+                login !== null && login.account(choice) !== undefined
+                  ? { label: `${login.account(choice)!.name}'s choice`, hint: 'where the account lands' }
+                  : { label: 'The account\'s choice', hint: 'where the account signed in lands; the shell for none' }
+              }
+            />
+          )}
           {error !== '' && <Banner tone="error">{error}</Banner>}
           <Actions end>
             <Button variant="outlined" onClick={onClose} disabled={pending}>
