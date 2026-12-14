@@ -32,15 +32,15 @@ import { EnableSwitch, POLL_MS, StateChip } from './parts'
 // xterm.js is most of a bundle by itself: loaded with the first server page.
 const TerminalCard = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalCard })))
 
-/** Every account, null until read; reload after one is added. */
-function useAccounts() {
-  const { data, reload } = useLoader((signal) => api.accounts.list(signal))
-  return { accounts: data === null ? null : data.map((a) => new Account(a)), reload }
+/** A server's accounts, null until read; reload after a change. */
+function useAccounts(id: number) {
+  const { data, error, reload } = useLoader((signal) => api.accounts.of(id, signal), { deps: [id] })
+  return { accounts: data === null ? null : data.map((a) => new Account(a)), error, reload }
 }
 
-/** The names of one type's accounts, for a setting that names one (an `account` field). */
-function namesOf(accounts: Account[] | null, proto: string): string[] {
-  return (accounts ?? []).filter((a) => a.proto === proto).map((a) => a.name)
+/** The account names, for a setting that names one (an `account` field). */
+function namesOf(accounts: Account[] | null): string[] {
+  return (accounts ?? []).map((a) => a.name)
 }
 
 /**
@@ -56,7 +56,6 @@ export default function ServerPage({ id }: { id: number | null }) {
 /** Adding a server: the editor, and Create. Its page opens on the outcome. */
 function NewServer() {
   const catalog = useCatalog()
-  const { accounts } = useAccounts()
   const [draft, setDraft] = useState(() => ServerDraft.blank(catalog))
   const { pending, error, setError, run } = useAction()
 
@@ -77,7 +76,7 @@ function NewServer() {
     <Page>
       <DetailHeader kind="servers" id="new" title="New server" subtitle="A protocol on an address. It opens as soon as it is created." />
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-        <ServerEditor draft={draft} onChange={setDraft} catalog={catalog} accounts={namesOf(accounts, draft.proto)} creating />
+        <ServerEditor draft={draft} onChange={setDraft} catalog={catalog} accounts={[]} creating />
         <ErrorBanner error={error} />
         <Actions end>
           <Button variant="outlined" onClick={() => navigate(pathOf('servers'))} disabled={pending}>
@@ -94,7 +93,7 @@ function NewServer() {
 
 function ExistingServer({ id }: { id: number }) {
   const catalog = useCatalog()
-  const { accounts, reload: reloadAccounts } = useAccounts()
+  const { accounts, error: accountsError, reload: reloadAccounts } = useAccounts(id)
   const confirm = useConfirm()
   const { data, error, loading, reload, refreshing, updatedAt, setError: setLoadError } = useLoader(
     (signal) => api.servers.get(id, signal),
@@ -159,7 +158,7 @@ function ExistingServer({ id }: { id: number }) {
         <p>
           It stops answering on {server.where} at once
           {data.conns > 0 ? `, and its ${data.conns} open connection${data.conns === 1 ? ' is' : 's are'} closed` : ''}. Its
-          settings are forgotten.
+          settings and its accounts are forgotten.
         </p>
       ),
       confirmLabel: 'Remove server',
@@ -192,19 +191,14 @@ function ExistingServer({ id }: { id: number }) {
       <Suspense fallback={null}>
         <TerminalCard server={server} />
       </Suspense>
-      <AccountsCard
-        server={server}
-        accounts={accounts}
-        onChanged={() => void reload()}
-        onAccountsChanged={() => void reloadAccounts()}
-      />
+      <AccountsCard server={server} accounts={accounts} error={accountsError} onChanged={() => void reloadAccounts()} />
 
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
         <ServerEditor
           draft={draft}
           onChange={setDraft}
           catalog={catalog}
-          accounts={namesOf(accounts, draft.proto)}
+          accounts={namesOf(accounts)}
           creating={false}
         />
         <ErrorBanner error={saveError} />
@@ -226,7 +220,7 @@ function ExistingServer({ id }: { id: number }) {
           </Button>
         }
       >
-        The server stops answering and its open connections are closed. To keep its settings, switch it off instead.
+        The server stops answering, its open connections are closed, and its accounts go with it. To keep them, switch it off instead.
       </DangerZone>
     </Page>
   )

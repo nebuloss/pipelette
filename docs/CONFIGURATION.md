@@ -11,8 +11,8 @@ pipelette has two kinds of settings:
   UI (or its API) and take effect at once, without a restart. A new
   database starts with the classic set of servers (SSH on 22 and 2222,
   telnet on 23 and 2323, raw TCP on 5000 to 5002, the small services on 7,
-  9, 13, 19 and 37) and a `guest` account for SSH, telnet and raw (test
-  menu, any password).
+  9, 13, 19 and 37) and a `guest` account on each SSH, telnet and raw
+  server (test menu, any password).
 
 Check both without starting anything:
 
@@ -46,27 +46,25 @@ block it for a quarter of an hour.
 ## Accounts
 
 Accounts exist only in pipelette's database; pipelette never looks at the
-host's accounts. **An account belongs to a server type**: SSH accounts sign
-in to every SSH server, telnet accounts to every telnet server, raw
-accounts to every raw server. The small services have none. The same name
-can exist in several types; they are separate accounts (the UI can create
-the copies at once). A protocol says which methods its accounts use
-(`auth` in its catalog entry): SSH takes passwords and keys, telnet and
-raw passwords.
-
-In the admin UI, **Accounts**, or a server's page:
+host's accounts. **Each server has its own accounts**, made and changed on
+its page in the admin UI; removing a server removes them. The same name on
+two servers is two accounts. Servers whose protocol has no logins (the
+small services) have none, and telnet or raw with `login: false` don't use
+them. A protocol says which methods its accounts take (`auth` in its
+catalog entry): SSH takes passwords and keys, telnet and raw passwords.
 
 | Field | Meaning |
 |---|---|
-| proto | the server type; set at creation |
-| name | login name, unique within its type |
+| name | login name, unique on its server |
 | password | typed in clear in the UI, stored as a PBKDF2-SHA256 hash; can be removed |
-| guest | any password (or none, over SSH) is accepted; a guest has no password |
-| SSH keys | public keys, one `authorized_keys` line each; added and removed one by one; SSH accounts only |
-| backend, backend options | what the account gets after login, unless the server forces a backend; default `shell` |
+| guest | open access: any password (or none, over SSH) is accepted; a guest has no password |
+| SSH keys | public keys, one `authorized_keys` line each; added and removed one by one; SSH servers only |
+| backend, backend options | where the account lands after login, unless the server forces a backend; default `shell` |
 
 An account with no password, no key and not a guest cannot log in (the UI
-says so). Changes apply to the next login; sessions already open go on.
+says so). Changes apply to the next login; sessions already open go on. A
+server's protocol cannot be changed to one its accounts don't suit (keys on
+a telnet server): remove what doesn't fit first.
 
 ## Servers
 
@@ -84,7 +82,6 @@ reason, and retried when it is saved again or at the next start.
 | Enabled | `enabled` | a disabled server is kept but closed |
 | Settings | `options` | the protocol's options (below) |
 | Backend | `backend`, `backend_options` | forces a backend for everyone on this server; otherwise each account's own |
-| Accounts | `accounts_only`, `accounts` | off: every account of the server's type signs in; on: only the listed account IDs (left out of a `PUT`, kept) |
 | Terminal type | `term` | TERM when the protocol carries none (raw TCP, SSH exec); default `vt100` |
 | Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
 | Transport | `transport`, `transport_options` | `tcp` (default) |
@@ -179,7 +176,8 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/overview` | counts by state, open connections, version |
 | `GET /api/catalog` | every extension with its specifications and option descriptions |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
-| `GET`, `POST /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | accounts; `POST` needs `proto` (the server type); the password hash is never returned |
+| `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
+| `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |
 | `GET /api/listeners/{id}/terminal?cols=&rows=` | WebSocket: a terminal session on a running server, made inside the process (see the admin terminal in DECISIONS.md) |
 | `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
 | `POST /api/accounts/{id}/keys`, `DELETE /api/accounts/{id}/keys/{key}` | `{"line": "ssh-ed25519 AAAA... me@pc"}` |

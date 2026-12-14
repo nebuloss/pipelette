@@ -1,209 +1,506 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api } from '../../../api/client'
+import { ApiError, api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import type { Account } from '../../domain/account'
-import { landingPhrase, typeLabel } from '../../domain/catalog'
-import type { Server } from '../../domain/server'
+import type { Account, SshKey } from '../../domain/account'
+import { landingPhrase, openAccessPhrase } from '../../domain/catalog'
+import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
-import { accountHref } from '../../route'
 import {
   Actions,
-  AppLink,
   Button,
   Card,
-  Checkbox,
-  ChoiceCards,
   Chip,
   ErrorBanner,
+  Field,
+  ICON,
+  IconButton,
+  Loading,
   Muted,
   Note,
+  Section,
   Stack,
+  TextArea,
+  Tip,
   tile,
+  useConfirm,
 } from '../../primitives'
-import { AccountRow } from '../accounts'
-import { NewAccount } from '../accounts/new'
-import { SignInChip, accountsTitle } from '../accounts/parts'
-
-type Mode = 'all' | 'only'
-
-/** The selection being edited: every account of the type, or only some. */
-type Selection = { only: boolean; ids: number[] }
-
-const sameSelection = (a: Selection, b: Selection) =>
-  a.only === b.only && [...a.ids].sort().join() === [...b.ids].sort().join()
+import { LandingChoice, SignInChip, SignInChoice } from './account-parts'
+import { NewAccount } from './new-account'
 
 /**
- * Who signs in on a server: nobody for a type without accounts, or with its
- * login off; otherwise the accounts of its type — all of them, those added
- * later too, or only the ones ticked here. The accounts are shared with every
- * server of the type; only the selection is this server's.
- *
- * Saved on its own (accounts_only and accounts, with the server as stored),
- * apart from the settings form: that form never sends the selection, so the
- * one cannot undo the other.
+ * The people who sign in on a server: its own accounts, made here and gone
+ * with it. Nobody for a type without accounts, or with its login off.
+ * Otherwise one row per account; a row opens in place to edit it — name,
+ * sign-in, password, keys, landing — so an account has no page of its own.
  */
 export function AccountsCard({
   server: s,
   accounts,
+  error,
   onChanged,
-  onAccountsChanged,
 }: {
   server: Server
-  /** Every account; this card keeps its type's. */
+  /** This server's accounts, null until read. */
   accounts: Account[] | null
+  error: string
+  /** Read the accounts again after a change. */
   onChanged: () => void
-  onAccountsChanged: () => void
 }) {
   const catalog = useCatalog()
-  const proto = s.view.proto
-  const type = catalog.accountType(proto)
-  const label = typeLabel(proto)
   const [adding, setAdding] = useState(false)
-  const saved: Selection = { only: s.accountsOnly, ids: s.accountIds }
-  const [draft, setDraft] = useState<Selection>(saved)
-  const [base, setBase] = useState<Selection>(saved)
-  const { pending, error, setError, run } = useAction()
-  const savedKey = `${saved.only}:${saved.ids.join()}`
+  const [open, setOpen] = useState<number | null>(null)
+  const proto = s.view.proto
 
-  // Follow the server as it is read again while nothing is changed here.
-  useEffect(() => {
-    if (sameSelection(draft, base)) setDraft(saved)
-    setBase(saved)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedKey])
-
-  if (type === undefined) {
+  if (catalog.accountType(proto) === undefined) {
     return (
-      <Card title="Sign-in">
-        <Muted>This server type has no accounts: anyone who connects is served.</Muted>
+      <Card title="Accounts">
+        <Muted>This server type has no accounts.</Muted>
       </Card>
     )
   }
   if (s.loginOff(catalog)) {
-    const lands = s.forcedBackend !== '' ? s.forcedBackend : ''
+    const kept = accounts?.length ?? 0
     return (
-      <Card title="Sign-in">
+      <Card title="Accounts">
         <Note>
           <p>
             Login is off: every connection runs as <span className="font-mono">{s.runsAs(catalog)}</span> and lands in{' '}
-            {landingPhrase(lands)}. Nobody signs in, so which {label} accounts may sign in does not matter here.
+            {landingPhrase(s.forcedBackend)}.
           </p>
-          <p>Switch the login prompt on in the {proto} settings below to use accounts.</p>
+          <p>
+            Switch the login prompt on in the {proto} settings below to use accounts
+            {kept > 0 ? ` (this server keeps ${kept} for then)` : ''}.
+          </p>
         </Note>
       </Card>
     )
   }
 
-  const mine = (accounts ?? []).filter((a) => a.proto === proto)
-  const allowed = draft.only ? mine.filter((a) => draft.ids.includes(a.id)).length : mine.length
-  const dirty = !sameSelection(draft, base)
-  const toggle = (id: number, on: boolean) =>
-    setDraft({ ...draft, ids: on ? [...draft.ids.filter((x) => x !== id), id] : draft.ids.filter((x) => x !== id) })
+  const list = accounts ?? []
+  return (
+    <Card
+      title="Accounts"
+      aside={accounts !== null && <Chip>{`${list.length} account${list.length === 1 ? '' : 's'}`}</Chip>}
+      info={
+        <>
+          <p>Who signs in on this server. They are its own: removing the server removes them.</p>
+          <p>Changes apply to the next sign-in; sessions already open go on.</p>
+        </>
+      }
+    >
+      {adding && (
+        <NewAccount
+          server={s}
+          onClose={() => setAdding(false)}
+          onCreated={(made) => {
+            setOpen(made.id)
+            onChanged()
+          }}
+        />
+      )}
+      <Stack gap={4}>
+        {s.forcedBackend !== '' && (
+          <Note>
+            This server sends every session to {landingPhrase(s.forcedBackend)}, whatever each account says it lands in.
+          </Note>
+        )}
+        <ErrorBanner error={error} />
+        {accounts === null ? (
+          error === '' && <Loading />
+        ) : list.length === 0 ? (
+          <Muted>No accounts yet: nobody can sign in.</Muted>
+        ) : (
+          <Stack gap={2} as="ul">
+            {list.map((a) => (
+              <AccountRow
+                key={a.id}
+                account={a}
+                server={s}
+                open={open === a.id}
+                onToggle={() => setOpen(open === a.id ? null : a.id)}
+                onChanged={onChanged}
+              />
+            ))}
+          </Stack>
+        )}
+        <Actions>
+          <Button variant="tonal" icon="add" onClick={() => setAdding(true)}>
+            Add account
+          </Button>
+        </Actions>
+      </Stack>
+    </Card>
+  )
+}
 
-  const save = async (e: FormEvent) => {
+/** One account: its name, how it signs in and where it lands; opened, its editor. */
+function AccountRow({
+  account: a,
+  server: s,
+  open,
+  onToggle,
+  onChanged,
+}: {
+  account: Account
+  server: Server
+  open: boolean
+  onToggle: () => void
+  onChanged: () => void
+}) {
+  const landing = s.forcedBackend !== '' ? `lands in ${landingPhrase(s.forcedBackend)} (this server's choice)` : a.landing
+  return (
+    <li className={tile}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="state-layer flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 rounded-md3-l px-4 py-3 text-left"
+      >
+        <span className="min-w-0 flex-1 basis-48">
+          <span className="block truncate font-medium text-on-surface">{a.name}</span>
+          <span className="block truncate text-xs text-on-surface-variant">{landing}</span>
+        </span>
+        <SignInChip account={a} proto={s.view.proto} />
+        <span aria-hidden className="grid size-9 place-items-center text-on-surface-variant">
+          <svg viewBox="0 0 24 24" className={`size-5 fill-current transition-transform ${open ? 'rotate-180' : ''}`}>
+            <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" />
+          </svg>
+        </span>
+      </button>
+      {open && (
+        <div className="border-t border-outline-variant px-4 pt-4 pb-5">
+          <AccountEditor account={a} server={s} onChanged={onChanged} />
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** Everything about one account, each part saved on its own. */
+function AccountEditor({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
+  const catalog = useCatalog()
+  const keys = catalog.acceptsKeys(s.view.proto)
+  return (
+    <Stack gap={6}>
+      {!a.canLogIn && (
+        <Note tone="warn">
+          This account cannot sign in: give it a password{keys ? ' or a key' : ''}, or open access.
+        </Note>
+      )}
+      <NameForm account={a} server={s} onChanged={onChanged} />
+      <Section title="Sign-in">
+        <SignInPart account={a} server={s} onChanged={onChanged} />
+      </Section>
+      {/* Keys are an SSH thing. Some stored anyway are still shown, so they can go. */}
+      {(keys || a.keys.length > 0) && (
+        <Section title="SSH keys">
+          <KeysPart account={a} onChanged={onChanged} />
+        </Section>
+      )}
+      <Section title="Lands in">
+        <LandingPart account={a} server={s} onChanged={onChanged} />
+      </Section>
+      <RemovePart account={a} server={s} onChanged={onChanged} />
+    </Stack>
+  )
+}
+
+/** Renaming: unique on this server. */
+function NameForm({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
+  const [name, setName] = useState(a.name)
+  const { pending, error, setError, run } = useAction()
+  useEffect(() => setName(a.name), [a.name])
+  const dirty = name.trim() !== a.name
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setError('')
-    const ok = await run('save', () => api.servers.update(s.id, s.withAccounts(catalog, draft.only, draft.ids)))
+    const problem = nameProblem(name, { required: true })
+    if (problem !== '') return setError(problem)
+    const rename = async () => {
+      try {
+        await api.accounts.update(a.id, { name: name.trim() })
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          throw new Error(`${s.name} already has an account named ${name.trim()}.`)
+        }
+        throw err
+      }
+    }
+    if (await run('rename', rename)) onChanged()
+  }
+  return (
+    <form onSubmit={(e) => void submit(e)}>
+      <Stack gap={2}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Field label="Name" value={name} onChange={setName} grow />
+          {dirty && (
+            <>
+              <Button variant="text" onClick={() => setName(a.name)} disabled={pending}>
+                Discard
+              </Button>
+              <Button type="submit" busy={pending}>
+                Rename
+              </Button>
+            </>
+          )}
+        </div>
+        <ErrorBanner error={error} />
+      </Stack>
+    </form>
+  )
+}
+
+/** Password or open access, and the password itself. */
+function SignInPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
+  const catalog = useCatalog()
+  const confirm = useConfirm()
+  const { busy, error, run } = useAction()
+  const proto = s.view.proto
+  const setOpen = async (open: boolean) => {
+    if (open === a.open) return
+    const write = () => api.accounts.update(a.id, { guest: open }).then(onChanged)
+    if (open && a.hasPassword) {
+      await confirm({
+        title: `Open access for ${a.name}?`,
+        body: <p>Anyone may then sign in as {a.name} ({openAccessPhrase(proto)}), so its password is removed.</p>,
+        confirmLabel: 'Open access',
+        action: write,
+      })
+      return
+    }
+    await run('open', write)
+  }
+  return (
+    <Stack gap={4}>
+      <SignInChoice
+        proto={proto}
+        keys={catalog.acceptsKeys(proto)}
+        open={a.open}
+        onChange={(v) => void setOpen(v)}
+        disabled={busy !== ''}
+      />
+      <ErrorBanner error={error} />
+      {a.open ? (
+        <Muted>Open access needs no password of its own.</Muted>
+      ) : (
+        <PasswordForm account={a} onChanged={onChanged} />
+      )}
+    </Stack>
+  )
+}
+
+/** Setting, changing or removing the password. */
+function PasswordForm({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
+  const confirm = useConfirm()
+  const [editing, setEditing] = useState(!a.hasPassword)
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const { pending, error, setError, run } = useAction()
+  useEffect(() => setEditing(!a.hasPassword), [a.hasPassword])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (password === '') return setError('Type the new password.')
+    if (password !== repeat) return setError('The two passwords do not match.')
+    const ok = await run('set', () => api.accounts.setPassword(a.id, password))
     if (ok) {
+      setPassword('')
+      setRepeat('')
+      setEditing(false)
+      onChanged()
+    }
+  }
+  const remove = () =>
+    void confirm({
+      title: 'Remove the password?',
+      body: <p>{a.keys.length > 0 ? `${a.name} then signs in only with its keys.` : `${a.name} then has no way to sign in.`}</p>,
+      confirmLabel: 'Remove password',
+      tone: 'danger',
+      action: async () => {
+        await api.accounts.setPassword(a.id, '')
+        onChanged()
+      },
+    })
+
+  if (!editing) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex-1 text-sm text-on-surface">A password is set.</span>
+        <Button variant="tonal" onClick={() => setEditing(true)}>
+          Change password
+        </Button>
+        <Button variant="outlined" tone="error" onClick={remove}>
+          Remove
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <form onSubmit={(e) => void submit(e)}>
+      <Stack gap={3}>
+        {!a.hasPassword && <Muted>No password yet: it does not sign in with one.</Muted>}
+        <div className="flex flex-wrap gap-4">
+          <Field label="New password" type="password" value={password} onChange={setPassword} autoComplete="new-password" grow />
+          <Field label="Repeat password" type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" grow />
+        </div>
+        <ErrorBanner error={error} />
+        <Actions end>
+          {a.hasPassword && (
+            <Button variant="outlined" onClick={() => setEditing(false)} disabled={pending}>
+              Cancel
+            </Button>
+          )}
+          <Button type="submit" busy={pending}>
+            {a.hasPassword ? 'Change password' : 'Set password'}
+          </Button>
+        </Actions>
+      </Stack>
+    </form>
+  )
+}
+
+/** The SSH public keys it signs in with: each removable, and one more pasted in. */
+function KeysPart({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
+  const confirm = useConfirm()
+  const [line, setLine] = useState('')
+  const { pending, error, setError, run } = useAction()
+  const add = async (e: FormEvent) => {
+    e.preventDefault()
+    if (line.trim() === '') return setError('Paste a public key: one line of authorized_keys.')
+    const ok = await run('add', () => api.accounts.addKey(a.id, line.trim()))
+    if (ok) {
+      setLine('')
+      onChanged()
+    }
+  }
+  const remove = (k: SshKey) =>
+    void confirm({
+      title: 'Remove this key?',
+      body: (
+        <p>
+          {k.shortType} {k.comment !== '' ? `“${k.comment}”` : k.excerpt} no longer signs in as {a.name}.
+        </p>
+      ),
+      confirmLabel: 'Remove key',
+      tone: 'danger',
+      action: async () => {
+        await api.accounts.removeKey(a.id, k.id)
+        onChanged()
+      },
+    })
+
+  return (
+    <Stack gap={3}>
+      {a.keys.length === 0 ? (
+        <Muted>No keys.</Muted>
+      ) : (
+        <Stack gap={2} as="ul">
+          {a.keys.map((k) => (
+            <li key={k.id} className="flex items-center gap-3 rounded-md3-l bg-surface-container px-4 py-2.5">
+              <svg viewBox="0 0 24 24" aria-hidden className="size-5 shrink-0 fill-current text-on-surface-variant">
+                <path d={ICON.key} />
+              </svg>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium text-on-surface">{k.comment !== '' ? k.comment : k.shortType}</div>
+                <Tip tip={k.view.line} block>
+                  <div className="truncate font-mono text-xs text-on-surface-variant">
+                    {k.shortType} {k.excerpt}
+                  </div>
+                </Tip>
+              </div>
+              <IconButton label="Remove this key" tone="error" onClick={() => remove(k)}>
+                <path d={ICON.delete} />
+              </IconButton>
+            </li>
+          ))}
+        </Stack>
+      )}
+      <form onSubmit={(e) => void add(e)}>
+        <Stack gap={3}>
+          <TextArea label="Add a key" value={line} onChange={setLine} rows={2} mono placeholder="ssh-ed25519 AAAA… me@laptop" />
+          <ErrorBanner error={error} />
+          <Actions end>
+            <Button type="submit" variant="tonal" icon="add" busy={pending}>
+              Add key
+            </Button>
+          </Actions>
+        </Stack>
+      </form>
+    </Stack>
+  )
+}
+
+/** Where a session lands once signed in: the backend and its settings. */
+function LandingPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
+  const catalog = useCatalog()
+  const [base, setBase] = useState(() => a.landingDraft(catalog))
+  const [draft, setDraft] = useState(base)
+  const { pending, error, setError, run } = useAction()
+  const dirty = !draft.sameAs(base)
+
+  // Follow the account as it is read again while nothing is changed here.
+  useEffect(() => {
+    const next = a.landingDraft(catalog)
+    if (draft.sameAs(base)) setDraft(next)
+    setBase(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a.view, catalog])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    const problems = draft.errors()
+    if (problems.length > 0) return setError(problems.join(' '))
+    if (await run('save', () => api.accounts.update(a.id, draft.toWire()))) {
       setBase(draft)
       onChanged()
     }
   }
 
-  // Added from here while only some sign in: the new account is meant for
-  // this server, so it joins the selection.
-  const created = async (id: number) => {
-    onAccountsChanged()
-    if (s.accountsOnly) {
-      await run('add', () => api.servers.update(s.id, s.withAccounts(catalog, true, [...s.accountIds, id])))
-      onChanged()
-    }
-  }
-
   return (
-    <Card
-      title={`${label} sign-in`}
-      aside={accounts !== null && <Chip>{`${allowed} of ${mine.length} account${mine.length === 1 ? '' : 's'}`}</Chip>}
-      info={
-        <p>
-          {accountsTitle(proto)} are shared by every {label} server; changing one changes it everywhere. Which of them may
-          sign in is this server&rsquo;s own choice.
-        </p>
-      }
-    >
-      {adding && (
-        <NewAccount proto={proto} onClose={() => setAdding(false)} onCreated={(made) => void created(made.id)} />
-      )}
-      <form onSubmit={(e) => void save(e)}>
-        <Stack gap={4}>
-          {s.forcedBackend !== '' && (
-            <Note>
-              This server sends every session to {landingPhrase(s.forcedBackend)}, whatever each account says it lands
-              in.
-            </Note>
-          )}
-          <ChoiceCards<Mode>
-            label="Who may sign in"
-            value={draft.only ? 'only' : 'all'}
-            onChange={(m) => setDraft({ ...draft, only: m === 'only' })}
-            options={[
-              { id: 'all', title: `All ${label} accounts`, description: 'Including the ones added later.' },
-              { id: 'only', title: 'Only these', description: 'The accounts ticked below; one added later is not.' },
-            ]}
-          />
-          {mine.length === 0 ? (
-            <Muted>No {label} accounts yet: nobody can sign in.</Muted>
-          ) : draft.only ? (
-            <Stack gap={2} as="ul">
-              {mine.map((a) => (
-                <li key={a.id} className={`${tile} flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 pr-4 pl-2`}>
-                  <Checkbox
-                    checked={draft.ids.includes(a.id)}
-                    onChange={(on) => toggle(a.id, on)}
-                    label={`Allow ${a.name}`}
-                    quiet
-                  />
-                  <span className="min-w-0 flex-1">
-                    <AppLink href={accountHref(a.id)} strong>
-                      {a.name}
-                    </AppLink>
-                    <span className="block truncate text-xs text-on-surface-variant">{a.landing}</span>
-                  </span>
-                  <SignInChip account={a} />
-                </li>
-              ))}
-            </Stack>
-          ) : (
-            <Stack gap={2} as="ul">
-              {mine.map((a) => (
-                <li key={a.id}>
-                  <AccountRow account={a} />
-                </li>
-              ))}
-            </Stack>
-          )}
-          {draft.only && allowed === 0 && mine.length > 0 && (
-            <Note tone="warn">No account is ticked: nobody can sign in on this server.</Note>
-          )}
-          <ErrorBanner error={error} />
-          <Actions>
-            <Button variant="tonal" icon="add" onClick={() => setAdding(true)}>
-              Add {label} account
+    <form onSubmit={(e) => void submit(e)}>
+      <Stack gap={4}>
+        {s.forcedBackend !== '' && (
+          <Muted>Kept with the account; this server sends every session to {landingPhrase(s.forcedBackend)} instead.</Muted>
+        )}
+        <LandingChoice catalog={catalog} draft={draft} onChange={setDraft} disabled={pending} />
+        <ErrorBanner error={error} />
+        {dirty && (
+          <Actions end>
+            <Button variant="text" onClick={() => setDraft(base)} disabled={pending}>
+              Discard
             </Button>
-            {dirty && (
-              <>
-                <span className="flex-1" />
-                <Button variant="text" onClick={() => setDraft(base)} disabled={pending}>
-                  Discard
-                </Button>
-                <Button type="submit" busy={pending}>
-                  Save and restart
-                </Button>
-              </>
-            )}
+            <Button type="submit" busy={pending}>
+              Save
+            </Button>
           </Actions>
-        </Stack>
-      </form>
-    </Card>
+        )}
+      </Stack>
+    </form>
+  )
+}
+
+function RemovePart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
+  const confirm = useConfirm()
+  const remove = () =>
+    void confirm({
+      title: `Remove ${a.name}?`,
+      body: (
+        <p>
+          It can no longer sign in to {s.name}; its password and keys are forgotten. Sessions already open go on.
+        </p>
+      ),
+      confirmLabel: 'Remove account',
+      tone: 'danger',
+      action: async () => {
+        await api.accounts.remove(a.id)
+        onChanged()
+      },
+    })
+  return (
+    <Actions>
+      <Button tone="error" variant="outlined" icon="delete" onClick={remove}>
+        Remove account
+      </Button>
+    </Actions>
   )
 }

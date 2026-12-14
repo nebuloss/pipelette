@@ -1,8 +1,7 @@
 import type { AccountChangeBody, AccountView, KeyView, NewAccountBody } from '../../api/client'
 import type { Tone } from '../styles/tone'
-import { DEFAULT_BACKEND, KIND, landingPhrase, openAccessPhrase, typeLabel, type Catalog } from './catalog'
+import { DEFAULT_BACKEND, KIND, landingPhrase, openAccessPhrase, type Catalog } from './catalog'
 import { OptionsModel } from './options'
-import type { Server } from './server'
 
 export { DEFAULT_BACKEND }
 
@@ -44,10 +43,14 @@ export class SshKey {
   }
 }
 
-/** A short statement and how it reads: how an account signs in, how it fares on a server. */
+/** A short statement and how it reads: how an account signs in. */
 export type Status = { label: string; tone: Tone }
 
-/** An account, with what the list and the page print. */
+/**
+ * An account of one server, with what its row and its editor print. What
+ * open access means depends on the server's protocol, which the server
+ * page knows and passes in.
+ */
 export class Account {
   readonly keys: SshKey[]
 
@@ -63,19 +66,13 @@ export class Account {
     return this.view.name
   }
 
-  /** Its server type: "ssh", "telnet"… */
-  get proto(): string {
-    return this.view.proto
-  }
-
-  /** "SSH", "Telnet", "Raw TCP". */
-  get typeLabel(): string {
-    return typeLabel(this.proto)
-  }
-
   /** Open access: any password, or none asked over SSH. */
   get open(): boolean {
     return this.view.guest
+  }
+
+  get hasPassword(): boolean {
+    return this.view.has_password
   }
 
   get backend(): string {
@@ -87,10 +84,10 @@ export class Account {
     return `lands in ${landingPhrase(this.backend)}`
   }
 
-  /** How it signs in, in plain words: "password or key", "open access: any password"… */
-  get signIn(): Status {
-    if (this.open) return { label: `open access: ${openAccessPhrase(this.proto)}`, tone: 'ok' }
-    const pw = this.view.has_password
+  /** How it signs in on a server of `proto`, in plain words: "password or key", "open access: any password"… */
+  signIn(proto: string): Status {
+    if (this.open) return { label: `open access: ${openAccessPhrase(proto)}`, tone: 'ok' }
+    const pw = this.hasPassword
     const keys = this.keys.length > 0
     if (pw && keys) return { label: 'password or key', tone: 'neutral' }
     if (keys) return { label: 'key only', tone: 'neutral' }
@@ -102,89 +99,58 @@ export class Account {
     return this.view.can_log_in
   }
 
-  /**
-   * How it fares on one server of its type: whether that server is up,
-   * whether it signs anyone in, and whether it overrides where the account
-   * lands.
-   */
-  on(server: Server, catalog: Catalog): Status {
-    const v = server.view
-    if (v.state === 'disabled') return { label: 'server switched off', tone: 'neutral' }
-    if (v.state === 'failed') return { label: 'server not running', tone: 'error' }
-    if (server.loginOff(catalog)) return { label: 'login is off on this server: nobody signs in', tone: 'warn' }
-    if (!server.allows(this.id)) return { label: 'not allowed on this server', tone: 'warn' }
-    if (!this.canLogIn) return { label: 'cannot sign in yet', tone: 'warn' }
-    if (server.forcedBackend !== '') {
-      return { label: `signs in; this server forces ${landingPhrase(server.forcedBackend)}`, tone: 'ok' }
-    }
-    return { label: 'signs in', tone: 'ok' }
-  }
-
-  /** The settings PUT /api/accounts/{id} takes, as they are now. */
-  draft(catalog: Catalog): AccountDraft {
-    return AccountDraft.of(this.view, catalog)
+  /** Where it lands, as it is now, for editing. */
+  landingDraft(catalog: Catalog): LandingDraft {
+    return LandingDraft.of(this.backend, this.view.backend_options, catalog)
   }
 }
 
+/** A backend's options model: none for the default. */
+function backendOptions(catalog: Catalog, backend: string, values?: Record<string, unknown>): OptionsModel {
+  return OptionsModel.from(backend === '' ? undefined : catalog.extension(KIND.backend, backend)?.info.options, values)
+}
+
 /**
- * An account's settings being edited: name, guest, backend and its options.
- * The password and the keys have calls of their own and are not here.
+ * Where an account lands, being edited: a backend and its options. The
+ * name, sign-in, password and keys have calls of their own.
  */
-export class AccountDraft {
+export class LandingDraft {
   private constructor(
-    readonly name: string,
-    readonly guest: boolean,
     /** '' for the default backend. */
     readonly backend: string,
-    readonly backendOptions: OptionsModel,
+    readonly options: OptionsModel,
   ) {}
 
-  static of(v: AccountView, catalog: Catalog): AccountDraft {
-    const b = v.backend ?? ''
-    return new AccountDraft(
-      v.name,
-      v.guest,
-      b,
-      OptionsModel.from(b === '' ? undefined : catalog.extension(KIND.backend, b)?.info.options, v.backend_options),
-    )
+  static of(backend: string, values: Record<string, unknown> | undefined, catalog: Catalog): LandingDraft {
+    return new LandingDraft(backend, backendOptions(catalog, backend, values))
   }
 
-  withName(name: string): AccountDraft {
-    return new AccountDraft(name, this.guest, this.backend, this.backendOptions)
-  }
-
-  withGuest(guest: boolean): AccountDraft {
-    return new AccountDraft(this.name, guest, this.backend, this.backendOptions)
-  }
-
-  withBackend(name: string, catalog: Catalog): AccountDraft {
+  /** Another backend starts its options afresh. */
+  withBackend(name: string, catalog: Catalog): LandingDraft {
     if (name === this.backend) return this
-    return new AccountDraft(
-      this.name,
-      this.guest,
-      name,
-      OptionsModel.from(name === '' ? undefined : catalog.extension(KIND.backend, name)?.info.options),
-    )
+    return new LandingDraft(name, backendOptions(catalog, name))
   }
 
-  withBackendOptions(o: OptionsModel): AccountDraft {
-    return new AccountDraft(this.name, this.guest, this.backend, o)
+  withOptions(o: OptionsModel): LandingDraft {
+    return new LandingDraft(this.backend, o)
   }
 
   errors(): string[] {
-    return [...this.backendOptions.errors().values()]
+    return [...this.options.errors().values()]
   }
 
+  /**
+   * The PUT body for the landing alone. `{}` rather than null clears the
+   * options: the PUT is partial, and null would keep the old backend's.
+   */
   toWire(): AccountChangeBody {
     return {
-      name: this.name.trim(),
-      guest: this.guest,
       backend: this.backend,
-      backend_options: this.backend === '' ? null : (this.backendOptions.toWire() ?? null),
+      backend_options: this.backend === '' ? {} : (this.options.toWire() ?? {}),
     }
   }
 
-  sameAs(other: AccountDraft): boolean {
+  sameAs(other: LandingDraft): boolean {
     return JSON.stringify(this.toWire()) === JSON.stringify(other.toWire())
   }
 }
@@ -196,96 +162,67 @@ type NewPlain = {
   open: boolean
   password: string
   repeat: string
-  /** One authorized_keys line, for a type that takes keys. */
+  /** One authorized_keys line, for a server whose type takes keys. */
   key: string
 }
 
 /**
- * An account being added: for one server type, with copies of it on other
- * types. A copy is an independent account with the same name, sign-in and
- * landing; its keys go only where the type takes keys.
+ * An account being added to a server: its name, how it signs in, and where
+ * it lands. `keys` says whether the server's type takes SSH keys.
  */
 export class NewAccountDraft {
   private constructor(
-    readonly proto: string,
+    readonly keys: boolean,
     readonly plain: NewPlain,
-    /** '' for the default landing. */
-    readonly backend: string,
-    readonly backendOptions: OptionsModel,
-    /** The other types to create it on too. */
-    readonly copies: readonly string[],
+    readonly landing: LandingDraft,
   ) {}
 
-  static blank(proto: string): NewAccountDraft {
+  static blank(keys: boolean, catalog: Catalog): NewAccountDraft {
     return new NewAccountDraft(
-      proto,
+      keys,
       { name: '', open: false, password: '', repeat: '', key: '' },
-      '',
-      OptionsModel.from(undefined),
-      [],
+      LandingDraft.of('', undefined, catalog),
     )
   }
 
   with(patch: Partial<NewPlain>): NewAccountDraft {
-    return new NewAccountDraft(this.proto, { ...this.plain, ...patch }, this.backend, this.backendOptions, this.copies)
+    return new NewAccountDraft(this.keys, { ...this.plain, ...patch }, this.landing)
   }
 
-  withBackend(name: string, catalog: Catalog): NewAccountDraft {
-    if (name === this.backend) return this
-    const options = OptionsModel.from(name === '' ? undefined : catalog.extension(KIND.backend, name)?.info.options)
-    return new NewAccountDraft(this.proto, this.plain, name, options, this.copies)
-  }
-
-  withBackendOptions(o: OptionsModel): NewAccountDraft {
-    return new NewAccountDraft(this.proto, this.plain, this.backend, o, this.copies)
-  }
-
-  withCopy(proto: string, on: boolean): NewAccountDraft {
-    const next = this.copies.filter((p) => p !== proto)
-    if (on) next.push(proto)
-    return new NewAccountDraft(this.proto, this.plain, this.backend, this.backendOptions, next)
+  withLanding(landing: LandingDraft): NewAccountDraft {
+    return new NewAccountDraft(this.keys, this.plain, landing)
   }
 
   get key(): string {
     return this.plain.key.trim()
   }
 
-  /**
-   * The copies that would have no way to sign in: a key-only account copied
-   * to a type that takes no keys.
-   */
-  copiesWithoutSignIn(catalog: Catalog): string[] {
-    if (this.plain.open || this.plain.password !== '') return []
-    return this.copies.filter((p) => !catalog.acceptsKeys(p))
-  }
-
   /** Everything that stops a create, in the order of the form. */
-  errors(catalog: Catalog, nameProblem: string): string[] {
+  errors(nameProblem: string): string[] {
     const out: string[] = []
     if (nameProblem !== '') out.push(nameProblem)
     if (!this.plain.open) {
-      const keys = catalog.acceptsKeys(this.proto)
-      if (this.plain.password === '' && !(keys && this.key !== '')) {
-        out.push(keys ? 'Type a password, or paste a key.' : 'Type a password.')
+      if (this.plain.password === '' && !(this.keys && this.key !== '')) {
+        out.push(this.keys ? 'Type a password, or paste a key.' : 'Type a password.')
       } else if (this.plain.password !== '' && this.plain.password !== this.plain.repeat) {
         out.push('The two passwords do not match.')
       }
     }
-    out.push(...this.backendOptions.errors().values())
+    out.push(...this.landing.errors())
     return out
   }
 
-  /** What POST /api/accounts takes, for its own type or a copy's. */
-  toWire(catalog: Catalog, proto: string = this.proto): NewAccountBody {
+  /** What POST /api/listeners/{id}/accounts takes. */
+  toWire(): NewAccountBody {
     const open = this.plain.open
+    const b = this.landing.backend
     return {
-      proto,
       name: this.plain.name.trim(),
       guest: open || undefined,
       password: open || this.plain.password === '' ? undefined : this.plain.password,
-      keys: !open && this.key !== '' && catalog.acceptsKeys(proto) ? [this.key] : undefined,
-      backend: this.backend === '' ? undefined : this.backend,
-      backend_options: this.backend === '' ? undefined : this.backendOptions.toWire(),
+      keys: !open && this.keys && this.key !== '' ? [this.key] : undefined,
+      backend: b === '' ? undefined : b,
+      backend_options: b === '' ? undefined : this.landing.options.toWire(),
     }
   }
 }

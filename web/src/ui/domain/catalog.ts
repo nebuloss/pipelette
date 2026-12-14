@@ -155,21 +155,13 @@ export class Catalog {
     return this.kind(KIND.protocol)
   }
 
-  /**
-   * The server types that have accounts, in the catalog's order: one
-   * account list each, since an account belongs to one type.
-   */
-  get accountTypes(): Extension[] {
-    return this.protocols.filter((p) => p.hasAccounts)
-  }
-
   /** The protocol of a server type that has accounts, or nothing. */
   accountType(proto: string): Extension | undefined {
     const p = this.extension(KIND.protocol, proto)
     return p?.hasAccounts === true ? p : undefined
   }
 
-  /** Whether accounts of that type can have SSH keys. */
+  /** Whether the accounts of a server of that type can have SSH keys. */
   acceptsKeys(proto: string): boolean {
     return this.accountType(proto)?.acceptsKeys === true
   }

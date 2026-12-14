@@ -46,8 +46,9 @@ type Server struct {
 	log  *slog.Logger
 	seed *vfs.FS
 
-	// users holds one account table per server type: every SSH listener
-	// checks the SSH accounts. A table, once made, is only swapped.
+	// users holds each listener's account table, by listener name. A
+	// table, once made, is only swapped, so a running listener sees
+	// account changes at its next login.
 	usersMu sync.Mutex
 	users   map[string]*auth.Users
 
@@ -82,31 +83,22 @@ func New(log *slog.Logger, opt Options) *Server {
 	return &Server{opt: opt, log: log, users: map[string]*auth.Users{}, seed: vfs.Seed(), running: map[string]*listener{}}
 }
 
-// Users is the live account table of one server type (a protocol).
-func (s *Server) Users(proto string) *auth.Users {
+// Users is the live account table of a listener, by name; empty until
+// SetAccounts fills it.
+func (s *Server) Users(listener string) *auth.Users {
 	s.usersMu.Lock()
 	defer s.usersMu.Unlock()
-	us, ok := s.users[proto]
+	us, ok := s.users[listener]
 	if !ok {
 		us, _ = auth.New(nil)
-		s.users[proto] = us
+		s.users[listener] = us
 	}
 	return us
 }
 
-// AccountCount is the number of accounts, all types together.
-func (s *Server) AccountCount() int {
-	s.usersMu.Lock()
-	defer s.usersMu.Unlock()
-	n := 0
-	for _, us := range s.users {
-		n += us.Len()
-	}
-	return n
-}
-
-// CheckAccount reports what SetAccounts would refuse in one account.
-func (s *Server) CheckAccount(a model.Account) error {
+// CheckAccount reports what SetAccounts would refuse in one account of
+// a listener of protocol proto.
+func (s *Server) CheckAccount(proto string, a model.Account) error {
 	var errs []error
 	if err := a.Validate(); err != nil {
 		errs = append(errs, err)
@@ -114,14 +106,12 @@ func (s *Server) CheckAccount(a model.Account) error {
 	if err := auth.Check(a); err != nil {
 		errs = append(errs, err)
 	}
-	if a.Proto != "" {
-		if _, info, err := plugin.Protocols.Lookup(a.Proto); err != nil {
-			errs = append(errs, err)
-		} else if len(info.Auth) == 0 {
-			errs = append(errs, fmt.Errorf("%s servers have no accounts", a.Proto))
-		} else if len(a.Keys) > 0 && !info.HasAuth(plugin.AuthPublicKey) {
-			errs = append(errs, fmt.Errorf("%s accounts cannot sign in with keys", a.Proto))
-		}
+	if _, info, err := plugin.Protocols.Lookup(proto); err != nil {
+		errs = append(errs, err)
+	} else if len(info.Auth) == 0 {
+		errs = append(errs, fmt.Errorf("%s servers have no accounts", proto))
+	} else if len(a.Keys) > 0 && !info.HasAuth(plugin.AuthPublicKey) {
+		errs = append(errs, fmt.Errorf("%s servers do not take keys", proto))
 	}
 	if a.Backend != "" {
 		if _, err := s.backend(a.Backend, a.BackendOptions); err != nil {
@@ -131,42 +121,30 @@ func (s *Server) CheckAccount(a model.Account) error {
 	return errors.Join(errs...)
 }
 
-// SetAccounts replaces the account table. Nothing changes on error.
-func (s *Server) SetAccounts(accounts []model.Account) error {
+// SetAccounts replaces the account table of a listener (proto is its
+// protocol). Nothing changes on error.
+func (s *Server) SetAccounts(listener, proto string, accounts []model.Account) error {
 	var errs []error
 	for _, a := range accounts {
-		if err := s.CheckAccount(a); err != nil {
+		if err := s.CheckAccount(proto, a); err != nil {
 			errs = append(errs, fmt.Errorf("account %s: %w", a.Name, err))
 		}
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err
 	}
-	byProto := map[string][]model.Account{}
-	for _, a := range accounts {
-		byProto[a.Proto] = append(byProto[a.Proto], a)
-	}
-	// Check every table before swapping any: all or nothing.
-	for proto, as := range byProto {
-		if _, err := auth.New(as); err != nil {
-			return fmt.Errorf("%s accounts: %w", proto, err)
-		}
-	}
+	return s.Users(listener).Replace(accounts)
+}
+
+// AccountCount is the number of accounts, every listener together.
+func (s *Server) AccountCount() int {
 	s.usersMu.Lock()
-	protos := map[string]bool{}
-	for p := range s.users {
-		protos[p] = true
+	defer s.usersMu.Unlock()
+	n := 0
+	for _, us := range s.users {
+		n += us.Len()
 	}
-	s.usersMu.Unlock()
-	for p := range byProto {
-		protos[p] = true
-	}
-	for p := range protos {
-		if err := s.Users(p).Replace(byProto[p]); err != nil {
-			return err
-		}
-	}
-	return nil
+	return n
 }
 
 // Check resolves every extension a listener names and builds its handler,
@@ -207,10 +185,7 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 		}
 	}
 	log := s.log.With("listener", lc.Name)
-	users := s.Users(lc.Proto)
-	if lc.AccountsOnly {
-		users = users.Only(lc.Accounts)
-	}
+	users := s.Users(lc.Name)
 	env := plugin.Env{
 		Log:        log,
 		Listener:   lc,
@@ -303,6 +278,11 @@ func (s *Server) Close(name string) bool {
 	l := s.running[name]
 	delete(s.running, name)
 	s.mu.Unlock()
+	// Its accounts go with it; SetAccounts gives them again before an
+	// Open under this name.
+	s.usersMu.Lock()
+	delete(s.users, name)
+	s.usersMu.Unlock()
 	if l == nil {
 		return false
 	}

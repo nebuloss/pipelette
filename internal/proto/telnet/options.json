@@ -1,5 +1,5 @@
 [
-  { "name": "login", "label": "Login prompt", "type": "bool", "default": true, "help": "Ask for a name and password, checked against this server type's accounts. Off: nobody signs in; every connection runs as the user name below and lands where this server's \"Lands in\" says." },
+  { "name": "login", "label": "Login prompt", "type": "bool", "default": true, "help": "Ask for a name and password, checked against this server's accounts. Off: nobody signs in; every connection runs as the user name below and lands where this server's \"Lands in\" says." },
   { "name": "user", "label": "User name", "type": "string", "show_if": { "login": false }, "help": "The name sessions run as without login (shown by info and whoami). No account is needed.", "default": "guest" },
   { "name": "banner", "label": "Banner", "type": "text", "help": "Sent before the login prompt." },
   { "name": "linemode", "label": "LINEMODE", "type": "bool", "default": false, "help": "Offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, to test clients' local line editing." },

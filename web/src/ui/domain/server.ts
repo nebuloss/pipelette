@@ -77,30 +77,6 @@ export class Server {
     return this.view.backend ?? ''
   }
 
-  /** Only the accounts it lists sign in, rather than every one of its type. */
-  get accountsOnly(): boolean {
-    return this.view.accounts_only === true
-  }
-
-  /** The account ids it lists, for accounts_only. */
-  get accountIds(): number[] {
-    return this.view.accounts ?? []
-  }
-
-  /** Whether an account of its type may sign in here, as far as the selection goes. */
-  allows(accountId: number): boolean {
-    return !this.accountsOnly || this.accountIds.includes(accountId)
-  }
-
-  /**
-   * The settings PUT with a new selection of who signs in: the server as it
-   * is stored, so nothing else changes. The settings editor never sends
-   * these two fields, which leaves the stored selection alone.
-   */
-  withAccounts(catalog: Catalog, only: boolean, ids: readonly number[]): ListenerBody {
-    return { ...ServerDraft.of(this.view, catalog).toWire(), enabled: this.view.enabled, accounts_only: only, accounts: [...ids] }
-  }
-
   /** Its port, as the screens shorten it beside its name: ":2222". */
   get portLabel(): string {
     return `:${this.address.port}`

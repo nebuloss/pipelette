@@ -105,13 +105,6 @@ export interface ListenerBody {
   backend_options?: Options
   term?: string
   max_conns?: number
-  /**
-   * Who may sign in, sent only by the control that edits it: left out on a
-   * PUT, the stored selection is kept (as `enabled` is).
-   */
-  accounts_only?: boolean
-  /** Account ids of the server's type; the server drops any other. */
-  accounts?: number[]
 }
 
 /** A stored listener and what became of it (control.ListenerView). */
@@ -128,13 +121,6 @@ export interface ListenerView {
   backend_options?: Options
   term: string
   max_conns: number
-  /**
-   * false: every account of its type signs in, those added later too.
-   * true: only the accounts in `accounts`.
-   */
-  accounts_only: boolean
-  /** Account ids of its type, as the server kept them. */
-  accounts?: number[] | null
   state: ListenerState
   /** Why it is not running when it should be. */
   error?: string
@@ -157,11 +143,14 @@ export interface KeyView {
   line: string
 }
 
-/** An account as the admin API shows it: never the hash (control.AccountView). */
+/**
+ * An account as the admin API shows it: never the hash (control.AccountView).
+ * It belongs to one server, and goes when the server does.
+ */
 export interface AccountView {
   id: number
-  /** Its server type (a protocol with accounts), fixed at creation. */
-  proto: string
+  /** The server it signs in to, fixed at creation. */
+  listener_id: number
   name: string
   guest: boolean
   keys: KeyView[] | null
@@ -171,10 +160,11 @@ export interface AccountView {
   can_log_in: boolean
 }
 
-/** POST /api/accounts (control.NewAccount). */
+/**
+ * POST /api/listeners/{id}/accounts (control.NewAccount). The name is unique
+ * on that server (409); keys only where its type takes them (400).
+ */
 export interface NewAccountBody {
-  /** Its server type: required, and the name is unique within it (409). */
-  proto: string
   name: string
   password?: string
   guest?: boolean
@@ -184,12 +174,14 @@ export interface NewAccountBody {
 }
 
 /**
- * PUT /api/accounts/{id} (control.AccountChange): every key, since what is
- * left out is cleared, and nothing else, since unknown keys are refused.
+ * PUT /api/accounts/{id} (control.AccountChange): a partial update, what is
+ * left out is kept. Unknown keys are refused. backend_options `{}` clears
+ * them; null would keep them.
  */
 export interface AccountChangeBody {
-  name: string
-  guest: boolean
-  backend: string
-  backend_options: Options | null
+  name?: string
+  /** true removes the password. */
+  guest?: boolean
+  backend?: string
+  backend_options?: Options
 }

@@ -3,6 +3,24 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-14: accounts belong to a server
+
+- **Each server has its own accounts**, made on its page; the Accounts
+  page, accounts per server type and the per-server selection are gone.
+  pipelette is a test server: an account is a fixture of the server it
+  tests, and the shared models (per type, then an identity with
+  per-type capabilities, tried and dropped before release) made the UI
+  harder to follow than the duplication they saved. The user chose it.
+- Migration 003 copies each account of migration 002 into every server
+  of its type that let it in (all, or those whose selection named it),
+  keys included, and drops the selection columns.
+- The server keeps one live table per listener, by name, given before the
+  listener opens and swapped on each account change; Close drops it.
+- A server's protocol cannot change to one its accounts don't suit (keys
+  on telnet): the change is refused with the accounts at fault.
+- New databases seed `guest` (open, test menu) on each server with
+  logins, as the single shared guest was before.
+
 ## 2026-12-11: a terminal in the admin UI
 
 - **The server page connects to the server**, so a server can be tried

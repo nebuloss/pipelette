@@ -4,9 +4,7 @@
  *   /                    the overview
  *   /servers             the servers
  *   /servers/new         adding one
- *   /servers/<id>        one server: its state and its settings
- *   /accounts            the accounts
- *   /accounts/<id>       one account
+ *   /servers/<id>        one server: its state, its accounts, its settings
  *   /extensions          what is built in
  *
  * Pure: string in, string out, no window, apart from navigate().
@@ -17,13 +15,12 @@ import type { IconName } from './primitives/icons'
 export const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'servers', label: 'Servers', icon: 'servers' },
-  { id: 'accounts', label: 'Accounts', icon: 'accounts' },
   { id: 'extensions', label: 'Extensions', icon: 'extensions' },
 ] as const satisfies readonly { id: string; label: string; icon?: IconName }[]
 export type Tab = (typeof TABS)[number]['id']
 
 /** The sections whose items have a page of their own. */
-export type ItemKind = 'servers' | 'accounts'
+export type ItemKind = 'servers'
 
 /** The path segment of the page that adds a server. */
 export const NEW = 'new'
@@ -48,7 +45,6 @@ export function pathOf(...parts: (string | number)[]): string {
 }
 
 export const serverHref = (id: number | string) => pathOf('servers', id)
-export const accountHref = (id: number | string) => pathOf('accounts', id)
 export const NEW_SERVER_HREF = pathOf('servers', NEW)
 
 /**
@@ -60,9 +56,8 @@ export function canonical(pathname: string): string {
   const [top, a] = segments(pathname)
   switch (top) {
     case 'servers':
-    case 'accounts':
       if (a === undefined) return pathOf(top)
-      if (top === 'servers' && a === NEW) return NEW_SERVER_HREF
+      if (a === NEW) return NEW_SERVER_HREF
       return /^\d+$/.test(a) ? pathOf(top, a) : pathOf(top)
     case 'extensions':
       return pathOf(top)
@@ -96,7 +91,7 @@ export type NavLevel = {
   current: string
 }
 
-/** Names a server or an account by id, for the trail and the Back button. */
+/** Names a server by id, for the trail and the Back button. */
 export type Namer = (kind: ItemKind, id: string) => string
 
 const tabIcon = (t: (typeof TABS)[number]): IconName | undefined => ('icon' in t ? t.icon : undefined)
@@ -114,7 +109,7 @@ export function navLevel(pathname: string): NavLevel {
   const [top, id] = segments(pathname)
   const tab = TABS.find((t) => t.id === tabOf(pathname))!
   const level: NavLevel = { items: SECTION_LINKS, current: tab.id === 'overview' ? '/' : pathOf(tab.id) }
-  if ((top === 'servers' || top === 'accounts') && id !== undefined) {
+  if (top === 'servers' && id !== undefined) {
     level.back = { href: pathOf(top), label: tab.label, icon: tabIcon(tab) }
   }
   return level
@@ -127,8 +122,8 @@ export function trailOf(pathname: string, name: Namer): NavLink[] {
   const tab = TABS.find((t) => t.id === tabOf(pathname))!
   if (tab.id === 'overview') return out
   out.push({ href: pathOf(tab.id), label: tab.label, icon: tabIcon(tab), siblings: { kind: 'sections' } })
-  if ((top === 'servers' || top === 'accounts') && id !== undefined) {
-    if (top === 'servers' && id === NEW) {
+  if (top === 'servers' && id !== undefined) {
+    if (id === NEW) {
       out.push({ href: NEW_SERVER_HREF, label: 'New server' })
     } else {
       out.push({ href: pathOf(top, id), label: name(top, id), siblings: { kind: top } })

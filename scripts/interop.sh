@@ -43,24 +43,24 @@ call POST /login '{"password":"admin-pw"}' >/dev/null
 for id in $(ids); do
 	call DELETE "/listeners/$id"
 done
-# Accounts belong to a server type: test signs in to every SSH server with
-# a password or the key, and to telnet and raw with the password.
-call POST /accounts "{\"proto\":\"ssh\",\"name\":\"test\",\"password\":\"interop\",\"keys\":[\"$pub\"]}" >/dev/null
-for proto in telnet raw; do
-	call POST /accounts "{\"proto\":\"$proto\",\"name\":\"test\",\"password\":\"interop\"}" >/dev/null
-done
 for l in \
 	'{"name":"ssh","enabled":true,"proto":"ssh","addr":"127.0.0.1:12222"}' \
 	'{"name":"ssh-legacy","enabled":true,"proto":"ssh","addr":"127.0.0.1:12223","options":{"algorithms":"legacy","key_set":"legacy"}}' \
 	'{"name":"telnet","enabled":true,"proto":"telnet","addr":"127.0.0.1:12323","options":{"negotiation_timeout_ms":200}}' \
 	'{"name":"raw","enabled":true,"proto":"raw","addr":"127.0.0.1:15000"}' \
 	'{"name":"echo","enabled":true,"proto":"echo","addr":"127.0.0.1:15007"}'; do
-	state=$(call POST /listeners "$l" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+	read -r id state < <(call POST /listeners "$l" | python3 -c 'import json,sys; v=json.load(sys.stdin); print(v["id"], v["state"])')
 	if [[ $state != running ]]; then
 		echo "FAIL: server not running: $l" >&2
 		tail -n 30 "$work/log" >&2
 		exit 1
 	fi
+	# Each server has its own accounts: test, with the password, and the
+	# key on SSH servers.
+	case $l in
+	*'"proto":"ssh"'*) call POST "/listeners/$id/accounts" "{\"name\":\"test\",\"password\":\"interop\",\"keys\":[\"$pub\"]}" >/dev/null ;;
+	*'"proto":"telnet"'* | *'"proto":"raw"'*) call POST "/listeners/$id/accounts" '{"name":"test","password":"interop"}' >/dev/null ;;
+	esac
 done
 echo "ok   admin API: servers and accounts created"
 

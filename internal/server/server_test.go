@@ -111,6 +111,8 @@ func TestOpenFailureKeepsOld(t *testing.T) {
 
 func TestAccountsSwapLive(t *testing.T) {
 	srv := plugintest.NewServer(t, t.TempDir())
+	plugintest.SetUsers(t, srv, "r", "raw", plugintest.Users(t))
+	plugintest.SetUsers(t, srv, "r2", "raw", plugintest.Users(t))
 	a, err := srv.Open(model.Listener{Name: "r", Proto: "raw", Addr: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
@@ -124,22 +126,25 @@ func TestAccountsSwapLive(t *testing.T) {
 	c := login()
 	c.Expect("$ ")
 	c.Close()
-	// The raw accounts lose "test": the next login fails, while the SSH
-	// accounts, another type, keep it.
-	plugintest.SetUsers(t, srv, []model.Account{{Proto: "raw", Name: "other", Guest: true}})
-	if _, ok := srv.Users("raw").Lookup(plugintest.User); ok {
-		t.Fatal("test still a raw account")
+	// r loses "test": its next login fails; r2, another server, keeps it.
+	plugintest.SetUsers(t, srv, "r", "raw", []model.Account{{Name: "other", Guest: true}})
+	if _, ok := srv.Users("r").Lookup(plugintest.User); ok {
+		t.Fatal("test still an account of r")
+	}
+	if _, ok := srv.Users("r2").Lookup(plugintest.User); !ok {
+		t.Fatal("r2 lost test too")
 	}
 	d := login()
 	d.Expect("Login incorrect")
 	d.Close()
-	if err := srv.SetAccounts([]model.Account{{Proto: "raw", Name: "x", Backend: "no-such-backend"}}); err == nil {
+	if err := srv.SetAccounts("r", "raw", []model.Account{{Name: "x", Backend: "no-such-backend"}}); err == nil {
 		t.Error("unknown backend accepted")
 	}
-	if err := srv.SetAccounts([]model.Account{{Proto: "echo", Name: "x", Guest: true}}); err == nil {
-		t.Error("account on a type without accounts accepted")
+	key := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl test"
+	if err := srv.SetAccounts("r", "raw", []model.Account{{Name: "x", Keys: []model.Key{{Line: key}}}}); err == nil {
+		t.Error("keys on a raw server accepted")
 	}
-	if err := srv.SetAccounts([]model.Account{{Name: "x", Guest: true}}); err == nil {
-		t.Error("account without a type accepted")
+	if err := srv.CheckAccount("echo", model.Account{Name: "x", Guest: true}); err == nil {
+		t.Error("account on a server type without accounts accepted")
 	}
 }

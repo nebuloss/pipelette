@@ -87,30 +87,3 @@ func TestReplace(t *testing.T) {
 		t.Error("b refused")
 	}
 }
-
-func TestOnlyFollowsReplace(t *testing.T) {
-	us, err := New([]model.Account{{ID: 1, Name: "a", Guest: true}, {ID: 2, Name: "b", Guest: true}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := us.Only([]int64{2, 3})
-	if _, ok := v.Password("a", "x"); ok {
-		t.Error("a signs in through a view limited to 2 and 3")
-	}
-	if _, ok := v.Password("b", "x"); !ok {
-		t.Error("b refused")
-	}
-	if got := v.Names(); len(got) != 1 || got[0] != "b" || v.Len() != 1 {
-		t.Errorf("names %v", got)
-	}
-	// Account 3 appears later: the view sees it at once.
-	if err := us.Replace([]model.Account{{ID: 3, Name: "c", Guest: true}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := v.Lookup("c"); !ok {
-		t.Error("c not seen through the view")
-	}
-	if err := v.Replace(nil); err == nil {
-		t.Error("a view replaced its table")
-	}
-}

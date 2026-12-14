@@ -41,8 +41,7 @@ export function Breadcrumbs({
   trail: NavLink[]
   /**
    * The places beside a step, for a crumb that offers them (NavLink.siblings):
-   * read when its menu opens, by the shell, which knows the servers and
-   * accounts.
+   * read when its menu opens, by the shell, which knows the servers.
    */
   siblingsOf?: (s: Siblings) => Promise<NavLink[]>
 }) {
@@ -77,13 +76,13 @@ export function Breadcrumbs({
 }
 
 /**
- * One step of the trail: a link, and — for a section, a server or an account —
+ * One step of the trail: a link, and — for a section or a server —
  * a ▾ that lists the places beside it. The list drops from the whole crumb,
  * left-aligned under it and exactly as wide, so it reads as the crumb's own.
  *
  * So that no name in the list is cut short, the crumb is as wide as the
- * widest of them: its siblings are known up front — the sections are, an
- * server's or an account's are read when the crumb appears — and every name
+ * widest of them: its siblings are known up front — the sections are, a
+ * server's are read when the crumb appears — and every name
  * is laid in one cell of the crumb's label, the crumb's own the only one seen.
  */
 function Crumb({
@@ -199,7 +198,7 @@ function Crumb({
 
 /**
  * The places beside a crumb, to go to without going up first — the other
- * sections, or the other servers or accounts. Read again each time the menu
+ * sections, or the other servers. Read again each time the menu
  * opens, so it is current.
  */
 function SiblingList({

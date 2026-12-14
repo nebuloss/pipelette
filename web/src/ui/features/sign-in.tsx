@@ -41,7 +41,7 @@ export default function SignIn({ version = '', onSignedIn }: { version?: string;
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-4 py-10">
         <Card>
           <h2 className="mb-1 text-2xl leading-8 font-normal text-on-surface">Sign in</h2>
-          <p className="mb-6 text-sm text-on-surface">To manage the servers and the accounts.</p>
+          <p className="mb-6 text-sm text-on-surface">To manage the servers and their accounts.</p>
 
           <form onSubmit={submit}>
             <Stack>

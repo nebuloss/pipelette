@@ -192,9 +192,6 @@ func checkConfig(args []string) error {
 		return err
 	}
 	var errs []error
-	if err := srv.SetAccounts(accounts); err != nil {
-		errs = append(errs, err)
-	}
 	listeners, err := st.Listeners(ctx)
 	if err != nil {
 		return err
@@ -202,6 +199,14 @@ func checkConfig(args []string) error {
 	for _, l := range listeners {
 		if err := srv.Check(l); err != nil {
 			errs = append(errs, fmt.Errorf("server %s: %w", l.Name, err))
+		}
+		for _, a := range accounts {
+			if a.Listener != l.ID {
+				continue
+			}
+			if err := srv.CheckAccount(l.Proto, a); err != nil {
+				errs = append(errs, fmt.Errorf("server %s, account %s: %w", l.Name, a.Name, err))
+			}
 		}
 	}
 	if err := errors.Join(errs...); err != nil {

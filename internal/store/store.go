@@ -106,21 +106,15 @@ func (s *Store) migrate(ctx context.Context) (bool, error) {
 
 // ---- listeners
 
-const listenerCols = `id, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns, accounts_only, accounts`
+const listenerCols = `id, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns`
 
 type scanner interface{ Scan(...any) error }
 
 func scanListener(r scanner) (model.Listener, error) {
 	var l model.Listener
-	var opts, topts, bopts, ids string
-	err := r.Scan(&l.ID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &l.Addr, &l.Backend, &bopts, &l.Term, &l.MaxConns, &l.AccountsOnly, &ids)
+	var opts, topts, bopts string
+	err := r.Scan(&l.ID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &l.Addr, &l.Backend, &bopts, &l.Term, &l.MaxConns)
 	l.Options, l.TransportOptions, l.BackendOptions = raw(opts), raw(topts), raw(bopts)
-	if err == nil {
-		l.Accounts = []int64{}
-		if ids != "" {
-			err = json.Unmarshal([]byte(ids), &l.Accounts)
-		}
-	}
 	return l, err
 }
 
@@ -150,10 +144,9 @@ func (s *Store) Listener(ctx context.Context, id int64) (model.Listener, error) 
 
 // CreateListener stores a new listener and returns it with its ID.
 func (s *Store) CreateListener(ctx context.Context, l model.Listener) (model.Listener, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns, accounts_only, accounts)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns,
-		l.AccountsOnly, ids(l.Accounts))
+	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns)
 	if err != nil {
 		return l, conflict(err)
 	}
@@ -164,19 +157,9 @@ func (s *Store) CreateListener(ctx context.Context, l model.Listener) (model.Lis
 // UpdateListener replaces the listener with l.ID.
 func (s *Store) UpdateListener(ctx context.Context, l model.Listener) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE listeners SET name = ?, enabled = ?, proto = ?, options = ?, transport = ?, transport_options = ?,
-		addr = ?, backend = ?, backend_options = ?, term = ?, max_conns = ?, accounts_only = ?, accounts = ? WHERE id = ?`,
-		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns,
-		l.AccountsOnly, ids(l.Accounts), l.ID)
+		addr = ?, backend = ?, backend_options = ?, term = ?, max_conns = ? WHERE id = ?`,
+		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.ID)
 	return affected(res, conflict(err))
-}
-
-// ids is a listener's account IDs as stored: a JSON array.
-func ids(v []int64) string {
-	if len(v) == 0 {
-		return "[]"
-	}
-	b, _ := json.Marshal(v)
-	return string(b)
 }
 
 // DeleteListener removes a listener.
@@ -187,20 +170,29 @@ func (s *Store) DeleteListener(ctx context.Context, id int64) error {
 
 // ---- accounts
 
-const accountCols = `id, proto, name, password, guest, backend, backend_options`
+const accountCols = `id, listener_id, name, password, guest, backend, backend_options`
 
 func scanAccount(r scanner) (model.Account, error) {
 	var a model.Account
 	var bopts string
-	err := r.Scan(&a.ID, &a.Proto, &a.Name, &a.Password, &a.Guest, &a.Backend, &bopts)
+	err := r.Scan(&a.ID, &a.Listener, &a.Name, &a.Password, &a.Guest, &a.Backend, &bopts)
 	a.BackendOptions = raw(bopts)
 	a.Keys = []model.Key{}
 	return a, err
 }
 
-// Accounts returns every account with its keys, by type and name.
+// Accounts returns every account with its keys, by server and name.
 func (s *Store) Accounts(ctx context.Context) ([]model.Account, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+accountCols+` FROM accounts ORDER BY proto, name`)
+	return s.accounts(ctx, `SELECT `+accountCols+` FROM accounts ORDER BY listener_id, name`)
+}
+
+// AccountsOf returns one server's accounts with their keys, by name.
+func (s *Store) AccountsOf(ctx context.Context, listener int64) ([]model.Account, error) {
+	return s.accounts(ctx, `SELECT `+accountCols+` FROM accounts WHERE listener_id = ? ORDER BY name`, listener)
+}
+
+func (s *Store) accounts(ctx context.Context, query string, args ...any) ([]model.Account, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -266,8 +258,8 @@ func (s *Store) CreateAccount(ctx context.Context, a model.Account) (model.Accou
 		return a, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (proto, name, password, guest, backend, backend_options) VALUES (?, ?, ?, ?, ?, ?)`,
-		a.Proto, a.Name, a.Password, a.Guest, a.Backend, text(a.BackendOptions))
+	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (listener_id, name, password, guest, backend, backend_options) VALUES (?, ?, ?, ?, ?, ?)`,
+		a.Listener, a.Name, a.Password, a.Guest, a.Backend, text(a.BackendOptions))
 	if err != nil {
 		return a, conflict(err)
 	}
@@ -290,7 +282,7 @@ func (s *Store) CreateAccount(ctx context.Context, a model.Account) (model.Accou
 }
 
 // UpdateAccount changes an account's name, guest flag and backend. Its
-// password and keys have their own calls; its type never changes.
+// password and keys have their own calls; its server never changes.
 func (s *Store) UpdateAccount(ctx context.Context, a model.Account) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE accounts SET name = ?, guest = ?, backend = ?, backend_options = ? WHERE id = ?`,
 		a.Name, a.Guest, a.Backend, text(a.BackendOptions), a.ID)

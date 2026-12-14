@@ -92,7 +92,8 @@ func (a *Admin) routes() {
 	authed("GET /api/listeners/{id}/terminal", a.terminal)
 
 	authed("GET /api/accounts", a.listAccounts)
-	authed("POST /api/accounts", a.createAccount)
+	authed("GET /api/listeners/{id}/accounts", a.listAccountsOf)
+	authed("POST /api/listeners/{id}/accounts", a.createAccount)
 	authed("GET /api/accounts/{id}", a.getAccount)
 	authed("PUT /api/accounts/{id}", a.updateAccount)
 	authed("PUT /api/accounts/{id}/password", a.setPassword)
@@ -149,7 +150,7 @@ func (a *Admin) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "not found")
 	case errors.Is(err, store.ErrConflict):
-		writeError(w, http.StatusConflict, "conflict", "the name (or key) is already used")
+		writeError(w, http.StatusConflict, "conflict", "already used: an account of this name on this server, a key already on this account, or a server of this name")
 	case errors.Is(err, context.Canceled):
 	default:
 		a.log.Error("admin api", "method", r.Method, "path", r.URL.Path, "err", err)
@@ -259,13 +260,10 @@ func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	// "enabled" left out keeps the stored value: the UI switches it with
-	// its own call, and a settings save must not turn a server off. So
-	// does "accounts_only" with "accounts": who may sign in.
+	// its own call, and a settings save must not turn a server off.
 	var in struct {
 		model.Listener
-		Enabled      *bool    `json:"enabled"`
-		AccountsOnly *bool    `json:"accounts_only"`
-		Accounts     *[]int64 `json:"accounts"`
+		Enabled *bool `json:"enabled"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
@@ -279,13 +277,6 @@ func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
 	l.Enabled = cur.Enabled
 	if in.Enabled != nil {
 		l.Enabled = *in.Enabled
-	}
-	l.AccountsOnly, l.Accounts = cur.AccountsOnly, cur.Accounts
-	if in.AccountsOnly != nil {
-		l.AccountsOnly = *in.AccountsOnly
-	}
-	if in.Accounts != nil {
-		l.Accounts = *in.Accounts
 	}
 	v, err := a.ctl.UpdateListener(r.Context(), l)
 	if err != nil {
@@ -346,12 +337,30 @@ func (a *Admin) getAccount(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, v)
 }
 
+// listAccountsOf lists one server's accounts.
+func (a *Admin) listAccountsOf(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	as, err := a.ctl.AccountsOf(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, as)
+}
+
+// createAccount adds an account to the server {id}.
 func (a *Admin) createAccount(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
 	var n control.NewAccount
 	if err := readJSON(r, &n); err != nil {
 		return err
 	}
-	v, err := a.ctl.CreateAccount(r.Context(), n)
+	v, err := a.ctl.CreateAccount(r.Context(), id, n)
 	if err != nil {
 		return err
 	}

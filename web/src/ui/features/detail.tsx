@@ -4,7 +4,7 @@ import type { ItemKind } from '../route'
 import { EditableTitle, Freshness } from '../primitives'
 
 /**
- * The top of a server's or an account's page: what it is, and the state it is
+ * The top of a server's page: what it is, and the state it is
  * in at a glance. Where it sits and its pages are the app's navigation — the
  * trail above and the rail beside — so they are not repeated here; this only
  * tells that navigation the item's name, so the trail says it rather than its

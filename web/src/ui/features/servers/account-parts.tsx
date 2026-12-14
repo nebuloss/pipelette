@@ -1,12 +1,11 @@
-import type { Account } from '../../domain/account'
-import { DEFAULT_BACKEND, landingTitle, openAccessPhrase, typeLabel, type Catalog } from '../../domain/catalog'
-import type { OptionsModel } from '../../domain/options'
+import type { Account, LandingDraft } from '../../domain/account'
+import { DEFAULT_BACKEND, landingTitle, openAccessPhrase, type Catalog } from '../../domain/catalog'
 import { ChoiceCards, Chip } from '../../primitives'
 import { OptionsForm } from '../options'
 
-/** How an account signs in, as one chip: amber when it cannot. */
-export function SignInChip({ account: a }: { account: Account }) {
-  const s = a.signIn
+/** How an account signs in on a server of `proto`, as one chip: amber when it cannot. */
+export function SignInChip({ account: a, proto }: { account: Account; proto: string }) {
+  const s = a.signIn(proto)
   return <Chip tone={s.tone}>{s.label}</Chip>
 }
 
@@ -60,20 +59,16 @@ export function SignInChoice({
  */
 export function LandingChoice({
   catalog,
-  value,
+  draft,
   onChange,
-  options,
-  onOptionsChange,
   disabled,
 }: {
   catalog: Catalog
-  /** '' for the default. */
-  value: string
-  onChange: (backend: string) => void
-  options: OptionsModel
-  onOptionsChange: (m: OptionsModel) => void
+  draft: LandingDraft
+  onChange: (d: LandingDraft) => void
   disabled?: boolean
 }) {
+  const value = draft.backend
   const cards = [
     {
       id: '',
@@ -87,17 +82,22 @@ export function LandingChoice({
   }
   return (
     <div className="flex flex-col gap-4">
-      <ChoiceCards label="Lands in" value={value} onChange={onChange} options={cards} disabled={disabled} />
+      <ChoiceCards
+        label="Lands in"
+        value={value}
+        onChange={(b) => onChange(draft.withBackend(b, catalog))}
+        options={cards}
+        disabled={disabled}
+      />
       {value !== '' && (
         <div className="border-l-2 border-outline-variant pl-4">
-          <OptionsForm model={options} onChange={onOptionsChange} empty={`${landingTitle(value)} has no settings.`} />
+          <OptionsForm
+            model={draft.options}
+            onChange={(m) => onChange(draft.withOptions(m))}
+            empty={`${landingTitle(value)} has no settings.`}
+          />
         </div>
       )}
     </div>
   )
-}
-
-/** "SSH accounts". */
-export function accountsTitle(proto: string): string {
-  return `${typeLabel(proto)} accounts`
 }

@@ -271,12 +271,16 @@ func TestAccountsLive(t *testing.T) {
 		t.Fatalf("raw: %+v", v)
 	}
 	var a accountView
-	if st := c.do("POST", "/api/accounts", map[string]any{"proto": "raw", "name": "bob", "password": "pw1", "backend": "echo"}, &a); st != 201 || !a.HasPassword {
+	accounts := fmt.Sprintf("/api/listeners/%d/accounts", v.ID)
+	if st := c.do("POST", accounts, map[string]any{"name": "bob", "password": "pw1", "backend": "echo"}, &a); st != 201 || !a.HasPassword {
 		t.Fatalf("create account: %d %+v", st, a)
 	}
 	// The hash never leaves the server.
 	var raw []map[string]any
-	c.do("GET", "/api/accounts", nil, &raw)
+	c.do("GET", accounts, nil, &raw)
+	if len(raw) != 1 {
+		t.Fatalf("r's accounts: %+v", raw)
+	}
 	for _, r := range raw {
 		if _, ok := r["password"]; ok {
 			t.Errorf("password field in %+v", r)
@@ -307,16 +311,18 @@ func TestAccountsLive(t *testing.T) {
 	conn.Expect("pong")
 	conn.Close()
 
-	// Keys: refused on a raw account (raw has no key login); on an SSH
-	// account a bad one is refused, a good one added and removed.
+	// Keys: refused on a raw server's account; on an SSH server's, a bad
+	// one is refused, a good one added and removed.
 	var e struct{ Error struct{ Type string } }
 	key := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl test"
 	if st := c.do("POST", path+"/keys", map[string]string{"line": key}, &e); st != 400 {
 		t.Errorf("key on a raw account: %d %+v", st, e)
 	}
+	var sv listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "s", "enabled": true, "proto": "ssh", "addr": freeAddr(t)}, &sv)
 	var s accountView
-	if st := c.do("POST", "/api/accounts", map[string]any{"proto": "ssh", "name": "bob"}, &s); st != 201 || s.CanLogIn {
-		t.Fatalf("ssh bob, same name as raw bob: %d %+v", st, s)
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", sv.ID), map[string]any{"name": "bob"}, &s); st != 201 || s.CanLogIn {
+		t.Fatalf("bob on the SSH server too: %d %+v", st, s)
 	}
 	spath := fmt.Sprintf("/api/accounts/%d", s.ID)
 	if st := c.do("POST", spath+"/keys", map[string]string{"line": "ssh-ed25519 AAAA"}, &e); st != 400 {
@@ -325,14 +331,23 @@ func TestAccountsLive(t *testing.T) {
 	if st := c.do("POST", spath+"/keys", map[string]string{"line": key}, &s); st != 200 || len(s.Keys) != 1 || !s.CanLogIn {
 		t.Fatalf("add key: %d %+v", st, s)
 	}
+	// The SSH server cannot become a telnet one while its account has a key.
+	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", sv.ID), map[string]any{"name": "s", "proto": "telnet", "addr": freeAddr(t)}, &e); st != 400 {
+		t.Errorf("ssh to telnet with a keyed account: %d %+v", st, e)
+	}
 	if st := c.do("DELETE", fmt.Sprintf("%s/keys/%d", spath, s.Keys[0].ID), nil, &s); st != 200 || len(s.Keys) != 0 {
 		t.Errorf("delete key: %d %+v", st, s)
 	}
-	if st := c.do("POST", "/api/accounts", map[string]any{"proto": "ssh", "name": "bob", "guest": true}, &e); st != 409 {
-		t.Errorf("second ssh bob: %d %+v", st, e)
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", sv.ID), map[string]any{"name": "bob", "guest": true}, &e); st != 409 {
+		t.Errorf("second bob on s: %d %+v", st, e)
 	}
-	if st := c.do("POST", "/api/accounts", map[string]any{"proto": "chargen", "name": "x", "guest": true}, &e); st != 400 {
+	var ev listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "e", "enabled": true, "proto": "chargen", "addr": freeAddr(t)}, &ev)
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", ev.ID), map[string]any{"name": "x", "guest": true}, &e); st != 400 {
 		t.Errorf("chargen account: %d %+v", st, e)
+	}
+	if st := c.do("POST", "/api/listeners/999/accounts", map[string]any{"name": "x", "guest": true}, &e); st != 404 {
+		t.Errorf("account of no server: %d %+v", st, e)
 	}
 	// A field left out keeps its value.
 	if st := c.do("PUT", path, map[string]any{"name": "bobby"}, &a); st != 200 || a.Name != "bobby" {
@@ -342,28 +357,17 @@ func TestAccountsLive(t *testing.T) {
 	if st := c.do("PUT", path, map[string]any{"name": "bob", "guest": true, "backend": "echo"}, &a); st != 200 || !a.Guest || a.HasPassword {
 		t.Errorf("guest: %d %+v", st, a)
 	}
-	// The server lets only some raw accounts sign in: bob is not one.
-	var ann accountView
-	if st := c.do("POST", "/api/accounts", map[string]any{"proto": "raw", "name": "ann", "guest": true}, &ann); st != 201 {
-		t.Fatalf("ann: %d", st)
-	}
-	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", v.ID), map[string]any{"name": "r", "proto": "raw", "addr": addr,
-		"accounts_only": true, "accounts": []int64{ann.ID, s.ID}}, &v); st != 200 || !v.AccountsOnly || len(v.Accounts) != 1 {
-		t.Fatalf("limit to ann (the SSH account dropped): %d %+v", st, v)
-	}
-	conn = login("anything")
-	conn.Expect("Login incorrect")
-	conn.Close()
-	// A settings save without the fields keeps the selection.
-	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", v.ID), map[string]any{"name": "r", "proto": "raw", "addr": addr, "max_conns": 5}, &v); st != 200 || !v.AccountsOnly {
-		t.Fatalf("selection lost: %d %+v", st, v)
-	}
-	c.do("PUT", fmt.Sprintf("/api/listeners/%d", v.ID), map[string]any{"name": "r", "proto": "raw", "addr": addr, "accounts_only": false}, &v)
 	if st := c.do("DELETE", path, nil, nil); st != 204 {
 		t.Errorf("delete account: %d", st)
 	}
 	conn = login("anything")
 	conn.Expect("Login incorrect")
+	conn.Close()
+	// Removing a server removes its accounts.
+	c.do("DELETE", fmt.Sprintf("/api/listeners/%d", sv.ID), nil, nil)
+	if st := c.do("GET", spath, nil, nil); st != 404 {
+		t.Errorf("account of a removed server: %d", st)
+	}
 }
 
 func TestCatalogDescribesOptions(t *testing.T) {

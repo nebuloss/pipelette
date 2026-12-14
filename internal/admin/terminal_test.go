@@ -88,7 +88,7 @@ func TestTerminal(t *testing.T) {
 			t.Fatalf("%s: %+v", proto, v)
 		}
 		ids[proto] = v.ID
-		if st := c.do("POST", "/api/accounts", map[string]any{"proto": proto, "name": "ann", "password": "pw"}, nil); st != 201 {
+		if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": "ann", "password": "pw"}, nil); st != 201 {
 			t.Fatalf("%s account: %d", proto, st)
 		}
 	}

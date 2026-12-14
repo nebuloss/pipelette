@@ -28,17 +28,22 @@ func TestSeedIsValid(t *testing.T) {
 	if err := ctl.Seed(ctx); err != nil {
 		t.Fatal(err)
 	}
-	accounts, _ := st.Accounts(ctx)
-	if err := srv.SetAccounts(accounts); err != nil {
-		t.Fatal(err)
-	}
 	listeners, _ := st.Listeners(ctx)
 	if len(listeners) == 0 {
 		t.Fatal("no default servers")
 	}
+	n := 0
 	for _, l := range listeners {
 		if err := srv.Check(l); err != nil {
 			t.Errorf("default server %s: %v", l.Name, err)
 		}
+		as, _ := st.AccountsOf(ctx, l.ID)
+		if err := srv.SetAccounts(l.Name, l.Proto, as); err != nil {
+			t.Errorf("default server %s accounts: %v", l.Name, err)
+		}
+		n += len(as)
+	}
+	if n == 0 {
+		t.Error("no default account")
 	}
 }

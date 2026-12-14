@@ -69,27 +69,35 @@ func New(st *store.Store, srv *server.Server, log *slog.Logger) *Control {
 // Seed fills a new database with the defaults.
 func (c *Control) Seed(ctx context.Context) error {
 	var d struct {
-		Accounts  []model.Account  `json:"accounts"`
-		Listeners []model.Listener `json:"listeners"`
+		Listeners []struct {
+			model.Listener
+			// Accounts are the server's own (seeded as they are).
+			Accounts []model.Account `json:"accounts"`
+		} `json:"listeners"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(defaults))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&d); err != nil {
 		return fmt.Errorf("defaults.json: %w", err)
 	}
-	for _, a := range d.Accounts {
-		a.Normalize()
-		if _, err := c.st.CreateAccount(ctx, a); err != nil {
-			return fmt.Errorf("seed account %s: %w", a.Name, err)
-		}
-	}
-	for _, l := range d.Listeners {
+	accounts := 0
+	for _, sl := range d.Listeners {
+		l := sl.Listener
 		l.Normalize()
-		if _, err := c.st.CreateListener(ctx, l); err != nil {
+		l, err := c.st.CreateListener(ctx, l)
+		if err != nil {
 			return fmt.Errorf("seed listener %s: %w", l.Name, err)
 		}
+		for _, a := range sl.Accounts {
+			a.Listener = l.ID
+			a.Normalize()
+			if _, err := c.st.CreateAccount(ctx, a); err != nil {
+				return fmt.Errorf("seed account %s of %s: %w", a.Name, l.Name, err)
+			}
+			accounts++
+		}
 	}
-	c.log.Info("new database: default listeners and the guest account added", "listeners", len(d.Listeners), "accounts", len(d.Accounts))
+	c.log.Info("new database: default servers and their guest accounts added", "listeners", len(d.Listeners), "accounts", accounts)
 	return nil
 }
 
@@ -99,30 +107,44 @@ func (c *Control) Seed(ctx context.Context) error {
 func (c *Control) Load(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.reloadAccounts(ctx); err != nil {
-		return err
-	}
 	ls, err := c.st.Listeners(ctx)
 	if err != nil {
 		return err
 	}
 	for _, l := range ls {
 		if l.Enabled {
-			c.open(l)
+			c.open(ctx, l)
 		}
 	}
 	return nil
 }
 
-func (c *Control) reloadAccounts(ctx context.Context) error {
-	as, err := c.st.Accounts(ctx)
+// reloadAccounts gives a listener its accounts as stored. A closed
+// listener gets them when it opens.
+func (c *Control) reloadAccounts(ctx context.Context, id int64) error {
+	l, err := c.st.Listener(ctx, id)
 	if err != nil {
 		return err
 	}
-	return c.srv.SetAccounts(as)
+	if _, running := c.srv.Addr(l.Name); !running {
+		return nil
+	}
+	return c.setAccounts(ctx, l)
 }
 
-func (c *Control) open(l model.Listener) {
+func (c *Control) setAccounts(ctx context.Context, l model.Listener) error {
+	as, err := c.st.AccountsOf(ctx, l.ID)
+	if err != nil {
+		return err
+	}
+	return c.srv.SetAccounts(l.Name, l.Proto, as)
+}
+
+// open opens a listener with its accounts.
+func (c *Control) open(ctx context.Context, l model.Listener) {
+	if err := c.setAccounts(ctx, l); err != nil {
+		c.log.Error("accounts not loaded", "listener", l.Name, "err", err)
+	}
 	_, err := c.srv.Open(l)
 	c.errMu.Lock()
 	defer c.errMu.Unlock()
@@ -221,27 +243,21 @@ func (c *Control) view(l model.Listener, running map[string]server.Status) Liste
 
 func (c *Control) checkListener(ctx context.Context, l *model.Listener) error {
 	l.Normalize()
-	// The selected accounts must be of the server's type: one that is not
-	// (the type changed, the account is gone) is dropped, not an error.
-	if len(l.Accounts) > 0 {
-		as, err := c.st.Accounts(ctx)
+	// Its accounts must suit its protocol: keys only where taken.
+	if l.ID != 0 {
+		as, err := c.st.AccountsOf(ctx, l.ID)
 		if err != nil {
 			return err
 		}
-		ok := map[int64]bool{}
+		var errs []error
 		for _, a := range as {
-			if a.Proto == l.Proto {
-				ok[a.ID] = true
+			if err := c.srv.CheckAccount(l.Proto, a); err != nil {
+				errs = append(errs, fmt.Errorf("account %s: %w", a.Name, err))
 			}
 		}
-		kept := []int64{}
-		for _, id := range l.Accounts {
-			if ok[id] {
-				kept = append(kept, id)
-				delete(ok, id) // and once only
-			}
+		if err := errors.Join(errs...); err != nil {
+			return invalid(fmt.Errorf("this server's accounts do not suit %s: %w", l.Proto, err))
 		}
-		l.Accounts = kept
 	}
 	return invalid(c.srv.Check(*l))
 }
@@ -260,7 +276,7 @@ func (c *Control) CreateListener(ctx context.Context, l model.Listener) (Listene
 	}
 	c.log.Info("listener added", "listener", l.Name, "proto", l.Proto, "addr", l.Addr)
 	if l.Enabled {
-		c.open(l)
+		c.open(ctx, l)
 	}
 	return c.Listener(ctx, l.ID)
 }
@@ -285,7 +301,7 @@ func (c *Control) UpdateListener(ctx context.Context, l model.Listener) (Listene
 		c.close(old)
 	}
 	if l.Enabled {
-		c.open(l)
+		c.open(ctx, l)
 	}
 	return c.Listener(ctx, l.ID)
 }
@@ -350,6 +366,22 @@ func (c *Control) Accounts(ctx context.Context) ([]AccountView, error) {
 	return out, nil
 }
 
+// AccountsOf returns one server's accounts.
+func (c *Control) AccountsOf(ctx context.Context, listener int64) ([]AccountView, error) {
+	if _, err := c.st.Listener(ctx, listener); err != nil {
+		return nil, err
+	}
+	as, err := c.st.AccountsOf(ctx, listener)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AccountView, len(as))
+	for i, a := range as {
+		out[i] = accountView(a)
+	}
+	return out, nil
+}
+
 // Account returns one account.
 func (c *Control) Account(ctx context.Context, id int64) (AccountView, error) {
 	a, err := c.st.Account(ctx, id)
@@ -359,8 +391,6 @@ func (c *Control) Account(ctx context.Context, id int64) (AccountView, error) {
 // NewAccount is what the admin UI sends to create an account: the
 // password in clear, hashed here.
 type NewAccount struct {
-	// Proto is the server type the account signs in to (ssh, telnet...).
-	Proto          string          `json:"proto"`
 	Name           string          `json:"name"`
 	Password       string          `json:"password"`
 	Guest          bool            `json:"guest"`
@@ -370,8 +400,8 @@ type NewAccount struct {
 }
 
 // CreateAccount validates, stores and activates an account.
-func (c *Control) CreateAccount(ctx context.Context, n NewAccount) (AccountView, error) {
-	a := model.Account{Proto: n.Proto, Name: n.Name, Guest: n.Guest, Backend: n.Backend, BackendOptions: n.BackendOptions}
+func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccount) (AccountView, error) {
+	a := model.Account{Listener: listener, Name: n.Name, Guest: n.Guest, Backend: n.Backend, BackendOptions: n.BackendOptions}
 	for _, k := range n.Keys {
 		if strings.TrimSpace(k) != "" {
 			a.Keys = append(a.Keys, model.Key{Line: k})
@@ -390,15 +420,19 @@ func (c *Control) CreateAccount(ctx context.Context, n NewAccount) (AccountView,
 	a.Normalize()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := invalid(c.srv.CheckAccount(a)); err != nil {
-		return AccountView{}, err
-	}
-	a, err := c.st.CreateAccount(ctx, a)
+	l, err := c.st.Listener(ctx, listener)
 	if err != nil {
 		return AccountView{}, err
 	}
-	c.log.Info("account added", "account", a.Name, "type", a.Proto)
-	return accountView(a), c.reloadAccounts(ctx)
+	if err := invalid(c.srv.CheckAccount(l.Proto, a)); err != nil {
+		return AccountView{}, err
+	}
+	a, err = c.st.CreateAccount(ctx, a)
+	if err != nil {
+		return AccountView{}, err
+	}
+	c.log.Info("account added", "account", a.Name, "listener", l.Name)
+	return accountView(a), c.reloadAccounts(ctx, listener)
 }
 
 // AccountChange is what the admin UI sends to change an account's
@@ -479,10 +513,14 @@ func (c *Control) AddKey(ctx context.Context, id int64, line string) (AccountVie
 func (c *Control) DeleteKey(ctx context.Context, id, key int64) (AccountView, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	a, err := c.st.Account(ctx, id)
+	if err != nil {
+		return AccountView{}, err
+	}
 	if err := c.st.DeleteKey(ctx, id, key); err != nil {
 		return AccountView{}, err
 	}
-	if err := c.reloadAccounts(ctx); err != nil {
+	if err := c.reloadAccounts(ctx, a.Listener); err != nil {
 		return AccountView{}, err
 	}
 	return c.Account(ctx, id)
@@ -500,7 +538,7 @@ func (c *Control) DeleteAccount(ctx context.Context, id int64) error {
 		return err
 	}
 	c.log.Info("account removed", "account", a.Name)
-	return c.reloadAccounts(ctx)
+	return c.reloadAccounts(ctx, a.Listener)
 }
 
 // changeAccount loads an account, applies edit, validates the result,
@@ -516,14 +554,18 @@ func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.
 		return AccountView{}, invalid(err)
 	}
 	a.Normalize()
-	if err := invalid(c.srv.CheckAccount(a)); err != nil {
+	l, err := c.st.Listener(ctx, a.Listener)
+	if err != nil {
+		return AccountView{}, err
+	}
+	if err := invalid(c.srv.CheckAccount(l.Proto, a)); err != nil {
 		return AccountView{}, err
 	}
 	if err := write(a); err != nil {
 		return AccountView{}, err
 	}
-	c.log.Info("account changed", "account", a.Name)
-	if err := c.reloadAccounts(ctx); err != nil {
+	c.log.Info("account changed", "account", a.Name, "listener", l.Name)
+	if err := c.reloadAccounts(ctx, a.Listener); err != nil {
 		return AccountView{}, err
 	}
 	return c.Account(ctx, id)
@@ -564,7 +606,11 @@ func (c *Control) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	o := Overview{Started: c.started, Listeners: len(ls), Accounts: c.srv.AccountCount()}
+	as, err := c.st.Accounts(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	o := Overview{Started: c.started, Listeners: len(ls), Accounts: len(as)}
 	for _, l := range ls {
 		switch l.State {
 		case Running:

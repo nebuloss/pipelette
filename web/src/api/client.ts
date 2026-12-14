@@ -86,22 +86,31 @@ export class ServersApi extends Resource {
   }
 }
 
-/** The accounts people log in as, and how. */
+/**
+ * The accounts people log in as, and how. Each belongs to one server: it is
+ * listed and created under it, and changed on its own.
+ */
 export class AccountsApi extends Resource {
+  /** Every server's accounts. */
   async list(signal?: AbortSignal): Promise<AccountView[]> {
     return (await this.http.get<AccountView[] | null>('/api/accounts', signal)) ?? []
+  }
+
+  /** One server's accounts. */
+  async of(serverId: number, signal?: AbortSignal): Promise<AccountView[]> {
+    return (await this.http.get<AccountView[] | null>(path`/api/listeners/${serverId}/accounts`, signal)) ?? []
   }
 
   get(id: number, signal?: AbortSignal): Promise<AccountView> {
     return this.http.get<AccountView>(path`/api/accounts/${id}`, signal)
   }
 
-  /** The password goes in clear and is hashed by the server. */
-  create(body: NewAccountBody): Promise<AccountView> {
-    return this.http.post<AccountView>('/api/accounts', body)
+  /** On one server. The password goes in clear and is hashed by the server. */
+  create(serverId: number, body: NewAccountBody): Promise<AccountView> {
+    return this.http.post<AccountView>(path`/api/listeners/${serverId}/accounts`, body)
   }
 
-  /** Name, guest flag and backend. Making it a guest removes its password. */
+  /** What the body names of name, guest flag and backend. Making it a guest removes its password. */
   update(id: number, body: AccountChangeBody): Promise<AccountView> {
     return this.http.put<AccountView>(path`/api/accounts/${id}`, body)
   }

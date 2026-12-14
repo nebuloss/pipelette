@@ -1,7 +1,7 @@
 import { api } from '../../api/client'
 import { Server } from '../domain/server'
 import { useLoader, useNow } from '../hooks'
-import { pathOf, serverHref } from '../route'
+import { serverHref } from '../route'
 import { AppLink, Card, ErrorBanner, Freshness, Loading, Page, Stat, StatGrid, Stack, tile } from '../primitives'
 import { POLL_MS } from './servers/parts'
 
@@ -42,7 +42,7 @@ export default function Overview() {
             <Stat label="Failed" value={o.failed} hint="should run and do not" tone={o.failed > 0 ? 'error' : undefined} />
             <Stat label="Switched off" value={o.disabled} />
             <Stat label="Open connections" value={o.conns} />
-            <Stat label="Accounts" value={<AppLink href={pathOf('accounts')}>{o.accounts}</AppLink>} />
+            <Stat label="Accounts" value={o.accounts} hint="over every server" />
             <Stat label="Up for" value={uptime(o.started, now)} hint={`since ${new Date(o.started).toLocaleString()}`} />
             <Stat label="Version" value={<span className="font-mono text-base">{o.version}</span>} />
           </StatGrid>

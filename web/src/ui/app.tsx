@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from '../api/client'
-import Accounts from './features/accounts'
-import AccountPage from './features/accounts/page'
 import Extensions from './features/extensions'
 import Overview from './features/overview'
 import Servers from './features/servers'
@@ -9,11 +7,10 @@ import ServerPage from './features/servers/page'
 import SignIn from './features/sign-in'
 import ThemeToggle from './features/theme-toggle'
 import { CatalogProvider } from './catalog'
-import { typeLabel } from './domain/catalog'
 import { usePath } from './hooks'
 import { nameOf, useNames } from './names'
 import { SessionProvider } from './session'
-import { NEW, SECTION_LINKS, accountHref, navLevel, pathOf, serverHref, tabOf, trailOf, type NavLink, type Siblings } from './route'
+import { NEW, SECTION_LINKS, navLevel, pathOf, serverHref, tabOf, trailOf, type NavLink, type Siblings } from './route'
 import { AppTitle, Breadcrumbs, Button, ConfirmProvider, IconLink, NavRail, Spinner, VersionTag } from './primitives'
 
 type State = { phase: 'probing' } | { phase: 'out'; version: string } | { phase: 'in'; version: string }
@@ -116,7 +113,6 @@ export default function App() {
                     starts clean rather than showing the last one's state. */}
                 {tab === 'servers' &&
                   (item === '' ? <Servers /> : <ServerPage key={item} id={item === NEW ? null : Number(item)} />)}
-                {tab === 'accounts' && (item === '' ? <Accounts /> : <AccountPage key={item} id={Number(item)} />)}
                 {tab === 'extensions' && <Extensions />}
               </CatalogProvider>
             </main>
@@ -127,14 +123,9 @@ export default function App() {
   )
 }
 
-/** What a crumb's menu offers: the sections, or every server or account. */
+/** What a crumb's menu offers: the sections, or every server. */
 async function siblingsOf(s: Siblings): Promise<NavLink[]> {
   if (s.kind === 'sections') return SECTION_LINKS
-  if (s.kind === 'servers') {
-    const list = await api.servers.list()
-    return list.map((l) => ({ href: serverHref(l.id), label: l.name, detail: `${l.proto} · ${l.addr}` }))
-  }
-  const list = await api.accounts.list()
-  // The same name may exist on several server types: the type tells them apart.
-  return list.map((a) => ({ href: accountHref(a.id), label: a.name, detail: `${typeLabel(a.proto)} account` }))
+  const list = await api.servers.list()
+  return list.map((l) => ({ href: serverHref(l.id), label: l.name, detail: `${l.proto} · ${l.addr}` }))
 }

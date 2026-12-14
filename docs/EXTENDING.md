@@ -43,9 +43,9 @@ existing extension updated, and an entry in `DECISIONS.md`.
 
    **Accounts:** a protocol that signs people in lists the methods its
    accounts use in `Auth` (`plugin.AuthPassword`, `plugin.AuthPublicKey`).
-   Its servers then check `env.Users`, the accounts of that type only (the
-   rlogin accounts for an rlogin server), and the admin UI offers those
-   accounts with only those methods. No `Auth`: the type has no accounts.
+   Each server of the protocol checks `env.Users`, its own accounts, and
+   the admin UI offers its accounts only those methods. No `Auth`: the
+   protocol's servers have no accounts.
 
 3. **Options are yours.** The core passes the listener's `options`
    (`transport_options`, `backend_options`) untouched. Decode them with

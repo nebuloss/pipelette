@@ -49,7 +49,7 @@ type BackendFactory func(opts json.RawMessage) (Backend, error)
 type Env struct {
 	Log      *slog.Logger
 	Listener model.Listener
-	// Users is the account table of the listener's type (its protocol).
+	// Users is the listener's own account table.
 	Users *auth.Users
 	// StateDir is where generated state (host keys) is kept.
 	StateDir string
