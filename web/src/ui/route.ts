@@ -127,22 +127,13 @@ export type NavLink = {
 }
 
 /**
- * The item a level is the inside of, as the rail heads its pages with it:
- * its name, and its state as a chip.
- */
-export type NavHeading = {
-  label: string
-  detail?: string
-  status?: { label: string; tone: Tone }
-}
-
-/**
  * The navigation for one page: the choices on its own level, which one this
- * is, and the way up. Inside a server, its pages under its name.
+ * is, and the way up. Inside a server, its pages, as claudication and
+ * ozone do for an item.
  */
 export type NavLevel = {
+  /** The level above, named as itself, with its own glyph. */
   back?: NavLink
-  heading?: NavHeading
   items: NavLink[]
   current: string
 }
@@ -151,9 +142,8 @@ export type NavLevel = {
 export type Namer = (kind: ItemKind, id: string) => string
 
 /**
- * What the page that loaded a server told the navigation about it: its state
- * and address for the rail's heading, and the pages it has not got (no
- * Accounts for a type without them).
+ * What the page that loaded a server told the navigation about it: the pages
+ * it has not got (no Accounts for a type without them).
  */
 export type ItemFacts = {
   status?: { label: string; tone: Tone }
@@ -173,32 +163,30 @@ export const SECTION_LINKS: NavLink[] = TABS.flatMap((t) =>
 export const ROOT_CRUMB: NavLink = { href: '/', label: 'Overview' }
 
 /**
- * The navigation level of a canonical path. Inside a server, unlike
- * claudication's items, its overview is an entry of its own: the rail is
- * where the operator looks for it (2026-12-14), and the heading above names
- * the server rather than links to it.
+ * The navigation level of a canonical path: at the top the sections; inside
+ * a server the way back to the list and the server's pages. As in
+ * claudication and ozone, the server's overview is no entry: it is the
+ * server itself, reached by its crumb in the trail. A new server's page has
+ * only the way back.
  */
-export function navLevel(pathname: string, name?: Namer, describe?: Describer): NavLevel {
+export function navLevel(pathname: string, describe?: Describer): NavLevel {
   const [top, id, page] = segments(pathname)
-  const tab = TABS.find((t) => t.id === tabOf(pathname))!
-  const level: NavLevel = { items: SECTION_LINKS, current: tab.id === 'overview' ? '/' : pathOf(tab.id) }
   if (top === 'servers' && id !== undefined) {
-    level.back = { href: pathOf(top), label: tab.label, icon: tabIcon(tab) }
-    if (id === NEW) return level
-    const facts = describe?.(top, id)
-    const without = facts?.without ?? []
-    level.heading = { label: name?.(top, id) ?? `#${id}`, detail: facts?.detail, status: facts?.status }
-    level.items = [
-      { href: serverHref(id), label: 'Overview', icon: 'overview' },
-      ...SERVER_PAGES.filter((p) => !without.includes(p.id)).map((p) => ({
+    const list = TABS.find((t) => t.id === top)!
+    const back = { href: pathOf(top), label: list.label, icon: tabIcon(list) }
+    if (id === NEW) return { back, items: [], current: NEW_SERVER_HREF }
+    const without = describe?.(top, id)?.without ?? []
+    return {
+      back,
+      items: SERVER_PAGES.filter((p) => !without.includes(p.id)).map((p) => ({
         href: serverHref(id, p.id),
         label: p.label,
         icon: p.icon,
       })),
-    ]
-    level.current = serverHref(id, serverPageOf(page))
+      current: serverHref(id, serverPageOf(page)),
+    }
   }
-  return level
+  return { items: SECTION_LINKS, current: canonical(top === undefined ? '/' : pathOf(top)) }
 }
 
 /** Every level from the root down to this page, each but the last a link. */

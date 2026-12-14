@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { NavHeading, NavLevel, NavLink, Siblings } from '../route'
-import { Chip } from './data'
+import type { NavLevel, NavLink, Siblings } from '../route'
 import { ICON } from './icons'
 import { Popover, menuItem, useAnchoredPanel } from './popover'
 import { Tip } from './info'
@@ -287,7 +286,7 @@ export function NavRail({ level, row = false }: { level: NavLevel; row?: boolean
     >
       <ul className={`m-0 flex list-none gap-1 p-0 ${row ? 'min-w-max items-center' : 'flex-col'}`}>
         {level.back !== undefined && (
-          <li className={row ? '' : 'mb-1 border-b border-outline-variant/60 pb-2'}>
+          <li className={row || level.items.length === 0 ? '' : 'mb-1 border-b border-outline-variant/60 pb-2'}>
             <Tip tip={`Back to ${level.back.label}`} block>
               <a
                 href={level.back.href}
@@ -307,7 +306,6 @@ export function NavRail({ level, row = false }: { level: NavLevel; row?: boolean
             </Tip>
           </li>
         )}
-        {level.heading !== undefined && <RailHeading heading={level.heading} row={row} />}
         {level.items.map((l) => {
           const on = l.href === level.current
           return (
@@ -330,37 +328,6 @@ export function NavRail({ level, row = false }: { level: NavLevel; row?: boolean
         })}
       </ul>
     </nav>
-  )
-}
-
-/**
- * What the rail's pages are the pages of: a server's name, its state beside
- * it and its address under it. Not a link: its overview is the first entry
- * below, and Back is the way out.
- */
-function RailHeading({ heading: h, row }: { heading: NavHeading; row: boolean }) {
-  if (row) {
-    return (
-      <li className="flex h-10 items-center gap-2 px-2 text-sm font-medium text-on-surface">
-        <span className="max-w-[16ch] truncate">{h.label}</span>
-        {h.status !== undefined && <Chip tone={h.status.tone}>{h.status.label}</Chip>}
-      </li>
-    )
-  }
-  return (
-    <li className="mb-1 flex flex-col gap-1 px-3 pt-1 pb-2">
-      <span className="flex min-w-0 items-center justify-between gap-2">
-        <span className="truncate text-base font-medium text-on-surface" title={h.label}>
-          {h.label}
-        </span>
-        {h.status !== undefined && <Chip tone={h.status.tone}>{h.status.label}</Chip>}
-      </span>
-      {h.detail !== undefined && (
-        <span className="truncate font-mono text-xs text-on-surface-variant" title={h.detail}>
-          {h.detail}
-        </span>
-      )}
-    </li>
   )
 }
 

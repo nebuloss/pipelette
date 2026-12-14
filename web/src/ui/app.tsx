@@ -96,7 +96,7 @@ export default function App() {
       </SessionProvider>
     )
   }
-  const level = navLevel(here, nameOf, factsOf)
+  const level = navLevel(here, factsOf)
   const trail = trailOf(here, nameOf)
 
   return (
