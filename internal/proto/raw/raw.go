@@ -44,7 +44,7 @@ var optionsJSON []byte
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "raw",
-		Summary:   "raw TCP: bytes in, bytes out, no negotiation",
+		Summary:   "plain bytes both ways, no negotiation",
 		Reference: "none exists; PuTTY's \"Raw\" connection type",
 		Maturity:  plugin.Stable,
 		Options:   plugin.MustFields(optionsJSON),

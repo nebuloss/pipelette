@@ -79,7 +79,7 @@ var optionsJSON []byte
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "ssh",
-		Summary: "SSH-2 on golang.org/x/crypto/ssh: shell, exec, pty, SFTP, SCP, in-process forwarding",
+		Summary: "terminal sessions and file transfer (SFTP, SCP) over SSH",
 		Specs: []plugin.Spec{
 			{ID: "RFC 4250"}, {ID: "RFC 4251"}, {ID: "RFC 4252"}, {ID: "RFC 4253"}, {ID: "RFC 4254"},
 			{ID: "RFC 4256"}, {ID: "RFC 4335"}, {ID: "RFC 8160"},

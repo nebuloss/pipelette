@@ -60,7 +60,7 @@ var optionsJSON []byte
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "telnet",
-		Summary: "telnet server: NVT, Q-method negotiation, options registered under \"telnet option\"",
+		Summary: "terminal sessions over telnet, with its options negotiated",
 		Specs: []plugin.Spec{
 			{ID: "RFC 854", Title: "Telnet Protocol Specification"},
 			{ID: "RFC 855", Title: "Telnet Option Specifications"},
