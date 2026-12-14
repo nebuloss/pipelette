@@ -30,22 +30,25 @@ import (
 
 type sessionView struct {
 	// ID is the session's number; 0 for an admin terminal not yet in.
-	ID          uint64    `json:"id"`
-	Terminal    string    `json:"terminal,omitempty"`
-	ListenerUID string    `json:"listener_uid"`
-	Server      string    `json:"server"`
-	Protocol    string    `json:"protocol"`
-	User        string    `json:"user,omitempty"`
-	Remote      string    `json:"remote"`
-	Term        string    `json:"term,omitempty"`
-	Cols        int       `json:"cols"`
-	Rows        int       `json:"rows"`
-	Started     time.Time `json:"started"`
+	ID          uint64 `json:"id"`
+	Terminal    string `json:"terminal,omitempty"`
+	ListenerUID string `json:"listener_uid"`
+	Server      string `json:"server"`
+	Protocol    string `json:"protocol"`
+	User        string `json:"user,omitempty"`
+	Remote      string `json:"remote"`
+	Term        string `json:"term,omitempty"`
+	// RequestedTerm is the TERM the client asked for, when it differs or
+	// the server forces its own.
+	RequestedTerm string    `json:"requested_term,omitempty"`
+	Cols          int       `json:"cols"`
+	Rows          int       `json:"rows"`
+	Started       time.Time `json:"started"`
 }
 
 func viewOfSession(s *session.Session, uid string) sessionView {
 	v := sessionView{ID: s.ID(), ListenerUID: uid, Server: s.Listener(), Protocol: s.Protocol(), User: s.User(),
-		Term: s.Term(), Started: s.Started()}
+		Term: s.Term(), RequestedTerm: s.RequestedTerm(), Started: s.Started()}
 	if r := s.Remote(); r != nil {
 		if a, ok := r.(*auth.SignedInAddr); ok {
 			v.Terminal = a.Terminal

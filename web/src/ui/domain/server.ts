@@ -148,6 +148,8 @@ type Plain = {
   host: string
   port: string
   term: string
+  /** term for every session, whatever the client asks for. */
+  termForce: boolean
   maxConns: string
 }
 
@@ -189,7 +191,7 @@ export class ServerDraft {
     const ts = catalog.on(KIND.transport)
     const transport = ts.find((t) => t.name === SERVER_DEFAULTS.transport)?.name ?? ts[0]?.name ?? ''
     return new ServerDraft(
-      { name: '', enabled: true, host: '', port: '', term: SERVER_DEFAULTS.term, maxConns: String(SERVER_DEFAULTS.maxConns) },
+      { name: '', enabled: true, host: '', port: '', term: SERVER_DEFAULTS.term, termForce: false, maxConns: String(SERVER_DEFAULTS.maxConns) },
       proto,
       OptionsModel.from(catalog.extension(KIND.protocol, proto)?.info.options),
       transport,
@@ -210,6 +212,7 @@ export class ServerDraft {
         host: addr.host,
         port: addr.port,
         term: v.term || SERVER_DEFAULTS.term,
+        termForce: v.term_force === true,
         maxConns: String(v.max_conns || SERVER_DEFAULTS.maxConns),
       },
       v.proto,
@@ -315,6 +318,7 @@ export class ServerDraft {
       backend: this.backend === '' ? undefined : this.backend,
       backend_options: this.backend === '' ? undefined : this.backendOptions.toWire(),
       term: this.plain.term,
+      term_force: this.plain.termForce,
       max_conns: m === '' ? 0 : Number(m),
     }
   }

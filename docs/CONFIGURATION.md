@@ -83,7 +83,8 @@ reason, and retried when it is saved again or at the next start.
 | Enabled | `enabled` | a disabled server is kept but closed |
 | Settings | `options` | the protocol's options (below) |
 | Backend | `backend`, `backend_options` | forces a backend for everyone on this server; otherwise each account's own |
-| Terminal type | `term` | TERM when the protocol carries none (raw TCP, SSH exec); default `vt100` |
+| Terminal type | `term` | TERM when the client sends none (raw TCP, SSH exec, a telnet client without TTYPE), unless the account sets its own; default `vt100` |
+| Force it | `term_force` | every session gets `term`, whatever the client asks for; what it asked for shows as `requested_term` in the sessions list; default off |
 | Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
 | Transport | `transport`, `transport_options` | `tcp` (default) |
 

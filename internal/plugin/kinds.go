@@ -77,9 +77,15 @@ func (e Env) NewSession(p session.Params) *session.Session {
 	if p.Files == nil && e.NewFiles != nil {
 		p.Files = e.NewFiles()
 	}
-	if p.Term == "" {
+	switch {
+	case e.Listener.TermForce:
+		// The server's, whatever the client asked for (kept to be shown).
+		p.TermRequested, p.Term, p.TermForced = p.Term, e.Listener.Term, true
+	case p.Term == "":
 		p.TermDefault = true
 		p.Term = e.Listener.Term
+	default:
+		p.TermRequested = p.Term
 	}
 	if p.OnUser == nil && e.SignedIn != nil && p.Remote != nil {
 		remote := p.Remote

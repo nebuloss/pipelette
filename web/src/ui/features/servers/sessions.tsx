@@ -157,7 +157,7 @@ function SessionRow({ server, session: s, onChanged }: { server: Server; session
       <ListRow
         href={href}
         title={sessionTitle(s)}
-        subtitle={`${s.protocol}${s.term ? ` · ${s.term}` : ''} · ${s.cols}×${s.rows} · since ${ago(s.started)}${s.id !== 0 ? ` · #${s.id}` : ''}`}
+        subtitle={`${s.protocol}${s.term ? ` · ${s.term}` : ''}${s.requested_term && s.requested_term !== s.term ? ` (asked ${s.requested_term})` : ''} · ${s.cols}×${s.rows} · since ${ago(s.started)}${s.id !== 0 ? ` · #${s.id}` : ''}`}
         chips={admin ? <Chip tone="ok">admin terminal</Chip> : <Chip>client</Chip>}
         actions={
           <>

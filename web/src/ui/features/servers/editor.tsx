@@ -3,7 +3,7 @@ import type { NetInterface } from '../../../api/types'
 import { OFF_HINT, type Catalog } from '../../domain/catalog'
 import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
-import { Card, Field, Muted, Note, Select, Stack, type SelectOption } from '../../primitives'
+import { Card, Field, Muted, Note, Select, type SelectOption, Stack, Switch } from '../../primitives'
 import { ExtensionSelect, OptionsForm } from '../options'
 
 /**
@@ -116,8 +116,21 @@ export function ServerEditor({
                 options={terminals}
               />
               <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-                The TERM used when the client sends none. Default: {SERVER_DEFAULTS.term}.
+                {draft.plain.termForce
+                  ? 'The TERM of every session, whatever the client asks for.'
+                  : `The TERM used when the client sends none (an account may set its own). Default: ${SERVER_DEFAULTS.term}.`}
               </p>
+            </div>
+            <div className="basis-64 pt-2">
+              <Switch
+                label="Force it"
+                checked={draft.plain.termForce}
+                onChange={(termForce) => onChange(draft.with({ termForce }))}
+                info={[
+                  'Off: the client chooses (telnet TTYPE, the SSH pty request); this one when it sends none.',
+                  'On: every session gets this one; what the client asked for is still shown in Sessions.',
+                ]}
+              />
             </div>
           </div>
         </Stack>

@@ -485,3 +485,10 @@ migration 007) and a new admin terminal's (the TERM it announces). The
 client's own TERM always wins: a session marks its TERM as a default
 until the client sends one (`Session.SetDefaultTerm`). Max connections
 moved to the server's Settings.
+
+A server may force its terminal type (`term_force`, migration 008):
+every session then gets the server's TERM whatever the client asks for
+(telnet TTYPE, SSH pty request), to test how a client copes with a
+terminal it did not choose. By default the client's choice wins and the
+configured TERM is only a fallback. Either way the TERM the client asked
+for is kept and shown (`requested_term` in the sessions list).

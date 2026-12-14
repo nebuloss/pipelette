@@ -47,8 +47,10 @@ type Listener struct {
 	// Backend, when set, is used whatever the user's own backend is.
 	Backend        string          `json:"backend,omitempty"`
 	BackendOptions json.RawMessage `json:"backend_options,omitempty"`
-	// Term is the TERM used when the protocol carries none.
-	Term string `json:"term"`
+	// Term is the TERM used when the client sends none; with TermForce,
+	// the TERM of every session, whatever the client asks for.
+	Term      string `json:"term"`
+	TermForce bool   `json:"term_force"`
 	// MaxConns bounds concurrent connections.
 	MaxConns int `json:"max_conns"`
 }

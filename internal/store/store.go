@@ -106,14 +106,14 @@ func (s *Store) migrate(ctx context.Context) (bool, error) {
 
 // ---- listeners
 
-const listenerCols = `id, uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns`
+const listenerCols = `id, uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns, term_force`
 
 type scanner interface{ Scan(...any) error }
 
 func scanListener(r scanner) (model.Listener, error) {
 	var l model.Listener
 	var opts, topts, bopts string
-	err := r.Scan(&l.ID, &l.UID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &l.Addr, &l.Backend, &bopts, &l.Term, &l.MaxConns)
+	err := r.Scan(&l.ID, &l.UID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &l.Addr, &l.Backend, &bopts, &l.Term, &l.MaxConns, &l.TermForce)
 	l.Options, l.TransportOptions, l.BackendOptions = raw(opts), raw(topts), raw(bopts)
 	return l, err
 }
@@ -145,9 +145,9 @@ func (s *Store) Listener(ctx context.Context, id int64) (model.Listener, error) 
 // CreateListener stores a new listener and returns it with its ID.
 func (s *Store) CreateListener(ctx context.Context, l model.Listener) (model.Listener, error) {
 	l.UID = NewUID()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		l.UID, l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns, term_force)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		l.UID, l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.TermForce)
 	if err != nil {
 		return l, conflict(err)
 	}
@@ -158,8 +158,8 @@ func (s *Store) CreateListener(ctx context.Context, l model.Listener) (model.Lis
 // UpdateListener replaces the listener with l.ID.
 func (s *Store) UpdateListener(ctx context.Context, l model.Listener) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE listeners SET name = ?, enabled = ?, proto = ?, options = ?, transport = ?, transport_options = ?,
-		addr = ?, backend = ?, backend_options = ?, term = ?, max_conns = ? WHERE id = ?`,
-		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.ID)
+		addr = ?, backend = ?, backend_options = ?, term = ?, max_conns = ?, term_force = ? WHERE id = ?`,
+		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.TermForce, l.ID)
 	return affected(res, conflict(err))
 }
 

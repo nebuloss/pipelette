@@ -478,3 +478,30 @@ func TestTerminalTerm(t *testing.T) {
 		t.Errorf("account term %q", got.Term)
 	}
 }
+
+// A server that forces its TERM keeps it whatever the client asks for,
+// and says what it asked for.
+func TestTerminalTermForced(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "tf", "enabled": true, "proto": "telnet", "addr": freeAddr(t),
+		"term": "vt100", "term_force": true, "options": map[string]any{"negotiation_timeout_ms": 100}}, &l)
+	var a accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "zoe", "password": "pw"}, &a)
+	tm, err := c.terminalAs(l.ID, a.ID) // announces xterm-256color
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.expect("$ ")
+	tm.send("info\r")
+	tm.expect("vt100")
+	var list []struct {
+		Term          string
+		RequestedTerm string `json:"requested_term"`
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/sessions", l.ID), nil, &list)
+	if len(list) != 1 || list[0].Term != "vt100" || list[0].RequestedTerm != "xterm-256color" {
+		t.Errorf("sessions %+v", list)
+	}
+}

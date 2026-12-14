@@ -127,6 +127,8 @@ export interface ListenerBody {
   backend?: string
   backend_options?: Options
   term?: string
+  /** Every session gets term, whatever the client asks for. */
+  term_force?: boolean
   max_conns?: number
 }
 
@@ -145,6 +147,7 @@ export interface ListenerView {
   backend?: string
   backend_options?: Options
   term: string
+  term_force?: boolean
   max_conns: number
   state: ListenerState
   /** Why it is not running when it should be. */
@@ -262,6 +265,8 @@ export interface LiveSession {
   user?: string
   remote: string
   term?: string
+  /** What the client asked for, when the server forces its own or it differs. */
+  requested_term?: string
   cols: number
   rows: number
   started: string

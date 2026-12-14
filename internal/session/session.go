@@ -90,6 +90,11 @@ type Params struct {
 	// TermDefault says Term is the server's default, the client having
 	// sent none (yet): an account's own default may replace it.
 	TermDefault bool
+	// TermForced keeps Term whatever the client asks for; what it asks
+	// for is kept as RequestedTerm. TermRequested is what it asked for at
+	// the start.
+	TermForced    bool
+	TermRequested string
 }
 
 var lastID atomic.Uint64
@@ -107,7 +112,9 @@ type Session struct {
 	mu      sync.Mutex
 	user    string
 	term    string
-	termDef bool // term is a default, not the client's
+	termDef bool   // term is a default, not the client's
+	forced  bool   // term stays, whatever the client asks
+	asked   string // the TERM the client asked for, if any
 	size    Size
 	speed   Speed
 	env     map[string]string
@@ -146,7 +153,9 @@ func New(p Params) *Session {
 		started: time.Now(),
 		events:  make(chan Event, 64),
 		term:    p.Term,
-		termDef: p.TermDefault,
+		termDef: p.TermDefault && !p.TermForced,
+		forced:  p.TermForced,
+		asked:   p.TermRequested,
 		size:    p.Size,
 		env:     map[string]string{},
 		facts:   map[string]string{},
@@ -216,6 +225,13 @@ func (s *Session) User() string {
 }
 
 // SetTerm records the terminal type the client announced.
+// RequestedTerm is the TERM the client asked for; "" when it sent none.
+func (s *Session) RequestedTerm() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asked
+}
+
 // SetDefaultTerm sets the TERM only while it is a default: the client's
 // own, once sent, is kept. It reports whether it set it.
 func (s *Session) SetDefaultTerm(t string) bool {
@@ -231,6 +247,16 @@ func (s *Session) SetDefaultTerm(t string) bool {
 
 func (s *Session) SetTerm(t string) {
 	s.mu.Lock()
+	if s.forced {
+		asked := s.asked != t
+		s.asked = t
+		s.mu.Unlock()
+		if asked {
+			s.log.Info("term asked for, server's forced", "asked", t, "term", s.Term())
+		}
+		return
+	}
+	s.asked = t
 	changed := s.term != t
 	s.term = t
 	s.termDef = false
