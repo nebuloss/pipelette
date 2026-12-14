@@ -74,7 +74,7 @@ func runSSH(ctx context.Context, conn net.Conn, t Term) error {
 	}
 	defer s.Close()
 	modes := xssh.TerminalModes{xssh.ECHO: 1, xssh.TTY_OP_ISPEED: 38400, xssh.TTY_OP_OSPEED: 38400}
-	if err := s.RequestPty(TermType, t.Size.Rows, t.Size.Cols, modes); err != nil {
+	if err := s.RequestPty(t.termType(), t.Size.Rows, t.Size.Cols, modes); err != nil {
 		return err
 	}
 	stdin, err := s.StdinPipe()

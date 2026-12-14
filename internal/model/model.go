@@ -123,6 +123,9 @@ type Account struct {
 	// the default.
 	Backend        string          `json:"backend,omitempty"`
 	BackendOptions json.RawMessage `json:"backend_options,omitempty"`
+	// Term is the TERM its sessions get when the client sends none, over
+	// the server's; empty: the server's.
+	Term string `json:"term,omitempty"`
 }
 
 // Key is one SSH public key of an account.

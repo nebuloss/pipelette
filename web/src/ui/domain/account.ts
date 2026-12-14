@@ -122,7 +122,7 @@ export class Account {
 
   /** Where it lands, as it is now, for editing. */
   landingDraft(catalog: Catalog): LandingDraft {
-    return LandingDraft.of(this.backend, this.view.backend_options, catalog)
+    return LandingDraft.of(this.backend, this.view.backend_options, catalog, this.view.term ?? '')
   }
 }
 
@@ -132,28 +132,35 @@ function backendOptions(catalog: Catalog, backend: string, values?: Record<strin
 }
 
 /**
- * Where an account lands, being edited: a backend and its options. The
- * name, sign-in, password and keys have calls of their own.
+ * Where a session lands, being edited: a backend and its options, and the
+ * terminal type it gets. The name, sign-in, password and keys have calls
+ * of their own.
  */
 export class LandingDraft {
   private constructor(
     /** '' for the default backend. */
     readonly backend: string,
     readonly options: OptionsModel,
+    /** '' for the default TERM (the server's, or the terminal's own). */
+    readonly term: string,
   ) {}
 
-  static of(backend: string, values: Record<string, unknown> | undefined, catalog: Catalog): LandingDraft {
-    return new LandingDraft(backend, backendOptions(catalog, backend, values))
+  static of(backend: string, values: Record<string, unknown> | undefined, catalog: Catalog, term = ''): LandingDraft {
+    return new LandingDraft(backend, backendOptions(catalog, backend, values), term)
   }
 
   /** Another backend starts its options afresh. */
   withBackend(name: string, catalog: Catalog): LandingDraft {
     if (name === this.backend) return this
-    return new LandingDraft(name, backendOptions(catalog, name))
+    return new LandingDraft(name, backendOptions(catalog, name), this.term)
   }
 
   withOptions(o: OptionsModel): LandingDraft {
-    return new LandingDraft(this.backend, o)
+    return new LandingDraft(this.backend, o, this.term)
+  }
+
+  withTerm(term: string): LandingDraft {
+    return new LandingDraft(this.backend, this.options, term)
   }
 
   errors(): string[] {
@@ -168,6 +175,7 @@ export class LandingDraft {
     return {
       backend: this.backend,
       backend_options: this.backend === '' ? {} : (this.options.toWire() ?? {}),
+      term: this.term,
     }
   }
 
@@ -244,6 +252,7 @@ export class NewAccountDraft {
       keys: m === 'key' && this.keys ? [this.key] : undefined,
       backend: b === '' ? undefined : b,
       backend_options: b === '' ? undefined : this.landing.options.toWire(),
+      term: this.landing.term === '' ? undefined : this.landing.term,
     }
   }
 }

@@ -29,8 +29,10 @@ type User struct {
 	Keys           []string
 	Backend        string
 	BackendOptions json.RawMessage
-	hash           string
-	keys           [][]byte // wire form of Keys, for comparison
+	// Term is the TERM a session gets when the client sends none.
+	Term string
+	hash string
+	keys [][]byte // wire form of Keys, for comparison
 }
 
 // HasPassword reports whether the user can log in with a password.
@@ -87,6 +89,7 @@ func build(a model.Account) (User, error) {
 		Guest:          a.Guest,
 		Backend:        a.Backend,
 		BackendOptions: a.BackendOptions,
+		Term:           a.Term,
 		hash:           a.Password,
 	}
 	for i, k := range a.Keys {

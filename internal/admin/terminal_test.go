@@ -437,3 +437,44 @@ func TestTerminalLandsIn(t *testing.T) {
 		t.Errorf("unknown backend: %d", st)
 	}
 }
+
+// An admin terminal announces the TERM chosen; an account's own TERM is
+// what its session gets when the client sends none.
+func TestTerminalTerm(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "tt", "enabled": true, "proto": "telnet", "addr": freeAddr(t),
+		"options": map[string]any{"negotiation_timeout_ms": 100}}, &l)
+	var a accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "zoe", "password": "pw", "term": "ansi"}, &a)
+	var v terminalView
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", l.ID), map[string]any{"account": a.UID, "term": "vt100"}, &v); st != 201 {
+		t.Fatalf("open: %d", st)
+	}
+	tm, err := c.attach(v.ID, c.base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.expect("$ ")
+	tm.send("info\r")
+	tm.expect("vt100") // the client's, over the account's
+
+	// Over raw, no client TERM: the account's.
+	var r listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "rr", "enabled": true, "proto": "raw", "addr": freeAddr(t)}, &r)
+	var b accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", r.ID), map[string]any{"name": "ann", "password": "pw", "term": "ansi"}, &b)
+	tm2, err := c.terminalAs(r.ID, b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm2.expect("$ ")
+	tm2.send("info\r")
+	tm2.expect("ansi")
+	var got accountView
+	c.do("GET", fmt.Sprintf("/api/accounts/%d", b.ID), nil, &got)
+	if got.Term != "ansi" {
+		t.Errorf("account term %q", got.Term)
+	}
+}

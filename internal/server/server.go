@@ -288,6 +288,8 @@ func (s *Server) runBackend(lc model.Listener) func(context.Context, *session.Se
 		if err != nil {
 			return err
 		}
+		// The account's TERM, when the client sent none.
+		sess.SetDefaultTerm(u.Term)
 		sess.SetFact("backend", name)
 		return b.Run(ctx, sess)
 	}

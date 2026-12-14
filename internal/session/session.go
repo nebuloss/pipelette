@@ -87,6 +87,9 @@ type Params struct {
 	Modes *ldisc.Modes
 	// OnUser, if set, is told who logged in (the connection log).
 	OnUser func(user string)
+	// TermDefault says Term is the server's default, the client having
+	// sent none (yet): an account's own default may replace it.
+	TermDefault bool
 }
 
 var lastID atomic.Uint64
@@ -104,6 +107,7 @@ type Session struct {
 	mu      sync.Mutex
 	user    string
 	term    string
+	termDef bool // term is a default, not the client's
 	size    Size
 	speed   Speed
 	env     map[string]string
@@ -142,6 +146,7 @@ func New(p Params) *Session {
 		started: time.Now(),
 		events:  make(chan Event, 64),
 		term:    p.Term,
+		termDef: p.TermDefault,
 		size:    p.Size,
 		env:     map[string]string{},
 		facts:   map[string]string{},
@@ -211,10 +216,24 @@ func (s *Session) User() string {
 }
 
 // SetTerm records the terminal type the client announced.
+// SetDefaultTerm sets the TERM only while it is a default: the client's
+// own, once sent, is kept. It reports whether it set it.
+func (s *Session) SetDefaultTerm(t string) bool {
+	s.mu.Lock()
+	def := s.termDef
+	s.mu.Unlock()
+	if !def || t == "" {
+		return false
+	}
+	s.SetTerm(t)
+	return true
+}
+
 func (s *Session) SetTerm(t string) {
 	s.mu.Lock()
 	changed := s.term != t
 	s.term = t
+	s.termDef = false
 	s.mu.Unlock()
 	if changed {
 		s.log.Info("term", "term", t)

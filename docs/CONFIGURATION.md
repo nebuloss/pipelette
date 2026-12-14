@@ -60,6 +60,7 @@ catalog entry): SSH takes passwords and keys, telnet and raw passwords.
 | guest | open access: no password is asked (the login prompt, and SSH, let a guest straight in); a guest has no password |
 | SSH keys | public keys, one `authorized_keys` line each; added and removed one by one; SSH servers only |
 | backend, backend options | where the account lands after login, unless the server forces a backend; default `shell` |
+| term | the TERM its sessions get when the client sends none; default the server's |
 
 An account with no password, no key and not a guest cannot log in (the UI
 says so). Changes apply to the next login; sessions already open go on. A
@@ -185,7 +186,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/tokens`, `POST /api/tokens` `{name, scope}`, `DELETE /api/tokens/{id}` | API tokens (signed in only); the secret is in the POST's answer, once |
 | `GET /api/interfaces` | the machine's network interfaces and their addresses, for the server editor's interface choice |
 | (any `{id}`) | a server or account is named by its UUID (`uid`) or its number |
-| `POST /api/listeners/{id}/terminals` | open a terminal session on a running server, made inside the process: `{"account": id or UID, "backend", "backend_options", "cols", "rows"}`, all optional (`backend`: where it lands instead of the account's choice); with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md); 409 when the server is off or full, or 32 sessions are open |
+| `POST /api/listeners/{id}/terminals` | open a terminal session on a running server, made inside the process: `{"account": id or UID, "backend", "backend_options", "term", "cols", "rows"}`, all optional (`backend`: where it lands instead of the account's choice; `term`: the TERM it announces, default xterm-256color); with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md); 409 when the server is off or full, or 32 sessions are open |
 | `GET /api/listeners/{id}/terminals`, `GET /api/terminals` | a server's open admin terminals, or all; an ended one is gone |
 | `GET /api/listeners/{id}/sessions` | every live session on a running server, clients' and admin terminals' (`terminal`: its id) |
 | `GET /api/sessions/{sid}`, `DELETE /api/sessions/{sid}` | one live session; close it (the client is disconnected) |

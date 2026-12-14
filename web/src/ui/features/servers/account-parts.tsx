@@ -86,6 +86,7 @@ export function LandingChoice({
   onChange,
   disabled,
   defaultOption,
+  defaultTerm,
 }: {
   catalog: Catalog
   draft: LandingDraft
@@ -93,6 +94,8 @@ export function LandingChoice({
   disabled?: boolean
   /** What the '' choice means here, in place of the default backend. */
   defaultOption?: { label: string; hint: string }
+  /** What the '' terminal type means here: the server's, the terminal's own. */
+  defaultTerm: { label: string; hint: string }
 }) {
   const value = draft.backend
   const options: SelectOption[] = [
@@ -109,14 +112,24 @@ export function LandingChoice({
   }
   return (
     <div className="flex flex-col gap-4">
-      <Select
-        label="Lands in"
-        value={value}
-        onChange={(b) => onChange(draft.withBackend(b, catalog))}
-        options={options}
-        disabled={disabled}
-        width="fixed"
-      />
+      <div className="flex flex-wrap gap-4">
+        <Select
+          label="Lands in"
+          value={value}
+          onChange={(b) => onChange(draft.withBackend(b, catalog))}
+          options={options}
+          disabled={disabled}
+          width="fixed"
+        />
+        <Select
+          label="Terminal type"
+          value={draft.term}
+          onChange={(t) => onChange(draft.withTerm(t))}
+          options={terminalOptions(catalog, draft.term, defaultTerm)}
+          disabled={disabled}
+          width="fixed"
+        />
+      </div>
       {value !== '' && (
         <div className="border-l-2 border-outline-variant pl-4">
           <OptionsForm
@@ -128,4 +141,19 @@ export function LandingChoice({
       )}
     </div>
   )
+}
+
+/**
+ * The terminal types to choose from: the default ('' — what it means here),
+ * then those built in and on; one set but off or unknown stays listed.
+ */
+export function terminalOptions(catalog: Catalog, value: string, none: { label: string; hint: string }): SelectOption[] {
+  const out: SelectOption[] = [
+    { value: '', ...none },
+    ...catalog.terminals
+      .filter((t) => t.on || t.name === value)
+      .map((t) => ({ value: t.name, label: t.name, hint: t.off ? OFF_HINT : t.summary, disabled: t.off })),
+  ]
+  if (value !== '' && !out.some((o) => o.value === value)) out.push({ value, label: `${value} (not built in)`, disabled: true })
+  return out
 }

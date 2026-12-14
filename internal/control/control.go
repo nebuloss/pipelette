@@ -407,11 +407,12 @@ type NewAccount struct {
 	Keys           []string        `json:"keys"`
 	Backend        string          `json:"backend"`
 	BackendOptions json.RawMessage `json:"backend_options"`
+	Term           string          `json:"term"`
 }
 
 // CreateAccount validates, stores and activates an account.
 func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccount) (AccountView, error) {
-	a := model.Account{Listener: listener, Name: n.Name, Guest: n.Guest, Backend: n.Backend, BackendOptions: n.BackendOptions}
+	a := model.Account{Listener: listener, Name: n.Name, Guest: n.Guest, Backend: n.Backend, BackendOptions: n.BackendOptions, Term: strings.TrimSpace(n.Term)}
 	for _, k := range n.Keys {
 		if strings.TrimSpace(k) != "" {
 			a.Keys = append(a.Keys, model.Key{Line: k})
@@ -453,12 +454,16 @@ type AccountChange struct {
 	Guest          *bool            `json:"guest"`
 	Backend        *string          `json:"backend"`
 	BackendOptions *json.RawMessage `json:"backend_options"`
+	Term           *string          `json:"term"`
 }
 
 // UpdateAccount changes an account's name, guest flag and backend.
 // Making an account a guest removes its password.
 func (c *Control) UpdateAccount(ctx context.Context, id int64, ch AccountChange) (AccountView, error) {
 	return c.changeAccount(ctx, id, func(a *model.Account) error {
+		if ch.Term != nil {
+			a.Term = strings.TrimSpace(*ch.Term)
+		}
 		if ch.Name != nil {
 			a.Name = *ch.Name
 		}

@@ -29,6 +29,16 @@ type Term struct {
 	// User, when set, is the account the connection is signed in as
 	// already (auth.SignedInAddr): SSH logs in as it without a prompt.
 	User string
+	// TermType is the TERM announced; empty: TermType (xterm-256color).
+	TermType string
+}
+
+// termType is the TERM t announces.
+func (t Term) termType() string {
+	if t.TermType != "" {
+		return t.TermType
+	}
+	return TermType
 }
 
 // Size is a terminal size in characters.
@@ -37,7 +47,8 @@ type Size struct {
 	Rows int `json:"rows"`
 }
 
-// TermType is the TERM the browser terminal (xterm.js) answers to.
+// TermType is the TERM the browser terminal (xterm.js) answers to, and
+// what is announced unless another is chosen.
 const TermType = "xterm-256color"
 
 // Run relays t over conn with proto's client until either side ends.

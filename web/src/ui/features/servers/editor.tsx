@@ -8,8 +8,8 @@ import { ExtensionSelect, OptionsForm } from '../options'
 
 /**
  * A server's settings, as cards, in two parts: on its Overview its address
- * and the session it opens; on its Settings its protocol's own settings and
- * the connection under it. Every change
+ * and the session it opens (where it lands, its TERM); on its Settings its
+ * protocol's own settings and the connections (max at once, transport). Every change
  * goes through the draft (ServerDraft), which the page saves.
  */
 export function ServerEditor({
@@ -25,8 +25,8 @@ export function ServerEditor({
   accounts: readonly string[]
   /**
    * Which cards: the everyday ones on the server's Overview (its address,
-   * where sessions land, TERM, max connections), the rest on its Settings
-   * (the protocol's own settings, the transport).
+   * where sessions land, TERM), the rest on its Settings (the protocol's
+   * own settings, max connections, the transport).
    */
   part: 'overview' | 'settings'
 }) {
@@ -119,17 +119,6 @@ export function ServerEditor({
                 The TERM used when the client sends none. Default: {SERVER_DEFAULTS.term}.
               </p>
             </div>
-            <div className="w-full sm:w-56">
-              <Field
-                label="Max connections"
-                type="number"
-                value={draft.plain.maxConns}
-                onChange={(maxConns) => onChange(draft.with({ maxConns }))}
-              />
-              <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-                At once; more are refused. 0: {SERVER_DEFAULTS.maxConns}.
-              </p>
-            </div>
           </div>
         </Stack>
       </Card>
@@ -150,6 +139,17 @@ export function ServerEditor({
       <Card title="Connection">
         <Stack gap={4}>
           <Muted>How connections are accepted, under the protocol. Rarely changed.</Muted>
+          <div className="w-full sm:w-56">
+            <Field
+              label="Max connections"
+              type="number"
+              value={draft.plain.maxConns}
+              onChange={(maxConns) => onChange(draft.with({ maxConns }))}
+            />
+            <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
+              At once; more are refused. 0: {SERVER_DEFAULTS.maxConns}.
+            </p>
+          </div>
           <ExtensionSelect
             label="Transport"
             value={draft.transport}

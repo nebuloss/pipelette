@@ -78,6 +78,7 @@ func (e Env) NewSession(p session.Params) *session.Session {
 		p.Files = e.NewFiles()
 	}
 	if p.Term == "" {
+		p.TermDefault = true
 		p.Term = e.Listener.Term
 	}
 	if p.OnUser == nil && e.SignedIn != nil && p.Remote != nil {

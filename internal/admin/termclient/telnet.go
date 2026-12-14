@@ -31,6 +31,7 @@ const (
 // size, and refuses the rest. Every request is answered once (a request
 // for the state already in force is not answered, RFC 854's loop rule).
 type telnetClient struct {
+	term string // the TERM announced
 	conn net.Conn
 	mu   sync.Mutex // writes
 	size Size
@@ -41,7 +42,7 @@ type telnetClient struct {
 }
 
 func runTelnet(ctx context.Context, conn net.Conn, t Term) error {
-	c := &telnetClient{conn: conn, size: t.Size, us: map[byte]bool{}, them: map[byte]bool{}}
+	c := &telnetClient{conn: conn, size: t.Size, term: t.termType(), us: map[byte]bool{}, them: map[byte]bool{}}
 	errc := make(chan error, 2)
 	go func() { errc <- c.read(t.Output) }()
 	go func() {
@@ -152,7 +153,7 @@ func (c *telnetClient) read(out func([]byte) error) error {
 				return err
 			}
 			if len(sub) >= 2 && sub[0] == optTType && sub[1] == ttypeSEND {
-				msg := append([]byte{tIAC, tSB, optTType, ttypeIS}, TermType...)
+				msg := append([]byte{tIAC, tSB, optTType, ttypeIS}, c.term...)
 				if err := c.write(append(msg, tIAC, tSE)); err != nil {
 					return err
 				}

@@ -272,6 +272,7 @@ type accountView struct {
 	UID         string `json:"uid"`
 	Name        string `json:"name"`
 	Guest       bool   `json:"guest"`
+	Term        string `json:"term"`
 	HasPassword bool   `json:"has_password"`
 	CanLogIn    bool   `json:"can_log_in"`
 	Keys        []struct {

@@ -1118,6 +1118,10 @@
          },
          "rows": {
           "type": "integer"
+         },
+         "term": {
+          "type": "string",
+          "description": "The TERM to announce (GET /api/catalog, kind terminal); default xterm-256color."
          }
         }
        }
@@ -1836,6 +1840,10 @@
      "can_log_in": {
       "type": "boolean",
       "description": "It has some way in."
+     },
+     "term": {
+      "type": "string",
+      "description": "The TERM its sessions get when the client sends none; empty: the server's."
      }
     }
    },
@@ -1867,6 +1875,10 @@
       "type": "object",
       "description": "",
       "additionalProperties": true
+     },
+     "term": {
+      "type": "string",
+      "description": "The TERM its sessions get when the client sends none; empty: the server's."
      }
     },
     "required": [
@@ -1891,6 +1903,10 @@
       "type": "object",
       "description": "",
       "additionalProperties": true
+     },
+     "term": {
+      "type": "string",
+      "description": "The TERM its sessions get when the client sends none; empty: the server's."
      }
     }
    },
@@ -2208,6 +2224,10 @@
      },
      "rows": {
       "type": "integer"
+     },
+     "term": {
+      "type": "string",
+      "description": "The TERM it announces; empty: xterm-256color."
      }
     }
    },

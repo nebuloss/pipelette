@@ -38,7 +38,7 @@ import {
   useConfirm,
 } from '../../primitives'
 import { copyText } from '../../primitives/copy'
-import { LandingChoice } from './account-parts'
+import { LandingChoice, terminalOptions } from './account-parts'
 import { POLL_MS } from './parts'
 
 /** A glyph inside an IconButton. */
@@ -55,6 +55,9 @@ const isDetached = (reason: string) => /behind|disconnected/.test(reason)
 
 /** How long an ended session's last words stay before its page is left. */
 const LEAVE_MS = 1200
+
+/** An admin terminal's TERM unless another is chosen: what it is. */
+const TERMINAL_DEFAULT = { label: 'xterm-256color (this terminal)', hint: 'what the terminal here is; another is announced as chosen' }
 
 /** A UUID names an admin terminal; a number, any session. */
 const isTerminalId = (id: string) => !/^\d+$/.test(id)
@@ -226,6 +229,7 @@ function NewSession({
       const t = await api.terminals.open(server.uid, {
         account: login?.account(choice)?.uid,
         ...(landing.backend !== '' ? { backend: landing.backend, backend_options: wire.backend_options } : {}),
+        ...(landing.term !== '' ? { term: landing.term } : {}),
       })
       onClose()
       onOpened()
@@ -255,12 +259,22 @@ function NewSession({
           )}
           <Muted>{hint}</Muted>
           {server.forcedBackend !== '' ? (
-            <Muted>Lands in {landingPhrase(server.forcedBackend)}: this server sends every session there.</Muted>
+            <>
+              <Muted>Lands in {landingPhrase(server.forcedBackend)}: this server sends every session there.</Muted>
+              <Select
+                label="Terminal type"
+                value={landing.term}
+                onChange={(t) => setLanding(landing.withTerm(t))}
+                options={terminalOptions(catalog, landing.term, TERMINAL_DEFAULT)}
+                width="fixed"
+              />
+            </>
           ) : (
             <LandingChoice
               catalog={catalog}
               draft={landing}
               onChange={setLanding}
+              defaultTerm={TERMINAL_DEFAULT}
               defaultOption={
                 login !== null && login.account(choice) !== undefined
                   ? { label: `${login.account(choice)!.name}'s choice`, hint: 'where the account lands' }

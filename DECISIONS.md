@@ -478,3 +478,10 @@ they say nothing of this pipelette's data, and an unknown `/api/` path
 points to the description. The description is a file
 (`internal/admin/apidoc/`, resources are files), written by hand; a test
 checks it names every registered route and nothing else.
+
+A terminal type goes with every "Lands in": an account's (`term`, the
+TERM its sessions get when the client sends none, over the server's;
+migration 007) and a new admin terminal's (the TERM it announces). The
+client's own TERM always wins: a session marks its TERM as a default
+until the client sends one (`Session.SetDefaultTerm`). Max connections
+moved to the server's Settings.

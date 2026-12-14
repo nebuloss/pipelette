@@ -171,12 +171,12 @@ func (s *Store) DeleteListener(ctx context.Context, id int64) error {
 
 // ---- accounts
 
-const accountCols = `id, uid, listener_id, name, password, guest, backend, backend_options`
+const accountCols = `id, uid, listener_id, name, password, guest, backend, backend_options, term`
 
 func scanAccount(r scanner) (model.Account, error) {
 	var a model.Account
 	var bopts string
-	err := r.Scan(&a.ID, &a.UID, &a.Listener, &a.Name, &a.Password, &a.Guest, &a.Backend, &bopts)
+	err := r.Scan(&a.ID, &a.UID, &a.Listener, &a.Name, &a.Password, &a.Guest, &a.Backend, &bopts, &a.Term)
 	a.BackendOptions = raw(bopts)
 	a.Keys = []model.Key{}
 	return a, err
@@ -260,8 +260,8 @@ func (s *Store) CreateAccount(ctx context.Context, a model.Account) (model.Accou
 	}
 	defer tx.Rollback()
 	a.UID = NewUID()
-	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (uid, listener_id, name, password, guest, backend, backend_options) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		a.UID, a.Listener, a.Name, a.Password, a.Guest, a.Backend, text(a.BackendOptions))
+	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (uid, listener_id, name, password, guest, backend, backend_options, term) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.UID, a.Listener, a.Name, a.Password, a.Guest, a.Backend, text(a.BackendOptions), a.Term)
 	if err != nil {
 		return a, conflict(err)
 	}
@@ -283,11 +283,11 @@ func (s *Store) CreateAccount(ctx context.Context, a model.Account) (model.Accou
 	return a, tx.Commit()
 }
 
-// UpdateAccount changes an account's name, guest flag and backend. Its
+// UpdateAccount changes an account's name, guest flag, backend and term. Its
 // password and keys have their own calls; its server never changes.
 func (s *Store) UpdateAccount(ctx context.Context, a model.Account) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE accounts SET name = ?, guest = ?, backend = ?, backend_options = ? WHERE id = ?`,
-		a.Name, a.Guest, a.Backend, text(a.BackendOptions), a.ID)
+	res, err := s.db.ExecContext(ctx, `UPDATE accounts SET name = ?, guest = ?, backend = ?, backend_options = ?, term = ? WHERE id = ?`,
+		a.Name, a.Guest, a.Backend, text(a.BackendOptions), a.Term, a.ID)
 	return affected(res, conflict(err))
 }
 

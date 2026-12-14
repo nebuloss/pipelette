@@ -55,6 +55,8 @@ type termSession struct {
 	Listener model.Listener
 	// Account is the name it is signed in as, if one was chosen.
 	Account string
+	// Term is the TERM it announces; empty: xterm-256color.
+	Term    string
 	Opener  string // the browser's address
 	Started time.Time
 
@@ -77,6 +79,7 @@ type termView struct {
 	ListenerUID string    `json:"listener_uid"`
 	Server      string    `json:"server"`
 	Account     string    `json:"account,omitempty"`
+	Term        string    `json:"term,omitempty"`
 	Opener      string    `json:"opener"`
 	Started     time.Time `json:"started"`
 	Ended       time.Time `json:"ended,omitzero"`
@@ -90,7 +93,7 @@ func (t *termSession) view() termView {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return termView{ID: t.ID, ListenerID: t.Listener.ID, ListenerUID: t.Listener.UID, Server: t.Listener.Name,
-		Account: t.Account, Opener: t.Opener, Started: t.Started, Ended: t.ended, Reason: t.reason,
+		Account: t.Account, Term: t.Term, Opener: t.Opener, Started: t.Started, Ended: t.ended, Reason: t.reason,
 		Viewers: len(t.viewers), Cols: t.size.Cols, Rows: t.size.Rows}
 }
 
@@ -192,8 +195,10 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 		// the account's. With its options.
 		Backend        string          `json:"backend"`
 		BackendOptions json.RawMessage `json:"backend_options"`
-		Cols           int             `json:"cols"`
-		Rows           int             `json:"rows"`
+		// Term is the TERM the terminal announces; empty: xterm-256color.
+		Term string `json:"term"`
+		Cols int    `json:"cols"`
+		Rows int    `json:"rows"`
 	}
 	if r.ContentLength != 0 {
 		if err := readJSON(r, &in); err != nil {
@@ -237,7 +242,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t := &termSession{
-		ID: tid, Listener: l.Listener, Account: user, Opener: r.RemoteAddr, Started: time.Now(),
+		ID: tid, Listener: l.Listener, Term: strings.TrimSpace(in.Term), Account: user, Opener: r.RemoteAddr, Started: time.Now(),
 		input: make(chan []byte, 64), resize: make(chan termclient.Size, 4), cancel: cancel,
 		size: termclient.Size{Cols: clampInt(in.Cols, 80), Rows: clampInt(in.Rows, 24)},
 	}
@@ -247,7 +252,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	a.log.Info("admin terminal opened", "terminal", t.ID, "listener", l.Name, "account", user, "remote", r.RemoteAddr)
 	go func() {
 		err := termclient.Run(ctx, l.Proto, conn, termclient.Term{
-			Input: t.input, Resize: t.resize, Size: t.size, User: user, Output: t.output,
+			Input: t.input, Resize: t.resize, Size: t.size, User: user, Output: t.output, TermType: t.Term,
 		})
 		reason := "connection closed"
 		if err != nil && ctx.Err() == nil {

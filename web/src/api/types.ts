@@ -174,6 +174,8 @@ export interface KeyView {
  */
 export interface AccountView {
   id: number
+  /** The TERM its sessions get when the client sends none; none: the server's. */
+  term?: string
   /** Its stable public id (a UUID): what the UI's URLs name it by. */
   uid: string
   /** The server it signs in to, fixed at creation. */
@@ -193,6 +195,7 @@ export interface AccountView {
  */
 export interface NewAccountBody {
   name: string
+  term?: string
   password?: string
   guest?: boolean
   keys?: string[]
@@ -207,6 +210,7 @@ export interface NewAccountBody {
  */
 export interface AccountChangeBody {
   name?: string
+  term?: string
   /** true removes the password. */
   guest?: boolean
   backend?: string

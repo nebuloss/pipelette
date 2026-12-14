@@ -529,7 +529,12 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
       {s.forcedBackend !== '' && (
         <Muted>Kept with the account; this server sends every session to {landingPhrase(s.forcedBackend)} instead.</Muted>
       )}
-      <LandingChoice catalog={catalog} draft={draft} onChange={setDraft} />
+      <LandingChoice
+        catalog={catalog}
+        draft={draft}
+        onChange={setDraft}
+        defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none' }}
+      />
       {dirty && problems.length > 0 && <Muted size="xs">{problems.join(' ')}</Muted>}
       <ErrorBanner error={error} />
       {(pending || saved) && <Muted size="xs">{pending ? 'Saving…' : 'Saved'}</Muted>}

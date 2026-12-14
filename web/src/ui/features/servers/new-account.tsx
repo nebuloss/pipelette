@@ -87,7 +87,12 @@ export function NewAccount({
           {p.method === 'open' && <Muted>No password: anyone may sign in as {p.name.trim() || 'this name'}.</Muted>}
 
           <div className="flex flex-col gap-2">
-            <LandingChoice catalog={catalog} draft={draft.landing} onChange={(l) => setDraft(draft.withLanding(l))} />
+            <LandingChoice
+              catalog={catalog}
+              draft={draft.landing}
+              onChange={(l) => setDraft(draft.withLanding(l))}
+              defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none' }}
+            />
             <p className="m-0 px-1 text-xs text-on-surface-variant">
               {s.forcedBackend !== ''
                 ? 'Kept with the account, but this server sends every session to its own choice.'
