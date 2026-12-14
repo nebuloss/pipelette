@@ -114,7 +114,7 @@ export default function App() {
     return (
       <SessionProvider onExpired={expired}>
         <CatalogProvider>
-          <TerminalPopout id={Number(path[2])} />
+          <TerminalPopout id={path[2] ?? ''} />
         </CatalogProvider>
       </SessionProvider>
     )
@@ -178,9 +178,9 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
                   ) : (
                     <ServerPage
                       key={item}
-                      id={Number(item)}
+                      id={item}
                       page={serverPageOf(page)}
-                      account={serverPageOf(page) === 'accounts' && account !== undefined ? Number(account) : null}
+                      account={serverPageOf(page) === 'accounts' && account !== undefined ? account : null}
                     />
                   ))}
                 {tab === 'traffic' && <Traffic page={trafficPageOf(item)} />}
@@ -192,9 +192,9 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
   )
 }
 
-/** What a crumb's menu offers: the sections, or every server, on the page of theirs this one is on. */
+/** What a crumb's menu offers: the sections, or every server (by UID), on the page of theirs this one is on. */
 async function siblingsOf(s: Siblings): Promise<NavLink[]> {
   if (s.kind === 'sections') return SECTION_LINKS
   const list = await api.servers.list()
-  return list.map((l) => ({ href: serverHref(l.id, s.page), label: l.name, detail: `${l.proto} · ${l.addr}` }))
+  return list.map((l) => ({ href: serverHref(l.uid, s.page), label: l.name, detail: `${l.proto} · ${l.addr}` }))
 }

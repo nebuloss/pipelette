@@ -58,13 +58,7 @@ export function ServerEditor({
 
       <Card title="Address">
         <Stack gap={4}>
-          <div>
-            <Field label="Name" value={draft.plain.name} onChange={(name) => onChange(draft.with({ name }))} autoFocus={creating} />
-            <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-              How logs and this page call it. No spaces.
-              {draft.plain.name.trim() === '' && addr.port !== '' ? ` Empty: ${draft.defaultName}.` : ''}
-            </p>
-          </div>
+          {/* No name here: it is renamed in the page's header, where it is read. */}
           <div className="flex flex-wrap gap-4">
             <div className="w-full sm:w-40">
               <Field label="Port" type="number" value={draft.plain.port} onChange={(port) => onChange(draft.with({ port }))} />

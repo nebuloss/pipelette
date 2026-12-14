@@ -11,14 +11,14 @@ import { POLL_MS } from './parts'
 const LIMIT = 200
 
 /**
- * /servers/<id>/requests: what came to this server, as claudication's
+ * /servers/<uid>/requests: what came to this server, as claudication's
  * Requests for a client: the open connections first, then the latest ended,
  * read again every few seconds.
  */
 export function RequestsCard({ server }: { server: Server }) {
   const { data, error, loading, reload, refreshing, updatedAt } = useLoader(
-    (signal) => api.connections.of(server.id, LIMIT, signal),
-    { deps: [server.id], every: POLL_MS },
+    (signal) => api.connections.of(server.uid, LIMIT, signal),
+    { deps: [server.uid], every: POLL_MS },
   )
   return (
     <Card

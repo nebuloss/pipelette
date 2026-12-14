@@ -24,7 +24,8 @@ export class TerminalSession {
   private done = false
 
   constructor(
-    listenerId: number,
+    /** The server: its UID or its row number. */
+    listenerId: string | number,
     size: { cols: number; rows: number },
     private readonly on: TerminalHandlers,
     /** The account to be signed in as already; none to be asked. */
@@ -33,7 +34,7 @@ export class TerminalSession {
     const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const q = new URLSearchParams({ cols: String(size.cols), rows: String(size.rows) })
     if (account !== undefined) q.set('account', String(account))
-    this.ws = new WebSocket(`${scheme}//${location.host}/api/listeners/${listenerId}/terminal?${q}`)
+    this.ws = new WebSocket(`${scheme}//${location.host}/api/listeners/${encodeURIComponent(String(listenerId))}/terminal?${q}`)
     this.ws.binaryType = 'arraybuffer'
     this.ws.onopen = () => on.opened?.()
     this.ws.onmessage = (e) => {

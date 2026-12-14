@@ -224,8 +224,18 @@ func TestServerLifecycle(t *testing.T) {
 	ch.Send("ping\r\n")
 	ch.Expect("ping")
 	ch.Close()
+	// A rename alone keeps it running and its connections open.
+	keep := plugintest.Dial(t, addr)
+	keep.Send("x\r\n")
+	keep.Expect("x")
+	if st := c.do("PUT", path, map[string]any{"name": "e3", "enabled": true, "proto": "echo", "addr": addr}, &v); st != 200 || v.Name != "e3" || v.State != "running" {
+		t.Fatalf("rename: %d %+v", st, v)
+	}
+	keep.Send("still\r\n")
+	keep.Expect("still")
+	keep.Close()
 	// A settings save without "enabled" leaves it running.
-	if st := c.do("PUT", path, map[string]any{"name": "e2", "proto": "echo", "addr": addr, "max_conns": 4}, &v); st != 200 || !v.Enabled || v.State != "running" {
+	if st := c.do("PUT", path, map[string]any{"name": "e3", "proto": "echo", "addr": addr, "max_conns": 4}, &v); st != 200 || !v.Enabled || v.State != "running" {
 		t.Errorf("update without enabled: %d %+v", st, v)
 	}
 	// Remove it.

@@ -6,7 +6,7 @@ import { useLoader } from '../../hooks'
 import { navigate, serverHref, trafficHref } from '../../route'
 import { AppLink, Button, Card, Empty, ErrorState, Freshness, Loading, Muted, Page, Stack, Stat, StatGrid, Tip } from '../../primitives'
 import { POLL_MS } from '../servers/parts'
-import { ConnectionsTable } from './connections'
+import { ConnectionsTable, type ServerRef } from './connections'
 
 /** How much of the log Traffic reads: the most the API gives. */
 const LIMIT = 500
@@ -19,13 +19,17 @@ function useTraffic() {
   const servers = useLoader((signal) => api.servers.list(signal), { every: POLL_MS * 6 })
   const records = useMemo(() => (conns.data === null ? null : ConnectionRecord.all(conns.data)), [conns.data])
   const byId = useMemo(() => new Map((servers.data ?? []).map((s) => [s.id, s])), [servers.data])
-  const nameOf = (id: number) => byId.get(id)?.name ?? `#${id}`
-  return { conns, records, servers: servers.data ?? [], nameOf }
+  // Connections carry the server's row number; links name it by its UID.
+  const serverOf = (id: number): ServerRef => {
+    const s = byId.get(id)
+    return s === undefined ? { name: `#${id}` } : { name: s.name, uid: s.uid }
+  }
+  return { conns, records, servers: servers.data ?? [], serverOf }
 }
 
 /** /traffic: what came to every server, as figures, then per server, then the latest. */
 export function TrafficOverview() {
-  const { conns, records, servers, nameOf } = useTraffic()
+  const { conns, records, servers, serverOf } = useTraffic()
   const fresh = <Freshness updatedAt={conns.updatedAt} refreshing={conns.refreshing} every={POLL_MS} />
   if (records === null) {
     return (
@@ -50,7 +54,7 @@ export function TrafficOverview() {
           </Button>
         }
       >
-        <ConnectionsTable records={records.slice(0, 10)} server={nameOf} />
+        <ConnectionsTable records={records.slice(0, 10)} server={serverOf} />
       </Card>
     </Page>
   )
@@ -58,7 +62,7 @@ export function TrafficOverview() {
 
 /** /traffic/connections: the whole log, with the Server column. */
 export function TrafficConnections() {
-  const { conns, records, nameOf } = useTraffic()
+  const { conns, records, serverOf } = useTraffic()
   return (
     <Page>
       <Card
@@ -69,7 +73,7 @@ export function TrafficConnections() {
         {records === null ? (
           conns.loading ? <Loading /> : <ErrorState message={conns.error} onRetry={() => void conns.reload()} />
         ) : (
-          <ConnectionsTable records={records} server={nameOf} />
+          <ConnectionsTable records={records} server={serverOf} />
         )}
       </Card>
     </Page>
@@ -122,7 +126,7 @@ function PerServer({ records, servers }: { records: ConnectionRecord[]; servers:
       {rows.map(({ s, c }) => (
         <li key={s.id} className="grid grid-cols-[minmax(8rem,14rem)_1fr_auto] items-center gap-3 text-sm">
           <span className="truncate">
-            <AppLink href={serverHref(s.id, 'requests')} strong>
+            <AppLink href={serverHref(s.uid, 'requests')} strong>
               {s.name}
             </AppLink>{' '}
             <span className="text-xs text-on-surface-variant">{s.proto}</span>

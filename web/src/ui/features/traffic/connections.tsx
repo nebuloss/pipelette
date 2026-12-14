@@ -8,6 +8,19 @@ import { AppLink, Chip, Empty, Muted, Segmented, Table, Td, Tr, TrDetail, Verbat
 
 type Filter = ConnectionOutcome | 'all'
 
+/** A server as a connection row names it: a removed one has no page, only its number. */
+export type ServerRef = { name: string; uid?: string }
+
+/** The Server column's cell: a link to the server's Requests, by its UID. */
+function ServerCell({ server: s }: { server: ServerRef }) {
+  if (s.uid === undefined) return <span className="text-on-surface-variant">{s.name}</span>
+  return (
+    <AppLink href={serverHref(s.uid, 'requests')} cell strong>
+      {s.name}
+    </AppLink>
+  )
+}
+
 /** A connection's outcome as its chip; an open one carries a live dot. */
 export function OutcomeChip({ record: r }: { record: ConnectionRecord }) {
   return (
@@ -37,8 +50,11 @@ export function ConnectionsTable({
   emptyText = 'No connections yet.',
 }: {
   records: ConnectionRecord[]
-  /** A server's name by id: adds the Server column. */
-  server?: (id: number) => string
+  /**
+   * A connection's server, by the listener_id it carries: its name, and its
+   * UID to link to while it exists. Adds the Server column.
+   */
+  server?: (id: number) => ServerRef
   emptyText?: string
 }) {
   const now = useNow()
@@ -92,9 +108,7 @@ export function ConnectionsTable({
                   </Td>
                   {server !== undefined && (
                     <Td nowrap>
-                      <AppLink href={serverHref(c.listener_id, 'requests')} cell strong>
-                        {server(c.listener_id)}
-                      </AppLink>
+                      <ServerCell server={server(c.listener_id)} />
                     </Td>
                   )}
                   <Td mono nowrap muted>

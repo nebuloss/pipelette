@@ -55,7 +55,7 @@ export default function Overview() {
             {failed.map((s) => (
               <li key={s.id} className={`${tile} px-4 py-3`}>
                 <div className="flex flex-wrap items-baseline gap-x-3">
-                  <AppLink href={serverHref(s.id)} strong>
+                  <AppLink href={serverHref(s.uid)} strong>
                     {s.name}
                   </AppLink>
                   <span className="text-xs text-on-surface-variant">

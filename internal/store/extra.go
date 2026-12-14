@@ -278,3 +278,28 @@ func (s *Store) APIRequests(ctx context.Context, limit int) ([]APIRequest, error
 	}
 	return out, rows.Err()
 }
+
+// ---- public ids
+
+// NewUID returns a random UUID (version 4).
+func NewUID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	h := hex.EncodeToString(b)
+	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// IDOf is the row id of the server or account with this UID; UIDs are
+// random, so one names one row of either table.
+func (s *Store) IDOf(ctx context.Context, uid string) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM listeners WHERE uid = ? UNION ALL SELECT id FROM accounts WHERE uid = ? LIMIT 1`, uid, uid).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return id, err
+}

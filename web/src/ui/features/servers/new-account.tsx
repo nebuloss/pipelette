@@ -35,7 +35,7 @@ export function NewAccount({
     if (problems.length > 0) return setError(problems.join(' '))
     await run('create', async () => {
       try {
-        const made = await api.accounts.create(s.id, draft.toWire())
+        const made = await api.accounts.create(s.uid, draft.toWire())
         onClose()
         onCreated(made)
       } catch (err) {

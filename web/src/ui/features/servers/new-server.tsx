@@ -51,7 +51,7 @@ export function NewServer({ onClose }: { onClose: () => void }) {
     await run('create', async () => {
       const made = await api.servers.create(draft.toWire())
       onClose()
-      navigate(serverHref(made.id))
+      navigate(serverHref(made.uid))
     })
   }
 

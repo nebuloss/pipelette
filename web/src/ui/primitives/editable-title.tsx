@@ -4,8 +4,14 @@ import { IconButton } from './button'
 import { outlinedField } from './field'
 import { commitTitle } from './title-edit'
 
-/** The heading's type, shared by both states so the name does not jump. */
-const TITLE = 'text-2xl leading-8 font-normal text-on-surface'
+/**
+ * The heading's type, shared by both states so the name does not jump: a
+ * page's title, or a card's (an account's name, on its server's page).
+ */
+const TITLE = {
+  page: 'text-2xl leading-8 font-normal text-on-surface',
+  card: 'text-xl leading-7 font-normal text-on-surface',
+} as const
 
 const PENCIL = 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z'
 const CHECK = 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'
@@ -41,6 +47,7 @@ export function EditableTitle({
   placeholder,
   label,
   clearLabel,
+  size = 'page',
   onSave,
 }: {
   value: string
@@ -51,6 +58,8 @@ export function EditableTitle({
   label: string
   /** Set, '' is a name worth saving, and a button in the field saves it. */
   clearLabel?: string
+  /** A page's title (the header's), or a card's. */
+  size?: keyof typeof TITLE
   onSave: (name: string) => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
@@ -109,7 +118,7 @@ export function EditableTitle({
   if (!editing) {
     return (
       <div className="flex min-w-0 items-center gap-2">
-        <h2 className={`m-0 min-w-0 break-all ${TITLE}`}>{saved ?? shown}</h2>
+        <h2 className={`m-0 min-w-0 break-all ${TITLE[size]}`}>{saved ?? shown}</h2>
         <span ref={pencil} className="contents">
           <IconButton label="Rename" onClick={open}>
             <path d={PENCIL} />
@@ -150,7 +159,7 @@ export function EditableTitle({
           readOnly={busy !== ''}
           spellCheck={false}
           autoComplete="off"
-          className={`${outlinedField(true, 'none')} min-w-0 flex-1 basis-48 ${TITLE} placeholder:text-on-surface-variant ${
+          className={`${outlinedField(true, 'none')} min-w-0 flex-1 basis-48 ${TITLE[size]} placeholder:text-on-surface-variant ${
             error !== '' ? 'border-error!' : ''
           }`}
         />

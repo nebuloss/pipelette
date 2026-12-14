@@ -291,6 +291,15 @@ func (c *Control) UpdateListener(ctx context.Context, l model.Listener) (Listene
 		return ListenerView{}, err
 	}
 	c.log.Info("listener changed", "listener", l.Name, "proto", l.Proto, "addr", l.Addr, "enabled", l.Enabled)
+	// A rename and nothing else: the running listener takes the new name
+	// in place, its connections go on.
+	renamed := old
+	renamed.Name = l.Name
+	if old.Name != l.Name && sameListener(renamed, l) {
+		if c.srv.Rename(old.Name, l.Name) {
+			return c.Listener(ctx, l.ID)
+		}
+	}
 	if old.Name != l.Name || !l.Enabled {
 		c.close(old)
 	}
@@ -619,4 +628,27 @@ func (c *Control) Overview(ctx context.Context) (Overview, error) {
 		o.Conns += l.Conns
 	}
 	return o, nil
+}
+
+// sameListener reports whether two listeners differ in nothing that is
+// served: their stored form is the same.
+func sameListener(a, b model.Listener) bool {
+	canon := func(l model.Listener) []byte {
+		l.UID = "" // not sent back by every caller, never changed
+		l.Normalize()
+		l.Options, l.TransportOptions, l.BackendOptions = canonJSON(l.Options), canonJSON(l.TransportOptions), canonJSON(l.BackendOptions)
+		j, _ := json.Marshal(l)
+		return j
+	}
+	return bytes.Equal(canon(a), canon(b))
+}
+
+// canonJSON writes options one way: absent, null and {} alike, keys sorted.
+func canonJSON(m json.RawMessage) json.RawMessage {
+	var v any
+	if len(bytes.TrimSpace(m)) == 0 || json.Unmarshal(m, &v) != nil || v == nil {
+		return json.RawMessage("{}")
+	}
+	j, _ := json.Marshal(v)
+	return j
 }

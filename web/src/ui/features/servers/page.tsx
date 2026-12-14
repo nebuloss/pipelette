@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { api } from '../../../api/client'
+import { ApiError, api, type ListenerView } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { Account } from '../../domain/account'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
 import { describeItem } from '../../names'
-import { serverHref, type ServerPageId } from '../../route'
+import { redirect, segments, serverHref, pathOf, type ServerPageId } from '../../route'
 import { Banner, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
 import { AccountPage, AccountsCard } from './accounts'
@@ -18,7 +18,7 @@ import { ServerSettings, useServerDraft } from './settings'
 const TerminalCard = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalCard })))
 
 /** A server's accounts, null until read; reload after a change. */
-function useAccounts(id: number) {
+function useAccounts(id: string) {
   const { data, error, reload } = useLoader((signal) => api.accounts.of(id, signal), { deps: [id] })
   return { accounts: data === null ? null : data.map((a) => new Account(a)), error, reload }
 }
@@ -29,7 +29,7 @@ function namesOf(accounts: Account[] | null): string[] {
 }
 
 /**
- * /servers/new, and /servers/<id> with its pages: Overview, Accounts,
+ * /servers/<uid> with its pages: Overview, Accounts,
  * Terminal, Settings (route.ts, SERVER_PAGES). The rail lists them; this
  * reads the server and its accounts once for all of them, so moving between
  * them neither waits nor polls twice, and an unsaved edit in Settings is still
@@ -40,15 +40,16 @@ export default function ServerPage({
   page,
   account = null,
 }: {
-  id: number
+  /** As the path names it: its UID, or its row number from an older URL. */
+  id: string
   page: ServerPageId
-  /** On Accounts: one account's page, by id. */
-  account?: number | null
+  /** On Accounts: one account's page, by the id in the path. */
+  account?: string | null
 }) {
   return <ExistingServer id={id} page={page} account={account} />
 }
 
-function ExistingServer({ id, page, account }: { id: number; page: ServerPageId; account: number | null }) {
+function ExistingServer({ id, page, account }: { id: string; page: ServerPageId; account: string | null }) {
   const catalog = useCatalog()
   const { accounts, error: accountsError, reload: reloadAccounts } = useAccounts(id)
   const { data, error, loading, reload, refreshing, updatedAt, setError: setLoadError } = useLoader(
@@ -57,6 +58,14 @@ function ExistingServer({ id, page, account }: { id: number; page: ServerPageId;
   )
   const edit = useServerDraft(data, catalog)
 
+  // An older URL by row number moves to the UID, page and all.
+  const uid = data?.uid
+  useEffect(() => {
+    if (uid === undefined || uid === id) return
+    const [top, , ...rest] = segments(window.location.pathname)
+    redirect(pathOf(top ?? 'servers', uid, ...rest))
+  }, [id, uid])
+
   // The rail's heading: its state and address, and no Accounts entry for a
   // type without accounts.
   const proto = data?.proto
@@ -64,7 +73,7 @@ function ExistingServer({ id, page, account }: { id: number; page: ServerPageId;
   useEffect(() => {
     if (data === null) return
     const s = new Server(data)
-    describeItem('servers', String(id), {
+    describeItem('servers', id, {
       status: { label: s.stateLabel, tone: s.tone },
       detail: `${data.proto} · ${s.where}`,
       without: hasAccounts ? [] : ['accounts'],
@@ -86,8 +95,27 @@ function ExistingServer({ id, page, account }: { id: number; page: ServerPageId;
     <Page>
       <DetailHeader
         kind="servers"
-        id={String(id)}
+        id={id}
         title={server.name}
+        rename={{
+          value: server.name,
+          label: 'Server name',
+          // The stored settings go back as they are, so a rename changes the
+          // name alone; an unsaved edit in Settings is kept, under the new
+          // name. Like any save, it restarts the server.
+          onSave: async (name) => {
+            let v: ListenerView
+            try {
+              v = await api.servers.update(server.uid, server.renamed(name))
+            } catch (err) {
+              if (err instanceof ApiError && err.status === 409) throw new Error('A server already has this name.')
+              throw err
+            }
+            edit.renamed(v)
+            setLoadError('')
+            void reload()
+          },
+        }}
         subtitle={`${data.proto} · ${server.address.toString()}`}
         aside={
           <Figures>
@@ -100,7 +128,7 @@ function ExistingServer({ id, page, account }: { id: number; page: ServerPageId;
       <ErrorBanner error={error} />
       {edit.dirty && page !== 'settings' && (
         <Banner tone="warn">
-          Its settings have unsaved changes: <InlineLink href={serverHref(id, 'settings')}>back to Settings</InlineLink> to
+          Its settings have unsaved changes: <InlineLink href={serverHref(server.uid, 'settings')}>back to Settings</InlineLink> to
           save or discard them.
         </Banner>
       )}

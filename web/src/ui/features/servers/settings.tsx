@@ -44,6 +44,16 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
       setDraft(next)
       setSaved(v)
     },
+    /**
+     * Renamed from the header: what is stored is the base now, and an edit
+     * under way is kept, its name following, so Save does not put the old
+     * name back.
+     */
+    renamed(v: ListenerView) {
+      const next = ServerDraft.of(v, catalog)
+      setBase(next)
+      setDraft(dirty && draft !== null ? draft.with({ name: v.name }) : next)
+    },
     discard() {
       if (base !== null) setDraft(base)
     },
@@ -53,7 +63,7 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
 export type ServerDraftState = ReturnType<typeof useServerDraft>
 
 /**
- * /servers/<id>/settings: the editor's cards, Save and Discard on a bar while
+ * /servers/<uid>/settings: the editor's cards, Save and Discard on a bar while
  * something is changed, and removing the server at the bottom.
  */
 export function ServerSettings({
@@ -87,7 +97,7 @@ export function ServerSettings({
     edit.setSaved(null)
     await run('save', async () => {
       // The header's switch is the authority on whether it is open.
-      edit.stored(await api.servers.update(server.id, { ...draft.toWire(), enabled: data.enabled }))
+      edit.stored(await api.servers.update(server.uid, { ...draft.toWire(), enabled: data.enabled }))
       onSaved()
     })
   }
@@ -105,7 +115,7 @@ export function ServerSettings({
       confirmLabel: 'Remove server',
       tone: 'danger',
       action: async () => {
-        await api.servers.remove(server.id)
+        await api.servers.remove(server.uid)
         navigate(pathOf('servers'))
       },
     })

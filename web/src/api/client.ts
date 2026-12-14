@@ -28,6 +28,12 @@ import type {
 export * from './types'
 export { ApiError, SessionExpiry, messageOf, path, sessionExpiry } from './transport'
 
+/**
+ * A server or an account, as a path names it: its UID (what the UI's URLs
+ * hold) or its row number. The API takes either.
+ */
+export type ItemId = string | number
+
 /** For the calls whose 401 is their answer; see CallOptions.answersAuth. */
 const AUTH: CallOptions = { answersAuth: true }
 
@@ -83,7 +89,7 @@ export class ServersApi extends Resource {
     return (await this.http.get<ListenerView[] | null>('/api/listeners', signal)) ?? []
   }
 
-  get(id: number, signal?: AbortSignal): Promise<ListenerView> {
+  get(id: ItemId, signal?: AbortSignal): Promise<ListenerView> {
     return this.http.get<ListenerView>(path`/api/listeners/${id}`, signal)
   }
 
@@ -93,15 +99,15 @@ export class ServersApi extends Resource {
   }
 
   /** Replaces it, and restarts it: its open connections are closed. */
-  update(id: number, body: ListenerBody): Promise<ListenerView> {
+  update(id: ItemId, body: ListenerBody): Promise<ListenerView> {
     return this.http.put<ListenerView>(path`/api/listeners/${id}`, body)
   }
 
-  setEnabled(id: number, enabled: boolean): Promise<ListenerView> {
+  setEnabled(id: ItemId, enabled: boolean): Promise<ListenerView> {
     return this.http.put<ListenerView>(path`/api/listeners/${id}/enabled`, { enabled })
   }
 
-  remove(id: number): Promise<void> {
+  remove(id: ItemId): Promise<void> {
     return this.http.send('DELETE', path`/api/listeners/${id}`)
   }
 }
@@ -117,39 +123,39 @@ export class AccountsApi extends Resource {
   }
 
   /** One server's accounts. */
-  async of(serverId: number, signal?: AbortSignal): Promise<AccountView[]> {
+  async of(serverId: ItemId, signal?: AbortSignal): Promise<AccountView[]> {
     return (await this.http.get<AccountView[] | null>(path`/api/listeners/${serverId}/accounts`, signal)) ?? []
   }
 
-  get(id: number, signal?: AbortSignal): Promise<AccountView> {
+  get(id: ItemId, signal?: AbortSignal): Promise<AccountView> {
     return this.http.get<AccountView>(path`/api/accounts/${id}`, signal)
   }
 
   /** On one server. The password goes in clear and is hashed by the server. */
-  create(serverId: number, body: NewAccountBody): Promise<AccountView> {
+  create(serverId: ItemId, body: NewAccountBody): Promise<AccountView> {
     return this.http.post<AccountView>(path`/api/listeners/${serverId}/accounts`, body)
   }
 
   /** What the body names of name, guest flag and backend. Making it a guest removes its password. */
-  update(id: number, body: AccountChangeBody): Promise<AccountView> {
+  update(id: ItemId, body: AccountChangeBody): Promise<AccountView> {
     return this.http.put<AccountView>(path`/api/accounts/${id}`, body)
   }
 
   /** '' removes password login. */
-  setPassword(id: number, password: string): Promise<AccountView> {
+  setPassword(id: ItemId, password: string): Promise<AccountView> {
     return this.http.put<AccountView>(path`/api/accounts/${id}/password`, { password })
   }
 
   /** One line of authorized_keys. */
-  addKey(id: number, line: string): Promise<AccountView> {
+  addKey(id: ItemId, line: string): Promise<AccountView> {
     return this.http.post<AccountView>(path`/api/accounts/${id}/keys`, { line })
   }
 
-  removeKey(id: number, keyId: number): Promise<AccountView> {
+  removeKey(id: ItemId, keyId: number): Promise<AccountView> {
     return this.http.delete<AccountView>(path`/api/accounts/${id}/keys/${keyId}`)
   }
 
-  remove(id: number): Promise<void> {
+  remove(id: ItemId): Promise<void> {
     return this.http.send('DELETE', path`/api/accounts/${id}`)
   }
 }
@@ -165,7 +171,7 @@ export class ConnectionsApi extends Resource {
   }
 
   /** One server's; limit up to 500. */
-  async of(serverId: number, limit = 200, signal?: AbortSignal): Promise<Connection[]> {
+  async of(serverId: ItemId, limit = 200, signal?: AbortSignal): Promise<Connection[]> {
     return (await this.http.get<Connection[] | null>(path`/api/listeners/${serverId}/connections` + `?limit=${limit}`, signal)) ?? []
   }
 }

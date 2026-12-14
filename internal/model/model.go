@@ -32,6 +32,8 @@ const (
 type Listener struct {
 	// ID is the database key; 0 for a listener not stored yet.
 	ID int64 `json:"id"`
+	// UID is its stable public id (a UUID): the admin UI's URLs.
+	UID string `json:"uid"`
 	// Name identifies the listener in logs and in the admin UI; defaults
 	// to "<proto>@<addr>".
 	Name string `json:"name"`
@@ -104,6 +106,8 @@ func (l Listener) Validate() error {
 // only live in pipelette's database.
 type Account struct {
 	ID int64 `json:"id"`
+	// UID is its stable public id (a UUID): the admin UI's URLs.
+	UID string `json:"uid"`
 	// Listener is the ID of the server the account belongs to; set at
 	// creation.
 	Listener int64  `json:"listener_id"`

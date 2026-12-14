@@ -36,7 +36,7 @@ function StatusCard({ server: s }: { server: Server }) {
             {denied
               ? 'Ports below 1024 need root or the CAP_NET_BIND_SERVICE capability. Choose a port from 1024 up, or give pipelette the capability.'
               : 'Another program, or another server here, already listens on that port. Choose another port.'}{' '}
-            <InlineLink href={serverHref(s.id, 'settings')}>Settings</InlineLink> has the address.
+            <InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink> has the address.
           </p>
         )}
       </Card>

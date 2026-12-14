@@ -4,10 +4,10 @@
  *   /                    the overview
  *   /servers             the servers
  *   /servers/new         adding one
- *   /servers/<id>        one server's overview: its state and connections
- *   /servers/<id>/<page> its accounts, its terminal, its settings
- *   /servers/<id>/accounts/<account>  one of its accounts
- *   /servers/<id>/requests  its connections, open and past
+ *   /servers/<uid>       one server's overview: its state and connections
+ *   /servers/<uid>/<page>  its accounts, its terminal, its settings
+ *   /servers/<uid>/accounts/<account-uid>  one of its accounts
+ *   /servers/<uid>/requests  its connections, open and past
  *   /traffic             every server's connections: figures, per server
  *   /traffic/<page>      the connection log, the admin API's calls
  *   /settings            the extensions by kind, with how many are on
@@ -19,7 +19,13 @@
  * as claudication's Gateway and Settings: their own path is their overview,
  * and inside them the rail has a way back to the Overview and their pages.
  *
- * Pure: string in, string out, no window, apart from navigate().
+ * A server or an account is named in a path by its UID, which stays the same
+ * for as long as it exists (DECISIONS.md, "Public ids are UUIDs"); its row
+ * number, which URLs used before, is still read, and the page that loads it
+ * moves the address to the UID.
+ *
+ * Pure: string in, string out, no window, apart from navigate() and
+ * redirect().
  */
 import type { IconName } from './primitives/icons'
 import type { Tone } from './styles/tone'
@@ -153,13 +159,21 @@ export function pathOf(...parts: (string | number)[]): string {
   return '/' + parts.map((p) => encodeURIComponent(String(p))).join('/')
 }
 
-/** A server's overview, or one of its pages. */
-/** One account of a server: /servers/<id>/accounts/<account>. */
-export const accountHref = (server: number | string, account: number | string) =>
-  pathOf('servers', server, 'accounts', account)
+/** A server's or an account's UID, as the API gives it (a random UUID). */
+const UID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-export const serverHref = (id: number | string, page: ServerPageId = '') =>
-  page === '' ? pathOf('servers', id) : pathOf('servers', id, page)
+/**
+ * Whether a path segment names a server or an account: its UID, or its row
+ * number from a URL of before (the API takes either).
+ */
+export const isItemId = (s: string | undefined): s is string => s !== undefined && (UID.test(s) || /^\d+$/.test(s))
+
+/** One account of a server: /servers/<uid>/accounts/<account-uid>. */
+export const accountHref = (server: string, account: string) => pathOf('servers', server, 'accounts', account)
+
+/** A server's overview, or one of its pages: /servers/<uid>[/<page>]. */
+export const serverHref = (uid: string, page: ServerPageId = '') =>
+  page === '' ? pathOf('servers', uid) : pathOf('servers', uid, page)
 export const NEW_SERVER_HREF = pathOf('servers', NEW)
 
 /**
@@ -173,9 +187,9 @@ export function canonical(pathname: string): string {
     case 'servers':
       if (a === undefined) return pathOf(top)
       if (a === NEW) return NEW_SERVER_HREF
-      if (/^\d+$/.test(a) && b === 'accounts' && c !== undefined && /^\d+$/.test(c)) return accountHref(a, c)
+      if (isItemId(a) && b === 'accounts' && isItemId(c)) return accountHref(a, c)
       // A page it does not have lands on its overview.
-      return /^\d+$/.test(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
+      return isItemId(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
     // What it was called before Settings.
     case 'extensions':
       return pathOf('settings')
@@ -186,8 +200,8 @@ export function canonical(pathname: string): string {
     case 'settings':
       return a !== undefined && /^[a-z0-9-]+$/.test(a) ? pathOf(top, a) : pathOf(top)
     case POPOUT:
-      // /popout/terminal/<id>: a server's terminal alone, in its own window.
-      return a === 'terminal' && b !== undefined && /^\d+$/.test(b) ? pathOf(POPOUT, 'terminal', b) : '/'
+      // /popout/terminal/<uid>: a server's terminal alone, in its own window.
+      return a === 'terminal' && isItemId(b) ? pathOf(POPOUT, 'terminal', b) : '/'
   }
   return '/'
 }
@@ -195,10 +209,10 @@ export function canonical(pathname: string): string {
 /** The top segment of pages shown alone, in a window of their own. */
 export const POPOUT = 'popout'
 
-/** A server's terminal in a window of its own; account: the one to sign in as. */
-export function terminalPopoutHref(serverId: number, account?: number): string {
-  const q = account !== undefined ? `?account=${account}` : ''
-  return pathOf(POPOUT, 'terminal', serverId) + q
+/** A server's terminal in a window of its own; account: the UID of the one to sign in as. */
+export function terminalPopoutHref(server: string, account?: string): string {
+  const q = account !== undefined ? `?account=${encodeURIComponent(account)}` : ''
+  return pathOf(POPOUT, 'terminal', server) + q
 }
 
 /** The top-level screen a canonical path is on. */
@@ -232,7 +246,7 @@ export type NavLevel = {
   current: string
 }
 
-/** Names a server by id, for the trail and the Back button. */
+/** Names a server or an account by the id in the path, for the trail and the Back button. */
 export type Namer = (kind: ItemKind, id: string) => string
 
 /**
@@ -340,6 +354,17 @@ let reloadOnNavigate = false
 /** A newer UI is served: the next move to another page loads it for real. */
 export function reloadOnNextNavigation() {
   reloadOnNavigate = true
+}
+
+/**
+ * The same page at another address, without a step in the history: an old
+ * URL by row number moved to the UID once the page knows it.
+ */
+export function redirect(pathname: string) {
+  const { search, hash } = window.location
+  if (pathname === window.location.pathname) return
+  window.history.replaceState(null, '', pathname + search + hash)
+  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 export function navigate(url: string) {

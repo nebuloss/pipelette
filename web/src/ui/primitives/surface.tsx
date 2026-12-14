@@ -50,12 +50,18 @@ export function Page({ children }: { children: ReactNode }) {
 export function Card({
   children,
   title,
+  heading,
   aside,
   info,
   fill = false,
 }: {
   children: ReactNode
   title?: ReactNode
+  /**
+   * In place of `title`, a title that is its own heading: an EditableTitle,
+   * the name of what the card is about, renamed where it is read.
+   */
+  heading?: ReactNode
   aside?: ReactNode
   /** What the card is for, as bullets. */
   info?: ReactNode
@@ -73,8 +79,8 @@ export function Card({
     <section
       className={`rounded-md3-xl bg-surface-container p-4 sm:p-6 [&_p]:max-w-[80ch] ${fill ? 'flex min-h-0 flex-col' : ''}`}
     >
-      {title !== undefined ? (
-        <CardTitle aside={aside} info={info}>
+      {title !== undefined || heading !== undefined ? (
+        <CardTitle aside={aside} info={info} heading={heading}>
           {title}
         </CardTitle>
       ) : (
@@ -88,10 +94,13 @@ export function Card({
 /** A card's heading, for the rare card whose title is not its first thing. */
 export function CardTitle({
   children,
+  heading,
   aside,
   info,
 }: {
-  children: ReactNode
+  children?: ReactNode
+  /** Drawn as it is, in place of the h2 around `children` (Card's `heading`). */
+  heading?: ReactNode
   aside?: ReactNode
   /** Help for the card, as bullets under its title. */
   info?: ReactNode
@@ -101,7 +110,7 @@ export function CardTitle({
       {/* Wraps rather than squeezing: on a phone a toolbar of an aside goes
           under the title instead of beside it. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h2 className="text-xl leading-7 font-normal text-on-surface">{children}</h2>
+        {heading ?? <h2 className="text-xl leading-7 font-normal text-on-surface">{children}</h2>}
         {aside}
       </div>
       {info !== undefined && <Help>{info}</Help>}

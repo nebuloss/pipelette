@@ -382,3 +382,11 @@ minute, waiting for a page without any form, left tabs stale.)
 `pipelette token add|list|remove` manages API tokens from the command
 line, as ozone's; it refuses to open a database owned by another user, so
 root cannot leave journal files the service cannot write.
+
+## Public ids are UUIDs (2026-12-14)
+
+Servers and accounts carry a random UUID (`uid`, migration 006) and the
+admin UI's URLs use it: a row number says how many came before and is
+reused after a restore, a UUID stays the same. The API takes either in a
+path (`/api/listeners/<uid or id>`), so scripts written against numbers
+go on working; UIDs are random, so one names one row of either table.

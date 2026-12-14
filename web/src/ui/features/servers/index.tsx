@@ -73,7 +73,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
             {servers.map((s) => (
               <li key={s.id}>
                 <ListRow
-                  href={serverHref(s.id)}
+                  href={serverHref(s.uid)}
                   title={s.name}
                   subtitle={
                     s.failed ? (

@@ -10,11 +10,11 @@ import { ASK, TerminalLogin } from '../../domain/terminal'
 import { terminalPopoutHref } from '../../route'
 import { Actions, Button, Card, Muted, Select } from '../../primitives'
 
-/** What a session was opened as: the account to sign in as, and how the status line says it. */
+/** What a session was opened as: the account to sign in as (its row number), and how the status line says it. */
 export type Opened = { account?: number; mode: string }
 
 /**
- * /servers/<id>/terminal: connecting to the server from the admin UI, to test
+ * /servers/<uid>/terminal: connecting to the server from the admin UI, to test
  * it without a client. The server opens the connection to itself and speaks
  * its protocol's client (telnet negotiation; SSH's login), so what runs is
  * exactly what a client gets.
@@ -98,8 +98,8 @@ export function TerminalCard({ server, accounts }: { server: Server; accounts: A
               variant="text"
               icon="open"
               onClick={() => {
-                const account = login === null ? undefined : login.account(choice)?.id
-                window.open(terminalPopoutHref(server.id, account), `pipelette-terminal-${server.id}-${account ?? 'ask'}`, 'popup,width=980,height=640')
+                const account = login === null ? undefined : login.account(choice)?.uid
+                window.open(terminalPopoutHref(server.uid, account), `pipelette-terminal-${server.uid}-${account ?? 'ask'}`, 'popup,width=980,height=640')
               }}
             >
               Open in a window
@@ -174,7 +174,7 @@ export function Session({
     fit.fit()
     setSize(`${term.cols}×${term.rows}`)
     const session = new TerminalSession(
-      server.id,
+      server.uid,
       { cols: term.cols, rows: term.rows },
       {
         output: (data) => term.write(data),
@@ -202,7 +202,7 @@ export function Session({
     }
     // A session is one connection: a new account is a new session (keyed by the card).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server.id])
+  }, [server.uid])
 
   return (
     <div className={`flex flex-col gap-2 ${fill ? 'h-dvh p-2' : ''}`}>

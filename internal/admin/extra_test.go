@@ -189,3 +189,37 @@ func TestConnectionLog(t *testing.T) {
 		t.Errorf("record: %+v", cs[0])
 	}
 }
+
+// A server and an account are reached by their UID as by their number.
+func TestUIDs(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var v struct {
+		ID  int64
+		UID string
+	}
+	c.do("POST", "/api/listeners", map[string]any{"name": "u", "proto": "telnet", "addr": freeAddr(t)}, &v)
+	if len(v.UID) != 36 {
+		t.Fatalf("uid: %+v", v)
+	}
+	var got struct{ ID int64 }
+	if st := c.do("GET", "/api/listeners/"+v.UID, nil, &got); st != 200 || got.ID != v.ID {
+		t.Errorf("by uid: %d %+v", st, got)
+	}
+	var a struct {
+		ID  int64
+		UID string
+	}
+	if st := c.do("POST", "/api/listeners/"+v.UID+"/accounts", map[string]any{"name": "zoe", "password": "pw"}, &a); st != 201 || len(a.UID) != 36 {
+		t.Fatalf("account: %d %+v", st, a)
+	}
+	if st := c.do("GET", "/api/accounts/"+a.UID, nil, &got); st != 200 || got.ID != a.ID {
+		t.Errorf("account by uid: %d %+v", st, got)
+	}
+	if st := c.do("GET", "/api/listeners/00000000-0000-4000-8000-000000000000", nil, nil); st != 404 {
+		t.Errorf("unknown uid: %d", st)
+	}
+	if st := c.do("GET", "/api/listeners/nope", nil, nil); st != 400 {
+		t.Errorf("bad id: %d", st)
+	}
+}

@@ -65,9 +65,9 @@ func (a *Admin) connections(w http.ResponseWriter, r *http.Request) error {
 		s = r.URL.Query().Get("listener")
 	}
 	if s != "" {
-		id, err := strconv.ParseInt(s, 10, 64)
+		id, err := a.idOf(r, s)
 		if err != nil {
-			return &badRequest{msg: "listener: not an id"}
+			return err
 		}
 		if _, err := a.ctl.Listener(r.Context(), id); err != nil {
 			return err

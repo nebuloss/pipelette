@@ -28,8 +28,35 @@ export class Server {
     return this.view.id
   }
 
+  /** Its stable public id: what its URLs and the UI's API calls name it by. */
+  get uid(): string {
+    return this.view.uid
+  }
+
   get name(): string {
     return this.view.name
+  }
+
+  /**
+   * What PUT /api/listeners takes to rename it and change nothing else: the
+   * stored settings as they are, not a draft's, which would carry options
+   * written out at their defaults.
+   */
+  renamed(name: string): ListenerBody {
+    const v = this.view
+    return {
+      name,
+      enabled: v.enabled,
+      proto: v.proto,
+      options: v.options,
+      transport: v.transport,
+      transport_options: v.transport_options,
+      addr: v.addr,
+      backend: v.backend,
+      backend_options: v.backend_options,
+      term: v.term,
+      max_conns: v.max_conns,
+    }
   }
 
   get address(): Address {

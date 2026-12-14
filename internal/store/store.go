@@ -106,14 +106,14 @@ func (s *Store) migrate(ctx context.Context) (bool, error) {
 
 // ---- listeners
 
-const listenerCols = `id, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns`
+const listenerCols = `id, uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns`
 
 type scanner interface{ Scan(...any) error }
 
 func scanListener(r scanner) (model.Listener, error) {
 	var l model.Listener
 	var opts, topts, bopts string
-	err := r.Scan(&l.ID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &l.Addr, &l.Backend, &bopts, &l.Term, &l.MaxConns)
+	err := r.Scan(&l.ID, &l.UID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &l.Addr, &l.Backend, &bopts, &l.Term, &l.MaxConns)
 	l.Options, l.TransportOptions, l.BackendOptions = raw(opts), raw(topts), raw(bopts)
 	return l, err
 }
@@ -144,9 +144,10 @@ func (s *Store) Listener(ctx context.Context, id int64) (model.Listener, error) 
 
 // CreateListener stores a new listener and returns it with its ID.
 func (s *Store) CreateListener(ctx context.Context, l model.Listener) (model.Listener, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns)
+	l.UID = NewUID()
+	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		l.UID, l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns)
 	if err != nil {
 		return l, conflict(err)
 	}
@@ -170,12 +171,12 @@ func (s *Store) DeleteListener(ctx context.Context, id int64) error {
 
 // ---- accounts
 
-const accountCols = `id, listener_id, name, password, guest, backend, backend_options`
+const accountCols = `id, uid, listener_id, name, password, guest, backend, backend_options`
 
 func scanAccount(r scanner) (model.Account, error) {
 	var a model.Account
 	var bopts string
-	err := r.Scan(&a.ID, &a.Listener, &a.Name, &a.Password, &a.Guest, &a.Backend, &bopts)
+	err := r.Scan(&a.ID, &a.UID, &a.Listener, &a.Name, &a.Password, &a.Guest, &a.Backend, &bopts)
 	a.BackendOptions = raw(bopts)
 	a.Keys = []model.Key{}
 	return a, err
@@ -258,8 +259,9 @@ func (s *Store) CreateAccount(ctx context.Context, a model.Account) (model.Accou
 		return a, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (listener_id, name, password, guest, backend, backend_options) VALUES (?, ?, ?, ?, ?, ?)`,
-		a.Listener, a.Name, a.Password, a.Guest, a.Backend, text(a.BackendOptions))
+	a.UID = NewUID()
+	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (uid, listener_id, name, password, guest, backend, backend_options) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		a.UID, a.Listener, a.Name, a.Password, a.Guest, a.Backend, text(a.BackendOptions))
 	if err != nil {
 		return a, conflict(err)
 	}

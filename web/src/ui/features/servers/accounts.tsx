@@ -3,15 +3,16 @@ import { ApiError, api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import type { Account, SignInMethod, SshKey } from '../../domain/account'
 import { landingPhrase, openAccessPhrase } from '../../domain/catalog'
-import { nameProblem, type Server } from '../../domain/server'
+import type { Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { nameItem } from '../../names'
-import { accountHref, navigate, serverHref } from '../../route'
+import { accountHref, navigate, redirect, serverHref } from '../../route'
 import {
   Actions,
   Button,
   Card,
   Chip,
+  EditableTitle,
   ErrorBanner,
   Field,
   ICON,
@@ -35,7 +36,7 @@ import { NewAccount } from './new-account'
  * The people who sign in on a server: its own accounts, made here and gone
  * with it. Nobody for a type without accounts, or with its login off.
  * Otherwise one row per account, each a link to its own page
- * (/servers/<id>/accounts/<account>): name, sign-in, landing.
+ * (/servers/<uid>/accounts/<account-uid>): name, sign-in, landing.
  */
 export function AccountsCard({
   server: s,
@@ -71,7 +72,7 @@ export function AccountsCard({
             {landingPhrase(s.forcedBackend)}.
           </p>
           <p>
-            Switch the login prompt on in the {proto} settings (<InlineLink href={serverHref(s.id, 'settings')}>Settings</InlineLink>) to use accounts
+            Switch the login prompt on in the {proto} settings (<InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>) to use accounts
             {kept > 0 ? ` (this server keeps ${kept} for then)` : ''}.
           </p>
         </Note>
@@ -97,7 +98,7 @@ export function AccountsCard({
           onClose={() => setAdding(false)}
           onCreated={(made) => {
             onChanged()
-            navigate(accountHref(s.id, made.id))
+            navigate(accountHref(s.uid, made.uid))
           }}
         />
       )}
@@ -132,7 +133,7 @@ export function AccountsCard({
 /** One account: its name, how it signs in and where it lands; a link to its page. */
 function AccountRow({ account: a, server: s }: { account: Account; server: Server }) {
   const landing = s.forcedBackend !== '' ? `lands in ${landingPhrase(s.forcedBackend)} (this server's choice)` : a.landing
-  const href = accountHref(s.id, a.id)
+  const href = accountHref(s.uid, a.uid)
   return (
     <li className={tile}>
       <a
@@ -156,9 +157,10 @@ function AccountRow({ account: a, server: s }: { account: Account; server: Serve
 }
 
 /**
- * /servers/<id>/accounts/<account>: one account, its name in the trail. Read
- * from the server's accounts, which the server's page holds for all its
- * pages; once removed, back to the list.
+ * /servers/<uid>/accounts/<account-uid>: one account, its name in the trail
+ * and as its card's title, renamed where it stands. Read from the server's
+ * accounts, which the server's page holds for all its pages; once removed,
+ * back to the list.
  */
 export function AccountPage({
   server: s,
@@ -168,33 +170,50 @@ export function AccountPage({
   onChanged,
 }: {
   server: Server
-  id: number
+  /** As the path names it: its UID, or its row number from an older URL. */
+  id: string
   accounts: Account[] | null
   error: string
   onChanged: () => void
 }) {
-  const a = accounts?.find((x) => x.id === id)
+  const a = accounts?.find((x) => x.is(id))
   useEffect(() => {
-    if (a !== undefined) nameItem('accounts', String(id), a.name)
+    if (a !== undefined) nameItem('accounts', id, a.name)
   }, [id, a])
+  // An older URL by row number moves to the UIDs.
+  useEffect(() => {
+    if (a !== undefined && a.uid !== id) redirect(accountHref(s.uid, a.uid))
+  }, [id, a, s.uid])
   if (accounts === null) return error !== '' ? <ErrorBanner error={error} /> : <Loading />
   if (a === undefined) {
     return (
       <Card title="Account">
         <Muted>
-          No such account on {s.name}: it may have been removed. <InlineLink href={serverHref(s.id, 'accounts')}>All accounts</InlineLink>
+          No such account on {s.name}: it may have been removed. <InlineLink href={serverHref(s.uid, 'accounts')}>All accounts</InlineLink>
         </Muted>
       </Card>
     )
   }
+  const rename = async (name: string) => {
+    try {
+      await api.accounts.update(a.uid, { name })
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) throw new Error(`${s.name} already has an account named ${name}.`)
+      throw err
+    }
+    onChanged()
+  }
   return (
-    <Card title={a.name} aside={<SignInChip account={a} proto={s.view.proto} />}>
+    <Card
+      heading={<EditableTitle value={a.name} label="Account name" onSave={rename} size="card" />}
+      aside={<SignInChip account={a} proto={s.view.proto} />}
+    >
       <AccountEditor account={a} server={s} onChanged={onChanged} />
     </Card>
   )
 }
 
-/** Everything about one account, each part saved on its own. */
+/** Everything about one account but its name (the card's title), each part saved on its own. */
 function AccountEditor({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
   const catalog = useCatalog()
   const keys = catalog.acceptsKeys(s.view.proto)
@@ -205,7 +224,6 @@ function AccountEditor({ account: a, server: s, onChanged }: { account: Account;
           This account cannot sign in: give it a password{keys ? ' or a key' : ''}, or open access.
         </Note>
       )}
-      <NameForm account={a} server={s} onChanged={onChanged} />
       {/* The choice carries its own label, "Signs in with". */}
       <SignInPart account={a} server={s} onChanged={onChanged} />
       <Section title="Lands in">
@@ -213,51 +231,6 @@ function AccountEditor({ account: a, server: s, onChanged }: { account: Account;
       </Section>
       <RemovePart account={a} server={s} onChanged={onChanged} />
     </Stack>
-  )
-}
-
-/** Renaming: unique on this server. */
-function NameForm({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
-  const [name, setName] = useState(a.name)
-  const { pending, error, setError, run } = useAction()
-  useEffect(() => setName(a.name), [a.name])
-  const dirty = name.trim() !== a.name
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const problem = nameProblem(name, { required: true })
-    if (problem !== '') return setError(problem)
-    const rename = async () => {
-      try {
-        await api.accounts.update(a.id, { name: name.trim() })
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 409) {
-          throw new Error(`${s.name} already has an account named ${name.trim()}.`)
-        }
-        throw err
-      }
-    }
-    if (await run('rename', rename)) onChanged()
-  }
-  return (
-    <form onSubmit={(e) => void submit(e)}>
-      <Stack gap={2}>
-        <div className="flex flex-wrap items-center gap-3">
-          <Field label="Name" value={name} onChange={setName} grow />
-          {dirty && (
-            <>
-              <Button variant="text" onClick={() => setName(a.name)} disabled={pending}>
-                Discard
-              </Button>
-              <Button type="submit" busy={pending}>
-                Rename
-              </Button>
-            </>
-          )}
-        </div>
-        <ErrorBanner error={error} />
-      </Stack>
-    </form>
   )
 }
 
@@ -277,10 +250,10 @@ function SignInPart({ account: a, server: s, onChanged }: { account: Account; se
 
   // Leaving open access before a password or key is saved.
   const closeAccess = async () => {
-    if (a.open) await api.accounts.update(a.id, { guest: false })
+    if (a.open) await api.accounts.update(a.uid, { guest: false })
   }
   const dropKeys = async () => {
-    for (const k of a.keys) await api.accounts.removeKey(a.id, k.id)
+    for (const k of a.keys) await api.accounts.removeKey(a.uid, k.id)
   }
   const openAccess = () =>
     void confirm({
@@ -294,7 +267,7 @@ function SignInPart({ account: a, server: s, onChanged }: { account: Account; se
       confirmLabel: 'Open access',
       action: async () => {
         await dropKeys()
-        await api.accounts.update(a.id, { guest: true })
+        await api.accounts.update(a.uid, { guest: true })
         onChanged()
       },
     })
@@ -325,7 +298,7 @@ function SignInPart({ account: a, server: s, onChanged }: { account: Account; se
           onChanged={onChanged}
           before={async () => {
             await closeAccess()
-            if (a.hasPassword) await api.accounts.setPassword(a.id, '')
+            if (a.hasPassword) await api.accounts.setPassword(a.uid, '')
           }}
         />
       )}
@@ -371,7 +344,7 @@ function PasswordForm({
     if (password !== repeat) return setError('The two passwords do not match.')
     const ok = await run('set', async () => {
       await before()
-      await api.accounts.setPassword(a.id, password)
+      await api.accounts.setPassword(a.uid, password)
     })
     if (ok) {
       setPassword('')
@@ -387,7 +360,7 @@ function PasswordForm({
       confirmLabel: 'Remove password',
       tone: 'danger',
       action: async () => {
-        await api.accounts.setPassword(a.id, '')
+        await api.accounts.setPassword(a.uid, '')
         onChanged()
       },
     })
@@ -448,7 +421,7 @@ function KeysPart({
     if (line.trim() === '') return setError('Paste a public key: one line of authorized_keys.')
     const ok = await run('add', async () => {
       await before()
-      await api.accounts.addKey(a.id, line.trim())
+      await api.accounts.addKey(a.uid, line.trim())
     })
     if (ok) {
       setLine('')
@@ -466,7 +439,7 @@ function KeysPart({
       confirmLabel: 'Remove key',
       tone: 'danger',
       action: async () => {
-        await api.accounts.removeKey(a.id, k.id)
+        await api.accounts.removeKey(a.uid, k.id)
         onChanged()
       },
     })
@@ -532,7 +505,7 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
     e.preventDefault()
     const problems = draft.errors()
     if (problems.length > 0) return setError(problems.join(' '))
-    if (await run('save', () => api.accounts.update(a.id, draft.toWire()))) {
+    if (await run('save', () => api.accounts.update(a.uid, draft.toWire()))) {
       setBase(draft)
       onChanged()
     }
@@ -574,9 +547,9 @@ function RemovePart({ account: a, server: s, onChanged }: { account: Account; se
       confirmLabel: 'Remove account',
       tone: 'danger',
       action: async () => {
-        await api.accounts.remove(a.id)
+        await api.accounts.remove(a.uid)
         onChanged()
-        navigate(serverHref(s.id, 'accounts'))
+        navigate(serverHref(s.uid, 'accounts'))
       },
     })
   return (

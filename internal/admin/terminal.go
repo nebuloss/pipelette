@@ -35,7 +35,7 @@ func (a *Admin) terminal(w http.ResponseWriter, r *http.Request) error {
 		writeError(w, http.StatusForbidden, "cross_site", "request from another site refused")
 		return nil
 	}
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -51,9 +51,9 @@ func (a *Admin) terminal(w http.ResponseWriter, r *http.Request) error {
 	// ?account=<id>: signed in as one of the server's accounts already.
 	user := ""
 	if s := r.URL.Query().Get("account"); s != "" {
-		id, err := strconv.ParseInt(s, 10, 64)
+		id, err := a.idOf(r, s)
 		if err != nil {
-			return &badRequest{msg: "account: not an id"}
+			return err
 		}
 		acc, err := a.ctl.Account(r.Context(), id)
 		if err != nil {

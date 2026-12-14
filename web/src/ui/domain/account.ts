@@ -62,6 +62,16 @@ export class Account {
     return this.view.id
   }
 
+  /** Its stable public id: what its URL and the UI's API calls name it by. */
+  get uid(): string {
+    return this.view.uid
+  }
+
+  /** Whether a path's id names it: its UID, or its row number from an older URL. */
+  is(id: string): boolean {
+    return id === this.view.uid || id === String(this.view.id)
+  }
+
   get name(): string {
     return this.view.name
   }

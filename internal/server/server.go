@@ -113,6 +113,29 @@ func New(log *slog.Logger, opt Options) *Server {
 	return &Server{opt: opt, log: log, users: map[string]*auth.Users{}, seed: vfs.Seed(), running: map[string]*listener{}}
 }
 
+// Rename gives a running listener a new name in place: its connections
+// and its account table go on. False when it is not running or the new
+// name is taken.
+func (s *Server) Rename(old, name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.running[old]
+	if !ok || s.running[name] != nil {
+		return false
+	}
+	delete(s.running, old)
+	l.cfg.Name = name
+	l.log = s.log.With("listener", name)
+	s.running[name] = l
+	s.usersMu.Lock()
+	if us, ok := s.users[old]; ok {
+		delete(s.users, old)
+		s.users[name] = us
+	}
+	s.usersMu.Unlock()
+	return true
+}
+
 // SetOnConn sets the connection log's hook (Options.OnConn); listeners
 // opened afterwards report to it.
 func (s *Server) SetOnConn(f func(Conn)) {

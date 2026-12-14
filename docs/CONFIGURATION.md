@@ -183,6 +183,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/requests[?limit=]` | the admin API's log: every call with a token, every change signed in (latest 1000) |
 | `GET /api/tokens`, `POST /api/tokens` `{name, scope}`, `DELETE /api/tokens/{id}` | API tokens (signed in only); the secret is in the POST's answer, once |
 | `GET /api/interfaces` | the machine's network interfaces and their addresses, for the server editor's interface choice |
+| (any `{id}`) | a server or account is named by its UUID (`uid`) or its number |
 | `GET /api/listeners/{id}/terminal?cols=&rows=[&account=]` | WebSocket: a terminal session on a running server, made inside the process; with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md) |
 | `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
 | `POST /api/accounts/{id}/keys`, `DELETE /api/accounts/{id}/keys/{key}` | `{"line": "ssh-ed25519 AAAA... me@pc"}` |

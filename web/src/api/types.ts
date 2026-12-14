@@ -112,6 +112,8 @@ export interface ListenerBody {
 /** A stored listener and what became of it (control.ListenerView). */
 export interface ListenerView {
   id: number
+  /** Its stable public id (a UUID): what the UI's URLs name it by. */
+  uid: string
   name: string
   enabled: boolean
   proto: string
@@ -151,6 +153,8 @@ export interface KeyView {
  */
 export interface AccountView {
   id: number
+  /** Its stable public id (a UUID): what the UI's URLs name it by. */
+  uid: string
   /** The server it signs in to, fixed at creation. */
   listener_id: number
   name: string

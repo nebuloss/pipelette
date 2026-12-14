@@ -218,3 +218,6 @@ func (c *Control) APIRequests(ctx context.Context, limit int) ([]store.APIReques
 	}
 	return c.st.APIRequests(ctx, limit)
 }
+
+// IDOf is the row id of the server or account with this UID.
+func (c *Control) IDOf(ctx context.Context, uid string) (int64, error) { return c.st.IDOf(ctx, uid) }

@@ -288,7 +288,7 @@ func (a *Admin) listListeners(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) getListener(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -312,7 +312,7 @@ func (a *Admin) createListener(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -343,7 +343,7 @@ func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) enableListener(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -361,7 +361,7 @@ func (a *Admin) enableListener(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) deleteListener(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -383,7 +383,7 @@ func (a *Admin) listAccounts(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) getAccount(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -396,7 +396,7 @@ func (a *Admin) getAccount(w http.ResponseWriter, r *http.Request) error {
 
 // listAccountsOf lists one server's accounts.
 func (a *Admin) listAccountsOf(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -409,7 +409,7 @@ func (a *Admin) listAccountsOf(w http.ResponseWriter, r *http.Request) error {
 
 // createAccount adds an account to the server {id}.
 func (a *Admin) createAccount(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -425,7 +425,7 @@ func (a *Admin) createAccount(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) updateAccount(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -441,7 +441,7 @@ func (a *Admin) updateAccount(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) setPassword(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -459,7 +459,7 @@ func (a *Admin) setPassword(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) addKey(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -477,11 +477,11 @@ func (a *Admin) addKey(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) deleteKey(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
-	key, err := pathID(r, "key")
+	key, err := a.pathID(r, "key")
 	if err != nil {
 		return err
 	}
@@ -493,7 +493,7 @@ func (a *Admin) deleteKey(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Admin) deleteAccount(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id")
+	id, err := a.pathID(r, "id")
 	if err != nil {
 		return err
 	}
@@ -558,13 +558,26 @@ func readJSON(r *http.Request, v any) error {
 	return nil
 }
 
-func pathID(r *http.Request, name string) (int64, error) {
-	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
-	if err != nil || id <= 0 {
-		return 0, &badRequest{"invalid " + name}
-	}
-	return id, nil
+// pathID reads a server's or account's id from the path: its UID (what the
+// UI's URLs use) or its row number.
+func (a *Admin) pathID(r *http.Request, name string) (int64, error) {
+	return a.idOf(r, r.PathValue(name))
 }
+
+func (a *Admin) idOf(r *http.Request, v string) (int64, error) {
+	if id, err := strconv.ParseInt(v, 10, 64); err == nil {
+		if id <= 0 {
+			return 0, &badRequest{"invalid id"}
+		}
+		return id, nil
+	}
+	if !uidRE.MatchString(v) {
+		return 0, &badRequest{"invalid id: a number or a UUID"}
+	}
+	return a.ctl.IDOf(r.Context(), v)
+}
+
+var uidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func writeJSON(w http.ResponseWriter, status int, v any) error {
 	w.Header().Set("Content-Type", "application/json")
