@@ -184,7 +184,7 @@ export function ServerEditor({
  * one when it has one). An address set before, or by hand, that no
  * interface has any more stays listed, so it is not lost.
  */
-function interfaceOptions(ifs: NetInterface[], host: string): SelectOption[] {
+export function interfaceOptions(ifs: NetInterface[], host: string): SelectOption[] {
   const opts: SelectOption[] = [{ value: '', label: 'All interfaces', hint: 'reachable from outside' }]
   const wildcard = host === '0.0.0.0' || host === '::'
   if (wildcard) opts.push({ value: host, label: 'All interfaces', hint: 'as set before' })
@@ -199,6 +199,6 @@ function interfaceOptions(ifs: NetInterface[], host: string): SelectOption[] {
   }
   return opts
 }
-function isLoopback(ifs: NetInterface[], host: string): boolean {
+export function isLoopback(ifs: NetInterface[], host: string): boolean {
   return ifs.some((i) => i.loopback && i.addrs.includes(host)) || host === 'localhost'
 }

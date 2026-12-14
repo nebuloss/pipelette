@@ -1,15 +1,14 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { Account } from '../../domain/account'
-import { Server, ServerDraft } from '../../domain/server'
-import { useAction, useLoader } from '../../hooks'
+import { Server } from '../../domain/server'
+import { useLoader } from '../../hooks'
 import { describeItem } from '../../names'
-import { navigate, pathOf, serverHref, type ServerPageId } from '../../route'
-import { Actions, Banner, Button, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
+import { serverHref, type ServerPageId } from '../../route'
+import { Banner, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
 import { AccountPage, AccountsCard } from './accounts'
-import { ServerEditor } from './editor'
 import { ServerOverview } from './overview'
 import { RequestsCard } from './requests'
 import { EnableSwitch, POLL_MS, StateChip } from './parts'
@@ -41,50 +40,12 @@ export default function ServerPage({
   page,
   account = null,
 }: {
-  id: number | null
+  id: number
   page: ServerPageId
   /** On Accounts: one account's page, by id. */
   account?: number | null
 }) {
-  return id === null ? <NewServer /> : <ExistingServer id={id} page={page} account={account} />
-}
-
-/** Adding a server: the editor, and Create. Its page opens on the outcome. */
-function NewServer() {
-  const catalog = useCatalog()
-  const [draft, setDraft] = useState(() => ServerDraft.blank(catalog))
-  const { pending, error, setError, run } = useAction()
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const problems = draft.errors()
-    if (problems.length > 0) {
-      setError(problems.join(' '))
-      return
-    }
-    await run('create', async () => {
-      const made = await api.servers.create(draft.toWire())
-      navigate(serverHref(made.id))
-    })
-  }
-
-  return (
-    <Page>
-      <DetailHeader kind="servers" id="new" title="New server" subtitle="A protocol on an address. It opens as soon as it is created." />
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-        <ServerEditor draft={draft} onChange={setDraft} catalog={catalog} accounts={[]} creating />
-        <ErrorBanner error={error} />
-        <Actions end>
-          <Button variant="outlined" onClick={() => navigate(pathOf('servers'))} disabled={pending}>
-            Cancel
-          </Button>
-          <Button type="submit" busy={pending}>
-            {pending ? 'Creating…' : 'Create server'}
-          </Button>
-        </Actions>
-      </form>
-    </Page>
-  )
+  return <ExistingServer id={id} page={page} account={account} />
 }
 
 function ExistingServer({ id, page, account }: { id: number; page: ServerPageId; account: number | null }) {

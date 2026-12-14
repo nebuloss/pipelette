@@ -283,10 +283,9 @@ export function navLevel(pathname: string, describe?: Describer, kinds?: readonl
       current: id === undefined ? pathOf(top) : pathOf(top, id),
     }
   }
-  if (top === 'servers' && id !== undefined) {
+  if (top === 'servers' && id !== undefined && id !== NEW) {
     const list = TABS.find((t) => t.id === top)!
     const back = { href: pathOf(top), label: list.label, icon: tabIcon(list) }
-    if (id === NEW) return { back, items: [], current: NEW_SERVER_HREF }
     const without = describe?.(top, id)?.without ?? []
     return {
       back,

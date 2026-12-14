@@ -173,12 +173,12 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
                     starts clean rather than showing the last one's state;
                     moving between one server's pages keeps what it read. */}
                 {tab === 'servers' &&
-                  (item === '' ? (
-                    <Servers />
+                  (item === '' || item === NEW ? (
+                    <Servers key={item} adding={item === NEW} />
                   ) : (
                     <ServerPage
                       key={item}
-                      id={item === NEW ? null : Number(item)}
+                      id={Number(item)}
                       page={serverPageOf(page)}
                       account={serverPageOf(page) === 'accounts' && account !== undefined ? Number(account) : null}
                     />

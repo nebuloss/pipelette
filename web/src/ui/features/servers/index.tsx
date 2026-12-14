@@ -2,7 +2,9 @@ import { api } from '../../../api/client'
 import { landingPhrase } from '../../domain/catalog'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
-import { NEW_SERVER_HREF, navigate, serverHref } from '../../route'
+import { NEW_SERVER_HREF, navigate, pathOf, serverHref } from '../../route'
+import { useState } from 'react'
+import { NewServer } from './new-server'
 import {
   AddButton,
   Card,
@@ -24,7 +26,13 @@ import { ConnFigures, EnableSwitch, POLL_MS, StateChip } from './parts'
  * protocol that answers on it. Adding one opens the editor; a row opens its
  * page, where everything about it is changed.
  */
-export default function Servers() {
+export default function Servers({ adding: deepLinked = false }: { adding?: boolean }) {
+  // /servers/new opens the list with the dialog: a link to adding one works.
+  const [adding, setAdding] = useState(deepLinked)
+  const closeAdding = () => {
+    setAdding(false)
+    if (window.location.pathname === NEW_SERVER_HREF) navigate(pathOf('servers'))
+  }
   const { data, error, loading, reload, refreshing, updatedAt } = useLoader((signal) => api.servers.list(signal), {
     every: POLL_MS,
   })
@@ -34,7 +42,8 @@ export default function Servers() {
 
   return (
     <Page>
-      <ListToolbar action={<AddButton onClick={() => navigate(NEW_SERVER_HREF)}>New server</AddButton>}>
+      {adding && <NewServer onClose={closeAdding} />}
+      <ListToolbar action={<AddButton onClick={() => setAdding(true)}>New server</AddButton>}>
         {servers.length > 0 && (
           <ListSummary>
             {running} of {servers.length} running · {conns} open
