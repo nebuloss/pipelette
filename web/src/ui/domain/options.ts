@@ -67,8 +67,9 @@ export class OptionField {
    */
   choices(catalog: Catalog, accounts: readonly string[]): string[] {
     if (this.spec.choices !== undefined) return this.spec.choices
-    if (this.spec.choices_from !== undefined) return catalog.names(this.spec.choices_from)
-    if (this.type === 'terminal') return catalog.names('terminal')
+    // Those turned off in Settings are not offered.
+    if (this.spec.choices_from !== undefined) return catalog.onNames(this.spec.choices_from)
+    if (this.type === 'terminal') return catalog.onNames('terminal')
     if (this.type === 'account') return [...accounts]
     return []
   }

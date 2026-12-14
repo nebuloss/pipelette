@@ -48,7 +48,8 @@ func help(c *Context) int {
 		return 0
 	}
 	c.Printf("Built-in commands:\n")
-	for _, info := range Commands.Infos() {
+	for _, n := range Commands.Names() { // the ones turned on
+		info, _ := Commands.Info(n)
 		c.Printf("  %-8s %s\n", info.Name, info.Summary)
 	}
 	return 0

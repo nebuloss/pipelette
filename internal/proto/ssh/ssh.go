@@ -269,6 +269,9 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		return errors.New("ssh: account removed during login")
 	}
 	c.user = u
+	if h.env.SignedIn != nil {
+		h.env.SignedIn(nc.RemoteAddr(), u.Name)
+	}
 	c.files = h.env.NewFiles()
 	c.setFact("ssh.client-version", string(sc.ClientVersion()))
 	c.setFact("ssh.auth", sc.Permissions.Extensions["pipelette-method"])

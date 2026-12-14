@@ -178,6 +178,10 @@ settings, 404, 409 name already used, 401, 429).
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |
+| `PUT /api/extensions/{kind}/{name}` `{"on": bool}` | turn an extension on or off (Settings); answers the catalog, whose kinds list `off` |
+| `GET /api/connections[?listener=&limit=]`, `GET /api/listeners/{id}/connections` | the connection log: open connections, then the latest ended (500 per server kept) |
+| `GET /api/requests[?limit=]` | the admin API's log: every call with a token, every change signed in (latest 1000) |
+| `GET /api/tokens`, `POST /api/tokens` `{name, scope}`, `DELETE /api/tokens/{id}` | API tokens (signed in only); the secret is in the POST's answer, once |
 | `GET /api/interfaces` | the machine's network interfaces and their addresses, for the server editor's interface choice |
 | `GET /api/listeners/{id}/terminal?cols=&rows=[&account=]` | WebSocket: a terminal session on a running server, made inside the process; with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md) |
 | `PUT /api/accounts/{id}/password` | `{"password": "..."}`, `""` removes it |
@@ -194,3 +198,14 @@ pipelette version
 ```
 
 The service needs to write in the state directory and nowhere else.
+
+## API tokens
+
+Agents and scripts call the same API as the UI with
+`Authorization: Bearer plt_…` instead of signing in. Create tokens in
+Settings → API keys. Scope `read` only reads (GET); `full` changes
+everything the UI changes, except tokens.
+
+```sh
+curl -H "Authorization: Bearer plt_…" https://pipelette.example/api/listeners
+```

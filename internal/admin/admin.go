@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -76,6 +77,10 @@ func (a *Admin) routes() {
 	authed := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
 		a.mux.HandleFunc(pattern, a.wrap(h, true))
 	}
+	// Signed in only: an API token cannot manage tokens.
+	person := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
+		a.mux.HandleFunc(pattern, a.wrap(personOnly(h), true))
+	}
 	open("GET /api/session", a.getSession)
 	open("POST /api/login", a.login)
 	open("POST /api/logout", a.logout)
@@ -83,6 +88,13 @@ func (a *Admin) routes() {
 	authed("GET /api/overview", a.overview)
 	authed("GET /api/catalog", a.catalog)
 	authed("GET /api/interfaces", a.interfaces)
+	authed("PUT /api/extensions/{kind}/{name}", a.setExtension)
+	authed("GET /api/connections", a.connections)
+	authed("GET /api/requests", a.apiRequests)
+	authed("GET /api/listeners/{id}/connections", a.connections)
+	person("GET /api/tokens", a.listTokens)
+	person("POST /api/tokens", a.addToken)
+	person("DELETE /api/tokens/{id}", a.deleteToken)
 
 	authed("GET /api/listeners", a.listListeners)
 	authed("POST /api/listeners", a.createListener)
@@ -119,15 +131,44 @@ func (a *Admin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Admin) wrap(h func(http.ResponseWriter, *http.Request) error, needAuth bool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return func(rw http.ResponseWriter, r *http.Request) {
+		// The API log: every call with a token, every change signed in.
+		w := &statusWriter{ResponseWriter: rw}
+		start := time.Now()
+		who := "admin"
+		defer func() {
+			if who == "admin" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+				return
+			}
+			a.ctl.RecordAPI(store.APIRequest{At: start, Who: who, Method: r.Method, Path: r.URL.RequestURI(),
+				Status: w.code(), DurationMS: time.Since(start).Milliseconds(), Remote: r.RemoteAddr})
+		}()
 		w.Header().Set("Cache-Control", "no-store")
-		if r.Method != http.MethodGet && crossSite(r) {
-			writeError(w, http.StatusForbidden, "cross_site", "request from another site refused")
-			return
-		}
-		if needAuth && !a.authenticated(r) {
-			writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in first")
-			return
+		// An API token (Authorization: Bearer): an agent or a script. It
+		// carries no cookie, so no cross-site check; its scope decides.
+		if secret, ok := bearer(r); ok && needAuth {
+			who = "token:?"
+			t, err := a.ctl.TokenBySecret(r.Context(), secret)
+			if err != nil {
+				writeError(w, http.StatusUnauthorized, "unauthenticated", "unknown or revoked API token")
+				return
+			}
+			who = "token:" + t.Name
+			if t.Scope != store.ScopeFull && r.Method != http.MethodGet && r.Method != http.MethodHead {
+				writeError(w, http.StatusForbidden, "forbidden", "token "+t.Name+" has scope "+t.Scope+": it only reads")
+				return
+			}
+			who = "token:" + t.Name
+			r = r.WithContext(context.WithValue(r.Context(), tokenKey{}, t.Name))
+		} else {
+			if r.Method != http.MethodGet && crossSite(r) {
+				writeError(w, http.StatusForbidden, "cross_site", "request from another site refused")
+				return
+			}
+			if needAuth && !a.authenticated(r) {
+				writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in first")
+				return
+			}
 		}
 		if err := h(w, r); err != nil {
 			a.fail(w, r, err)
@@ -151,7 +192,7 @@ func (a *Admin) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "not found")
 	case errors.Is(err, store.ErrConflict):
-		writeError(w, http.StatusConflict, "conflict", "already used: an account of this name on this server, a key already on this account, or a server of this name")
+		writeError(w, http.StatusConflict, "conflict", "already used: an account of this name on this server, a key already on this account, a server or an API token of this name")
 	case errors.Is(err, context.Canceled):
 	default:
 		a.log.Error("admin api", "method", r.Method, "path", r.URL.Path, "err", err)
@@ -469,6 +510,13 @@ func (a *Admin) serveUI(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
 			a.static.ServeHTTP(w, r)
+			return
+		}
+		// A miss that looks like a file is a 404, not the index: a stale
+		// asset (an old lazy chunk after a deploy) answered with HTML is
+		// parsed as JavaScript and fails nowhere near the cause.
+		if strings.Contains(path.Base(p), ".") {
+			http.NotFound(w, r)
 			return
 		}
 	}

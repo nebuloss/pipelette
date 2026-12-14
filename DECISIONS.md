@@ -340,5 +340,29 @@ in the configuration.
   `GET /api/interfaces` (`net.Interfaces`, read by the admin only),
   "every interface" by default so a server is reachable from outside.
   A server set to ":port" is one dual-stack socket that Go reports as
-  "[::]:port"; the UI says "*:port (IPv4 + IPv6)" rather than showing an
-  address that reads as IPv6 only.
+  "[::]:port"; the UI says "all interfaces" rather than an address that
+  reads as IPv6 only.
+
+## Settings, API tokens, the connection log (2026-12-14)
+
+- **Every extension can be turned off** in the admin's Settings (table
+  `extensions_off`). A registry refuses an extension that is off in
+  `Lookup` (`plugin.ErrOff`) and leaves it out of `Names`; `Infos` and
+  `Info` still see it, for the switches and for editing what uses it.
+  Turning off a transport, protocol or backend closes the servers using
+  it (they show why); turning it on opens them again. Other kinds apply
+  to the next session.
+- **API tokens** for agents and scripts, as ozone's: `Authorization:
+  Bearer plt_…`, only a SHA-256 of the secret kept (random, 32 bytes:
+  nothing to guess, so no slow hash); scope `read` (GET only) or `full`
+  (everything but tokens). Tokens are managed only by someone signed in.
+- **The connection log** (table `connections`): each connection a server
+  took or refused, written when it ends, the latest 500 per server kept:
+  remote, via (network or the admin terminal), who signed in (from the
+  session's `OnUser`, wired by `Env.NewSession`, and SSH's handshake),
+  bytes each way, how it ended. Open connections come from the server's
+  memory. The UI shows it per server (Requests) and for all (Traffic).
+- **The admin API's log** (table `api_requests`, latest 1000): every call
+  made with an API token (refused ones too) and every change made signed
+  in, sign-in attempts included; the UI's own reads, polled every few
+  seconds, would drown the rest and are left out. No body is logged.

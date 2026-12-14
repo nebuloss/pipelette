@@ -1,5 +1,5 @@
 import type { Account, LandingDraft, SignInMethod } from '../../domain/account'
-import { DEFAULT_BACKEND, landingTitle, openAccessPhrase, type Catalog } from '../../domain/catalog'
+import { DEFAULT_BACKEND, OFF_HINT, landingTitle, openAccessPhrase, type Catalog } from '../../domain/catalog'
 import { Chip, Overline, Select, type SelectOption } from '../../primitives'
 import { OptionsForm } from '../options'
 
@@ -94,7 +94,10 @@ export function LandingChoice({
   const value = draft.backend
   const options: SelectOption[] = [
     { value: '', label: `Default (${landingTitle(DEFAULT_BACKEND).toLowerCase()})`, hint: 'what a session that names nothing else gets' },
-    ...catalog.backends.map((b) => ({ value: b.name, label: landingTitle(b.name), hint: b.summary })),
+    // Those turned off in Settings are not offered; still the one set, listed and disabled.
+    ...catalog.backends
+      .filter((b) => b.on || b.name === value)
+      .map((b) => ({ value: b.name, label: landingTitle(b.name), hint: b.off ? OFF_HINT : b.summary, disabled: b.off })),
   ]
   if (value !== '' && !options.some((o) => o.value === value)) {
     options.push({ value, label: value, hint: 'not built into this pipelette', disabled: true })

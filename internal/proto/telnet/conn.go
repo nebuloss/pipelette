@@ -48,9 +48,12 @@ func newConn(nc net.Conn, offers []Option) *Conn {
 		unknown:  map[byte]bool{},
 		kick:     make(chan struct{}, 1),
 	}
-	for _, info := range Options.Infos() {
-		o, _, _ := Options.Lookup(info.Name)
-		c.opts[o.Code] = o
+	// The options turned on (Settings can turn one off: then it is
+	// refused as an unknown one).
+	for _, n := range Options.Names() {
+		if o, _, err := Options.Lookup(n); err == nil {
+			c.opts[o.Code] = o
+		}
 	}
 	for _, o := range offers {
 		c.offered[o.Code] = [2]bool{o.OfferUs, o.OfferHim}

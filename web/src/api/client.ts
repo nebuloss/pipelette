@@ -9,7 +9,12 @@
  */
 import { HttpTransport, path, sessionExpiry, type CallOptions } from './transport'
 import type {
+  ApiCall,
+  ApiToken,
+  Connection,
   NetInterface,
+  NewApiToken,
+  TokenScope,
   AccountChangeBody,
   AccountView,
   CatalogKind,
@@ -55,6 +60,15 @@ export class StatusApi extends Resource {
   /** Every registry and its extensions: protocols, backends, terminals… */
   async catalog(signal?: AbortSignal): Promise<CatalogKind[]> {
     return (await this.http.get<CatalogKind[] | null>('/api/catalog', signal)) ?? []
+  }
+
+  /**
+   * Turns an extension on or off in Settings (the kind as the catalog names
+   * it, "shell command"); answers the new catalog. Off, a protocol, transport
+   * or backend stops the servers that use it.
+   */
+  async setExtension(kind: string, name: string, on: boolean): Promise<CatalogKind[]> {
+    return (await this.http.put<CatalogKind[] | null>(path`/api/extensions/${kind}/${name}`, { on })) ?? []
   }
 
   /** This machine's network interfaces, for a server's interface choice. */
@@ -140,14 +154,63 @@ export class AccountsApi extends Resource {
   }
 }
 
+/**
+ * The connection log: what came to the servers, open ones first, then ended
+ * ones newest first.
+ */
+export class ConnectionsApi extends Resource {
+  /** Every server's; limit up to 500. */
+  async all(limit = 500, signal?: AbortSignal): Promise<Connection[]> {
+    return (await this.http.get<Connection[] | null>(`/api/connections?limit=${limit}`, signal)) ?? []
+  }
+
+  /** One server's; limit up to 500. */
+  async of(serverId: number, limit = 200, signal?: AbortSignal): Promise<Connection[]> {
+    return (await this.http.get<Connection[] | null>(path`/api/listeners/${serverId}/connections` + `?limit=${limit}`, signal)) ?? []
+  }
+}
+
+/** The admin API's own log: token calls and signed-in changes, newest first. */
+export class ApiCallsApi extends Resource {
+  /** limit up to 1000. */
+  async list(limit = 1000, signal?: AbortSignal): Promise<ApiCall[]> {
+    return (await this.http.get<ApiCall[] | null>(`/api/requests?limit=${limit}`, signal)) ?? []
+  }
+}
+
+/**
+ * API tokens, for agents and scripts (Authorization: Bearer). Managed only
+ * signed in: a token calling these is refused (403).
+ */
+export class TokensApi extends Resource {
+  async list(signal?: AbortSignal): Promise<ApiToken[]> {
+    return (await this.http.get<ApiToken[] | null>('/api/tokens', signal)) ?? []
+  }
+
+  /** The answer carries the secret, this once. 409 on a name in use. */
+  create(name: string, scope: TokenScope): Promise<NewApiToken> {
+    return this.http.post<NewApiToken>('/api/tokens', { name, scope })
+  }
+
+  revoke(id: number): Promise<void> {
+    return this.http.send('DELETE', path`/api/tokens/${id}`)
+  }
+}
+
 /** The whole API, one resource per field. */
 export class Api {
   readonly session: SessionApi
   readonly status: StatusApi
   readonly servers: ServersApi
   readonly accounts: AccountsApi
+  readonly connections: ConnectionsApi
+  readonly apiCalls: ApiCallsApi
+  readonly tokens: TokensApi
 
   constructor(http: HttpTransport) {
+    this.connections = new ConnectionsApi(http)
+    this.apiCalls = new ApiCallsApi(http)
+    this.tokens = new TokensApi(http)
     this.session = new SessionApi(http)
     this.status = new StatusApi(http)
     this.servers = new ServersApi(http)

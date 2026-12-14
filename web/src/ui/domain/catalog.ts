@@ -67,7 +67,13 @@ export class Extension {
   constructor(
     readonly kind: string,
     readonly info: ExtensionInfo,
+    /** Turned off in Settings: not offered, and refused where it is used. */
+    readonly off = false,
   ) {}
+
+  get on(): boolean {
+    return !this.off
+  }
 
   get name(): string {
     return this.info.name
@@ -117,20 +123,39 @@ export class Extension {
   }
 }
 
+/** What a choice says of an extension turned off in Settings that is still the one chosen. */
+export const OFF_HINT = 'turned off in Settings'
+
 /**
- * Everything built into this pipelette (GET /api/catalog): read once, since
- * it only changes with the binary.
+ * Everything built into this pipelette (GET /api/catalog), and which of it
+ * is turned off in Settings: read once per sign-in, and again after a switch.
  */
 export class Catalog {
   private readonly byKind = new Map<string, Extension[]>()
 
   constructor(readonly kinds: CatalogKind[]) {
     for (const k of kinds) {
+      const off = new Set(k.off ?? [])
       this.byKind.set(
         k.kind,
-        (k.extensions ?? []).map((e) => new Extension(k.kind, e)),
+        (k.extensions ?? []).map((e) => new Extension(k.kind, e, off.has(e.name))),
       )
     }
+  }
+
+  /** Whether an extension is turned off in Settings. */
+  isOff(kind: string, name: string): boolean {
+    return this.extension(kind, name)?.off === true
+  }
+
+  /** A kind's extensions that are on: the ones a choice offers. */
+  on(kind: string): Extension[] {
+    return this.kind(kind).filter((e) => e.on)
+  }
+
+  /** The names of a kind's extensions that are on. */
+  onNames(kind: string): string[] {
+    return this.on(kind).map((e) => e.name)
   }
 
   /** The kinds, in the server's order. */

@@ -7,10 +7,17 @@
  *   /servers/<id>        one server's overview: its state and connections
  *   /servers/<id>/<page> its accounts, its terminal, its settings
  *   /servers/<id>/accounts/<account>  one of its accounts
- *   /extensions          what is built in
+ *   /servers/<id>/requests  its connections, open and past
+ *   /traffic             every server's connections: figures, per server
+ *   /traffic/<page>      the connection log, the admin API's calls
+ *   /settings            the extensions by kind, with how many are on
+ *   /settings/<page>     one kind's extensions, each switched on or off;
+ *                        API keys (/extensions lands on /settings)
  *
  * A server is a level of its own, as a client is in claudication: inside one,
- * the rail lists its pages instead of the sections.
+ * the rail lists its pages instead of the sections. Traffic and Settings are
+ * as claudication's Gateway and Settings: their own path is their overview,
+ * and inside them the rail has a way back to the Overview and their pages.
  *
  * Pure: string in, string out, no window, apart from navigate().
  */
@@ -21,7 +28,8 @@ import type { Tone } from './styles/tone'
 export const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'servers', label: 'Servers', icon: 'servers' },
-  { id: 'extensions', label: 'Extensions', icon: 'extensions' },
+  { id: 'traffic', label: 'Traffic', icon: 'traffic' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
 ] as const satisfies readonly { id: string; label: string; icon?: IconName }[]
 export type Tab = (typeof TABS)[number]['id']
 
@@ -41,6 +49,9 @@ export type Section = { id: string; label: string; icon?: IconName }
  */
 export const SERVER_PAGES = [
   { id: 'accounts', label: 'Accounts', icon: 'accounts' },
+  // What came to it, after who may: as claudication's Requests, among an
+  // item's traffic pages.
+  { id: 'requests', label: 'Requests', icon: 'requests' },
   { id: 'terminal', label: 'Terminal', icon: 'terminal' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ] as const satisfies readonly Section[]
@@ -52,6 +63,71 @@ export type ServerPageId = (typeof SERVER_PAGES)[number]['id'] | ''
 export function serverPageOf(segment: string | undefined): ServerPageId {
   return SERVER_PAGES.find((p) => p.id === segment)?.id ?? ''
 }
+
+/**
+ * Traffic's pages under /traffic, its overview (the figures, per server)
+ * being that path itself, as claudication's Gateway: the connection log, then
+ * the admin API's own calls.
+ */
+export const TRAFFIC_PAGES = [
+  { id: 'connections', label: 'Connections', icon: 'requests' },
+  { id: 'api', label: 'API calls', icon: 'api' },
+] as const satisfies readonly Section[]
+export type TrafficPageId = (typeof TRAFFIC_PAGES)[number]['id'] | ''
+
+export const trafficPageOf = (segment: string | undefined): TrafficPageId =>
+  TRAFFIC_PAGES.find((p) => p.id === segment)?.id ?? ''
+
+/** A Traffic page; `query` for a filtered log (?who=token:deploy). */
+export const trafficHref = (page: TrafficPageId = '', query = '') =>
+  (page === '' ? pathOf('traffic') : pathOf('traffic', page)) + (query === '' ? '' : `?${query}`)
+
+/**
+ * The extension kinds Settings has a page for, in the order its rail lists
+ * them: what a server is made of first (what it speaks, where it lands,
+ * the shell and telnet details, what the screens draw), the transport last,
+ * rarely changed. The kinds themselves come from the catalog; a kind not
+ * listed here still gets a page, after these, named after itself.
+ */
+const SETTINGS_KINDS: { kind: string; id: string; label: string; icon: IconName }[] = [
+  { kind: 'protocol', id: 'protocols', label: 'Protocols', icon: 'protocols' },
+  { kind: 'backend', id: 'backends', label: 'Backends', icon: 'backends' },
+  { kind: 'shell command', id: 'shell-commands', label: 'Shell commands', icon: 'commands' },
+  { kind: 'telnet option', id: 'telnet-options', label: 'Telnet options', icon: 'telnetOptions' },
+  { kind: 'terminal', id: 'terminals', label: 'Terminal types', icon: 'terminals' },
+  { kind: 'test screen', id: 'screens', label: 'Test screens', icon: 'screens' },
+  { kind: 'transport', id: 'transports', label: 'Transports', icon: 'transports' },
+]
+
+/** The API keys' page under Settings, after the kinds'. */
+export const API_KEYS = 'api-keys'
+
+/** A Settings page: one kind's (`kind` set), or the API keys'. */
+export type SettingsPage = Section & { kind?: string }
+
+/** A kind's page under Settings, as the rail and the trail name it. */
+export function settingsPageOfKind(kind: string): SettingsPage {
+  const k = SETTINGS_KINDS.find((x) => x.kind === kind)
+  if (k !== undefined) return { id: k.id, label: k.label, icon: k.icon, kind }
+  const id = `${kind.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}s`
+  return { id, label: kind.charAt(0).toUpperCase() + kind.slice(1) + 's', icon: 'extensions', kind }
+}
+
+/** The kinds pipelette is known to have, for a rail drawn before the catalog is read. */
+export const KNOWN_KINDS = SETTINGS_KINDS.map((k) => k.kind)
+
+/** Settings' pages: the catalog's kinds, in the rail's order, then API keys. */
+export function settingsPages(kinds: readonly string[] = KNOWN_KINDS): SettingsPage[] {
+  const rank = (k: string) => {
+    const i = SETTINGS_KINDS.findIndex((x) => x.kind === k)
+    return i < 0 ? SETTINGS_KINDS.length : i
+  }
+  const sorted = [...kinds].sort((a, b) => rank(a) - rank(b))
+  return [...sorted.map(settingsPageOfKind), { id: API_KEYS, label: 'API keys', icon: 'key' }]
+}
+
+/** A kind's Settings page; '' for Settings' overview. */
+export const settingsHref = (kind = '') => (kind === '' ? pathOf('settings') : pathOf('settings', settingsPageOfKind(kind).id))
 
 /** The path's segments, decoded. A malformed escape is kept as it came. */
 export function segments(pathname: string): string[] {
@@ -95,8 +171,15 @@ export function canonical(pathname: string): string {
       if (/^\d+$/.test(a) && b === 'accounts' && c !== undefined && /^\d+$/.test(c)) return accountHref(a, c)
       // A page it does not have lands on its overview.
       return /^\d+$/.test(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
+    // What it was called before Settings.
     case 'extensions':
-      return pathOf(top)
+      return pathOf('settings')
+    case 'traffic':
+      return trafficPageOf(a) === '' ? pathOf(top) : pathOf(top, a!)
+    // A page per kind, which only the catalog knows: any page-like segment
+    // is kept, and the page lands on the overview for one it has not got.
+    case 'settings':
+      return a !== undefined && /^[a-z0-9-]+$/.test(a) ? pathOf(top, a) : pathOf(top)
     case POPOUT:
       // /popout/terminal/<id>: a server's terminal alone, in its own window.
       return a === 'terminal' && b !== undefined && /^\d+$/.test(b) ? pathOf(POPOUT, 'terminal', b) : '/'
@@ -158,6 +241,9 @@ export type ItemFacts = {
 }
 export type Describer = (kind: ItemKind, id: string) => ItemFacts | undefined
 
+/** The way up from Traffic and Settings: to the overview, drawn as home. */
+const HOME: NavLink = { href: '/', label: 'Overview', icon: 'home' }
+
 const tabIcon = (t: (typeof TABS)[number]): IconName | undefined => ('icon' in t ? t.icon : undefined)
 
 /** The sections, the overview being the trail's home step rather than an entry. */
@@ -175,8 +261,23 @@ export const ROOT_CRUMB: NavLink = { href: '/', label: 'Overview' }
  * server itself, reached by its crumb in the trail. A new server's page has
  * only the way back.
  */
-export function navLevel(pathname: string, describe?: Describer): NavLevel {
+export function navLevel(pathname: string, describe?: Describer, kinds?: readonly string[]): NavLevel {
   const [top, id, page] = segments(pathname)
+  // On their overview, no entry: the overview is the section itself.
+  if (top === 'traffic') {
+    return {
+      back: HOME,
+      items: TRAFFIC_PAGES.map((p) => ({ href: trafficHref(p.id), label: p.label, icon: p.icon })),
+      current: trafficHref(trafficPageOf(id)),
+    }
+  }
+  if (top === 'settings') {
+    return {
+      back: HOME,
+      items: settingsPages(kinds).map((p) => ({ href: pathOf(top, p.id), label: p.label, icon: p.icon })),
+      current: id === undefined ? pathOf(top) : pathOf(top, id),
+    }
+  }
   if (top === 'servers' && id !== undefined) {
     const list = TABS.find((t) => t.id === top)!
     const back = { href: pathOf(top), label: list.label, icon: tabIcon(list) }
@@ -196,7 +297,7 @@ export function navLevel(pathname: string, describe?: Describer): NavLevel {
 }
 
 /** Every level from the root down to this page, each but the last a link. */
-export function trailOf(pathname: string, name: Namer): NavLink[] {
+export function trailOf(pathname: string, name: Namer, kinds?: readonly string[]): NavLink[] {
   const [top, id, page, account] = segments(pathname)
   const out: NavLink[] = [ROOT_CRUMB]
   const tab = TABS.find((t) => t.id === tabOf(pathname))!
@@ -214,6 +315,14 @@ export function trailOf(pathname: string, name: Namer): NavLink[] {
       if (p === 'accounts' && account !== undefined) out.push({ href: accountHref(id, account), label: name('accounts', account) })
     }
   }
+  if (top === 'traffic' && id !== undefined) {
+    const p = TRAFFIC_PAGES.find((x) => x.id === id)
+    if (p !== undefined) out.push({ href: trafficHref(p.id), label: p.label })
+  }
+  if (top === 'settings' && id !== undefined) {
+    const p = settingsPages(kinds).find((x) => x.id === id)
+    if (p !== undefined) out.push({ href: pathOf(top, p.id), label: p.label })
+  }
   return out
 }
 
@@ -222,7 +331,20 @@ export function trailOf(pathname: string, name: Namer): NavLink[] {
  * popstate listeners, so one is dispatched: "the location changed", in the
  * vocabulary every screen already listens in.
  */
+let reloadOnNavigate = false
+
+/** A newer UI is served: the next move to another page loads it for real. */
+export function reloadOnNextNavigation() {
+  reloadOnNavigate = true
+}
+
 export function navigate(url: string) {
+  // A newer UI has been deployed since this one loaded: moving to another
+  // page is the moment nothing is lost by loading it.
+  if (reloadOnNavigate) {
+    window.location.assign(url)
+    return
+  }
   window.history.pushState(null, '', url)
   window.dispatchEvent(new PopStateEvent('popstate'))
 }

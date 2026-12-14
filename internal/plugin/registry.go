@@ -8,6 +8,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -120,7 +121,13 @@ type Registry[T any] struct {
 	kind    string
 	mu      sync.RWMutex
 	entries map[string]entry[T]
+	// off: turned off in the admin's Settings. Lookup refuses them and
+	// Names leaves them out; Infos still lists them, for the switches.
+	off map[string]bool
 }
+
+// ErrOff is wrapped by Lookup for an extension turned off in Settings.
+var ErrOff = errors.New("turned off in Settings")
 
 type entry[T any] struct {
 	info  Info
@@ -159,7 +166,45 @@ func (r *Registry[T]) Lookup(name string) (T, Info, error) {
 		var zero T
 		return zero, Info{}, fmt.Errorf("unknown %s %q (registered: %s)", r.kind, name, strings.Join(r.namesLocked(), ", "))
 	}
+	if r.off[name] {
+		var zero T
+		return zero, Info{}, fmt.Errorf("%s %s: %w", r.kind, name, ErrOff)
+	}
 	return e.value, e.info, nil
+}
+
+// Info is an extension's metadata, turned off or not.
+func (r *Registry[T]) Info(name string) (Info, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	e, ok := r.entries[name]
+	return e.info, ok
+}
+
+// SetOff turns off the extensions named (and on every other one). Names
+// not registered are ignored: a build without them.
+func (r *Registry[T]) SetOff(names []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.off = map[string]bool{}
+	for _, n := range names {
+		if _, ok := r.entries[n]; ok {
+			r.off[n] = true
+		}
+	}
+}
+
+// Off lists the extensions turned off, sorted.
+func (r *Registry[T]) Off() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := []string{}
+	for _, n := range r.namesLocked() {
+		if r.off[n] {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // Infos returns the metadata of every registration, sorted by name.
@@ -173,11 +218,17 @@ func (r *Registry[T]) Infos() []Info {
 	return out
 }
 
-// Names returns the registered names, sorted.
+// Names returns the names of the extensions turned on, sorted.
 func (r *Registry[T]) Names() []string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return r.namesLocked()
+	out := []string{}
+	for _, n := range r.namesLocked() {
+		if !r.off[n] {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func (r *Registry[T]) namesLocked() []string {
@@ -193,4 +244,8 @@ func (r *Registry[T]) namesLocked() []string {
 type Lister interface {
 	Kind() string
 	Infos() []Info
+	// Info, SetOff and Off are the admin's switches (Settings).
+	Info(name string) (Info, bool)
+	SetOff(names []string)
+	Off() []string
 }

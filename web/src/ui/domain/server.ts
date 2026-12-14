@@ -157,8 +157,10 @@ export class ServerDraft {
 
   /** A new server: the first protocol, on no port yet, open once saved. */
   static blank(catalog: Catalog): ServerDraft {
-    const proto = catalog.protocols[0]?.name ?? ''
-    const transport = catalog.extension(KIND.transport, SERVER_DEFAULTS.transport)?.name ?? catalog.transports[0]?.name ?? ''
+    // The first protocol, and the default transport, that are on.
+    const proto = catalog.on(KIND.protocol)[0]?.name ?? ''
+    const ts = catalog.on(KIND.transport)
+    const transport = ts.find((t) => t.name === SERVER_DEFAULTS.transport)?.name ?? ts[0]?.name ?? ''
     return new ServerDraft(
       { name: '', enabled: true, host: '', port: '', term: SERVER_DEFAULTS.term, maxConns: String(SERVER_DEFAULTS.maxConns) },
       proto,
@@ -297,15 +299,13 @@ export class ServerDraft {
 }
 
 /**
- * An address with its wildcard host said. A server set to ":port" is one
- * dual-stack socket, which Go reports as "[::]:port" although it takes IPv4
- * as well; "0.0.0.0:port" takes IPv4 only, "[::]" on a v6-only host IPv6 only.
+ * An address as the UI says it: a server on every interface (":port", which
+ * Go reports as "[::]:port", or "0.0.0.0:port") is "all interfaces".
  */
 export function listeningLabel(addr: string): string {
   const m = /^(.*):(\d+)$/.exec(addr)
   if (m === null) return addr
   const [, host, port] = m
-  if (host === '' || host === '[::]' || host === '::') return `*:${port} (IPv4 + IPv6)`
-  if (host === '0.0.0.0') return `0.0.0.0:${port} (IPv4 only)`
+  if (host === '' || host === '[::]' || host === '::' || host === '0.0.0.0') return `all interfaces, port ${port}`
   return addr
 }

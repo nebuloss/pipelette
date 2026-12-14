@@ -63,7 +63,9 @@ type Control struct {
 
 // New returns a Control; call Load to start what the database holds.
 func New(st *store.Store, srv *server.Server, log *slog.Logger) *Control {
-	return &Control{st: st, srv: srv, log: log, openErr: map[int64]string{}, started: time.Now()}
+	c := &Control{st: st, srv: srv, log: log, openErr: map[int64]string{}, started: time.Now()}
+	srv.SetOnConn(c.record)
+	return c
 }
 
 // Seed fills a new database with the defaults.
@@ -107,6 +109,9 @@ func (c *Control) Seed(ctx context.Context) error {
 func (c *Control) Load(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if err := c.loadSwitches(ctx); err != nil {
+		return err
+	}
 	ls, err := c.st.Listeners(ctx)
 	if err != nil {
 		return err
@@ -566,6 +571,8 @@ func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.
 type Kind struct {
 	Kind       string        `json:"kind"`
 	Extensions []plugin.Info `json:"extensions"`
+	// Off lists those turned off in Settings.
+	Off []string `json:"off"`
 }
 
 // Catalog lists every registry: what can be chosen in a listener or an
@@ -573,7 +580,7 @@ type Kind struct {
 func (c *Control) Catalog() []Kind {
 	var out []Kind
 	for _, l := range plugin.AllListers() {
-		out = append(out, Kind{Kind: l.Kind(), Extensions: l.Infos()})
+		out = append(out, Kind{Kind: l.Kind(), Extensions: l.Infos(), Off: l.Off()})
 	}
 	return out
 }

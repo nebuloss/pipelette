@@ -85,6 +85,8 @@ type Params struct {
 	Size   Size
 	// Modes are the initial line discipline modes; zero means Sane.
 	Modes *ldisc.Modes
+	// OnUser, if set, is told who logged in (the connection log).
+	OnUser func(user string)
 }
 
 var lastID atomic.Uint64
@@ -192,6 +194,9 @@ func (s *Session) SetUser(u string) {
 	s.user = u
 	s.mu.Unlock()
 	s.log.Info("login", "user", u)
+	if s.p.OnUser != nil {
+		s.p.OnUser(u)
+	}
 }
 
 func (s *Session) User() string {

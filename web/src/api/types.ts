@@ -85,6 +85,8 @@ export type AuthMethod = 'password' | 'publickey'
 export interface CatalogKind {
   kind: string
   extensions: ExtensionInfo[] | null
+  /** The names turned off in Settings: not offered, and refused where used. */
+  off?: string[] | null
 }
 
 /** A JSON object of an extension's options, as stored. */
@@ -193,4 +195,70 @@ export interface NetInterface {
   up: boolean
   /** IPv4 first, no prefix length. */
   addrs: string[]
+}
+
+/** What an API token may do: read only (GET), or everything but managing tokens. */
+export type TokenScope = 'read' | 'full'
+
+/** GET /api/tokens: an API token, never its secret (store.Token). */
+export interface ApiToken {
+  id: number
+  name: string
+  scope: TokenScope
+  /** The secret's first characters, "plt_xxxxxx", to recognise it by. */
+  prefix: string
+  /** RFC 3339. */
+  created: string
+  /** RFC 3339; absent until first used. */
+  last_used?: string
+}
+
+/** POST /api/tokens's answer: the token and, this once, its secret. */
+export interface NewApiToken extends ApiToken {
+  secret: string
+}
+
+/** How a connection came: from the network, or the admin UI's terminal. */
+export type ConnectionVia = 'network' | 'admin'
+
+export type ConnectionOutcome = 'open' | 'closed' | 'error' | 'refused'
+
+/**
+ * One connection of the log (store.Connection): GET /api/connections and
+ * GET /api/listeners/{id}/connections, open ones first, then ended ones
+ * newest first. An open one has no id of its own yet (0).
+ */
+export interface Connection {
+  id: number
+  listener_id: number
+  /** RFC 3339. */
+  started: string
+  /** RFC 3339; absent while open. */
+  ended?: string
+  remote: string
+  via: ConnectionVia
+  /** Who signed in, when someone did. */
+  user?: string
+  bytes_in: number
+  bytes_out: number
+  outcome: ConnectionOutcome
+  error?: string
+}
+
+/**
+ * One call of the admin API's log (GET /api/requests), newest first: every
+ * call made with an API token, and every change made signed in (sign-in
+ * attempts included); the UI's own reads are not logged.
+ */
+export interface ApiCall {
+  id: number
+  /** RFC 3339. */
+  at: string
+  /** "admin" (signed in), "token:<name>", or "token:?" for an unknown secret. */
+  who: string
+  method: string
+  path: string
+  status: number
+  duration_ms: number
+  remote?: string
 }

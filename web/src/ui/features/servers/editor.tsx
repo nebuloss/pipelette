@@ -1,6 +1,6 @@
 import { api } from '../../../api/client'
 import type { NetInterface } from '../../../api/types'
-import type { Catalog } from '../../domain/catalog'
+import { OFF_HINT, type Catalog } from '../../domain/catalog'
 import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
 import { Card, Field, Muted, Note, Select, Stack, Switch, tile, type SelectOption } from '../../primitives'
@@ -29,11 +29,15 @@ export function ServerEditor({
   const addr = draft.address
   const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
   const addrProblem = draft.plain.port === '' ? '' : addr.problem()
-  const terminals: SelectOption[] = catalog.terminals.map((t) => ({
-    value: t.name,
-    label: t.name,
-    hint: t.summary,
-  }))
+  // Those turned off in Settings are not offered; still the one set, listed and disabled.
+  const terminals: SelectOption[] = catalog.terminals
+    .filter((t) => t.on || t.name === draft.plain.term)
+    .map((t) => ({
+      value: t.name,
+      label: t.name,
+      hint: t.off ? OFF_HINT : t.summary,
+      disabled: t.off,
+    }))
   if (!terminals.some((t) => t.value === draft.plain.term)) {
     terminals.push({ value: draft.plain.term, label: `${draft.plain.term} (not built in)`, disabled: true })
   }
@@ -74,10 +78,10 @@ export function ServerEditor({
               />
               <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
                 {addr.allInterfaces
-                  ? `Every interface: reachable from outside${draft.plain.host === '0.0.0.0' ? ', over IPv4 only' : ', over IPv4 and IPv6'}.`
+                  ? 'All interfaces: reachable from outside.'
                   : isLoopback(interfaces, draft.plain.host)
                     ? 'Loopback: reachable from this machine only.'
-                    : `Only on ${draft.plain.host}.`}
+                    : 'Only through this interface.'}
               </p>
             </div>
           </div>
@@ -175,30 +179,26 @@ export function ServerEditor({
 }
 
 /**
- * The interface choice: every interface (the default, reachable from
- * outside), or one address of one interface. An address set before, or by
- * hand, that no interface has any more stays listed, so it is not lost.
+ * The interface choice: all interfaces (the default, reachable from
+ * outside), or one interface by name, listened on at its address (its IPv4
+ * one when it has one). An address set before, or by hand, that no
+ * interface has any more stays listed, so it is not lost.
  */
 function interfaceOptions(ifs: NetInterface[], host: string): SelectOption[] {
-  const opts: SelectOption[] = [{ value: '', label: 'Every interface', hint: 'reachable from outside, IPv4 and IPv6' }]
+  const opts: SelectOption[] = [{ value: '', label: 'All interfaces', hint: 'reachable from outside' }]
+  const wildcard = host === '0.0.0.0' || host === '::'
+  if (wildcard) opts.push({ value: host, label: 'All interfaces', hint: 'as set before' })
   for (const i of ifs) {
-    for (const a of i.addrs) {
-      opts.push({
-        value: a,
-        label: a,
-        hint: i.loopback ? 'this machine only' : i.up ? undefined : 'down',
-        group: i.name,
-      })
-    }
+    const at = i.addrs[0]
+    if (at === undefined) continue
+    opts.push({ value: at, label: i.name, hint: i.loopback ? 'this machine only' : i.up ? at : `${at}, down` })
   }
-  if (host === '0.0.0.0') opts.splice(1, 0, { value: host, label: 'Every IPv4 interface', hint: '0.0.0.0, reachable from outside' })
-  if (host === '::') opts.splice(1, 0, { value: host, label: 'Every interface', hint: '::, as the empty choice' })
-  if (host !== '' && !opts.some((o) => o.value === host)) {
-    opts.push({ value: host, label: host, hint: 'on no interface now', group: 'Set before' })
+  if (host !== '' && !wildcard && !opts.some((o) => o.value === host)) {
+    const owner = ifs.find((i) => i.addrs.includes(host))
+    opts.push({ value: host, label: owner !== undefined ? owner.name : host, hint: owner !== undefined ? host : 'on no interface now' })
   }
   return opts
 }
-
 function isLoopback(ifs: NetInterface[], host: string): boolean {
   return ifs.some((i) => i.loopback && i.addrs.includes(host)) || host === 'localhost'
 }

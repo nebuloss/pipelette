@@ -1,0 +1,222 @@
+package control
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/server"
+	"github.com/nebuloss/pipelette/internal/store"
+)
+
+// ---- Settings: extensions turned on and off
+
+// lister is the registry of a kind, or nil.
+func lister(kind string) plugin.Lister {
+	for _, l := range plugin.AllListers() {
+		if l.Kind() == kind {
+			return l
+		}
+	}
+	return nil
+}
+
+// loadSwitches applies the stored switches to the registries.
+func (c *Control) loadSwitches(ctx context.Context) error {
+	off, err := c.st.ExtensionsOff(ctx)
+	if err != nil {
+		return err
+	}
+	for _, l := range plugin.AllListers() {
+		l.SetOff(off[l.Kind()])
+	}
+	return nil
+}
+
+// SetExtension turns an extension on or off, everywhere at once. The
+// servers a transport, protocol or backend serves are opened again with
+// it: turned off, they show why they stopped; turned on, they start.
+// Other kinds (shell commands, telnet options, terminals, screens) apply
+// to the next session.
+func (c *Control) SetExtension(ctx context.Context, kind, name string, on bool) error {
+	l := lister(kind)
+	if l == nil {
+		return invalid(fmt.Errorf("unknown kind %q", kind))
+	}
+	if _, ok := l.Info(name); !ok {
+		return invalid(fmt.Errorf("unknown %s %q", kind, name))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.st.SetExtension(ctx, kind, name, on); err != nil {
+		return err
+	}
+	off := l.Off()
+	if on {
+		off = remove(off, name)
+	} else {
+		off = append(remove(off, name), name)
+	}
+	l.SetOff(off)
+	c.log.Info("extension switched", "kind", kind, "name", name, "on", on)
+
+	ls, err := c.st.Listeners(ctx)
+	if err != nil {
+		return err
+	}
+	for _, li := range ls {
+		uses := (kind == plugin.Transports.Kind() && li.Transport == name) ||
+			(kind == plugin.Protocols.Kind() && li.Proto == name) ||
+			(kind == plugin.Backends.Kind() && li.Backend == name)
+		if !uses || !li.Enabled {
+			continue
+		}
+		if on {
+			c.open(ctx, li)
+		} else {
+			c.close(li)
+			c.errMu.Lock()
+			c.openErr[li.ID] = fmt.Sprintf("%s %s is turned off in Settings", kind, name)
+			c.errMu.Unlock()
+		}
+	}
+	return nil
+}
+
+func remove(list []string, name string) []string {
+	out := list[:0:0]
+	for _, n := range list {
+		if n != name {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// ---- API tokens
+
+var tokenName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// Tokens lists the API tokens, without their secrets.
+func (c *Control) Tokens(ctx context.Context) ([]store.Token, error) { return c.st.Tokens(ctx) }
+
+// AddToken creates an API token; the secret is returned once.
+func (c *Control) AddToken(ctx context.Context, name, scope string) (store.Token, string, error) {
+	name = strings.TrimSpace(name)
+	if !tokenName.MatchString(name) {
+		return store.Token{}, "", invalid(errors.New("a token's name is 1 to 64 letters, digits, dots, dashes or underscores"))
+	}
+	if scope != store.ScopeRead && scope != store.ScopeFull {
+		return store.Token{}, "", invalid(fmt.Errorf("scope %q: read or full", scope))
+	}
+	t, secret, err := c.st.AddToken(ctx, name, scope)
+	if err == nil {
+		c.log.Info("API token added", "token", name, "scope", scope)
+	}
+	return t, secret, err
+}
+
+// DeleteToken revokes an API token.
+func (c *Control) DeleteToken(ctx context.Context, id int64) error {
+	err := c.st.DeleteToken(ctx, id)
+	if err == nil {
+		c.log.Info("API token revoked", "id", id)
+	}
+	return err
+}
+
+// tokenTouches limits last-use writes to one a minute per token.
+var tokenTouches sync.Map // id -> time.Time
+
+// TokenBySecret is the token of a Bearer secret, its use recorded.
+func (c *Control) TokenBySecret(ctx context.Context, secret string) (store.Token, error) {
+	t, err := c.st.TokenBySecret(ctx, secret)
+	if err != nil {
+		return t, err
+	}
+	now := time.Now()
+	if last, ok := tokenTouches.Load(t.ID); !ok || now.Sub(last.(time.Time)) > time.Minute {
+		tokenTouches.Store(t.ID, now)
+		_ = c.st.TouchToken(ctx, t.ID, now)
+	}
+	return t, nil
+}
+
+// ---- the connection log
+
+// record writes a finished connection (server.Options.OnConn).
+func (c *Control) record(sc server.Conn) {
+	if sc.ListenerID == 0 {
+		return
+	}
+	conn := connOf(sc)
+	if err := c.st.AddConnection(context.Background(), conn); err != nil {
+		c.log.Warn("connection log", "err", err)
+	}
+}
+
+func connOf(sc server.Conn) store.Connection {
+	conn := store.Connection{Listener: sc.ListenerID, Started: sc.Started, Ended: sc.Ended, Remote: sc.Remote, Via: "network",
+		User: sc.User, In: sc.In, Out: sc.Out, Outcome: "closed", Error: sc.Err}
+	if sc.Admin {
+		conn.Via = "admin"
+	}
+	switch {
+	case sc.Refused:
+		conn.Outcome, conn.Error = "refused", "max_conns reached"
+	case sc.Ended.IsZero():
+		conn.Outcome = "open"
+	case sc.Err != "":
+		conn.Outcome = "error"
+	}
+	return conn
+}
+
+// Connections is the connection log: the open connections first, then the
+// latest ended, newest first; of one server (listener > 0) or all.
+func (c *Control) Connections(ctx context.Context, listener int64, limit int) ([]store.Connection, error) {
+	if limit <= 0 || limit > store.KeepConnections {
+		limit = 200
+	}
+	ls, err := c.st.Listeners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []store.Connection{}
+	for _, l := range ls {
+		if listener > 0 && l.ID != listener {
+			continue
+		}
+		open := c.srv.OpenConns(l.Name)
+		for i := len(open) - 1; i >= 0; i-- {
+			out = append(out, connOf(open[i]))
+		}
+	}
+	past, err := c.st.Connections(ctx, listener, limit)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, past...), nil
+}
+
+// ---- the admin API's log
+
+// RecordAPI writes one admin API call to the log.
+func (c *Control) RecordAPI(r store.APIRequest) {
+	if err := c.st.AddAPIRequest(context.Background(), r); err != nil {
+		c.log.Warn("API log", "err", err)
+	}
+}
+
+// APIRequests returns the latest admin API calls, newest first.
+func (c *Control) APIRequests(ctx context.Context, limit int) ([]store.APIRequest, error) {
+	if limit <= 0 || limit > store.KeepAPIRequests {
+		limit = 200
+	}
+	return c.st.APIRequests(ctx, limit)
+}

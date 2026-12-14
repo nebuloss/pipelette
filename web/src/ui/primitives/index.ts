@@ -22,6 +22,8 @@ export { MenuDivider, Popover, menuItem, menuSurface, useAnchoredPanel } from '.
 export type { Placement } from './popover'
 export { EditableTitle } from './editable-title'
 export { Spinner } from './spinner'
+export { Table, Td, Tr, TrDetail } from './table'
+export { CopyButton, copyText } from './copy'
 export { Actions, Card, CardTitle, DangerZone, Page, Section, Stack, Tile, UnsavedBar, tile } from './surface'
 export type { Gap } from './surface'
 export type { Tone } from '../styles/tone'

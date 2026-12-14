@@ -156,7 +156,18 @@ export function useLoader<T>(
 
   usePoll(every, () => run(true))
 
-  return { data, error, loading, reload, setError, refreshing, updatedAt }
+  // Put an answer in place without asking again: a write that answers the
+  // new state (a switch's catalog).
+  const replace = useCallback((value: T) => {
+    runs.cancel()
+    setData(value)
+    setError('')
+    setLoading(false)
+    setRefreshing(false)
+    setUpdatedAt(Date.now())
+  }, [runs])
+
+  return { data, error, loading, reload, setError, refreshing, updatedAt, setData: replace }
 }
 
 /**
@@ -215,4 +226,45 @@ export function useNow(everyMs = 1000): number {
     return () => window.clearInterval(timer)
   }, [everyMs])
   return now
+}
+
+/** The entry script a copy of index.html loads, or '' when there is none. */
+function entryScript(html: string): string {
+  return /<script[^>]*type="module"[^>]*src="([^"]+)"/.exec(html)?.[1] ?? ''
+}
+
+/**
+ * Whether pipelette now serves a newer UI than the one this tab runs (as
+ * claudication's): polling re-reads data, never the code, so a tab opened
+ * before a deploy kept the old bundle until a forced reload.
+ *
+ * Compares the entry script this page loaded with the one index.html names
+ * now: asset names carry a content hash, so it changes exactly when the UI
+ * does. Checked every minute while the tab is visible, and when it becomes
+ * visible again.
+ */
+export function useUpdateAvailable(): boolean {
+  const [stale, setStale] = useState(false)
+  useEffect(() => {
+    const running = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? ''
+    if (running === '' || stale) return
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const res = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' })
+        if (!res.ok) return
+        const served = entryScript(await res.text())
+        if (served !== '' && served !== running) setStale(true)
+      } catch {
+        // Offline, or pipelette restarting: the next check tells.
+      }
+    }
+    const timer = window.setInterval(() => void check(), 60_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [stale])
+  return stale
 }

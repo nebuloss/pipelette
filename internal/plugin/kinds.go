@@ -58,6 +58,9 @@ type Env struct {
 	// RunBackend runs the backend chosen for the session's user: the
 	// listener's backend if set, else the user's, else "shell".
 	RunBackend func(ctx context.Context, s *session.Session, u auth.User) error
+	// SignedIn, if set, is told who signed in on the connection from
+	// remote (the connection log); NewSession wires it to the session.
+	SignedIn func(remote net.Addr, user string)
 }
 
 // NewSession creates a session with the listener's defaults filled in.
@@ -73,6 +76,10 @@ func (e Env) NewSession(p session.Params) *session.Session {
 	}
 	if p.Term == "" {
 		p.Term = e.Listener.Term
+	}
+	if p.OnUser == nil && e.SignedIn != nil && p.Remote != nil {
+		remote := p.Remote
+		p.OnUser = func(u string) { e.SignedIn(remote, u) }
 	}
 	return session.New(p)
 }

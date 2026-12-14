@@ -11,6 +11,7 @@ import { DetailHeader } from '../detail'
 import { AccountPage, AccountsCard } from './accounts'
 import { ServerEditor } from './editor'
 import { ServerOverview } from './overview'
+import { RequestsCard } from './requests'
 import { EnableSwitch, POLL_MS, StateChip } from './parts'
 import { ServerSettings, useServerDraft } from './settings'
 
@@ -156,6 +157,7 @@ function ExistingServer({ id, page, account }: { id: number; page: ServerPageId;
             onChanged={() => void reloadAccounts()}
           />
         ))}
+      {page === 'requests' && <RequestsCard server={server} />}
       {page === 'terminal' && (
         <Suspense fallback={<Loading />}>
           <TerminalCard server={server} accounts={accounts} />

@@ -1,0 +1,53 @@
+import { api } from '../../../api/client'
+import { ConnectionRecord } from '../../domain/connection'
+import type { Server } from '../../domain/server'
+import { useLoader } from '../../hooks'
+import { trafficHref } from '../../route'
+import { Card, ErrorState, Freshness, InlineLink, Loading, Muted } from '../../primitives'
+import { ConnectionsTable } from '../traffic/connections'
+import { POLL_MS } from './parts'
+
+/** How many of its latest connections a server's Requests page reads. */
+const LIMIT = 200
+
+/**
+ * /servers/<id>/requests: what came to this server, as claudication's
+ * Requests for a client: the open connections first, then the latest ended,
+ * read again every few seconds.
+ */
+export function RequestsCard({ server }: { server: Server }) {
+  const { data, error, loading, reload, refreshing, updatedAt } = useLoader(
+    (signal) => api.connections.of(server.id, LIMIT, signal),
+    { deps: [server.id], every: POLL_MS },
+  )
+  return (
+    <Card
+      title="Requests"
+      aside={<Freshness updatedAt={updatedAt} refreshing={refreshing} every={POLL_MS} />}
+      info={
+        <>
+          <p>
+            Every connection to {server.name}: open ones first, counting, then the latest {LIMIT} ended, newest first.
+            The terminal's are marked; a failed one unfolds its error.
+          </p>
+          <p>
+            Every server's are in <InlineLink href={trafficHref('connections')}>Traffic</InlineLink>.
+          </p>
+        </>
+      }
+    >
+      {loading && data === null ? (
+        <Loading />
+      ) : data === null ? (
+        <ErrorState message={error} onRetry={() => void reload()} />
+      ) : (
+        <ConnectionsTable records={ConnectionRecord.all(data)} emptyText="No connections yet: none has come since the log began." />
+      )}
+      {data !== null && data.length >= LIMIT && (
+        <div className="mt-3">
+          <Muted size="xs">The latest {LIMIT} ended are shown.</Muted>
+        </div>
+      )}
+    </Card>
+  )
+}

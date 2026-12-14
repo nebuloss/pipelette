@@ -1,0 +1,188 @@
+package admin_test
+
+import (
+	"bytes"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/plugintest"
+)
+
+// A protocol turned off stops its servers and refuses new ones; turned
+// on, they start again. A shell command turned off is not found.
+func TestExtensionSwitches(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	addr := freeAddr(t)
+	var v listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "e", "enabled": true, "proto": "echo", "addr": addr}, &v)
+	if v.State != "running" {
+		t.Fatalf("not running: %+v", v)
+	}
+	if st := c.do("PUT", "/api/extensions/protocol/echo", map[string]bool{"on": false}, nil); st != 200 {
+		t.Fatalf("turn off: %d", st)
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d", v.ID), nil, &v)
+	if v.State != "failed" || !strings.Contains(v.Error, "turned off") {
+		t.Errorf("after off: %+v", v)
+	}
+	if st := c.do("POST", "/api/listeners", map[string]any{"name": "e2", "proto": "echo", "addr": freeAddr(t)}, nil); st != 400 {
+		t.Errorf("new echo server while off: %d", st)
+	}
+	var cat []struct {
+		Kind string
+		Off  []string
+	}
+	c.do("GET", "/api/catalog", nil, &cat)
+	found := false
+	for _, k := range cat {
+		if k.Kind == "protocol" && len(k.Off) == 1 && k.Off[0] == "echo" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("catalog does not say echo is off: %+v", cat)
+	}
+	if st := c.do("PUT", "/api/extensions/protocol/echo", map[string]bool{"on": true}, nil); st != 200 {
+		t.Fatalf("turn on: %d", st)
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d", v.ID), nil, &v)
+	if v.State != "running" {
+		t.Errorf("after on: %+v", v)
+	}
+	if st := c.do("PUT", "/api/extensions/protocol/nope", map[string]bool{"on": false}, nil); st != 400 {
+		t.Errorf("unknown extension: %d", st)
+	}
+	// Leave the registries as found for the other tests.
+	t.Cleanup(func() { c.do("PUT", "/api/extensions/shell%20command/date", map[string]bool{"on": true}, nil) })
+	if st := c.do("PUT", "/api/extensions/shell%20command/date", map[string]bool{"on": false}, nil); st != 200 {
+		t.Fatalf("turn off date: %d", st)
+	}
+	var sv listenerView
+	saddr := freeAddr(t)
+	c.do("POST", "/api/listeners", map[string]any{"name": "sh", "enabled": true, "proto": "raw", "addr": saddr, "backend": "shell", "options": map[string]any{"login": false}}, &sv)
+	conn := plugintest.Dial(t, saddr)
+	conn.Expect("$ ")
+	conn.Send("date\r\n")
+	conn.Expect("command not found")
+	conn.Close()
+}
+
+// An API token reads with scope read, changes with full, never manages
+// tokens; a revoked one is refused.
+func TestAPITokens(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var rd, full struct {
+		ID     int64
+		Secret string
+	}
+	if st := c.do("POST", "/api/tokens", map[string]string{"name": "agent-r", "scope": "read"}, &rd); st != 201 || !strings.HasPrefix(rd.Secret, "plt_") {
+		t.Fatalf("add read token: %d %+v", st, rd)
+	}
+	c.do("POST", "/api/tokens", map[string]string{"name": "agent-f", "scope": "full"}, &full)
+	if st := c.do("POST", "/api/tokens", map[string]string{"name": "agent-f", "scope": "full"}, nil); st != 409 {
+		t.Errorf("duplicate name: %d", st)
+	}
+	call := func(secret, method, path, body string) int {
+		req, _ := http.NewRequest(method, c.base+path, bytes.NewBufferString(body))
+		req.Header.Set("Authorization", "Bearer "+secret)
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := http.DefaultClient.Do(req) // no cookie
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	body := fmt.Sprintf(`{"name":"x","proto":"echo","addr":%q}`, freeAddr(t))
+	if st := call(rd.Secret, "GET", "/api/listeners", ""); st != 200 {
+		t.Errorf("read token GET: %d", st)
+	}
+	if st := call(rd.Secret, "POST", "/api/listeners", body); st != 403 {
+		t.Errorf("read token POST: %d", st)
+	}
+	if st := call(full.Secret, "POST", "/api/listeners", body); st != 201 {
+		t.Errorf("full token POST: %d", st)
+	}
+	if st := call(full.Secret, "GET", "/api/tokens", ""); st != 403 {
+		t.Errorf("token lists tokens: %d", st)
+	}
+	if st := call("plt_nope", "GET", "/api/listeners", ""); st != 401 {
+		t.Errorf("unknown token: %d", st)
+	}
+	if st := c.do("DELETE", fmt.Sprintf("/api/tokens/%d", rd.ID), nil, nil); st != 204 {
+		t.Fatalf("revoke: %d", st)
+	}
+	if st := call(rd.Secret, "GET", "/api/listeners", ""); st != 401 {
+		t.Errorf("revoked token: %d", st)
+	}
+	// The API log: the tokens' calls and the signed-in changes, not the
+	// signed-in reads.
+	var log []struct {
+		Who, Method, Path string
+		Status            int
+	}
+	c.do("GET", "/api/requests", nil, &log)
+	seen := map[string]bool{}
+	for _, l := range log {
+		seen[fmt.Sprintf("%s %s %s %d", l.Who, l.Method, l.Path, l.Status)] = true
+		if l.Who == "admin" && l.Method == "GET" {
+			t.Errorf("signed-in read logged: %+v", l)
+		}
+	}
+	for _, want := range []string{
+		"token:agent-r GET /api/listeners 200",
+		"token:agent-r POST /api/listeners 403",
+		"token:agent-f POST /api/listeners 201",
+		"token:? GET /api/listeners 401",
+		"admin POST /api/tokens 201",
+	} {
+		if !seen[want] {
+			t.Errorf("not logged: %s (log: %v)", want, seen)
+		}
+	}
+}
+
+// Every connection is logged: open ones first, then ended, with who
+// signed in and how much went each way.
+func TestConnectionLog(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	addr := freeAddr(t)
+	var v listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "e", "enabled": true, "proto": "echo", "addr": addr}, &v)
+	conn := plugintest.Dial(t, addr)
+	conn.Send("hello\r\n")
+	conn.Expect("hello")
+	var cs []struct {
+		Outcome string
+		Remote  string
+		In      int64 `json:"bytes_in"`
+		Out     int64 `json:"bytes_out"`
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/connections", v.ID), nil, &cs)
+	if len(cs) != 1 || cs[0].Outcome != "open" || cs[0].In != 7 {
+		t.Errorf("open: %+v", cs)
+	}
+	conn.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		c.do("GET", "/api/connections", nil, &cs)
+		if len(cs) == 1 && cs[0].Outcome == "closed" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("closed: %+v", cs)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if cs[0].In != 7 || cs[0].Out < 7 || cs[0].Remote == "" {
+		t.Errorf("record: %+v", cs[0])
+	}
+}

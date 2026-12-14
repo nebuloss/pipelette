@@ -1,0 +1,130 @@
+import { Fragment, useState } from 'react'
+import type { ConnectionOutcome } from '../../../api/client'
+import { OUTCOMES, type ConnectionRecord } from '../../domain/connection'
+import { ago, between, bytes, sameDayStamp } from '../../format'
+import { useNow } from '../../hooks'
+import { serverHref } from '../../route'
+import { AppLink, Chip, Empty, Muted, Segmented, Table, Td, Tr, TrDetail, Verbatim } from '../../primitives'
+
+type Filter = ConnectionOutcome | 'all'
+
+/** A connection's outcome as its chip; an open one carries a live dot. */
+export function OutcomeChip({ record: r }: { record: ConnectionRecord }) {
+  return (
+    <Chip tone={r.tone}>
+      {r.open && (
+        <span className="relative flex size-2" aria-hidden>
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+          <span className="relative inline-flex size-2 rounded-full bg-success" />
+        </span>
+      )}
+      {r.outcomeLabel}
+    </Chip>
+  )
+}
+
+/**
+ * The connection log as a table, as claudication's request log: when (its
+ * age, the instant on hover), from where, who signed in, how (the admin
+ * terminal says so), for how long (counting while open), the bytes each way
+ * and how it ended. A failed one unfolds its error. Filtered by outcome
+ * above, with each outcome's count; `server` adds a Server column linking to
+ * that server's Requests.
+ */
+export function ConnectionsTable({
+  records,
+  server,
+  emptyText = 'No connections yet.',
+}: {
+  records: ConnectionRecord[]
+  /** A server's name by id: adds the Server column. */
+  server?: (id: number) => string
+  emptyText?: string
+}) {
+  const now = useNow()
+  const [filter, setFilter] = useState<Filter>('all')
+  const [shown, setShown] = useState('')
+  const count = (o: ConnectionOutcome) => records.filter((r) => r.row.outcome === o).length
+  const rows = filter === 'all' ? records : records.filter((r) => r.row.outcome === filter)
+  const head = [
+    'Time',
+    ...(server !== undefined ? ['Server'] : []),
+    'Remote',
+    'User',
+    'Via',
+    { label: 'Duration', align: 'end' as const },
+    { label: 'In', align: 'end' as const },
+    { label: 'Out', align: 'end' as const },
+    'Outcome',
+  ]
+
+  if (records.length === 0) return <Empty>{emptyText}</Empty>
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented<Filter>
+          label="Outcome"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: 'all', label: 'Every connection', content: `All ${records.length}` },
+            ...OUTCOMES.map((o) => ({ id: o, label: `Only ${o}`, content: `${o} ${count(o)}` })),
+          ]}
+        />
+        <Muted as="span" size="xs">
+          {rows.length} shown · open first, then the latest ended
+        </Muted>
+      </div>
+      {rows.length === 0 ? (
+        <Empty>No {filter} connections among these.</Empty>
+      ) : (
+        <Table cap head={head}>
+          {rows.map((r) => {
+            const c = r.row
+            const open = shown === r.key
+            const canOpen = r.error !== ''
+            return (
+              <Fragment key={r.key}>
+                <Tr onClick={canOpen ? () => setShown(open ? '' : r.key) : undefined} selected={open}>
+                  <Td nums nowrap muted title={new Date(c.started).toLocaleString()}>
+                    {sameDayStamp(c.started)}
+                    <div className="text-[11px]">{ago(c.started, now)}</div>
+                  </Td>
+                  {server !== undefined && (
+                    <Td nowrap>
+                      <AppLink href={serverHref(c.listener_id, 'requests')} cell strong>
+                        {server(c.listener_id)}
+                      </AppLink>
+                    </Td>
+                  )}
+                  <Td mono nowrap muted>
+                    {c.remote}
+                  </Td>
+                  <Td nowrap>{c.user !== undefined && c.user !== '' ? c.user : <Muted as="span">—</Muted>}</Td>
+                  <Td nowrap>{r.fromTerminal ? <Chip>terminal</Chip> : <Muted as="span">network</Muted>}</Td>
+                  <Td nums nowrap align="end" title={c.ended !== undefined ? `ended ${new Date(c.ended).toLocaleString()}` : 'still open'}>
+                    {between(c.started, c.ended, now)}
+                  </Td>
+                  <Td nums nowrap align="end" title={`${c.bytes_in.toLocaleString()} bytes from the client`}>
+                    {bytes(c.bytes_in)}
+                  </Td>
+                  <Td nums nowrap align="end" title={`${c.bytes_out.toLocaleString()} bytes to the client`}>
+                    {bytes(c.bytes_out)}
+                  </Td>
+                  <Td nowrap title={canOpen ? `${r.error} (click the row for all of it)` : undefined}>
+                    <OutcomeChip record={r} />
+                  </Td>
+                </Tr>
+                {open && (
+                  <TrDetail colSpan={head.length}>
+                    <Verbatim>{r.error}</Verbatim>
+                  </TrDetail>
+                )}
+              </Fragment>
+            )
+          })}
+        </Table>
+      )}
+    </div>
+  )
+}

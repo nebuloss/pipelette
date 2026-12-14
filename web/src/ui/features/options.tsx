@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import type { Catalog, Extension } from '../domain/catalog'
+import { OFF_HINT, type Catalog, type Extension } from '../domain/catalog'
+import { settingsHref } from '../route'
 import type { DraftValue, OptionField, OptionsModel } from '../domain/options'
 import { useCatalog } from '../catalog'
-import { Checkbox, Chip, Field, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
+import { Checkbox, Chip, Field, InlineLink, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
 
 /**
  * The form of an extension's options, drawn from its fields (OptionsModel):
@@ -89,13 +90,22 @@ function Under({ field, error }: { field: OptionField; error?: string }) {
 }
 
 /** A Select's options for a field that picks one name, with the default and a value no longer offered kept. */
-function pickOptions(field: OptionField, value: string, names: string[], none: string): SelectOption[] {
+function pickOptions(
+  field: OptionField,
+  value: string,
+  names: string[],
+  none: string,
+  off_: (name: string) => boolean = () => false,
+): SelectOption[] {
   const out: SelectOption[] = []
   if (!field.hasDefault) out.push({ value: '', label: none })
   for (const n of names) {
     out.push({ value: n, label: n, hint: field.hasDefault && n === field.spec.default ? 'default' : undefined })
   }
-  if (value !== '' && !names.includes(value)) out.push({ value, label: `${value} (not found)`, disabled: true })
+  if (value !== '' && !names.includes(value)) {
+    const off = off_(value)
+    out.push({ value, label: off ? value : `${value} (not found)`, hint: off ? OFF_HINT : undefined, disabled: true })
+  }
   return out
 }
 
@@ -131,7 +141,12 @@ function OptionInput({
       const none = f.type === 'account' ? 'No account' : 'Not set'
       return (
         <div>
-          <Select label={f.label} value={text} onChange={onChange} options={pickOptions(f, text, names, none)} />
+          <Select
+            label={f.label}
+            value={text}
+            onChange={onChange}
+            options={pickOptions(f, text, names, none, (n) => f.type === 'terminal' && catalog.isOff('terminal', n))}
+          />
           <Under field={f} error={error} />
         </div>
       )
@@ -241,6 +256,12 @@ export function ExtensionSelect({
   const options: SelectOption[] = []
   if (none !== undefined) options.push({ value: '', label: none.label, hint: none.hint })
   for (const e of extensions) {
+    // One turned off in Settings is not offered; still the one chosen, it
+    // is listed, and cannot be picked again.
+    if (e.off) {
+      if (e.name === value) options.push({ value: e.name, label: e.name, hint: OFF_HINT, disabled: true })
+      continue
+    }
     options.push({ value: e.name, label: e.name, hint: [e.summary, e.specLine].filter((x) => x !== '').join(' · ') })
   }
   if (value !== '' && !extensions.some((e) => e.name === value)) {
@@ -255,6 +276,12 @@ export function ExtensionSelect({
           <span className="text-sm text-on-surface-variant">{ext.summary}</span>
           <SpecChips ext={ext} />
         </div>
+      )}
+      {ext?.off === true && (
+        <Note tone="warn">
+          {ext.name} is {OFF_HINT}: choose another, or turn it on again in{' '}
+          <InlineLink href={settingsHref(ext.kind)}>Settings</InlineLink>.
+        </Note>
       )}
     </div>
   )

@@ -33,6 +33,9 @@ import (
 type Options struct {
 	// StateDir keeps generated host keys and certificates.
 	StateDir string
+	// OnConn, if set, is told of every connection when it ends, and of
+	// every one refused (the connection log).
+	OnConn func(Conn)
 	// QuotaBytes is what one session may upload; 0 means 64 MiB.
 	QuotaBytes int64
 }
@@ -73,6 +76,33 @@ type listener struct {
 	total   atomic.Int64
 	refused atomic.Int64
 	failed  atomic.Pointer[string] // accept loop error, if it died
+
+	onConn func(Conn)
+	openMu sync.Mutex
+	open   map[string]*liveConn // by remote address: the connections now
+}
+
+// Conn is one connection of a listener, for the connection log: who,
+// from where, how much, how it ended.
+type Conn struct {
+	Listener   string
+	ListenerID int64
+	Remote     string
+	// Admin: opened by the admin UI's terminal (server.Connect).
+	Admin   bool
+	User    string
+	Started time.Time
+	Ended   time.Time // zero while open
+	In, Out int64
+	// Refused over max_conns; Err how the protocol ended it, if not well.
+	Refused bool
+	Err     string
+}
+
+// liveConn is an open connection's record and its byte counters.
+type liveConn struct {
+	Conn
+	in, out atomic.Int64
 }
 
 // New returns a server with no listener and no account.
@@ -81,6 +111,14 @@ func New(log *slog.Logger, opt Options) *Server {
 		opt.QuotaBytes = DefaultQuota
 	}
 	return &Server{opt: opt, log: log, users: map[string]*auth.Users{}, seed: vfs.Seed(), running: map[string]*listener{}}
+}
+
+// SetOnConn sets the connection log's hook (Options.OnConn); listeners
+// opened afterwards report to it.
+func (s *Server) SetOnConn(f func(Conn)) {
+	s.mu.Lock()
+	s.opt.OnConn = f
+	s.mu.Unlock()
 }
 
 // Users is the live account table of a listener, by name; empty until
@@ -106,8 +144,9 @@ func (s *Server) CheckAccount(proto string, a model.Account) error {
 	if err := auth.Check(a); err != nil {
 		errs = append(errs, err)
 	}
-	if _, info, err := plugin.Protocols.Lookup(proto); err != nil {
-		errs = append(errs, err)
+	// Turned off or not: its accounts can still be edited.
+	if info, ok := plugin.Protocols.Info(proto); !ok {
+		errs = append(errs, fmt.Errorf("unknown protocol %q", proto))
 	} else if len(info.Auth) == 0 {
 		errs = append(errs, fmt.Errorf("%s servers have no accounts", proto))
 	} else if len(a.Keys) > 0 && !info.HasAuth(plugin.AuthPublicKey) {
@@ -194,11 +233,14 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 		NewFiles:   func() *vfs.FS { return s.seed.Clone(s.opt.QuotaBytes) },
 		RunBackend: s.runBackend(lc),
 	}
+	l := &listener{cfg: lc, transport: tr, log: log, slots: make(chan struct{}, lc.MaxConns), onConn: s.opt.OnConn, open: map[string]*liveConn{}}
+	env.SignedIn = l.signedIn
 	h, err := proto(lc.Options, env)
 	if err != nil {
 		return nil, fmt.Errorf("protocol %s: %w", lc.Proto, err)
 	}
-	return &listener{cfg: lc, transport: tr, handler: h, log: log, slots: make(chan struct{}, lc.MaxConns)}, nil
+	l.handler = h
+	return l, nil
 }
 
 // runBackend picks the listener's backend, else the user's, else the
@@ -388,6 +430,12 @@ func (l *listener) take(c net.Conn) bool {
 	default:
 		l.refused.Add(1)
 		l.log.Warn("connection refused: max_conns reached", "remote", c.RemoteAddr().String(), "max_conns", l.cfg.MaxConns)
+		if l.onConn != nil {
+			now := time.Now()
+			rec := l.newConn(c, now)
+			rec.Ended, rec.Refused = now, true
+			l.onConn(rec.snapshot())
+		}
 		return false
 	}
 	l.total.Add(1)
@@ -406,9 +454,87 @@ func (l *listener) serve(ctx context.Context, c net.Conn) {
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	defer stop()
 	l.log.Debug("connection", "remote", c.RemoteAddr().String())
-	if err := l.handler.Serve(ctx, c); err != nil && ctx.Err() == nil {
-		l.log.Info("connection ended", "remote", c.RemoteAddr().String(), "err", err)
+	rec := l.newConn(c, time.Now())
+	key := c.RemoteAddr().String()
+	l.openMu.Lock()
+	l.open[key] = rec
+	l.openMu.Unlock()
+	err := l.handler.Serve(ctx, &countConn{Conn: c, rec: rec})
+	failed := err != nil && ctx.Err() == nil
+	if failed {
+		l.log.Info("connection ended", "remote", key, "err", err)
 	}
+	l.openMu.Lock()
+	delete(l.open, key)
+	rec.Ended = time.Now()
+	if failed {
+		rec.Err = err.Error()
+	}
+	l.openMu.Unlock()
+	if l.onConn != nil {
+		l.onConn(rec.snapshot())
+	}
+}
+
+func (l *listener) newConn(c net.Conn, at time.Time) *liveConn {
+	_, admin := auth.SignedIn(c.RemoteAddr())
+	remote := c.RemoteAddr()
+	if a, ok := remote.(*auth.SignedInAddr); ok {
+		remote = a.Addr
+	}
+	return &liveConn{Conn: Conn{Listener: l.cfg.Name, ListenerID: l.cfg.ID, Remote: remote.String(), Admin: admin || isAdminConn(c), Started: at}}
+}
+
+// signedIn records who signed in on the connection from remote.
+func (l *listener) signedIn(remote net.Addr, user string) {
+	l.openMu.Lock()
+	defer l.openMu.Unlock()
+	if rec, ok := l.open[remote.String()]; ok {
+		rec.User = user
+	}
+}
+
+// snapshot copies a record with its byte counts.
+func (c *liveConn) snapshot() Conn {
+	out := c.Conn
+	out.In, out.Out = c.in.Load(), c.out.Load()
+	return out
+}
+
+// Open returns a listener's connections now, oldest first.
+func (s *Server) OpenConns(name string) []Conn {
+	s.mu.Lock()
+	l, ok := s.running[name]
+	s.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	l.openMu.Lock()
+	defer l.openMu.Unlock()
+	out := make([]Conn, 0, len(l.open))
+	for _, c := range l.open {
+		out = append(out, c.snapshot())
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Started.Before(out[j].Started) })
+	return out
+}
+
+// countConn counts what a connection carries, for its record.
+type countConn struct {
+	net.Conn
+	rec *liveConn
+}
+
+func (c *countConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	c.rec.in.Add(int64(n))
+	return n, err
+}
+
+func (c *countConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	c.rec.out.Add(int64(n))
+	return n, err
 }
 
 // ErrNotRunning is Connect's error for a listener that is not open.
@@ -481,3 +607,9 @@ type addrConn struct {
 
 func (c *addrConn) LocalAddr() net.Addr  { return c.local }
 func (c *addrConn) RemoteAddr() net.Addr { return c.remote }
+
+// isAdminConn: a connection server.Connect made inside the process.
+func isAdminConn(c net.Conn) bool {
+	_, ok := c.(*addrConn)
+	return ok
+}
