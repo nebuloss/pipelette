@@ -1,6 +1,6 @@
-import type { Account, LandingDraft } from '../../domain/account'
+import type { Account, LandingDraft, SignInMethod } from '../../domain/account'
 import { DEFAULT_BACKEND, landingTitle, openAccessPhrase, type Catalog } from '../../domain/catalog'
-import { ChoiceCards, Chip } from '../../primitives'
+import { Chip, Select, type SelectOption } from '../../primitives'
 import { OptionsForm } from '../options'
 
 /** How an account signs in on a server of `proto`, as one chip: amber when it cannot. */
@@ -9,53 +9,49 @@ export function SignInChip({ account: a, proto }: { account: Account; proto: str
   return <Chip tone={s.tone}>{s.label}</Chip>
 }
 
-type SignInMode = 'password' | 'open'
-
 /**
- * Password or open access, as two cards saying what each means for this
- * server type: it replaces a "Guest" switch, which said neither.
+ * How it signs in, one way at a time, from a list: a password, an SSH key
+ * (where the server's type takes keys), or open access. Each choice says
+ * what it means on this server type.
  */
 export function SignInChoice({
   proto,
   keys,
-  open,
+  value,
   onChange,
   disabled,
 }: {
   proto: string
-  /** The type takes SSH keys: the password card says a key works too. */
+  /** The type takes SSH keys: "SSH key" is offered. */
   keys: boolean
-  open: boolean
-  onChange: (open: boolean) => void
+  value: SignInMethod
+  onChange: (m: SignInMethod) => void
   disabled?: boolean
 }) {
+  const options: SelectOption[] = [
+    { value: 'password', label: 'Password', hint: 'its own password' },
+    ...(keys || value === 'key' ? [{ value: 'key', label: 'SSH key', hint: 'one of its public keys, no password' }] : []),
+    {
+      value: 'open',
+      label: 'Open access',
+      hint: `anyone under this name: ${openAccessPhrase(proto)}${proto === 'ssh' ? '' : ' is accepted'}`,
+    },
+  ]
   return (
-    <ChoiceCards<SignInMode>
-      label="How it signs in"
-      value={open ? 'open' : 'password'}
-      onChange={(m) => onChange(m === 'open')}
+    <Select
+      label="Signs in with"
+      value={value}
+      options={options}
+      onChange={(m) => onChange(m as SignInMethod)}
       disabled={disabled}
-      options={[
-        {
-          id: 'password',
-          title: 'Password',
-          description: keys ? 'Its own password, or one of its SSH keys.' : 'Its own password.',
-        },
-        {
-          id: 'open',
-          title: 'Open access',
-          description: `Anyone may sign in under this name: ${openAccessPhrase(proto)}${
-            proto === 'ssh' ? '' : ' is accepted'
-          }.`,
-        },
-      ]}
+      width="fixed"
     />
   )
 }
 
 /**
  * Where a session lands once signed in: the default or one of the
- * backends, each a card with its summary, then the chosen one's settings.
+ * backends, from a list, then the chosen one's settings.
  */
 export function LandingChoice({
   catalog,
@@ -69,25 +65,22 @@ export function LandingChoice({
   disabled?: boolean
 }) {
   const value = draft.backend
-  const cards = [
-    {
-      id: '',
-      title: `Default (${landingTitle(DEFAULT_BACKEND).toLowerCase()})`,
-      description: 'What pipelette gives a session that names nothing else.',
-    },
-    ...catalog.backends.map((b) => ({ id: b.name, title: landingTitle(b.name), description: b.summary })),
+  const options: SelectOption[] = [
+    { value: '', label: `Default (${landingTitle(DEFAULT_BACKEND).toLowerCase()})`, hint: 'what a session that names nothing else gets' },
+    ...catalog.backends.map((b) => ({ value: b.name, label: landingTitle(b.name), hint: b.summary })),
   ]
-  if (value !== '' && !cards.some((c) => c.id === value)) {
-    cards.push({ id: value, title: value, description: 'Not built into this pipelette.' })
+  if (value !== '' && !options.some((o) => o.value === value)) {
+    options.push({ value, label: value, hint: 'not built into this pipelette', disabled: true })
   }
   return (
     <div className="flex flex-col gap-4">
-      <ChoiceCards
+      <Select
         label="Lands in"
         value={value}
         onChange={(b) => onChange(draft.withBackend(b, catalog))}
-        options={cards}
+        options={options}
         disabled={disabled}
+        width="fixed"
       />
       {value !== '' && (
         <div className="border-l-2 border-outline-variant pl-4">

@@ -71,6 +71,17 @@ export class Account {
     return this.view.guest
   }
 
+  /**
+   * Its one way to sign in, as the form shows it: open access, keys (with no
+   * password), or a password. An account from before with both a password
+   * and keys reads as password.
+   */
+  get method(): SignInMethod {
+    if (this.open) return 'open'
+    if (!this.hasPassword && this.keys.length > 0) return 'key'
+    return 'password'
+  }
+
   get hasPassword(): boolean {
     return this.view.has_password
   }
@@ -156,10 +167,12 @@ export class LandingDraft {
 }
 
 /** The fields of a new account that `with` changes. */
+/** How an account signs in: one way at a time, chosen from a list. */
+export type SignInMethod = 'password' | 'key' | 'open'
+
 type NewPlain = {
   name: string
-  /** Open access rather than a password. */
-  open: boolean
+  method: SignInMethod
   password: string
   repeat: string
   /** One authorized_keys line, for a server whose type takes keys. */
@@ -180,7 +193,7 @@ export class NewAccountDraft {
   static blank(keys: boolean, catalog: Catalog): NewAccountDraft {
     return new NewAccountDraft(
       keys,
-      { name: '', open: false, password: '', repeat: '', key: '' },
+      { name: '', method: 'password', password: '', repeat: '', key: '' },
       LandingDraft.of('', undefined, catalog),
     )
   }
@@ -201,26 +214,24 @@ export class NewAccountDraft {
   errors(nameProblem: string): string[] {
     const out: string[] = []
     if (nameProblem !== '') out.push(nameProblem)
-    if (!this.plain.open) {
-      if (this.plain.password === '' && !(this.keys && this.key !== '')) {
-        out.push(this.keys ? 'Type a password, or paste a key.' : 'Type a password.')
-      } else if (this.plain.password !== '' && this.plain.password !== this.plain.repeat) {
-        out.push('The two passwords do not match.')
-      }
+    if (this.plain.method === 'password') {
+      if (this.plain.password === '') out.push('Type a password.')
+      else if (this.plain.password !== this.plain.repeat) out.push('The two passwords do not match.')
     }
+    if (this.plain.method === 'key' && this.key === '') out.push('Paste a public key: one line of authorized_keys.')
     out.push(...this.landing.errors())
     return out
   }
 
   /** What POST /api/listeners/{id}/accounts takes. */
   toWire(): NewAccountBody {
-    const open = this.plain.open
+    const m = this.plain.method
     const b = this.landing.backend
     return {
       name: this.plain.name.trim(),
-      guest: open || undefined,
-      password: open || this.plain.password === '' ? undefined : this.plain.password,
-      keys: !open && this.keys && this.key !== '' ? [this.key] : undefined,
+      guest: m === 'open' || undefined,
+      password: m === 'password' ? this.plain.password : undefined,
+      keys: m === 'key' && this.keys ? [this.key] : undefined,
       backend: b === '' ? undefined : b,
       backend_options: b === '' ? undefined : this.landing.options.toWire(),
     }

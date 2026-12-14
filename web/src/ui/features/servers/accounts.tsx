@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import type { Account, SshKey } from '../../domain/account'
+import type { Account, SignInMethod, SshKey } from '../../domain/account'
 import { landingPhrase, openAccessPhrase } from '../../domain/catalog'
 import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
@@ -193,12 +193,6 @@ function AccountEditor({ account: a, server: s, onChanged }: { account: Account;
       <Section title="Sign-in">
         <SignInPart account={a} server={s} onChanged={onChanged} />
       </Section>
-      {/* Keys are an SSH thing. Some stored anyway are still shown, so they can go. */}
-      {(keys || a.keys.length > 0) && (
-        <Section title="SSH keys">
-          <KeysPart account={a} onChanged={onChanged} />
-        </Section>
-      )}
       <Section title="Lands in">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
@@ -252,47 +246,103 @@ function NameForm({ account: a, server: s, onChanged }: { account: Account; serv
   )
 }
 
-/** Password or open access, and the password itself. */
+/**
+ * How it signs in, one way at a time: the list, then the chosen way's own
+ * form. Choosing only shows the form; saving it (a password set, a key
+ * added, open access confirmed) makes it the account's one way in, and the
+ * others are removed.
+ */
 function SignInPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
   const catalog = useCatalog()
   const confirm = useConfirm()
-  const { busy, error, run } = useAction()
+  const { busy, error } = useAction()
   const proto = s.view.proto
-  const setOpen = async (open: boolean) => {
-    if (open === a.open) return
-    const write = () => api.accounts.update(a.id, { guest: open }).then(onChanged)
-    if (open && a.hasPassword) {
-      await confirm({
-        title: `Open access for ${a.name}?`,
-        body: <p>Anyone may then sign in as {a.name} ({openAccessPhrase(proto)}), so its password is removed.</p>,
-        confirmLabel: 'Open access',
-        action: write,
-      })
-      return
-    }
-    await run('open', write)
+  const [method, setMethod] = useState<SignInMethod>(a.method)
+  useEffect(() => setMethod(a.method), [a.method])
+
+  // Leaving open access before a password or key is saved.
+  const closeAccess = async () => {
+    if (a.open) await api.accounts.update(a.id, { guest: false })
   }
+  const dropKeys = async () => {
+    for (const k of a.keys) await api.accounts.removeKey(a.id, k.id)
+  }
+  const openAccess = () =>
+    void confirm({
+      title: `Open access for ${a.name}?`,
+      body: (
+        <p>
+          Anyone may then sign in as {a.name} ({openAccessPhrase(proto)}).
+          {a.hasPassword || a.keys.length > 0 ? ' Its password and keys are removed.' : ''}
+        </p>
+      ),
+      confirmLabel: 'Open access',
+      action: async () => {
+        await dropKeys()
+        await api.accounts.update(a.id, { guest: true })
+        onChanged()
+      },
+    })
+
   return (
     <Stack gap={4}>
       <SignInChoice
         proto={proto}
         keys={catalog.acceptsKeys(proto)}
-        open={a.open}
-        onChange={(v) => void setOpen(v)}
+        value={method}
+        onChange={setMethod}
         disabled={busy !== ''}
       />
       <ErrorBanner error={error} />
-      {a.open ? (
-        <Muted>Open access needs no password of its own.</Muted>
-      ) : (
-        <PasswordForm account={a} onChanged={onChanged} />
+      {method === 'password' && (
+        <PasswordForm
+          account={a}
+          onChanged={onChanged}
+          before={async () => {
+            await closeAccess()
+            await dropKeys()
+          }}
+        />
+      )}
+      {method === 'key' && (
+        <KeysPart
+          account={a}
+          onChanged={onChanged}
+          before={async () => {
+            await closeAccess()
+            if (a.hasPassword) await api.accounts.setPassword(a.id, '')
+          }}
+        />
+      )}
+      {method === 'open' &&
+        (a.open ? (
+          <Muted>Open access: no password, anyone may sign in as {a.name}.</Muted>
+        ) : (
+          <Actions>
+            <Button variant="tonal" onClick={openAccess} busy={busy !== ''}>
+              Give open access
+            </Button>
+            <Muted>Until then it signs in as before.</Muted>
+          </Actions>
+        ))}
+      {method !== a.method && method !== 'open' && (
+        <Muted>Until you save it, {a.name} signs in as before.</Muted>
       )}
     </Stack>
   )
 }
 
 /** Setting, changing or removing the password. */
-function PasswordForm({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
+function PasswordForm({
+  account: a,
+  onChanged,
+  before,
+}: {
+  account: Account
+  onChanged: () => void
+  /** Run before the password is set: what makes it the one way in. */
+  before: () => Promise<void>
+}) {
   const confirm = useConfirm()
   const [editing, setEditing] = useState(!a.hasPassword)
   const [password, setPassword] = useState('')
@@ -304,7 +354,10 @@ function PasswordForm({ account: a, onChanged }: { account: Account; onChanged: 
     e.preventDefault()
     if (password === '') return setError('Type the new password.')
     if (password !== repeat) return setError('The two passwords do not match.')
-    const ok = await run('set', () => api.accounts.setPassword(a.id, password))
+    const ok = await run('set', async () => {
+      await before()
+      await api.accounts.setPassword(a.id, password)
+    })
     if (ok) {
       setPassword('')
       setRepeat('')
@@ -362,14 +415,26 @@ function PasswordForm({ account: a, onChanged }: { account: Account; onChanged: 
 }
 
 /** The SSH public keys it signs in with: each removable, and one more pasted in. */
-function KeysPart({ account: a, onChanged }: { account: Account; onChanged: () => void }) {
+function KeysPart({
+  account: a,
+  onChanged,
+  before,
+}: {
+  account: Account
+  onChanged: () => void
+  /** Run before a key is added: what makes keys the one way in. */
+  before: () => Promise<void>
+}) {
   const confirm = useConfirm()
   const [line, setLine] = useState('')
   const { pending, error, setError, run } = useAction()
   const add = async (e: FormEvent) => {
     e.preventDefault()
     if (line.trim() === '') return setError('Paste a public key: one line of authorized_keys.')
-    const ok = await run('add', () => api.accounts.addKey(a.id, line.trim()))
+    const ok = await run('add', async () => {
+      await before()
+      await api.accounts.addKey(a.id, line.trim())
+    })
     if (ok) {
       setLine('')
       onChanged()

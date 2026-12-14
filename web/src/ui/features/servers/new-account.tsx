@@ -4,13 +4,13 @@ import { useCatalog } from '../../catalog'
 import { NewAccountDraft } from '../../domain/account'
 import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
-import { Actions, Banner, Button, Field, Modal, Overline, Stack, TextArea } from '../../primitives'
+import { Actions, Banner, Button, Field, Modal, Muted, Stack, TextArea } from '../../primitives'
 import { LandingChoice, SignInChoice } from './account-parts'
 
 /**
  * Adding an account to one server: its name, how it signs in (a password,
- * with a key where the server's type takes keys, or open access), and where
- * it lands. The name is the server's own: another server may have the same.
+ * an SSH key where the server's type takes keys, or open access: one of
+ * them), and where it lands. The name is the server's own: another server may have the same.
  */
 export function NewAccount({
   server: s,
@@ -53,15 +53,11 @@ export function NewAccount({
         <Stack>
           <Field label="Name" value={p.name} onChange={(name) => setDraft(draft.with({ name }))} autoFocus />
 
-          <div className="flex flex-col gap-2">
-            <Overline>Signs in with</Overline>
-            <SignInChoice proto={proto} keys={keys} open={p.open} onChange={(open) => setDraft(draft.with({ open }))} />
-          </div>
-          {!p.open && (
-            <>
-              <div className="flex flex-wrap gap-4">
+          <SignInChoice proto={proto} keys={keys} value={p.method} onChange={(method) => setDraft(draft.with({ method }))} />
+          {p.method === 'password' && (
+            <div className="flex flex-wrap gap-4">
                 <Field
-                  label={keys ? 'Password (optional with a key)' : 'Password'}
+                  label="Password"
                   type="password"
                   value={p.password}
                   onChange={(password) => setDraft(draft.with({ password }))}
@@ -76,22 +72,21 @@ export function NewAccount({
                   autoComplete="new-password"
                   grow
                 />
-              </div>
-              {keys && (
-                <TextArea
-                  label="SSH public key (optional)"
-                  value={p.key}
-                  onChange={(key) => setDraft(draft.with({ key }))}
-                  rows={2}
-                  mono
-                  placeholder="ssh-ed25519 AAAA… me@laptop"
-                />
-              )}
-            </>
+            </div>
           )}
+          {p.method === 'key' && (
+            <TextArea
+              label="SSH public key"
+              value={p.key}
+              onChange={(key) => setDraft(draft.with({ key }))}
+              rows={2}
+              mono
+              placeholder="ssh-ed25519 AAAA… me@laptop"
+            />
+          )}
+          {p.method === 'open' && <Muted>No password: anyone may sign in as {p.name.trim() || 'this name'}.</Muted>}
 
           <div className="flex flex-col gap-2">
-            <Overline>Lands in</Overline>
             <LandingChoice catalog={catalog} draft={draft.landing} onChange={(l) => setDraft(draft.withLanding(l))} />
             <p className="m-0 px-1 text-xs text-on-surface-variant">
               {s.forcedBackend !== ''
