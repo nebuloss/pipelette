@@ -7,6 +7,7 @@
  *   /servers/<uid>       one server's overview: its state and connections
  *   /servers/<uid>/<page>  its accounts, its terminal, its settings
  *   /servers/<uid>/accounts/<account-uid>  one of its accounts
+ *   /servers/<uid>/terminal/<session-id>   one of its terminal sessions
  *   /servers/<uid>/requests  its connections, open and past
  *   /traffic             every server's connections: figures, per server
  *   /traffic/<page>      the connection log, the admin API's calls
@@ -40,7 +41,7 @@ export const TABS = [
 export type Tab = (typeof TABS)[number]['id']
 
 /** The sections whose items have a page of their own. */
-export type ItemKind = 'servers' | 'accounts'
+export type ItemKind = 'servers' | 'accounts' | 'terminals'
 
 /** The path segment of the page that adds a server. */
 export const NEW = 'new'
@@ -188,6 +189,7 @@ export function canonical(pathname: string): string {
       if (a === undefined) return pathOf(top)
       if (a === NEW) return NEW_SERVER_HREF
       if (isItemId(a) && b === 'accounts' && isItemId(c)) return accountHref(a, c)
+      if (isItemId(a) && b === 'terminal' && isItemId(c)) return terminalHref(a, c)
       // A page it does not have lands on its overview.
       return isItemId(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
     // What it was called before Settings.
@@ -200,7 +202,7 @@ export function canonical(pathname: string): string {
     case 'settings':
       return a !== undefined && /^[a-z0-9-]+$/.test(a) ? pathOf(top, a) : pathOf(top)
     case POPOUT:
-      // /popout/terminal/<uid>: a server's terminal alone, in its own window.
+      // /popout/terminal/<session-id>: a terminal session alone, in its own window.
       return a === 'terminal' && isItemId(b) ? pathOf(POPOUT, 'terminal', b) : '/'
   }
   return '/'
@@ -209,11 +211,14 @@ export function canonical(pathname: string): string {
 /** The top segment of pages shown alone, in a window of their own. */
 export const POPOUT = 'popout'
 
-/** A server's terminal in a window of its own; account: the UID of the one to sign in as. */
-export function terminalPopoutHref(server: string, account?: string): string {
-  const q = account !== undefined ? `?account=${encodeURIComponent(account)}` : ''
-  return pathOf(POPOUT, 'terminal', server) + q
-}
+/** A terminal session in a window of its own, nothing else around it. */
+export const terminalPopoutHref = (session: string) => pathOf(POPOUT, 'terminal', session)
+
+/** One terminal session of a server: /servers/<uid>/terminal/<session-id>. */
+export const terminalHref = (server: string, session: string) => pathOf('servers', server, 'terminal', session)
+
+/** A path as a whole URL, to copy or open elsewhere. */
+export const absoluteUrl = (href: string) => new URL(href, location.origin).href
 
 /** The top-level screen a canonical path is on. */
 export function tabOf(pathname: string): Tab {
@@ -331,6 +336,7 @@ export function trailOf(pathname: string, name: Namer, kinds?: readonly string[]
       const section = SERVER_PAGES.find((s) => s.id === p)
       if (section !== undefined) out.push({ href: serverHref(id, p), label: section.label })
       if (p === 'accounts' && account !== undefined) out.push({ href: accountHref(id, account), label: name('accounts', account) })
+      if (p === 'terminal' && account !== undefined) out.push({ href: terminalHref(id, account), label: name('terminals', account) })
     }
   }
   if (top === 'traffic' && id !== undefined) {

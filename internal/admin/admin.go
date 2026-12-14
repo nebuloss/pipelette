@@ -56,6 +56,7 @@ type Admin struct {
 	mux      *http.ServeMux
 	static   http.Handler
 	index    []byte
+	terms    terminals
 }
 
 // New builds the handler.
@@ -66,6 +67,7 @@ func New(ctl *control.Control, log *slog.Logger, opt Options) *Admin {
 	a := &Admin{
 		ctl: ctl, log: log, hash: opt.PasswordHash, secure: opt.Secure,
 		sessions: newSessions(opt.SessionIdle), throttle: newThrottle(), mux: http.NewServeMux(),
+		terms: terminals{byID: map[string]*termSession{}},
 	}
 	sub, _ := fs.Sub(webdist, "webdist")
 	a.static = http.FileServerFS(sub)
@@ -112,7 +114,12 @@ func (a *Admin) routes() {
 	authed("PUT /api/listeners/{id}", a.updateListener)
 	authed("PUT /api/listeners/{id}/enabled", a.enableListener)
 	authed("DELETE /api/listeners/{id}", a.deleteListener)
-	authed("GET /api/listeners/{id}/terminal", a.terminal)
+	authed("GET /api/listeners/{id}/terminals", a.listTerminals)
+	authed("POST /api/listeners/{id}/terminals", a.openTerminal)
+	authed("GET /api/terminals", a.listTerminals)
+	authed("GET /api/terminals/{tid}", a.getTerminal)
+	authed("DELETE /api/terminals/{tid}", a.closeTerminal)
+	authed("GET /api/terminals/{tid}/attach", a.attachTerminal)
 
 	authed("GET /api/accounts", a.listAccounts)
 	authed("GET /api/listeners/{id}/accounts", a.listAccountsOf)

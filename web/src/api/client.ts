@@ -14,6 +14,7 @@ import type {
   Connection,
   NetInterface,
   NewApiToken,
+  TerminalView,
   TokenScope,
   AccountChangeBody,
   AccountView,
@@ -203,6 +204,35 @@ export class TokensApi extends Resource {
   }
 }
 
+/**
+ * Terminal sessions: terminals opened on a server from the admin UI, kept
+ * by pipelette so they outlive a tab; attach with TerminalSocket.
+ */
+export class TerminalsApi extends Resource {
+  /** Every server's, newest first. */
+  async all(signal?: AbortSignal): Promise<TerminalView[]> {
+    return (await this.http.get<TerminalView[] | null>('/api/terminals', signal)) ?? []
+  }
+
+  async of(serverId: ItemId, signal?: AbortSignal): Promise<TerminalView[]> {
+    return (await this.http.get<TerminalView[] | null>(path`/api/listeners/${serverId}/terminals`, signal)) ?? []
+  }
+
+  get(id: string, signal?: AbortSignal): Promise<TerminalView> {
+    return this.http.get<TerminalView>(path`/api/terminals/${id}`, signal)
+  }
+
+  /** account: its UID, to be signed in as already; none to be asked at login. 409 when the server is off or full. */
+  open(serverId: ItemId, body: { account?: string; cols?: number; rows?: number }): Promise<TerminalView> {
+    return this.http.post<TerminalView>(path`/api/listeners/${serverId}/terminals`, body)
+  }
+
+  /** Ends a running one; forgets an ended one. */
+  close(id: string): Promise<void> {
+    return this.http.send('DELETE', path`/api/terminals/${id}`)
+  }
+}
+
 /** The whole API, one resource per field. */
 export class Api {
   readonly session: SessionApi
@@ -212,8 +242,10 @@ export class Api {
   readonly connections: ConnectionsApi
   readonly apiCalls: ApiCallsApi
   readonly tokens: TokensApi
+  readonly terminals: TerminalsApi
 
   constructor(http: HttpTransport) {
+    this.terminals = new TerminalsApi(http)
     this.connections = new ConnectionsApi(http)
     this.apiCalls = new ApiCallsApi(http)
     this.tokens = new TokensApi(http)

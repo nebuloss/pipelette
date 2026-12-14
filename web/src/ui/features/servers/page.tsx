@@ -15,7 +15,8 @@ import { EnableSwitch, POLL_MS, StateChip } from './parts'
 import { ServerSettings, useServerDraft } from './settings'
 
 // xterm.js is most of a bundle by itself: loaded with the Terminal page.
-const TerminalCard = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalCard })))
+const TerminalsCard = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalsCard })))
+const TerminalSessionPage = lazy(() => import('./terminal').then((m) => ({ default: m.TerminalSessionPage })))
 
 /** A server's accounts, null until read; reload after a change. */
 function useAccounts(id: string) {
@@ -39,17 +40,30 @@ export default function ServerPage({
   id,
   page,
   account = null,
+  session = null,
 }: {
   /** As the path names it: its UID, or its row number from an older URL. */
   id: string
   page: ServerPageId
   /** On Accounts: one account's page, by the id in the path. */
   account?: string | null
+  /** On Terminal: one session's page, by its id. */
+  session?: string | null
 }) {
-  return <ExistingServer id={id} page={page} account={account} />
+  return <ExistingServer id={id} page={page} account={account} session={session} />
 }
 
-function ExistingServer({ id, page, account }: { id: string; page: ServerPageId; account: string | null }) {
+function ExistingServer({
+  id,
+  page,
+  account,
+  session,
+}: {
+  id: string
+  page: ServerPageId
+  account: string | null
+  session: string | null
+}) {
   const catalog = useCatalog()
   const { accounts, error: accountsError, reload: reloadAccounts } = useAccounts(id)
   const { data, error, loading, reload, refreshing, updatedAt, setError: setLoadError } = useLoader(
@@ -160,7 +174,11 @@ function ExistingServer({ id, page, account }: { id: string; page: ServerPageId;
       {page === 'requests' && <RequestsCard server={server} />}
       {page === 'terminal' && (
         <Suspense fallback={<Loading />}>
-          <TerminalCard server={server} accounts={accounts} />
+          {session === null ? (
+            <TerminalsCard server={server} accounts={accounts} />
+          ) : (
+            <TerminalSessionPage server={server} id={session} />
+          )}
         </Suspense>
       )}
       {page === 'settings' && (

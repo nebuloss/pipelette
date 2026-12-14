@@ -21,19 +21,40 @@ type term struct {
 	seen string // everything expect consumed
 }
 
+// terminalView is a terminal session as the API shows it.
+type terminalView struct {
+	ID          string
+	ListenerUID string `json:"listener_uid"`
+	Account     string
+	Ended       time.Time
+	Reason      string
+	Viewers     int
+}
+
 func (c *client) terminal(id int64, origin string) (*term, error) {
-	return c.dialTerminal(id, origin, "")
+	return c.dialTerminal(id, origin, nil)
 }
 
 // terminalAs connects signed in as an account already.
 func (c *client) terminalAs(id, account int64) (*term, error) {
-	return c.dialTerminal(id, c.base, fmt.Sprintf("&account=%d", account))
+	return c.dialTerminal(id, c.base, account)
 }
 
-func (c *client) dialTerminal(id int64, origin, extra string) (*term, error) {
+// dialTerminal opens a terminal session on a server, then attaches.
+func (c *client) dialTerminal(id int64, origin string, account any) (*term, error) {
+	c.t.Helper()
+	var v terminalView
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", id), map[string]any{"account": account, "cols": 100, "rows": 30}, &v); st != 201 {
+		return nil, fmt.Errorf("open: %d", st)
+	}
+	return c.attach(v.ID, origin)
+}
+
+// attach is one more tab on a terminal session.
+func (c *client) attach(tid, origin string) (*term, error) {
 	c.t.Helper()
 	u, _ := url.Parse(c.base)
-	wsURL := fmt.Sprintf("ws://%s/api/listeners/%d/terminal?cols=100&rows=30%s", u.Host, id, extra)
+	wsURL := fmt.Sprintf("ws://%s/api/terminals/%s/attach", u.Host, tid)
 	cfg, err := websocket.NewConfig(wsURL, origin)
 	if err != nil {
 		return nil, err
@@ -199,4 +220,83 @@ func TestTerminalSignedIn(t *testing.T) {
 	if _, err := c.terminalAs(servers["raw"], accounts["ssh"]); err == nil {
 		t.Error("another server's account accepted")
 	}
+}
+
+// A session outlives its tab: a second tab gets what it printed, both see
+// what follows; it is listed with its viewers, and closing it ends it.
+func TestTerminalSessions(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "s", "enabled": true, "proto": "raw", "addr": freeAddr(t)}, &l)
+	var a accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "zoe", "password": "secret"}, &a)
+	var v terminalView
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", l.ID), map[string]any{"account": a.UID}, &v); st != 201 {
+		t.Fatalf("open: %d", st)
+	}
+	if v.Account != "zoe" || v.ListenerUID != l.UID {
+		t.Errorf("view %+v", v)
+	}
+	one, err := c.attach(v.ID, c.base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one.expect("$ ")
+	one.send("echo first\r")
+	one.expect("first\r\n")
+	one.expect("$ ")
+	two, err := c.attach(v.ID, c.base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two.expect("first\r\n") // the past
+	two.send("echo second\r")
+	one.expect("second\r\n")
+	two.expect("second\r\n")
+	var list []terminalView
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/terminals", l.ID), nil, &list)
+	if len(list) != 1 || list[0].ID != v.ID || list[0].Viewers != 2 {
+		t.Errorf("list %+v", list)
+	}
+	c.do("GET", "/api/terminals", nil, &list)
+	if len(list) != 1 {
+		t.Errorf("all %+v", list)
+	}
+	if _, err := c.attach(v.ID, "http://evil.example"); err == nil {
+		t.Error("cross-site attach accepted")
+	}
+	if st := c.do("DELETE", "/api/terminals/"+v.ID, nil, nil); st != 204 {
+		t.Fatalf("close: %d", st)
+	}
+	if r := one.ended(); r != "closed from the admin UI" {
+		t.Errorf("ended: %q", r)
+	}
+	var got terminalView
+	if c.do("GET", "/api/terminals/"+v.ID, nil, &got); got.Ended.IsZero() {
+		t.Errorf("not ended: %+v", got)
+	}
+	// An ended session: DELETE forgets it.
+	c.do("DELETE", "/api/terminals/"+v.ID, nil, nil)
+	if st := c.do("GET", "/api/terminals/"+v.ID, nil, nil); st != 404 {
+		t.Errorf("forgotten: %d", st)
+	}
+}
+
+// ended reads to the end of the session and returns why it ended.
+func (tm *term) ended() string {
+	tm.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for tm.end == "" {
+		tm.ws.SetReadDeadline(deadline)
+		var frame []byte
+		if err := websocket.Message.Receive(tm.ws, &frame); err != nil {
+			tm.t.Fatalf("no end: %v", err)
+		}
+		var m struct{ T, Reason string }
+		if json.Unmarshal(frame, &m) == nil && m.T == "x" {
+			tm.end = m.Reason
+		}
+	}
+	return tm.end
 }

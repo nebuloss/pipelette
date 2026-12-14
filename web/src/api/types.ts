@@ -204,6 +204,25 @@ export interface NetInterface {
 /** What an API token may do: read only (GET), or everything but managing tokens. */
 export type TokenScope = 'read' | 'full'
 
+/** GET /api/terminals: a terminal session opened from the admin UI (admin/terminals.go). */
+export interface TerminalView {
+  id: string
+  listener_id: number
+  listener_uid: string
+  server: string
+  /** The account it is signed in as; none when it asked at login. */
+  account?: string
+  /** The browser's address that opened it. */
+  opener: string
+  started: string
+  ended?: string
+  reason?: string
+  /** Tabs attached now. */
+  viewers: number
+  cols: number
+  rows: number
+}
+
 /** GET /api/tokens: an API token, never its secret (store.Token). */
 export interface ApiToken {
   id: number

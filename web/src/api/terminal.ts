@@ -1,42 +1,30 @@
 /**
- * The admin terminal's WebSocket: GET /api/listeners/<id>/terminal, a
- * connection the server makes to one of its own listeners, spoken to with
- * that listener's protocol (telnet negotiation, SSH login and pty...).
- *
- * With `account`, the connection is made already signed in as that account
- * of this listener: SSH logs in without asking, telnet and raw skip their
- * login prompt. Without it, the protocol asks, in the terminal. An account
- * of another listener is refused before the upgrade.
+ * One tab on a terminal session: GET /api/terminals/<id>/attach, a
+ * WebSocket. The session lives in pipelette (TerminalsApi opens it): the
+ * socket first gets what it printed lately, then its output; what is typed
+ * goes to it. Closing the socket leaves the session running.
  *
  * Out: text frames {"t":"d","d":typed} and {"t":"r","cols","rows"}.
  * In: binary frames, the terminal's output; one text frame
- * {"t":"x","reason"} when the session ends.
+ * {"t":"x","reason"} when the session ends (or this tab fell behind).
  */
 export interface TerminalHandlers {
   output: (data: Uint8Array) => void
-  /** The session is over: why, as the server said, or the socket's close. */
+  /** Detached: why, as the server said, or the socket's close. */
   ended: (reason: string) => void
-  opened?: () => void
 }
 
-export class TerminalSession {
+export class TerminalSocket {
   private readonly ws: WebSocket
   private done = false
 
   constructor(
-    /** The server: its UID or its row number. */
-    listenerId: string | number,
-    size: { cols: number; rows: number },
+    sessionId: string,
     private readonly on: TerminalHandlers,
-    /** The account to be signed in as already; none to be asked. */
-    account?: number,
   ) {
     const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const q = new URLSearchParams({ cols: String(size.cols), rows: String(size.rows) })
-    if (account !== undefined) q.set('account', String(account))
-    this.ws = new WebSocket(`${scheme}//${location.host}/api/listeners/${encodeURIComponent(String(listenerId))}/terminal?${q}`)
+    this.ws = new WebSocket(`${scheme}//${location.host}/api/terminals/${encodeURIComponent(sessionId)}/attach`)
     this.ws.binaryType = 'arraybuffer'
-    this.ws.onopen = () => on.opened?.()
     this.ws.onmessage = (e) => {
       if (typeof e.data === 'string') {
         try {
@@ -49,10 +37,7 @@ export class TerminalSession {
       }
       on.output(new Uint8Array(e.data as ArrayBuffer))
     }
-    // A refusal before the upgrade (server off, max_conns, signed out)
-    // only shows as a close: the browser hides the HTTP answer.
-    this.ws.onclose = (e) =>
-      this.end(e.wasClean || e.code === 1000 ? 'connection closed' : 'could not connect: the server may be off or full, the account gone, or the sign-in expired')
+    this.ws.onclose = (e) => this.end(e.wasClean || e.code === 1000 ? 'connection closed' : 'disconnected from pipelette')
   }
 
   private end(reason: string) {
@@ -73,6 +58,7 @@ export class TerminalSession {
     this.send({ t: 'r', cols, rows })
   }
 
+  /** Detaches this tab; the session goes on. */
   close() {
     this.done = true
     this.ws.close()

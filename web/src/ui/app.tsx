@@ -181,6 +181,7 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
                       id={item}
                       page={serverPageOf(page)}
                       account={serverPageOf(page) === 'accounts' && account !== undefined ? account : null}
+                      session={serverPageOf(page) === 'terminal' && account !== undefined ? account : null}
                     />
                   ))}
                 {tab === 'traffic' && <Traffic page={trafficPageOf(item)} />}

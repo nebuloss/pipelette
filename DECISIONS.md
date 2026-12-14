@@ -390,3 +390,19 @@ admin UI's URLs use it: a row number says how many came before and is
 reused after a restore, a UUID stays the same. The API takes either in a
 path (`/api/listeners/<uid or id>`), so scripts written against numbers
 go on working; UIDs are random, so one names one row of either table.
+
+## Terminal sessions live in pipelette, not in the browser tab
+
+The admin terminal was a WebSocket that opened its connection and closed
+it with the tab: leaving the page ended the session, and a session could
+be shown in one place only. A session is now pipelette's
+(`internal/admin/terminals.go`): opened by a POST, it runs until it is
+closed or its connection ends, keeps its last 256 KiB of output, and any
+number of tabs attach to it (each gets that output, then what follows;
+typing from any goes to it; the last tab to attach or be resized sets the
+size). That gives each session its own page and URL
+(`/servers/<uid>/terminal/<session-id>`, a third level under the server's
+Terminal page, which lists its sessions), "open in a new tab", "copy
+link" and a pop-out window on the same session. Sessions are kept in
+memory only, at most 32 open, and an ended one is listed for 10 minutes;
+a restart of pipelette ends them all, as it does every connection.

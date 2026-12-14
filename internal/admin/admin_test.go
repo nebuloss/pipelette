@@ -158,6 +158,7 @@ func TestCrossSiteRefused(t *testing.T) {
 
 type listenerView struct {
 	ID           int64           `json:"id"`
+	UID          string          `json:"uid"`
 	Name         string          `json:"name"`
 	Enabled      bool            `json:"enabled"`
 	Proto        string          `json:"proto"`
@@ -266,6 +267,7 @@ func TestBusyAddressShowsFailure(t *testing.T) {
 
 type accountView struct {
 	ID          int64  `json:"id"`
+	UID         string `json:"uid"`
 	Name        string `json:"name"`
 	Guest       bool   `json:"guest"`
 	HasPassword bool   `json:"has_password"`
