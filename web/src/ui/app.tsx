@@ -8,9 +8,20 @@ import SignIn from './features/sign-in'
 import ThemeToggle from './features/theme-toggle'
 import { CatalogProvider } from './catalog'
 import { usePath } from './hooks'
-import { nameOf, useNames } from './names'
+import { factsOf, nameOf, useNames } from './names'
 import { SessionProvider } from './session'
-import { NEW, SECTION_LINKS, navLevel, pathOf, serverHref, tabOf, trailOf, type NavLink, type Siblings } from './route'
+import {
+  NEW,
+  SECTION_LINKS,
+  navLevel,
+  pathOf,
+  serverHref,
+  serverPageOf,
+  tabOf,
+  trailOf,
+  type NavLink,
+  type Siblings,
+} from './route'
 import { AppTitle, Breadcrumbs, Button, ConfirmProvider, IconLink, NavRail, Spinner, VersionTag } from './primitives'
 
 type State = { phase: 'probing' } | { phase: 'out'; version: string } | { phase: 'in'; version: string }
@@ -32,7 +43,7 @@ export default function App() {
   const path = usePath()
   const here = pathOf(...path)
   const tab = tabOf(here)
-  const [, item = ''] = path
+  const [, item = '', page] = path
   useNames()
 
   const probe = useCallback(async () => {
@@ -73,7 +84,7 @@ export default function App() {
     }
     void probe()
   }
-  const level = navLevel(here)
+  const level = navLevel(here, nameOf, factsOf)
   const trail = trailOf(here, nameOf)
 
   return (
@@ -109,10 +120,15 @@ export default function App() {
             <main className="min-w-0 flex-1 pt-6 pb-16 md:pt-0">
               <CatalogProvider>
                 {tab === 'overview' && <Overview />}
-                {/* Keyed by the item, so moving from one page to another
-                    starts clean rather than showing the last one's state. */}
+                {/* Keyed by the item, so moving from one server to another
+                    starts clean rather than showing the last one's state;
+                    moving between one server's pages keeps what it read. */}
                 {tab === 'servers' &&
-                  (item === '' ? <Servers /> : <ServerPage key={item} id={item === NEW ? null : Number(item)} />)}
+                  (item === '' ? (
+                    <Servers />
+                  ) : (
+                    <ServerPage key={item} id={item === NEW ? null : Number(item)} page={serverPageOf(page)} />
+                  ))}
                 {tab === 'extensions' && <Extensions />}
               </CatalogProvider>
             </main>
@@ -123,9 +139,9 @@ export default function App() {
   )
 }
 
-/** What a crumb's menu offers: the sections, or every server. */
+/** What a crumb's menu offers: the sections, or every server, on the page of theirs this one is on. */
 async function siblingsOf(s: Siblings): Promise<NavLink[]> {
   if (s.kind === 'sections') return SECTION_LINKS
   const list = await api.servers.list()
-  return list.map((l) => ({ href: serverHref(l.id), label: l.name, detail: `${l.proto} · ${l.addr}` }))
+  return list.map((l) => ({ href: serverHref(l.id, s.page), label: l.name, detail: `${l.proto} · ${l.addr}` }))
 }

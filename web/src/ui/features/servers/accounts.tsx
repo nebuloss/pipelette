@@ -5,6 +5,7 @@ import type { Account, SshKey } from '../../domain/account'
 import { landingPhrase, openAccessPhrase } from '../../domain/catalog'
 import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
+import { serverHref } from '../../route'
 import {
   Actions,
   Button,
@@ -14,6 +15,7 @@ import {
   Field,
   ICON,
   IconButton,
+  InlineLink,
   Loading,
   Muted,
   Note,
@@ -68,7 +70,7 @@ export function AccountsCard({
             {landingPhrase(s.forcedBackend)}.
           </p>
           <p>
-            Switch the login prompt on in the {proto} settings below to use accounts
+            Switch the login prompt on in the {proto} settings (<InlineLink href={serverHref(s.id, 'settings')}>Settings</InlineLink>) to use accounts
             {kept > 0 ? ` (this server keeps ${kept} for then)` : ''}.
           </p>
         </Note>

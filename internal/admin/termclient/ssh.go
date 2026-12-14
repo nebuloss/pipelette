@@ -15,10 +15,13 @@ func runSSH(ctx context.Context, conn net.Conn, t Term) error {
 	lr := &lineReader{t: t, ctx: ctx}
 	prompt := func(s string) { t.Output([]byte(s)) }
 
-	prompt("login as: ")
-	user, err := lr.readLine(true)
-	if err != nil {
-		return quiet(err)
+	user := t.User
+	if user == "" {
+		prompt("login as: ")
+		var err error
+		if user, err = lr.readLine(true); err != nil {
+			return quiet(err)
+		}
 	}
 	cfg := &xssh.ClientConfig{
 		User: user,

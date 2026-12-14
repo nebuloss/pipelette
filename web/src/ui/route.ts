@@ -4,12 +4,17 @@
  *   /                    the overview
  *   /servers             the servers
  *   /servers/new         adding one
- *   /servers/<id>        one server: its state, its accounts, its settings
+ *   /servers/<id>        one server's overview: its state and connections
+ *   /servers/<id>/<page> its accounts, its terminal, its settings
  *   /extensions          what is built in
+ *
+ * A server is a level of its own, as a client is in claudication: inside one,
+ * the rail lists its pages instead of the sections.
  *
  * Pure: string in, string out, no window, apart from navigate().
  */
 import type { IconName } from './primitives/icons'
+import type { Tone } from './styles/tone'
 
 /** The top-level screens, in the order the rail lists them. */
 export const TABS = [
@@ -24,6 +29,28 @@ export type ItemKind = 'servers'
 
 /** The path segment of the page that adds a server. */
 export const NEW = 'new'
+
+/** A page in a list of them: its path segment and how the nav names it. */
+export type Section = { id: string; label: string; icon?: IconName }
+
+/**
+ * A server's pages under /servers/<id>, its overview being that path itself.
+ * What it does now first, then who signs in, then trying it, then changing
+ * it: the order an operator goes through a new server in.
+ */
+export const SERVER_PAGES = [
+  { id: 'accounts', label: 'Accounts', icon: 'accounts' },
+  { id: 'terminal', label: 'Terminal', icon: 'terminal' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+] as const satisfies readonly Section[]
+
+/** A server's page, or '' for its overview: the only values its page dispatches on. */
+export type ServerPageId = (typeof SERVER_PAGES)[number]['id'] | ''
+
+/** A path segment as one of a server's pages, or '' (its overview) for anything else. */
+export function serverPageOf(segment: string | undefined): ServerPageId {
+  return SERVER_PAGES.find((p) => p.id === segment)?.id ?? ''
+}
 
 /** The path's segments, decoded. A malformed escape is kept as it came. */
 export function segments(pathname: string): string[] {
@@ -44,7 +71,9 @@ export function pathOf(...parts: (string | number)[]): string {
   return '/' + parts.map((p) => encodeURIComponent(String(p))).join('/')
 }
 
-export const serverHref = (id: number | string) => pathOf('servers', id)
+/** A server's overview, or one of its pages. */
+export const serverHref = (id: number | string, page: ServerPageId = '') =>
+  page === '' ? pathOf('servers', id) : pathOf('servers', id, page)
 export const NEW_SERVER_HREF = pathOf('servers', NEW)
 
 /**
@@ -53,12 +82,13 @@ export const NEW_SERVER_HREF = pathOf('servers', NEW)
  * type, edit and truncate.
  */
 export function canonical(pathname: string): string {
-  const [top, a] = segments(pathname)
+  const [top, a, b] = segments(pathname)
   switch (top) {
     case 'servers':
       if (a === undefined) return pathOf(top)
       if (a === NEW) return NEW_SERVER_HREF
-      return /^\d+$/.test(a) ? pathOf(top, a) : pathOf(top)
+      // A page it does not have lands on its overview.
+      return /^\d+$/.test(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
     case 'extensions':
       return pathOf(top)
   }
@@ -72,7 +102,7 @@ export function tabOf(pathname: string): Tab {
 }
 
 /** The places beside a step of the trail, which its crumb offers. */
-export type Siblings = { kind: 'sections' } | { kind: ItemKind }
+export type Siblings = { kind: 'sections' } | { kind: ItemKind; page?: ServerPageId }
 
 /** A place to go: where, and what the navigation calls it. */
 export type NavLink = {
@@ -84,15 +114,41 @@ export type NavLink = {
   detail?: string
 }
 
-/** The navigation for one page: the sections, which one this is, and the way up from an item. */
+/**
+ * The item a level is the inside of, as the rail heads its pages with it:
+ * its name, and its state as a chip.
+ */
+export type NavHeading = {
+  label: string
+  detail?: string
+  status?: { label: string; tone: Tone }
+}
+
+/**
+ * The navigation for one page: the choices on its own level, which one this
+ * is, and the way up. Inside a server, its pages under its name.
+ */
 export type NavLevel = {
   back?: NavLink
+  heading?: NavHeading
   items: NavLink[]
   current: string
 }
 
 /** Names a server by id, for the trail and the Back button. */
 export type Namer = (kind: ItemKind, id: string) => string
+
+/**
+ * What the page that loaded a server told the navigation about it: its state
+ * and address for the rail's heading, and the pages it has not got (no
+ * Accounts for a type without them).
+ */
+export type ItemFacts = {
+  status?: { label: string; tone: Tone }
+  detail?: string
+  without?: readonly ServerPageId[]
+}
+export type Describer = (kind: ItemKind, id: string) => ItemFacts | undefined
 
 const tabIcon = (t: (typeof TABS)[number]): IconName | undefined => ('icon' in t ? t.icon : undefined)
 
@@ -104,20 +160,38 @@ export const SECTION_LINKS: NavLink[] = TABS.flatMap((t) =>
 /** The first step of every trail. */
 export const ROOT_CRUMB: NavLink = { href: '/', label: 'Overview' }
 
-/** The navigation level of a canonical path. */
-export function navLevel(pathname: string): NavLevel {
-  const [top, id] = segments(pathname)
+/**
+ * The navigation level of a canonical path. Inside a server, unlike
+ * claudication's items, its overview is an entry of its own: the rail is
+ * where the operator looks for it (2026-12-14), and the heading above names
+ * the server rather than links to it.
+ */
+export function navLevel(pathname: string, name?: Namer, describe?: Describer): NavLevel {
+  const [top, id, page] = segments(pathname)
   const tab = TABS.find((t) => t.id === tabOf(pathname))!
   const level: NavLevel = { items: SECTION_LINKS, current: tab.id === 'overview' ? '/' : pathOf(tab.id) }
   if (top === 'servers' && id !== undefined) {
     level.back = { href: pathOf(top), label: tab.label, icon: tabIcon(tab) }
+    if (id === NEW) return level
+    const facts = describe?.(top, id)
+    const without = facts?.without ?? []
+    level.heading = { label: name?.(top, id) ?? `#${id}`, detail: facts?.detail, status: facts?.status }
+    level.items = [
+      { href: serverHref(id), label: 'Overview', icon: 'overview' },
+      ...SERVER_PAGES.filter((p) => !without.includes(p.id)).map((p) => ({
+        href: serverHref(id, p.id),
+        label: p.label,
+        icon: p.icon,
+      })),
+    ]
+    level.current = serverHref(id, serverPageOf(page))
   }
   return level
 }
 
 /** Every level from the root down to this page, each but the last a link. */
 export function trailOf(pathname: string, name: Namer): NavLink[] {
-  const [top, id] = segments(pathname)
+  const [top, id, page] = segments(pathname)
   const out: NavLink[] = [ROOT_CRUMB]
   const tab = TABS.find((t) => t.id === tabOf(pathname))!
   if (tab.id === 'overview') return out
@@ -126,7 +200,11 @@ export function trailOf(pathname: string, name: Namer): NavLink[] {
     if (id === NEW) {
       out.push({ href: NEW_SERVER_HREF, label: 'New server' })
     } else {
-      out.push({ href: pathOf(top, id), label: name(top, id), siblings: { kind: top } })
+      // The server's step is its overview; a page of it is one step more.
+      const p = serverPageOf(page)
+      out.push({ href: serverHref(id), label: name(top, id), siblings: { kind: top, page: p } })
+      const section = SERVER_PAGES.find((s) => s.id === p)
+      if (section !== undefined) out.push({ href: serverHref(id, p), label: section.label })
     }
   }
   return out

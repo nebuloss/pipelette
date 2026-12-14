@@ -1,0 +1,152 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, type ListenerView } from '../../../api/client'
+import type { Catalog } from '../../domain/catalog'
+import { ServerDraft, type Server } from '../../domain/server'
+import { useAction } from '../../hooks'
+import { navigate, pathOf } from '../../route'
+import { Banner, Button, DangerZone, ErrorBanner, UnsavedBar, useConfirm } from '../../primitives'
+import { ServerEditor } from './editor'
+
+/**
+ * What is saved and what is being typed over it, held by the server's page
+ * rather than by its Settings: an edit survives a look at the terminal or the
+ * accounts and back. While nothing is changed, the form follows the server as
+ * it is read again (another tab saving, the switch in the header).
+ */
+export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
+  const [base, setBase] = useState<ServerDraft | null>(null)
+  const [draft, setDraft] = useState<ServerDraft | null>(null)
+  const [saved, setSaved] = useState<ListenerView | null>(null)
+  const dirty = draft !== null && base !== null && !draft.sameAs(base)
+
+  useEffect(() => {
+    if (data === null) return
+    const next = ServerDraft.of(data, catalog)
+    if (draft === null || base === null || draft.sameAs(base)) {
+      setBase(next)
+      setDraft(next)
+    }
+    // Only a new read decides; the draft changing is the user typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, catalog])
+
+  return {
+    base,
+    draft,
+    dirty,
+    saved,
+    setDraft,
+    setSaved,
+    /** A save went through: what was sent is what is stored now. */
+    stored(v: ListenerView) {
+      const next = ServerDraft.of(v, catalog)
+      setBase(next)
+      setDraft(next)
+      setSaved(v)
+    },
+    discard() {
+      if (base !== null) setDraft(base)
+    },
+  }
+}
+
+export type ServerDraftState = ReturnType<typeof useServerDraft>
+
+/**
+ * /servers/<id>/settings: the editor's cards, Save and Discard on a bar while
+ * something is changed, and removing the server at the bottom.
+ */
+export function ServerSettings({
+  server,
+  catalog,
+  edit,
+  accounts,
+  onSaved,
+}: {
+  server: Server
+  catalog: Catalog
+  edit: ServerDraftState
+  /** The server's account names, for a setting that names one. */
+  accounts: readonly string[]
+  /** Read the server again after a save. */
+  onSaved: () => void
+}) {
+  const { draft, dirty, saved } = edit
+  const data = server.view
+  const confirm = useConfirm()
+  const { pending, error, setError, run } = useAction()
+  if (draft === null) return null
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    const problems = draft.errors()
+    if (problems.length > 0) {
+      setError(problems.join(' '))
+      return
+    }
+    edit.setSaved(null)
+    await run('save', async () => {
+      // The header's switch is the authority on whether it is open.
+      edit.stored(await api.servers.update(server.id, { ...draft.toWire(), enabled: data.enabled }))
+      onSaved()
+    })
+  }
+
+  const remove = () =>
+    void confirm({
+      title: `Remove ${server.name}?`,
+      body: (
+        <p>
+          It stops answering on {server.where} at once
+          {data.conns > 0 ? `, and its ${data.conns} open connection${data.conns === 1 ? ' is' : 's are'} closed` : ''}. Its
+          settings and its accounts are forgotten.
+        </p>
+      ),
+      confirmLabel: 'Remove server',
+      tone: 'danger',
+      action: async () => {
+        await api.servers.remove(server.id)
+        navigate(pathOf('servers'))
+      },
+    })
+
+  return (
+    <>
+      {saved !== null && !dirty && <SavedBanner view={saved} />}
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
+        <ServerEditor draft={draft} onChange={edit.setDraft} catalog={catalog} accounts={accounts} creating={false} />
+        <ErrorBanner error={error} />
+        {dirty && (
+          <UnsavedBar busy={pending} onDiscard={edit.discard} label="Save and restart">
+            Unsaved changes.{' '}
+            <span className="text-on-surface-variant">
+              Saving restarts the server
+              {data.conns > 0 ? `: its ${data.conns} open connection${data.conns === 1 ? ' is' : 's are'} closed` : ''}.
+            </span>
+          </UnsavedBar>
+        )}
+      </form>
+
+      <DangerZone
+        title="Remove"
+        action={
+          <Button tone="error" variant="outlined" icon="delete" onClick={remove}>
+            Remove server
+          </Button>
+        }
+      >
+        The server stops answering, its open connections are closed, and its accounts go with it. To keep them, switch it
+        off instead.
+      </DangerZone>
+    </>
+  )
+}
+
+/** What a save came to: running again, or stored but not open. */
+function SavedBanner({ view }: { view: ListenerView }) {
+  if (view.state === 'failed') {
+    return <Banner tone="warn">Saved, but it did not open: {view.error}</Banner>
+  }
+  if (view.state === 'disabled') return <Banner>Saved. It is switched off.</Banner>
+  return <Banner tone="ok">Saved and restarted: listening on {view.bound ?? view.addr}.</Banner>
+}

@@ -49,6 +49,14 @@ func Prompt(ctx context.Context, s *session.Session, users *auth.Users, opt Opti
 	if opt.Banner != "" {
 		fmt.Fprint(s, opt.Banner)
 	}
+	// The admin terminal, signed in already: no prompt.
+	if name, ok := auth.SignedIn(s.Remote()); ok {
+		if u, ok := users.Lookup(name); ok {
+			s.SetUser(u.Name)
+			s.Log().Info("login", "user", u.Name, "method", "admin")
+			return u, nil
+		}
+	}
 	name := opt.User
 	for attempt := 1; attempt <= opt.Attempts; attempt++ {
 		if name == "" {

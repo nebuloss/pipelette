@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/websocket"
 
 	"github.com/nebuloss/pipelette/internal/admin/termclient"
+	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/server"
 )
 
@@ -43,9 +44,26 @@ func (a *Admin) terminal(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	size := termclient.Size{Cols: clamp(r.URL.Query().Get("cols"), 80), Rows: clamp(r.URL.Query().Get("rows"), 24)}
-	remote := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)}
+	var remote net.Addr = &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)}
 	if ap, err := net.ResolveTCPAddr("tcp", r.RemoteAddr); err == nil {
 		remote = ap
+	}
+	// ?account=<id>: signed in as one of the server's accounts already.
+	user := ""
+	if s := r.URL.Query().Get("account"); s != "" {
+		id, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			return &badRequest{msg: "account: not an id"}
+		}
+		acc, err := a.ctl.Account(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		if acc.Listener != l.ID {
+			return &badRequest{msg: "that account is not one of this server's"}
+		}
+		user = acc.Name
+		remote = &auth.SignedInAddr{Addr: remote, User: user}
 	}
 	conn, err := a.ctl.Connect(l.Name, remote)
 	switch {
@@ -93,6 +111,7 @@ func (a *Admin) terminal(w http.ResponseWriter, r *http.Request) error {
 				Input:  input,
 				Resize: resize,
 				Size:   size,
+				User:   user,
 				Output: func(b []byte) error { return websocket.Message.Send(ws, b) },
 			})
 			reason := "connection closed"

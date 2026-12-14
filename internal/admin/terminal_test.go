@@ -14,16 +14,26 @@ import (
 
 // term is the browser side of the admin terminal, for tests.
 type term struct {
-	t   *testing.T
-	ws  *websocket.Conn
-	buf strings.Builder
-	end string
+	t    *testing.T
+	ws   *websocket.Conn
+	buf  strings.Builder
+	end  string
+	seen string // everything expect consumed
 }
 
 func (c *client) terminal(id int64, origin string) (*term, error) {
+	return c.dialTerminal(id, origin, "")
+}
+
+// terminalAs connects signed in as an account already.
+func (c *client) terminalAs(id, account int64) (*term, error) {
+	return c.dialTerminal(id, c.base, fmt.Sprintf("&account=%d", account))
+}
+
+func (c *client) dialTerminal(id int64, origin, extra string) (*term, error) {
 	c.t.Helper()
 	u, _ := url.Parse(c.base)
-	wsURL := fmt.Sprintf("ws://%s/api/listeners/%d/terminal?cols=100&rows=30", u.Host, id)
+	wsURL := fmt.Sprintf("ws://%s/api/listeners/%d/terminal?cols=100&rows=30%s", u.Host, id, extra)
 	cfg, err := websocket.NewConfig(wsURL, origin)
 	if err != nil {
 		return nil, err
@@ -68,6 +78,7 @@ func (tm *term) expect(want string) {
 		tm.buf.Write(frame)
 	}
 	i := strings.Index(tm.buf.String(), want)
+	tm.seen += tm.buf.String()[:i+len(want)]
 	rest := tm.buf.String()[i+len(want):]
 	tm.buf.Reset()
 	tm.buf.WriteString(rest)
@@ -149,5 +160,43 @@ func TestTerminal(t *testing.T) {
 	c.do("PUT", fmt.Sprintf("/api/listeners/%d/enabled", ids["raw"]), map[string]bool{"enabled": false}, nil)
 	if _, err := c.terminal(ids["raw"], origin); err == nil {
 		t.Error("terminal to a stopped server accepted")
+	}
+}
+
+// ?account= connects signed in already: no prompt, on every protocol; an
+// account of another server is refused.
+func TestTerminalSignedIn(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	accounts := map[string]int64{}
+	servers := map[string]int64{}
+	for _, proto := range []string{"telnet", "raw", "ssh"} {
+		var v listenerView
+		opts := map[string]any{}
+		if proto == "telnet" {
+			opts["negotiation_timeout_ms"] = 100
+		}
+		c.do("POST", "/api/listeners", map[string]any{"name": "a-" + proto, "enabled": true, "proto": proto, "addr": freeAddr(t), "options": opts}, &v)
+		servers[proto] = v.ID
+		var a accountView
+		if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": "zoe", "password": "secret"}, &a); st != 201 {
+			t.Fatalf("%s account: %d", proto, st)
+		}
+		accounts[proto] = a.ID
+	}
+	for _, proto := range []string{"telnet", "raw", "ssh"} {
+		tm, err := c.terminalAs(servers[proto], accounts[proto])
+		if err != nil {
+			t.Fatalf("%s: %v", proto, err)
+		}
+		tm.expect("zoe@pipelette:/$ ")
+		if strings.Contains(tm.seen, "assword") || strings.Contains(tm.seen, "login") {
+			t.Errorf("%s asked: %q", proto, tm.seen)
+		}
+		tm.send("whoami\r")
+		tm.expect("zoe")
+	}
+	if _, err := c.terminalAs(servers["raw"], accounts["ssh"]); err == nil {
+		t.Error("another server's account accepted")
 	}
 }

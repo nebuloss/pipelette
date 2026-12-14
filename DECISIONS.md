@@ -39,6 +39,11 @@ open, with the reason. Newest first.
   dependency rule; the standard library has no WebSocket. The upgrade is
   a GET, so it is refused without an Origin of the admin UI's own host
   (the session cookie is SameSite=Strict as well).
+- **Autologin:** `?account=<id>` (an account of that server) makes the
+  connection's remote address an `auth.SignedInAddr`, a Go type no
+  network connection can carry; SSH lets that account in through "none"
+  and telnet/raw skip the login prompt. Passwords are stored hashed, so
+  replaying one was never an option.
 - **xterm.js** (`@xterm/xterm`, `@xterm/addon-fit`) is built in like
   React: only its compiled output is embedded. CSP already allowed
   inline styles, which it uses.

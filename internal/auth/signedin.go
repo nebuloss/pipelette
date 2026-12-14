@@ -1,0 +1,26 @@
+package auth
+
+import "net"
+
+// SignedInAddr is the remote address of a connection the admin UI's
+// terminal opened already signed in as User: server.Connect is given it,
+// inside the process. No network connection can carry this Go type, so a
+// protocol may let User in without asking (SignedIn).
+type SignedInAddr struct {
+	net.Addr
+	User string
+}
+
+func (a *SignedInAddr) String() string {
+	return a.Addr.String() + " (admin terminal, as " + a.User + ")"
+}
+
+// SignedIn reports the account a connection from the admin terminal is
+// already signed in as.
+func SignedIn(remote net.Addr) (string, bool) {
+	a, ok := remote.(*SignedInAddr)
+	if !ok || a.User == "" {
+		return "", false
+	}
+	return a.User, true
+}

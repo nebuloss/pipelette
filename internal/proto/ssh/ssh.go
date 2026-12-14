@@ -176,6 +176,12 @@ func (h *handler) serverConfig() *xssh.ServerConfig {
 			if u, ok := users.Lookup(c.User()); ok && u.Guest {
 				return perms(u, "none"), nil
 			}
+			// The admin terminal, signed in already as this account.
+			if name, ok := auth.SignedIn(c.RemoteAddr()); ok && name == c.User() {
+				if u, ok := users.Lookup(name); ok {
+					return perms(u, "admin"), nil
+				}
+			}
 			return nil, errors.New("authentication required")
 		},
 		AuthLogCallback: func(c xssh.ConnMetadata, method string, err error) {

@@ -26,6 +26,9 @@ type Term struct {
 	Output func([]byte) error
 	// Size is the size at connection.
 	Size Size
+	// User, when set, is the account the connection is signed in as
+	// already (auth.SignedInAddr): SSH logs in as it without a prompt.
+	User string
 }
 
 // Size is a terminal size in characters.
