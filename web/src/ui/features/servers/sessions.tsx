@@ -50,6 +50,12 @@ function Icon({ name }: { name: IconName }) {
   )
 }
 
+/** Whether an end only lets this tab go, the session going on. */
+const isDetached = (reason: string) => /behind|disconnected/.test(reason)
+
+/** How long an ended session's last words stay before its page is left. */
+const LEAVE_MS = 1200
+
 /** A UUID names an admin terminal; a number, any session. */
 const isTerminalId = (id: string) => !/^\d+$/.test(id)
 
@@ -352,7 +358,7 @@ export function useSessionTarget(id: string) {
  * terminal, the terminal filling the page, its status under it.
  */
 export function SessionPage({ server, id }: { server: Server; id: string }) {
-  const { target, error, loading, reload } = useSessionTarget(id)
+  const { target, error, loading } = useSessionTarget(id)
   const confirm = useConfirm()
   const title = target?.title
   useEffect(() => {
@@ -380,7 +386,7 @@ export function SessionPage({ server, id }: { server: Server; id: string }) {
       tone: 'danger',
       action: async () => {
         await target.close()
-        void reload()
+        navigate(serverHref(server.uid, 'sessions'))
       },
     })
   return (
@@ -403,7 +409,13 @@ export function SessionPage({ server, id }: { server: Server; id: string }) {
           key={`${id}-${round}`}
           target={target}
           onReattach={() => setRound(round + 1)}
-          onEnded={() => void reload()}
+          // Ended (^D, exit, closed elsewhere): back to the list.
+          onEnded={() =>
+            window.setTimeout(() => {
+              // Only if still on it: the operator may have gone elsewhere.
+              if (location.pathname.endsWith(`/${id}`)) navigate(serverHref(server.uid, 'sessions'))
+            }, LEAVE_MS)
+          }
         />
       </div>
     </Card>
@@ -422,7 +434,8 @@ export function SessionTerminal({
 }: {
   target: SessionTarget
   onReattach: () => void
-  onEnded?: () => void
+  /** The session is over (not this tab merely let go): with why. */
+  onEnded?: (reason: string) => void
   /** Takes the whole window (the pop-out), rather than the page's room. */
   fill?: boolean
 }) {
@@ -455,7 +468,7 @@ export function SessionTerminal({
       ended: (reason) => {
         term.write(`\r\n\x1b[2m[${reason}]\x1b[0m\r\n`)
         setEnded(reason)
-        live.current.onEnded?.()
+        if (!isDetached(reason)) live.current.onEnded?.(reason)
       },
     })
     const typed = term.onData((d) => {
@@ -495,7 +508,7 @@ export function SessionTerminal({
           {!target.readOnly && size !== '' ? ` · ${size}` : ''}
           {ended !== null ? ` · ${ended}` : ''}
         </Muted>
-        {ended !== null && /behind|disconnected/.test(ended) && (
+        {ended !== null && isDetached(ended) && (
           <Button variant="tonal" size="sm" icon="refresh" onClick={onReattach}>
             Reattach
           </Button>
