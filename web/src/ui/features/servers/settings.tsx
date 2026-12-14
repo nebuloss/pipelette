@@ -63,8 +63,10 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
 export type ServerDraftState = ReturnType<typeof useServerDraft>
 
 /**
- * /servers/<uid>/settings: the editor's cards, Save and Discard on a bar while
- * something is changed, and removing the server at the bottom.
+ * A part of the server's settings — the everyday ones on its Overview, the
+ * rest on /servers/<uid>/settings with removing it at the bottom — with Save
+ * and Discard on a bar while anything is changed. Both share one draft: Save
+ * on either page saves both.
  */
 export function ServerSettings({
   server,
@@ -72,7 +74,10 @@ export function ServerSettings({
   edit,
   accounts,
   onSaved,
+  part = 'settings',
 }: {
+  part?: 'overview' | 'settings'
+
   server: Server
   catalog: Catalog
   edit: ServerDraftState
@@ -124,7 +129,7 @@ export function ServerSettings({
     <>
       {saved !== null && !dirty && <SavedBanner view={saved} />}
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-        <ServerEditor draft={draft} onChange={edit.setDraft} catalog={catalog} accounts={accounts} creating={false} />
+        <ServerEditor draft={draft} onChange={edit.setDraft} catalog={catalog} accounts={accounts} part={part} />
         <ErrorBanner error={error} />
         {dirty && (
           <UnsavedBar busy={pending} onDiscard={edit.discard} label="Save and restart">
@@ -137,6 +142,7 @@ export function ServerSettings({
         )}
       </form>
 
+      {part === 'settings' && (
       <DangerZone
         title="Remove"
         action={
@@ -148,6 +154,7 @@ export function ServerSettings({
         The server stops answering, its open connections are closed, and its accounts go with it. To keep them, switch it
         off instead.
       </DangerZone>
+      )}
     </>
   )
 }

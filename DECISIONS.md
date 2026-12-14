@@ -435,3 +435,8 @@ in" saves as it is chosen, without a Save button.
 
 Traffic is called Monitor (`/monitor`): connections, API calls and logs.
 Old `/traffic` links are not redirected.
+
+A server's everyday settings — its address, where sessions land, its
+terminal type and max connections — are on its Overview, under its
+status; its Settings page keeps the protocol's own settings, the
+transport and removing it. Both edit one draft, saved by one bar.

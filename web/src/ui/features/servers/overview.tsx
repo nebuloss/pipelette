@@ -1,7 +1,6 @@
 import type { Server } from '../../domain/server'
 import { landingTitle } from '../../domain/catalog'
-import { serverHref } from '../../route'
-import { Card, Chip, InlineLink, Stat, StatGrid, Verbatim } from '../../primitives'
+import { Card, Chip, Stat, StatGrid, Verbatim } from '../../primitives'
 import { StateChip } from './parts'
 
 /**
@@ -35,8 +34,7 @@ function StatusCard({ server: s }: { server: Server }) {
           <p className="mt-3 mb-0 text-sm text-on-surface-variant">
             {denied
               ? 'Ports below 1024 need root or the CAP_NET_BIND_SERVICE capability. Choose a port from 1024 up, or give pipelette the capability.'
-              : 'Another program, or another server here, already listens on that port. Choose another port.'}{' '}
-            <InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink> has the address.
+              : 'Another program, or another server here, already listens on that port. Choose another port.'} The address is just below.
           </p>
         )}
       </Card>

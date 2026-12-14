@@ -3,12 +3,13 @@ import type { NetInterface } from '../../../api/types'
 import { OFF_HINT, type Catalog } from '../../domain/catalog'
 import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
-import { Card, Field, Muted, Note, Select, Stack, Switch, tile, type SelectOption } from '../../primitives'
+import { Card, Field, Muted, Note, Select, Stack, type SelectOption } from '../../primitives'
 import { ExtensionSelect, OptionsForm } from '../options'
 
 /**
- * A server's settings, as cards: its type, its address, its protocol's own
- * settings, the session it opens, and the connection under it. Every change
+ * A server's settings, as cards, in two parts: on its Overview its address
+ * and the session it opens; on its Settings its protocol's own settings and
+ * the connection under it. Every change
  * goes through the draft (ServerDraft), which the page saves.
  */
 export function ServerEditor({
@@ -16,14 +17,18 @@ export function ServerEditor({
   onChange,
   catalog,
   accounts,
-  creating,
+  part,
 }: {
   draft: ServerDraft
   onChange: (d: ServerDraft) => void
   catalog: Catalog
   accounts: readonly string[]
-  /** A new server: its Enabled switch is in the form rather than in the header. */
-  creating: boolean
+  /**
+   * Which cards: the everyday ones on the server's Overview (its address,
+   * where sessions land, TERM, max connections), the rest on its Settings
+   * (the protocol's own settings, the transport).
+   */
+  part: 'overview' | 'settings'
 }) {
   const proto = draft.protocol(catalog)
   const addr = draft.address
@@ -44,18 +49,8 @@ export function ServerEditor({
 
   return (
     <>
-      {/* The type is chosen once, here; afterwards the header says it. */}
-      {creating && (
-        <Card title="Type" info={<p>The protocol it speaks, chosen once: a server keeps its type. For another one, add another server.</p>}>
-          <ExtensionSelect
-            label="Protocol"
-            value={draft.proto}
-            extensions={catalog.protocols}
-            onChange={(name) => onChange(draft.withProto(name, catalog))}
-          />
-        </Card>
-      )}
-
+      {part === 'overview' && (
+        <>
       <Card title="Address">
         <Stack gap={4}>
           {/* No name here: it is renamed in the page's header, where it is read. */}
@@ -86,26 +81,9 @@ export function ServerEditor({
               CAP_NET_BIND_SERVICE). Without, the server is saved and shows why it did not open.
             </Note>
           )}
-          {creating && (
-            <div className={`${tile} px-4 py-3`}>
-              <Switch
-                checked={draft.plain.enabled}
-                onChange={(enabled) => onChange(draft.with({ enabled }))}
-                label="Open it once created"
-              />
-            </div>
-          )}
         </Stack>
       </Card>
 
-      <Card title={`${proto?.name ?? draft.proto} settings`}>
-        <OptionsForm
-          model={draft.protoOptions}
-          onChange={(m) => onChange(draft.withProtoOptions(m))}
-          accounts={accounts}
-          empty="This protocol has no settings."
-        />
-      </Card>
 
       <Card
         title="Session"
@@ -156,6 +134,19 @@ export function ServerEditor({
         </Stack>
       </Card>
 
+        </>
+      )}
+
+      {part === 'settings' && (
+        <>
+      <Card title={`${proto?.name ?? draft.proto} settings`}>
+        <OptionsForm
+          model={draft.protoOptions}
+          onChange={(m) => onChange(draft.withProtoOptions(m))}
+          accounts={accounts}
+          empty="This protocol has no settings."
+        />
+      </Card>
       <Card title="Connection">
         <Stack gap={4}>
           <Muted>How connections are accepted, under the protocol. Rarely changed.</Muted>
@@ -168,6 +159,8 @@ export function ServerEditor({
           <OptionsForm model={draft.transportOptions} onChange={(m) => onChange(draft.withTransportOptions(m))} />
         </Stack>
       </Card>
+        </>
+      )}
     </>
   )
 }
