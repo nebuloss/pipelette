@@ -27,20 +27,20 @@ function useTraffic() {
   return { conns, records, servers: servers.data ?? [], serverOf }
 }
 
-/** /traffic: what came to every server, as figures, then per server, then the latest. */
+/** /monitor: what came to every server, as figures, then per server, then the latest. */
 export function TrafficOverview() {
   const { conns, records, servers, serverOf } = useTraffic()
   const fresh = <Freshness updatedAt={conns.updatedAt} refreshing={conns.refreshing} every={POLL_MS} />
   if (records === null) {
     return (
       <Page>
-        <Card title="Traffic">{conns.loading ? <Loading /> : <ErrorState message={conns.error} onRetry={() => void conns.reload()} />}</Card>
+        <Card title="Monitor">{conns.loading ? <Loading /> : <ErrorState message={conns.error} onRetry={() => void conns.reload()} />}</Card>
       </Page>
     )
   }
   return (
     <Page>
-      <Card title="Traffic" aside={fresh} info={<p>Every server's connections, from the latest {LIMIT} the log keeps and those open now.</p>}>
+      <Card title="Connections by server" aside={fresh} info={<p>Every server's connections, from the latest {LIMIT} the log keeps and those open now.</p>}>
         <Figures records={records} />
       </Card>
       <Card title="Per server" info={<p>Connections per server, among those read; the open ones in the bar's darker part.</p>}>
@@ -60,7 +60,7 @@ export function TrafficOverview() {
   )
 }
 
-/** /traffic/connections: the whole log, with the Server column. */
+/** /monitor/connections: the whole log, with the Server column. */
 export function TrafficConnections() {
   const { conns, records, serverOf } = useTraffic()
   return (

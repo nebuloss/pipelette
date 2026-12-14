@@ -31,7 +31,7 @@ export function RequestsCard({ server }: { server: Server }) {
             The terminal's are marked; a failed one unfolds its error.
           </p>
           <p>
-            Every server's are in <InlineLink href={trafficHref('connections')}>Traffic</InlineLink>.
+            Every server's are in <InlineLink href={trafficHref('connections')}>Monitor</InlineLink>.
           </p>
         </>
       }

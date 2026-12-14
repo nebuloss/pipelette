@@ -432,3 +432,6 @@ An admin terminal may also land elsewhere than its account's choice
 (`backend` when it is opened, carried on `auth.SignedInAddr`); a server
 that sends every session to one backend still does. An account's "Lands
 in" saves as it is chosen, without a Save button.
+
+Traffic is called Monitor (`/monitor`): connections, API calls and logs.
+Old `/traffic` links are not redirected.

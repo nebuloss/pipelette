@@ -4,7 +4,7 @@ import { ApiCalls } from './api-calls'
 import { TrafficConnections, TrafficOverview } from './overview'
 
 /**
- * Traffic, as claudication's Gateway: its own path the load across every
+ * Monitor, as claudication's Gateway: its own path the load across every
  * server (figures, per server, the latest connections), then a page per log
  * (route.ts, TRAFFIC_PAGES): every connection, and the admin API's calls.
  */

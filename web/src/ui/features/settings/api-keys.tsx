@@ -49,7 +49,7 @@ const example = (secret: string) => `curl -H "Authorization: Bearer ${secret}" $
  * Settings → API keys, as ozone's API tokens: for agents and scripts, which
  * call the admin API with a token instead of signing in. Made with a name
  * and a scope; its secret shown once; listed by its prefix, when it was
- * made and last used; revoked. Each token's calls are in Traffic → API calls.
+ * made and last used; revoked. Each token's calls are in Monitor → API calls.
  */
 export function ApiKeys() {
   const { data, error, loading, reload } = useLoader((signal) => api.tokens.list(signal))
@@ -71,7 +71,7 @@ export function ApiKeys() {
             someone signed in here.
           </p>
           <p>
-            Every call a key makes is logged in <AppLink href={trafficHref('api')}>Traffic → API calls</AppLink>.
+            Every call a key makes is logged in <AppLink href={trafficHref('api')}>Monitor → API calls</AppLink>.
           </p>
         </>
       }

@@ -184,7 +184,7 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
                       session={serverPageOf(page) === 'sessions' && account !== undefined ? account : null}
                     />
                   ))}
-                {tab === 'traffic' && <Traffic page={trafficPageOf(item)} />}
+                {tab === 'monitor' && <Traffic page={trafficPageOf(item)} />}
                 {/* Keyed by the page, so a kind's page starts clean. */}
                 {tab === 'settings' && <Settings key={item} page={item} />}
             </main>

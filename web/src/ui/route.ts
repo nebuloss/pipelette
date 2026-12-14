@@ -10,14 +10,14 @@
  *   /servers/<uid>/sessions/<session-id>   one of its live sessions (an admin
  *                                          terminal's UUID, or a session's number)
  *   /servers/<uid>/requests  its connections, open and past
- *   /traffic             every server's connections: figures, per server
- *   /traffic/<page>      the connection log, the admin API's calls
+ *   /monitor             every server's connections: figures, per server
+ *   /monitor/<page>      the connection log, the admin API's calls, the logs
  *   /settings            the extensions by kind, with how many are on
  *   /settings/<page>     one kind's extensions, each switched on or off;
  *                        API keys (/extensions lands on /settings)
  *
  * A server is a level of its own, as a client is in claudication: inside one,
- * the rail lists its pages instead of the sections. Traffic and Settings are
+ * the rail lists its pages instead of the sections. Monitor and Settings are
  * as claudication's Gateway and Settings: their own path is their overview,
  * and inside them the rail has a way back to the Overview and their pages.
  *
@@ -36,7 +36,7 @@ import type { Tone } from './styles/tone'
 export const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'servers', label: 'Servers', icon: 'servers' },
-  { id: 'traffic', label: 'Traffic', icon: 'traffic' },
+  { id: 'monitor', label: 'Monitor', icon: 'traffic' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ] as const satisfies readonly { id: string; label: string; icon?: IconName }[]
 export type Tab = (typeof TABS)[number]['id']
@@ -77,7 +77,7 @@ export function serverPageOf(segment: string | undefined): ServerPageId {
 }
 
 /**
- * Traffic's pages under /traffic, its overview (the figures, per server)
+ * Monitor's pages under /monitor, its overview (the figures, per server)
  * being that path itself, as claudication's Gateway: the connection log, then
  * the admin API's own calls.
  */
@@ -91,9 +91,9 @@ export type TrafficPageId = (typeof TRAFFIC_PAGES)[number]['id'] | ''
 export const trafficPageOf = (segment: string | undefined): TrafficPageId =>
   TRAFFIC_PAGES.find((p) => p.id === segment)?.id ?? ''
 
-/** A Traffic page; `query` for a filtered log (?who=token:deploy). */
+/** A Monitor page; `query` for a filtered log (?who=token:deploy). */
 export const trafficHref = (page: TrafficPageId = '', query = '') =>
-  (page === '' ? pathOf('traffic') : pathOf('traffic', page)) + (query === '' ? '' : `?${query}`)
+  (page === '' ? pathOf('monitor') : pathOf('monitor', page)) + (query === '' ? '' : `?${query}`)
 
 /**
  * The extension kinds Settings has a page for, in the order its rail lists
@@ -201,7 +201,7 @@ export function canonical(pathname: string): string {
     // What it was called before Settings.
     case 'extensions':
       return pathOf('settings')
-    case 'traffic':
+    case 'monitor':
       return trafficPageOf(a) === '' ? pathOf(top) : pathOf(top, a!)
     // A page per kind, which only the catalog knows: any page-like segment
     // is kept, and the page lands on the overview for one it has not got.
@@ -271,7 +271,7 @@ export type ItemFacts = {
 }
 export type Describer = (kind: ItemKind, id: string) => ItemFacts | undefined
 
-/** The way up from Traffic and Settings: to the overview, drawn as home. */
+/** The way up from Monitor and Settings: to the overview, drawn as home. */
 const HOME: NavLink = { href: '/', label: 'Overview', icon: 'home' }
 
 const tabIcon = (t: (typeof TABS)[number]): IconName | undefined => ('icon' in t ? t.icon : undefined)
@@ -294,7 +294,7 @@ export const ROOT_CRUMB: NavLink = { href: '/', label: 'Overview' }
 export function navLevel(pathname: string, describe?: Describer, kinds?: readonly string[]): NavLevel {
   const [top, id, page] = segments(pathname)
   // On their overview, no entry: the overview is the section itself.
-  if (top === 'traffic') {
+  if (top === 'monitor') {
     return {
       back: HOME,
       items: TRAFFIC_PAGES.map((p) => ({ href: trafficHref(p.id), label: p.label, icon: p.icon })),
@@ -345,7 +345,7 @@ export function trailOf(pathname: string, name: Namer, kinds?: readonly string[]
       if (p === 'sessions' && account !== undefined) out.push({ href: sessionHref(id, account), label: name('terminals', account) })
     }
   }
-  if (top === 'traffic' && id !== undefined) {
+  if (top === 'monitor' && id !== undefined) {
     const p = TRAFFIC_PAGES.find((x) => x.id === id)
     if (p !== undefined) out.push({ href: trafficHref(p.id), label: p.label })
   }

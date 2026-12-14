@@ -36,7 +36,7 @@ function attrsOf(r: LogRecord, server: boolean): [string, string][] {
 
 /**
  * pipelette's log, newest first, read every few seconds: one server's (its
- * Logs page) or every one's (Traffic › Logs). The latest 5000 records are
+ * Logs page) or every one's (Monitor › Logs). The latest 5000 records are
  * kept in memory, debug included, whatever level the log file is written at.
  */
 export function LogsCard({ server }: { server?: Server }) {
