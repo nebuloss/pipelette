@@ -1,0 +1,40 @@
+# pipelette
+
+> A multi-protocol terminal test server: telnet, SSH, rlogin, raw TCP and
+> small services. Terminal emulators connect to it; everything behind the
+> protocol (shell, files, accounts) is emulated. This is its admin API,
+> the one its web UI uses. Version {version}.
+
+## Use it
+
+- Describe everything: GET /api/openapi.json (OpenAPI 3.1, no sign-in needed).
+- Authenticate: `Authorization: Bearer plt_...`. A person makes a token
+  in the admin UI (Settings → API keys) or on the host:
+  `pipelette token add NAME -scope read|full`. `read` = GET only;
+  `full` = everything but managing tokens.
+- JSON in and out. Errors: `{"error":{"type":"...","message":"..."}}`.
+- Servers ("listeners") and accounts are named in paths by their UUID
+  (`uid`) or row number (`id`). Changes apply at once, no restart.
+
+## Common tasks
+
+- What runs, health: GET /api/overview
+- What can be set (protocols, backends, terminal types, their options):
+  GET /api/catalog
+- Servers: GET /api/listeners; POST /api/listeners
+  `{"name","proto","addr":":2323","enabled":true}`; PUT /api/listeners/{id}/enabled
+  `{"enabled":false}`; DELETE /api/listeners/{id}
+- Accounts of a server: GET|POST /api/listeners/{id}/accounts
+  `{"name","password"}`; PUT /api/accounts/{id}; PUT /api/accounts/{id}/password
+- Who is connected: GET /api/listeners/{id}/sessions; watch one (WebSocket,
+  read only): GET /api/sessions/{sid}/watch; disconnect: DELETE /api/sessions/{sid}
+- Try a server as a client: POST /api/listeners/{id}/terminals
+  `{"account":"<account uid>"}` then the WebSocket /api/terminals/{tid}/attach
+  (send `{"t":"d","d":"ls\r"}`; output comes as binary frames)
+- Debug: GET /api/listeners/{id}/logs?level=debug&q=..., GET /api/logs,
+  GET /api/connections, GET /api/requests (this API's own log)
+
+## Docs
+
+- docs/CONFIGURATION.md in the repository: every option and endpoint.
+- https://github.com/nebuloss/pipelette

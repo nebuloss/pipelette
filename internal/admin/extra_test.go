@@ -3,6 +3,7 @@ package admin_test
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -221,5 +222,31 @@ func TestUIDs(t *testing.T) {
 	}
 	if st := c.do("GET", "/api/listeners/nope", nil, nil); st != 400 {
 		t.Errorf("bad id: %d", st)
+	}
+}
+
+// The description and the guide are there without signing in.
+func TestAPIDiscovery(t *testing.T) {
+	c, _ := setup(t)
+	var doc map[string]any
+	if st := c.do("GET", "/api/openapi.json", nil, &doc); st != 200 || doc["openapi"] != "3.1.0" {
+		t.Fatalf("openapi: %d %v", st, doc["openapi"])
+	}
+	if st := c.do("GET", "/api", nil, nil); st != 200 {
+		t.Errorf("/api: %d", st)
+	}
+	resp, err := c.http.Get(c.base + "/llms.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(b), "/api/openapi.json") || strings.Contains(string(b), "{version}") {
+		t.Errorf("llms.txt: %s", b)
+	}
+	var e struct{ Error struct{ Message string } }
+	c.do("GET", "/api/nonesuch", nil, &e)
+	if !strings.Contains(e.Error.Message, "/api/openapi.json") {
+		t.Errorf("404 does not point to the description: %q", e.Error.Message)
 	}
 }

@@ -67,6 +67,17 @@ export function ApiKeys() {
             with <code>Authorization: Bearer &lt;secret&gt;</code>, without the password.
           </p>
           <p>
+            An agent finds everything by itself: the API is described at{' '}
+            <a className="underline" href="/api/openapi.json" target="_blank" rel="noreferrer">
+              /api/openapi.json
+            </a>{' '}
+            (OpenAPI 3.1), with a short guide at{' '}
+            <a className="underline" href="/llms.txt" target="_blank" rel="noreferrer">
+              /llms.txt
+            </a>
+            ; both open without signing in.
+          </p>
+          <p>
             A <b>read</b> key makes GET calls only; a <b>full</b> key does everything, except managing keys: that takes
             someone signed in here.
           </p>

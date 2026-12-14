@@ -1,0 +1,2284 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "pipelette admin API",
+  "version": "{version}",
+  "description": "pipelette is a multi-protocol terminal test server (telnet, SSH, rlogin, raw TCP...); everything behind the protocol is emulated. This API is what its admin UI uses: servers (listeners), their accounts, live sessions, admin terminals, logs and settings. Changes apply at once.\n\nAuthentication: `Authorization: Bearer plt_...` (an API token, made in Settings → API keys or with `pipelette token add NAME -scope read|full`). Scope `read` allows GET only; `full` everything but token management. Errors are JSON: {\"error\":{\"type\",\"message\"}}. Servers and accounts are named in paths by UUID (`uid`) or row number (`id`). A plain-text guide for agents is at /llms.txt."
+ },
+ "servers": [
+  {
+   "url": "/"
+  }
+ ],
+ "security": [
+  {
+   "bearer": []
+  }
+ ],
+ "tags": [
+  {
+   "name": "discovery"
+  },
+  {
+   "name": "session"
+  },
+  {
+   "name": "overview"
+  },
+  {
+   "name": "servers"
+  },
+  {
+   "name": "accounts"
+  },
+  {
+   "name": "sessions"
+  },
+  {
+   "name": "terminals"
+  },
+  {
+   "name": "monitor"
+  },
+  {
+   "name": "settings"
+  },
+  {
+   "name": "tokens"
+  }
+ ],
+ "paths": {
+  "/api": {
+   "get": {
+    "summary": "This description (as /api/openapi.json).",
+    "tags": [
+     "discovery"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/openapi.json": {
+   "get": {
+    "summary": "This description.",
+    "tags": [
+     "discovery"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/session": {
+   "get": {
+    "summary": "Whether this browser is signed in.",
+    "tags": [
+     "session"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "authenticated": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/login": {
+   "post": {
+    "summary": "Sign the browser in (a cookie). Agents use a Bearer token instead.",
+    "tags": [
+     "session"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "password": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "authenticated": {
+           "type": "boolean"
+          },
+          "version": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/logout": {
+   "post": {
+    "summary": "Sign the browser out.",
+    "tags": [
+     "session"
+    ],
+    "responses": {
+     "204": {
+      "description": "Signed out"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/overview": {
+   "get": {
+    "summary": "Counts, version, and the process's health.",
+    "tags": [
+     "overview"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Overview"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/catalog": {
+   "get": {
+    "summary": "Every extension by kind (protocols, backends, terminals...) with its options' descriptions: what a server or account can be set to.",
+    "tags": [
+     "overview"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CatalogKind"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/interfaces": {
+   "get": {
+    "summary": "The host's network interfaces, to choose a listening address.",
+    "tags": [
+     "overview"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Interface"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/extensions/{kind}/{name}": {
+   "put": {
+    "summary": "Turn an extension on or off (servers using it close or reopen). Transports are always on.",
+    "tags": [
+     "settings"
+    ],
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "description": "protocol, backend, terminal...",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "description": "The extension.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "on"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CatalogKind"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/listeners": {
+   "get": {
+    "summary": "Every server, with its state.",
+    "tags": [
+     "servers"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ListenerView"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a server; it opens if enabled.",
+    "tags": [
+     "servers"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Listener"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListenerView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/listeners/{id}": {
+   "get": {
+    "summary": "One server.",
+    "tags": [
+     "servers"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListenerView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Replace a server's settings (its proto cannot change). Restarts it, closing its connections, unless only the name changed. Omit `enabled` to keep it.",
+    "tags": [
+     "servers"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Listener"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListenerView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   },
+   "delete": {
+    "summary": "Remove a server and its accounts; its connections close.",
+    "tags": [
+     "servers"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removed"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/listeners/{id}/enabled": {
+   "put": {
+    "summary": "Switch a server on or off.",
+    "tags": [
+     "servers"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "enabled": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "enabled"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListenerView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/accounts": {
+   "get": {
+    "summary": "Every server's accounts.",
+    "tags": [
+     "accounts"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AccountView"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/listeners/{id}/accounts": {
+   "get": {
+    "summary": "One server's accounts.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AccountView"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Add an account to a server. 409 if the name is taken there.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewAccount"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/accounts/{id}": {
+   "get": {
+    "summary": "One account.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The account's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Change an account's name, guest flag or where it lands.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The account's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccountChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   },
+   "delete": {
+    "summary": "Remove an account.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The account's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removed"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/accounts/{id}/password": {
+   "put": {
+    "summary": "Set its password (in clear, stored hashed); empty removes it.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The account's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "password": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/accounts/{id}/keys": {
+   "post": {
+    "summary": "Add an SSH public key.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The account's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "line": {
+          "type": "string",
+          "description": "authorized_keys line"
+         }
+        },
+        "required": [
+         "line"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/accounts/{id}/keys/{key}": {
+   "delete": {
+    "summary": "Remove a key.",
+    "tags": [
+     "accounts"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The account's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "description": "The key's id.",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/listeners/{id}/sessions": {
+   "get": {
+    "summary": "Every live session on a running server: clients' and admin terminals'.",
+    "tags": [
+     "sessions"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LiveSession"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/sessions/{sid}": {
+   "get": {
+    "summary": "One live session.",
+    "tags": [
+     "sessions"
+    ],
+    "parameters": [
+     {
+      "name": "sid",
+      "in": "path",
+      "required": true,
+      "description": "The live session's number (`id` in LiveSession).",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LiveSession"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Close a live session: its client is disconnected.",
+    "tags": [
+     "sessions"
+    ],
+    "parameters": [
+     {
+      "name": "sid",
+      "in": "path",
+      "required": true,
+      "description": "The live session's number (`id` in LiveSession).",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Closed"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/sessions/{sid}/watch": {
+   "get": {
+    "summary": "WebSocket, read only: what the session showed its client lately (64 KiB), then what it shows, as binary frames; one text frame {\"t\":\"x\",\"reason\"} at the end.",
+    "tags": [
+     "sessions"
+    ],
+    "parameters": [
+     {
+      "name": "sid",
+      "in": "path",
+      "required": true,
+      "description": "The live session's number (`id` in LiveSession).",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "101": {
+      "description": "Upgraded"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-websocket": true
+   }
+  },
+  "/api/listeners/{id}/terminals": {
+   "get": {
+    "summary": "A server's open admin terminals.",
+    "tags": [
+     "terminals"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Terminal"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Open an admin terminal: pipelette connects to its own server as a client. 409 when the server is off or full.",
+    "tags": [
+     "terminals"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "description": "An account of the server (id or UUID): signed in already. None: asked at login.",
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "integer"
+           }
+          ]
+         },
+         "backend": {
+          "type": "string",
+          "description": "Land there instead of the account's choice."
+         },
+         "backend_options": {
+          "type": "object",
+          "description": "",
+          "additionalProperties": true
+         },
+         "cols": {
+          "type": "integer"
+         },
+         "rows": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Terminal"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/terminals": {
+   "get": {
+    "summary": "Every open admin terminal.",
+    "tags": [
+     "terminals"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Terminal"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/terminals/{tid}": {
+   "get": {
+    "summary": "One admin terminal.",
+    "tags": [
+     "terminals"
+    ],
+    "parameters": [
+     {
+      "name": "tid",
+      "in": "path",
+      "required": true,
+      "description": "The admin terminal's id (a UUID).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Terminal"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "delete": {
+    "summary": "Close an admin terminal.",
+    "tags": [
+     "terminals"
+    ],
+    "parameters": [
+     {
+      "name": "tid",
+      "in": "path",
+      "required": true,
+      "description": "The admin terminal's id (a UUID).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Closed"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/terminals/{tid}/attach": {
+   "get": {
+    "summary": "WebSocket, read-write: its recent output then its output (binary frames); send text frames {\"t\":\"d\",\"d\":\"typed\"} and {\"t\":\"r\",\"cols\":N,\"rows\":N}.",
+    "tags": [
+     "terminals"
+    ],
+    "parameters": [
+     {
+      "name": "tid",
+      "in": "path",
+      "required": true,
+      "description": "The admin terminal's id (a UUID).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "101": {
+      "description": "Upgraded"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-websocket": true
+   }
+  },
+  "/api/connections": {
+   "get": {
+    "summary": "The connection log, every server's: open first, then ended, newest first.",
+    "tags": [
+     "monitor"
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "How many, newest first (default 200, at most 500).",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Connection"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/listeners/{id}/connections": {
+   "get": {
+    "summary": "One server's connection log.",
+    "tags": [
+     "monitor"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "How many, newest first (default 200, at most 500).",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Connection"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/requests": {
+   "get": {
+    "summary": "The admin API's own log: token calls and signed-in changes.",
+    "tags": [
+     "monitor"
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "How many, newest first (default 1000, at most 1000).",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ApiCall"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/logs": {
+   "get": {
+    "summary": "pipelette's latest log records (5000 kept in memory, debug included), newest first.",
+    "tags": [
+     "monitor"
+    ],
+    "parameters": [
+     {
+      "name": "level",
+      "in": "query",
+      "required": false,
+      "description": "Lowest level kept: debug (default), info, warn, error.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "Text in the message or a field.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "How many, newest first (default 500, at most 5000).",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "description": "Only records with a greater seq.",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LogRecord"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/listeners/{id}/logs": {
+   "get": {
+    "summary": "One server's log records.",
+    "tags": [
+     "monitor"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "required": false,
+      "description": "Lowest level kept: debug (default), info, warn, error.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "Text in the message or a field.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "How many, newest first (default 500, at most 5000).",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "description": "Only records with a greater seq.",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LogRecord"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/tokens": {
+   "get": {
+    "summary": "API tokens (never their secrets). Signed in only: a token cannot manage tokens.",
+    "tags": [
+     "tokens"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Token"
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "summary": "Create a token; the answer carries its secret, this once. Signed in only.",
+    "tags": [
+     "tokens"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "scope": {
+          "type": "string",
+          "enum": [
+           "read",
+           "full"
+          ]
+         }
+        },
+        "required": [
+         "name",
+         "scope"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/Token"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "secret": {
+             "type": "string",
+             "description": "plt_..."
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/api/tokens/{id}": {
+   "delete": {
+    "summary": "Revoke a token. Signed in only.",
+    "tags": [
+     "tokens"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The token's id.",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Revoked"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "An API token, plt_..."
+   }
+  },
+  "responses": {
+   "Error": {
+    "description": "An error",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "description": "A machine-readable code: not_found, bad_request, conflict, unauthenticated, forbidden, cross_site, unavailable, throttled..."
+       },
+       "message": {
+        "type": "string",
+        "description": "For a person."
+       }
+      },
+      "required": [
+       "type",
+       "message"
+      ]
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "Listener": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "Row number."
+     },
+     "uid": {
+      "type": "string",
+      "description": "Stable public id (UUID): use it in paths."
+     },
+     "name": {
+      "type": "string",
+      "description": "Unique; renamed in place if nothing else changes."
+     },
+     "enabled": {
+      "type": "boolean",
+      "description": "Open (listening) or kept closed."
+     },
+     "proto": {
+      "type": "string",
+      "description": "The protocol: telnet, ssh, raw, rlogin, echo, chargen... (GET /api/catalog, kind protocol). Fixed after creation."
+     },
+     "options": {
+      "type": "object",
+      "description": "The protocol's options (catalog: its `options` fields).",
+      "additionalProperties": true
+     },
+     "transport": {
+      "type": "string",
+      "description": "Default tcp."
+     },
+     "transport_options": {
+      "type": "object",
+      "description": "The transport's options.",
+      "additionalProperties": true
+     },
+     "addr": {
+      "type": "string",
+      "description": "host:port to listen on; \":2323\" is every interface."
+     },
+     "backend": {
+      "type": "string",
+      "description": "When set, every session lands there whatever the account says."
+     },
+     "backend_options": {
+      "type": "object",
+      "description": "The backend's options.",
+      "additionalProperties": true
+     },
+     "term": {
+      "type": "string",
+      "description": "TERM when the client sends none."
+     },
+     "max_conns": {
+      "type": "integer",
+      "description": "Connections at once; more are refused."
+     }
+    },
+    "required": [
+     "name",
+     "proto",
+     "addr"
+    ]
+   },
+   "ListenerView": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Listener"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "state": {
+        "type": "string",
+        "description": "running, disabled or failed",
+        "enum": [
+         "running",
+         "disabled",
+         "failed"
+        ]
+       },
+       "error": {
+        "type": "string",
+        "description": "Why it is not running."
+       },
+       "bound": {
+        "type": "string",
+        "description": "The address actually bound."
+       },
+       "since": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "conns": {
+        "type": "integer",
+        "description": "Open now."
+       },
+       "total": {
+        "type": "integer",
+        "description": "Accepted since it started."
+       },
+       "refused": {
+        "type": "integer",
+        "description": "Refused over max_conns."
+       }
+      }
+     }
+    ]
+   },
+   "Key": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "line": {
+      "type": "string",
+      "description": "authorized_keys line."
+     }
+    }
+   },
+   "AccountView": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "uid": {
+      "type": "string"
+     },
+     "listener_id": {
+      "type": "integer",
+      "description": "Its server."
+     },
+     "name": {
+      "type": "string"
+     },
+     "guest": {
+      "type": "boolean",
+      "description": "Open access: any password, or none."
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Key"
+      }
+     },
+     "backend": {
+      "type": "string",
+      "description": "Where it lands; empty: the shell."
+     },
+     "backend_options": {
+      "type": "object",
+      "description": "The backend's options.",
+      "additionalProperties": true
+     },
+     "has_password": {
+      "type": "boolean"
+     },
+     "can_log_in": {
+      "type": "boolean",
+      "description": "It has some way in."
+     }
+    }
+   },
+   "NewAccount": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string",
+      "description": "In clear; stored hashed. Or none."
+     },
+     "guest": {
+      "type": "boolean",
+      "description": "Open access."
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "description": "authorized_keys line"
+      }
+     },
+     "backend": {
+      "type": "string"
+     },
+     "backend_options": {
+      "type": "object",
+      "description": "",
+      "additionalProperties": true
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "AccountChange": {
+    "type": "object",
+    "description": "Only the fields present change.",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "guest": {
+      "type": "boolean",
+      "description": "true removes its password."
+     },
+     "backend": {
+      "type": "string"
+     },
+     "backend_options": {
+      "type": "object",
+      "description": "",
+      "additionalProperties": true
+     }
+    }
+   },
+   "Overview": {
+    "type": "object",
+    "properties": {
+     "started": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "listeners": {
+      "type": "integer"
+     },
+     "running": {
+      "type": "integer"
+     },
+     "failed": {
+      "type": "integer"
+     },
+     "disabled": {
+      "type": "integer"
+     },
+     "conns": {
+      "type": "integer",
+      "description": "Open connections."
+     },
+     "accounts": {
+      "type": "integer"
+     },
+     "version": {
+      "type": "string"
+     },
+     "sessions": {
+      "type": "integer",
+      "description": "Live sessions."
+     },
+     "process": {
+      "type": "object",
+      "properties": {
+       "rss_bytes": {
+        "type": "integer"
+       },
+       "limit_bytes": {
+        "type": "integer",
+        "description": "0: none known."
+       },
+       "limit_from": {
+        "type": "string"
+       },
+       "heap_in_use_bytes": {
+        "type": "integer"
+       },
+       "heap_idle_bytes": {
+        "type": "integer"
+       },
+       "goroutines": {
+        "type": "integer"
+       },
+       "gc_cycles": {
+        "type": "integer"
+       },
+       "go_version": {
+        "type": "string"
+       },
+       "cpus": {
+        "type": "integer"
+       },
+       "disk_free_bytes": {
+        "type": "integer"
+       },
+       "disk_total_bytes": {
+        "type": "integer"
+       }
+      }
+     }
+    }
+   },
+   "CatalogKind": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "description": "transport, protocol, backend, terminal, telnet-option, shell-command..."
+     },
+     "extensions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "summary": {
+         "type": "string"
+        },
+        "specs": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "title": {
+            "type": "string"
+           },
+           "url": {
+            "type": "string"
+           }
+          }
+         }
+        },
+        "reference": {
+         "type": "string"
+        },
+        "maturity": {
+         "type": "string"
+        },
+        "options": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "label": {
+            "type": "string"
+           },
+           "type": {
+            "type": "string",
+            "description": "string, text, int, bool, choice, strings, account, terminal, json"
+           },
+           "help": {
+            "type": "string"
+           },
+           "choices": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           },
+           "default": {}
+          }
+         }
+        }
+       }
+      }
+     },
+     "off": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "description": "Turned off in Settings."
+      }
+     }
+    }
+   },
+   "Interface": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "loopback": {
+      "type": "boolean"
+     },
+     "up": {
+      "type": "boolean"
+     },
+     "addrs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "Connection": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "listener_id": {
+      "type": "integer"
+     },
+     "started": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "ended": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "remote": {
+      "type": "string"
+     },
+     "via": {
+      "type": "string",
+      "description": "network or admin"
+     },
+     "user": {
+      "type": "string"
+     },
+     "bytes_in": {
+      "type": "integer"
+     },
+     "bytes_out": {
+      "type": "integer"
+     },
+     "outcome": {
+      "type": "string",
+      "description": "open, closed, error, refused"
+     },
+     "error": {
+      "type": "string"
+     }
+    }
+   },
+   "ApiCall": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "who": {
+      "type": "string",
+      "description": "admin, or token:<name>"
+     },
+     "method": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "duration_ms": {
+      "type": "integer"
+     },
+     "remote": {
+      "type": "string"
+     }
+    }
+   },
+   "Token": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "read",
+       "full"
+      ]
+     },
+     "prefix": {
+      "type": "string",
+      "description": "The secret's first characters."
+     },
+     "created": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_used": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Terminal": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "UUID."
+     },
+     "listener_id": {
+      "type": "integer"
+     },
+     "listener_uid": {
+      "type": "string"
+     },
+     "server": {
+      "type": "string"
+     },
+     "account": {
+      "type": "string",
+      "description": "Signed in as; none: asked at login."
+     },
+     "opener": {
+      "type": "string"
+     },
+     "started": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "viewers": {
+      "type": "integer",
+      "description": "Tabs attached."
+     },
+     "cols": {
+      "type": "integer"
+     },
+     "rows": {
+      "type": "integer"
+     }
+    }
+   },
+   "LiveSession": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "Session number; 0 for an admin terminal whose protocol has made no session yet."
+     },
+     "terminal": {
+      "type": "string",
+      "description": "Set for an admin terminal: its id."
+     },
+     "listener_uid": {
+      "type": "string"
+     },
+     "server": {
+      "type": "string"
+     },
+     "protocol": {
+      "type": "string"
+     },
+     "user": {
+      "type": "string"
+     },
+     "remote": {
+      "type": "string"
+     },
+     "term": {
+      "type": "string"
+     },
+     "cols": {
+      "type": "integer"
+     },
+     "rows": {
+      "type": "integer"
+     },
+     "started": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "LogRecord": {
+    "type": "object",
+    "properties": {
+     "seq": {
+      "type": "integer",
+      "description": "Increasing; use with ?after=."
+     },
+     "time": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "level": {
+      "type": "string",
+      "description": "DEBUG, INFO, WARN, ERROR"
+     },
+     "msg": {
+      "type": "string"
+     },
+     "attrs": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "listener, session, proto, remote, user..."
+     }
+    }
+   }
+  }
+ }
+}

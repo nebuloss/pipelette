@@ -63,6 +63,7 @@ type Admin struct {
 	static   http.Handler
 	index    []byte
 	terms    terminals
+	patterns []string // every route, for the API description's test
 	logs     *logring.Ring
 	stateDir string
 }
@@ -94,16 +95,25 @@ func New(ctl *control.Control, log *slog.Logger, opt Options) *Admin {
 var entryRE = regexp.MustCompile(`<script[^>]*type="module"[^>]*src="([^"]+)"`)
 
 func (a *Admin) routes() {
+	// Every route is recorded: the API description must name each one
+	// (openapi_test.go).
 	open := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
+		a.patterns = append(a.patterns, pattern)
 		a.mux.HandleFunc(pattern, a.wrap(h, false))
 	}
 	authed := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
+		a.patterns = append(a.patterns, pattern)
 		a.mux.HandleFunc(pattern, a.wrap(h, true))
 	}
 	// Signed in only: an API token cannot manage tokens.
 	person := func(pattern string, h func(http.ResponseWriter, *http.Request) error) {
+		a.patterns = append(a.patterns, pattern)
 		a.mux.HandleFunc(pattern, a.wrap(personOnly(h), true))
 	}
+	// Discovery, without signing in: what the API is, for agents.
+	open("GET /api", a.apiDoc)
+	open("GET /api/openapi.json", a.apiDoc)
+	a.mux.HandleFunc("GET /llms.txt", a.llmsTxt)
 	open("GET /api/session", a.getSession)
 	open("POST /api/login", a.login)
 	open("POST /api/logout", a.logout)
@@ -149,7 +159,7 @@ func (a *Admin) routes() {
 	authed("DELETE /api/accounts/{id}", a.deleteAccount)
 
 	a.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, "not_found", "no such API endpoint")
+		writeError(w, http.StatusNotFound, "not_found", "no such API endpoint: the API is described at /api/openapi.json")
 	})
 	a.mux.HandleFunc("/", a.serveUI)
 }

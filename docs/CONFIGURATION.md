@@ -173,6 +173,7 @@ settings, 404, 409 name already used, 401, 429).
 | Call | |
 |---|---|
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | sign in and out |
+| `GET /api`, `GET /api/openapi.json` | the API described (OpenAPI 3.1), without signing in; `GET /llms.txt` a short guide for agents |
 | `GET /api/overview` | counts by state, open connections, live sessions, version; `process`: memory resident and its limit (GOMEMLIMIT or cgroup), Go heap, goroutines, collections, CPUs, Go version, free disk of the state directory |
 | `GET /api/catalog` | every extension with its specifications and option descriptions |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |

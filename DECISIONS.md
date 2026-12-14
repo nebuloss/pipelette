@@ -454,3 +454,12 @@ only, the admin side only, about pipelette itself. This is the one
 exception to "no host files outside the state directory", which keeps
 holding for protocol and backend code. No limit is applied; GOMEMLIMIT,
 when set, is shown as the limit.
+
+## The API describes itself
+
+`GET /api/openapi.json` (and `/api`) serves an OpenAPI 3.1 description,
+`GET /llms.txt` a short guide for agents; both without signing in, since
+they say nothing of this pipelette's data, and an unknown `/api/` path
+points to the description. The description is a file
+(`internal/admin/apidoc/`, resources are files), written by hand; a test
+checks it names every registered route and nothing else.
