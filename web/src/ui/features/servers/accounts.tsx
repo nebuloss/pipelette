@@ -5,7 +5,8 @@ import type { Account, SignInMethod, SshKey } from '../../domain/account'
 import { landingPhrase, openAccessPhrase } from '../../domain/catalog'
 import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
-import { serverHref } from '../../route'
+import { nameItem } from '../../names'
+import { accountHref, navigate, serverHref } from '../../route'
 import {
   Actions,
   Button,
@@ -24,6 +25,7 @@ import {
   TextArea,
   Tip,
   tile,
+  follow,
   useConfirm,
 } from '../../primitives'
 import { LandingChoice, SignInChip, SignInChoice } from './account-parts'
@@ -32,8 +34,8 @@ import { NewAccount } from './new-account'
 /**
  * The people who sign in on a server: its own accounts, made here and gone
  * with it. Nobody for a type without accounts, or with its login off.
- * Otherwise one row per account; a row opens in place to edit it — name,
- * sign-in, password, keys, landing — so an account has no page of its own.
+ * Otherwise one row per account, each a link to its own page
+ * (/servers/<id>/accounts/<account>): name, sign-in, landing.
  */
 export function AccountsCard({
   server: s,
@@ -50,7 +52,6 @@ export function AccountsCard({
 }) {
   const catalog = useCatalog()
   const [adding, setAdding] = useState(false)
-  const [open, setOpen] = useState<number | null>(null)
   const proto = s.view.proto
 
   if (catalog.accountType(proto) === undefined) {
@@ -95,8 +96,8 @@ export function AccountsCard({
           server={s}
           onClose={() => setAdding(false)}
           onCreated={(made) => {
-            setOpen(made.id)
             onChanged()
+            navigate(accountHref(s.id, made.id))
           }}
         />
       )}
@@ -114,14 +115,7 @@ export function AccountsCard({
         ) : (
           <Stack gap={2} as="ul">
             {list.map((a) => (
-              <AccountRow
-                key={a.id}
-                account={a}
-                server={s}
-                open={open === a.id}
-                onToggle={() => setOpen(open === a.id ? null : a.id)}
-                onChanged={onChanged}
-              />
+              <AccountRow key={a.id} account={a} server={s} />
             ))}
           </Stack>
         )}
@@ -135,28 +129,16 @@ export function AccountsCard({
   )
 }
 
-/** One account: its name, how it signs in and where it lands; opened, its editor. */
-function AccountRow({
-  account: a,
-  server: s,
-  open,
-  onToggle,
-  onChanged,
-}: {
-  account: Account
-  server: Server
-  open: boolean
-  onToggle: () => void
-  onChanged: () => void
-}) {
+/** One account: its name, how it signs in and where it lands; a link to its page. */
+function AccountRow({ account: a, server: s }: { account: Account; server: Server }) {
   const landing = s.forcedBackend !== '' ? `lands in ${landingPhrase(s.forcedBackend)} (this server's choice)` : a.landing
+  const href = accountHref(s.id, a.id)
   return (
     <li className={tile}>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="state-layer flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 rounded-md3-l px-4 py-3 text-left"
+      <a
+        href={href}
+        onClick={follow(href)}
+        className="state-layer flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-md3-l px-4 py-3 text-left no-underline"
       >
         <span className="min-w-0 flex-1 basis-48">
           <span className="block truncate font-medium text-on-surface">{a.name}</span>
@@ -164,17 +146,51 @@ function AccountRow({
         </span>
         <SignInChip account={a} proto={s.view.proto} />
         <span aria-hidden className="grid size-9 place-items-center text-on-surface-variant">
-          <svg viewBox="0 0 24 24" className={`size-5 fill-current transition-transform ${open ? 'rotate-180' : ''}`}>
-            <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" />
+          <svg viewBox="0 0 24 24" className="size-5 fill-current">
+            <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
           </svg>
         </span>
-      </button>
-      {open && (
-        <div className="border-t border-outline-variant px-4 pt-4 pb-5">
-          <AccountEditor account={a} server={s} onChanged={onChanged} />
-        </div>
-      )}
+      </a>
     </li>
+  )
+}
+
+/**
+ * /servers/<id>/accounts/<account>: one account, its name in the trail. Read
+ * from the server's accounts, which the server's page holds for all its
+ * pages; once removed, back to the list.
+ */
+export function AccountPage({
+  server: s,
+  id,
+  accounts,
+  error,
+  onChanged,
+}: {
+  server: Server
+  id: number
+  accounts: Account[] | null
+  error: string
+  onChanged: () => void
+}) {
+  const a = accounts?.find((x) => x.id === id)
+  useEffect(() => {
+    if (a !== undefined) nameItem('accounts', String(id), a.name)
+  }, [id, a])
+  if (accounts === null) return error !== '' ? <ErrorBanner error={error} /> : <Loading />
+  if (a === undefined) {
+    return (
+      <Card title="Account">
+        <Muted>
+          No such account on {s.name}: it may have been removed. <InlineLink href={serverHref(s.id, 'accounts')}>All accounts</InlineLink>
+        </Muted>
+      </Card>
+    )
+  }
+  return (
+    <Card title={a.name} aside={<SignInChip account={a} proto={s.view.proto} />}>
+      <AccountEditor account={a} server={s} onChanged={onChanged} />
+    </Card>
   )
 }
 
@@ -190,9 +206,8 @@ function AccountEditor({ account: a, server: s, onChanged }: { account: Account;
         </Note>
       )}
       <NameForm account={a} server={s} onChanged={onChanged} />
-      <Section title="Sign-in">
-        <SignInPart account={a} server={s} onChanged={onChanged} />
-      </Section>
+      {/* The choice carries its own label, "Signs in with". */}
+      <SignInPart account={a} server={s} onChanged={onChanged} />
       <Section title="Lands in">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
@@ -561,6 +576,7 @@ function RemovePart({ account: a, server: s, onChanged }: { account: Account; se
       action: async () => {
         await api.accounts.remove(a.id)
         onChanged()
+        navigate(serverHref(s.id, 'accounts'))
       },
     })
   return (

@@ -6,6 +6,7 @@
  *   /servers/new         adding one
  *   /servers/<id>        one server's overview: its state and connections
  *   /servers/<id>/<page> its accounts, its terminal, its settings
+ *   /servers/<id>/accounts/<account>  one of its accounts
  *   /extensions          what is built in
  *
  * A server is a level of its own, as a client is in claudication: inside one,
@@ -25,7 +26,7 @@ export const TABS = [
 export type Tab = (typeof TABS)[number]['id']
 
 /** The sections whose items have a page of their own. */
-export type ItemKind = 'servers'
+export type ItemKind = 'servers' | 'accounts'
 
 /** The path segment of the page that adds a server. */
 export const NEW = 'new'
@@ -72,6 +73,10 @@ export function pathOf(...parts: (string | number)[]): string {
 }
 
 /** A server's overview, or one of its pages. */
+/** One account of a server: /servers/<id>/accounts/<account>. */
+export const accountHref = (server: number | string, account: number | string) =>
+  pathOf('servers', server, 'accounts', account)
+
 export const serverHref = (id: number | string, page: ServerPageId = '') =>
   page === '' ? pathOf('servers', id) : pathOf('servers', id, page)
 export const NEW_SERVER_HREF = pathOf('servers', NEW)
@@ -82,11 +87,12 @@ export const NEW_SERVER_HREF = pathOf('servers', NEW)
  * type, edit and truncate.
  */
 export function canonical(pathname: string): string {
-  const [top, a, b] = segments(pathname)
+  const [top, a, b, c] = segments(pathname)
   switch (top) {
     case 'servers':
       if (a === undefined) return pathOf(top)
       if (a === NEW) return NEW_SERVER_HREF
+      if (/^\d+$/.test(a) && b === 'accounts' && c !== undefined && /^\d+$/.test(c)) return accountHref(a, c)
       // A page it does not have lands on its overview.
       return /^\d+$/.test(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
     case 'extensions':
@@ -191,7 +197,7 @@ export function navLevel(pathname: string, describe?: Describer): NavLevel {
 
 /** Every level from the root down to this page, each but the last a link. */
 export function trailOf(pathname: string, name: Namer): NavLink[] {
-  const [top, id, page] = segments(pathname)
+  const [top, id, page, account] = segments(pathname)
   const out: NavLink[] = [ROOT_CRUMB]
   const tab = TABS.find((t) => t.id === tabOf(pathname))!
   if (tab.id === 'overview') return out
@@ -205,6 +211,7 @@ export function trailOf(pathname: string, name: Namer): NavLink[] {
       out.push({ href: serverHref(id), label: name(top, id), siblings: { kind: top, page: p } })
       const section = SERVER_PAGES.find((s) => s.id === p)
       if (section !== undefined) out.push({ href: serverHref(id, p), label: section.label })
+      if (p === 'accounts' && account !== undefined) out.push({ href: accountHref(id, account), label: name('accounts', account) })
     }
   }
   return out

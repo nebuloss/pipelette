@@ -1,6 +1,6 @@
 import type { Account, LandingDraft, SignInMethod } from '../../domain/account'
 import { DEFAULT_BACKEND, landingTitle, openAccessPhrase, type Catalog } from '../../domain/catalog'
-import { Chip, Select, type SelectOption } from '../../primitives'
+import { Chip, Overline, Select, type SelectOption } from '../../primitives'
 import { OptionsForm } from '../options'
 
 /** How an account signs in on a server of `proto`, as one chip: amber when it cannot. */
@@ -10,9 +10,9 @@ export function SignInChip({ account: a, proto }: { account: Account; proto: str
 }
 
 /**
- * How it signs in, one way at a time, from a list: a password, an SSH key
- * (where the server's type takes keys), or open access. Each choice says
- * what it means on this server type.
+ * How it signs in, one way at a time, the ways side by side: a password, an
+ * SSH key (where the server's type takes keys), or open access. What the
+ * chosen one means on this server type is said under it.
  */
 export function SignInChoice({
   proto,
@@ -28,24 +28,51 @@ export function SignInChoice({
   onChange: (m: SignInMethod) => void
   disabled?: boolean
 }) {
-  const options: SelectOption[] = [
-    { value: 'password', label: 'Password', hint: 'its own password' },
-    ...(keys || value === 'key' ? [{ value: 'key', label: 'SSH key', hint: 'one of its public keys, no password' }] : []),
+  const ways: { id: SignInMethod; label: string; means: string }[] = [
+    { id: 'password', label: 'Password', means: 'Signs in with its own password.' },
+    ...(keys || value === 'key'
+      ? [{ id: 'key' as const, label: 'SSH key', means: 'Signs in with one of its public keys; no password.' }]
+      : []),
     {
-      value: 'open',
+      id: 'open',
       label: 'Open access',
-      hint: `anyone under this name: ${openAccessPhrase(proto)}${proto === 'ssh' ? '' : ' is accepted'}`,
+      means: `Anyone may sign in under this name: ${openAccessPhrase(proto)}${proto === 'ssh' ? '' : ' is accepted'}.`,
     },
   ]
   return (
-    <Select
-      label="Signs in with"
-      value={value}
-      options={options}
-      onChange={(m) => onChange(m as SignInMethod)}
-      disabled={disabled}
-      width="fixed"
-    />
+    <div className="flex flex-col gap-2">
+      <Overline>Signs in with</Overline>
+      <div
+        role="radiogroup"
+        aria-label="Signs in with"
+        className="inline-flex w-fit overflow-hidden rounded-md3-full border border-outline"
+      >
+        {ways.map((w, i) => {
+          const on = w.id === value
+          return (
+            <button
+              key={w.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={() => onChange(w.id)}
+              className={`state-layer flex h-10 items-center gap-2 px-4 text-sm font-medium ${i > 0 ? 'border-l border-outline' : ''} ${
+                on ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface'
+              }`}
+            >
+              {on && (
+                <svg viewBox="0 0 24 24" aria-hidden className="size-4 fill-current">
+                  <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                </svg>
+              )}
+              {w.label}
+            </button>
+          )
+        })}
+      </div>
+      <p className="m-0 px-1 text-xs text-on-surface-variant">{ways.find((w) => w.id === value)?.means}</p>
+    </div>
   )
 }
 

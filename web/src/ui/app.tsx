@@ -45,7 +45,7 @@ export default function App() {
   const path = usePath()
   const here = pathOf(...path)
   const tab = tabOf(here)
-  const [, item = '', page] = path
+  const [, item = '', page, account] = path
   useNames()
 
   const probe = useCallback(async () => {
@@ -139,7 +139,12 @@ export default function App() {
                   (item === '' ? (
                     <Servers />
                   ) : (
-                    <ServerPage key={item} id={item === NEW ? null : Number(item)} page={serverPageOf(page)} />
+                    <ServerPage
+                      key={item}
+                      id={item === NEW ? null : Number(item)}
+                      page={serverPageOf(page)}
+                      account={serverPageOf(page) === 'accounts' && account !== undefined ? Number(account) : null}
+                    />
                   ))}
                 {tab === 'extensions' && <Extensions />}
               </CatalogProvider>

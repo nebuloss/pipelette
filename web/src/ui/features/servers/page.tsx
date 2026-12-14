@@ -8,7 +8,7 @@ import { describeItem } from '../../names'
 import { navigate, pathOf, serverHref, type ServerPageId } from '../../route'
 import { Actions, Banner, Button, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
-import { AccountsCard } from './accounts'
+import { AccountPage, AccountsCard } from './accounts'
 import { ServerEditor } from './editor'
 import { ServerOverview } from './overview'
 import { EnableSwitch, POLL_MS, StateChip } from './parts'
@@ -35,8 +35,17 @@ function namesOf(accounts: Account[] | null): string[] {
  * them neither waits nor polls twice, and an unsaved edit in Settings is still
  * there after a look at another page.
  */
-export default function ServerPage({ id, page }: { id: number | null; page: ServerPageId }) {
-  return id === null ? <NewServer /> : <ExistingServer id={id} page={page} />
+export default function ServerPage({
+  id,
+  page,
+  account = null,
+}: {
+  id: number | null
+  page: ServerPageId
+  /** On Accounts: one account's page, by id. */
+  account?: number | null
+}) {
+  return id === null ? <NewServer /> : <ExistingServer id={id} page={page} account={account} />
 }
 
 /** Adding a server: the editor, and Create. Its page opens on the outcome. */
@@ -77,7 +86,7 @@ function NewServer() {
   )
 }
 
-function ExistingServer({ id, page }: { id: number; page: ServerPageId }) {
+function ExistingServer({ id, page, account }: { id: number; page: ServerPageId; account: number | null }) {
   const catalog = useCatalog()
   const { accounts, error: accountsError, reload: reloadAccounts } = useAccounts(id)
   const { data, error, loading, reload, refreshing, updatedAt, setError: setLoadError } = useLoader(
@@ -135,9 +144,18 @@ function ExistingServer({ id, page }: { id: number; page: ServerPageId }) {
       )}
 
       {page === '' && <ServerOverview server={server} />}
-      {page === 'accounts' && (
-        <AccountsCard server={server} accounts={accounts} error={accountsError} onChanged={() => void reloadAccounts()} />
-      )}
+      {page === 'accounts' &&
+        (account === null ? (
+          <AccountsCard server={server} accounts={accounts} error={accountsError} onChanged={() => void reloadAccounts()} />
+        ) : (
+          <AccountPage
+            server={server}
+            id={account}
+            accounts={accounts}
+            error={accountsError}
+            onChanged={() => void reloadAccounts()}
+          />
+        ))}
       {page === 'terminal' && (
         <Suspense fallback={<Loading />}>
           <TerminalCard server={server} accounts={accounts} />
