@@ -54,7 +54,7 @@ export function TrafficOverview() {
           </Button>
         }
       >
-        <ConnectionsTable records={records.slice(0, 10)} server={serverOf} />
+        <ConnectionsTable records={records.slice(0, 100)} server={serverOf} />
       </Card>
     </Page>
   )

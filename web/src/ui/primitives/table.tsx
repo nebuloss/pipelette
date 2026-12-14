@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useFitHeight } from './fit'
 import { Tip } from './info'
 import { rowClick } from './link'
 
@@ -19,9 +20,15 @@ export function Table({
   children: ReactNode
   cap?: boolean
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  // On a screen that does not scroll (FitContext), a capped table ends at
+  // the window's bottom instead of at 36rem.
+  const fit = useFitHeight(box)
   return (
     <div
-      className={`isolate ${cap ? 'max-h-[36rem] overflow-auto' : 'overflow-x-auto'} rounded-md3-l bg-surface-lowest ring-1 ring-outline-variant/60`}
+      ref={box}
+      style={cap && fit !== undefined ? { maxHeight: fit } : undefined}
+      className={`isolate ${cap ? `${fit === undefined ? 'max-h-[36rem]' : ''} overflow-auto` : 'overflow-x-auto'} rounded-md3-l bg-surface-lowest ring-1 ring-outline-variant/60`}
     >
       <table className="w-full min-w-max text-sm [&_td]:align-middle [&>tbody>tr>td]:border-r [&>tbody>tr>td]:border-outline-variant/50 [&>tbody>tr>td:last-child]:border-r-0 [&>thead>tr>th]:border-r [&>thead>tr>th]:border-outline-variant/50 [&>thead>tr>th:last-child]:border-r-0">
         <thead>

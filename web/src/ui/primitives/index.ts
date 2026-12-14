@@ -28,3 +28,4 @@ export { Actions, Card, CardTitle, DangerZone, Page, Section, Stack, Tile, Unsav
 export type { Gap } from './surface'
 export type { Tone } from '../styles/tone'
 export { ICON, type IconName } from './icons'
+export { FitContext } from './fit'

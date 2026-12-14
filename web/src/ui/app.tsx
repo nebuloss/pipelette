@@ -167,7 +167,7 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
             <div className="pt-4 md:hidden">
               <NavRail level={level} row />
             </div>
-            <main className="min-w-0 flex-1 pt-6 pb-16 md:pt-0">
+            <main className={`min-w-0 flex-1 pt-6 ${tab === 'monitor' ? 'pb-6' : 'pb-16'} md:pt-0`}>
                 {tab === 'overview' && <Overview />}
                 {/* Keyed by the item, so moving from one server to another
                     starts clean rather than showing the last one's state;
