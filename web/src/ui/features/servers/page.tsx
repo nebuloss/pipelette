@@ -4,7 +4,7 @@ import { useCatalog } from '../../catalog'
 import { Account } from '../../domain/account'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
-import { describeItem } from '../../names'
+import { describeItem, nameItem } from '../../names'
 import { redirect, segments, serverHref, pathOf, type ServerPageId } from '../../route'
 import { Banner, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
@@ -70,6 +70,11 @@ function ExistingServer({ id, page, account }: { id: string; page: ServerPageId;
   // type without accounts.
   const proto = data?.proto
   const hasAccounts = proto !== undefined && catalog.accountType(proto) !== undefined
+  // The trail's name for it, the header being on some pages only.
+  const loadedName = data?.name
+  useEffect(() => {
+    if (loadedName !== undefined) nameItem('servers', id, loadedName)
+  }, [id, loadedName])
   useEffect(() => {
     if (data === null) return
     const s = new Server(data)
@@ -93,38 +98,44 @@ function ExistingServer({ id, page, account }: { id: string; page: ServerPageId;
 
   return (
     <Page>
-      <DetailHeader
-        kind="servers"
-        id={id}
-        title={server.name}
-        rename={{
-          value: server.name,
-          label: 'Server name',
-          // The stored settings go back as they are, so a rename changes the
-          // name alone; an unsaved edit in Settings is kept, under the new
-          // name. Like any save, it restarts the server.
-          onSave: async (name) => {
-            let v: ListenerView
-            try {
-              v = await api.servers.update(server.uid, server.renamed(name))
-            } catch (err) {
-              if (err instanceof ApiError && err.status === 409) throw new Error('A server already has this name.')
-              throw err
-            }
-            edit.renamed(v)
-            setLoadError('')
-            void reload()
-          },
-        }}
-        subtitle={`${data.proto} · ${server.address.toString()}`}
-        aside={
-          <Figures>
-            <StateChip server={server} />
-            <EnableSwitch view={data} onChanged={() => void reload()} />
-          </Figures>
-        }
-        freshness={{ updatedAt, refreshing, every: POLL_MS }}
-      />
+      {/* The server's own header — its name to rename, its state and its
+          switch — on its Overview and Settings only: on its accounts, its
+          requests or its terminal, the trail and the rail name it. */}
+      {(page === '' || page === 'settings') && (
+        <DetailHeader
+          kind="servers"
+          id={id}
+          title={server.name}
+          rename={{
+            value: server.name,
+            label: 'Server name',
+            // The stored settings go back as they are, so a rename changes the
+            // name alone; an unsaved edit in Settings is kept, under the new
+            // name. The running server is renamed in place.
+            onSave: async (name) => {
+              let v: ListenerView
+              try {
+                v = await api.servers.update(server.uid, server.renamed(name))
+              } catch (err) {
+                if (err instanceof ApiError && err.status === 409) throw new Error('A server already has this name.')
+                throw err
+              }
+              edit.renamed(v)
+              setLoadError('')
+              void reload()
+            },
+          }}
+          subtitle={`${data.proto} · ${server.address.toString()}`}
+          aside={
+            <Figures>
+              <StateChip server={server} />
+              {/* Switching it on and off is the Overview's. */}
+              {page === '' && <EnableSwitch view={data} onChanged={() => void reload()} />}
+            </Figures>
+          }
+          freshness={{ updatedAt, refreshing, every: POLL_MS }}
+        />
+      )}
       <ErrorBanner error={error} />
       {edit.dirty && page !== 'settings' && (
         <Banner tone="warn">
