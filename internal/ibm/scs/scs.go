@@ -185,8 +185,9 @@ func Decode(b []byte) (string, error) {
 			i += 2
 			switch fn {
 			case AHPP:
+				// Columns count from 1: AHPP 0 is column 1 too.
 				if n-1 < col {
-					col = n - 1
+					col = max(n-1, 0)
 				}
 				for col < n-1 {
 					put(' ')
