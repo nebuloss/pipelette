@@ -117,6 +117,7 @@ type Shell struct {
 	status   int
 	history  []string // the lines typed, for ↑ and ↓
 	afterCR  bool     // the last key was CR: an LF next is the same Enter
+	ahead    []byte   // read after the Enter that ended a line: typed ahead
 }
 
 // Context is what a command receives.
@@ -155,6 +156,15 @@ func (c *Context) Interrupted() bool {
 			return false
 		}
 	}
+}
+
+// TypeAhead returns, once, what the client sent after the command line
+// in the same burst: the line editor read it, and the next line or a
+// command reading the session (kermit) must not lose it.
+func (c *Context) TypeAhead() []byte {
+	b := c.Shell.ahead
+	c.Shell.ahead = nil
+	return b
 }
 
 // New returns a shell for s.

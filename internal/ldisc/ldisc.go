@@ -19,7 +19,9 @@ package ldisc
 import (
 	"errors"
 	"io"
+	"os"
 	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -72,6 +74,8 @@ type Discipline struct {
 	onSignal   func(Signal)
 	onIdle     func()
 	waiting    bool
+	deadline   time.Time   // SetReadDeadline; zero: none
+	timer      *time.Timer // wakes a Read waiting past the deadline
 
 	outMu    sync.Mutex
 	out      io.Writer
@@ -453,6 +457,9 @@ func (l *Discipline) Read(p []byte) (int, error) {
 		if l.closed || l.inputDone {
 			return 0, io.EOF
 		}
+		if !l.deadline.IsZero() && !time.Now().Before(l.deadline) {
+			return 0, os.ErrDeadlineExceeded
+		}
 		if !l.waiting {
 			l.waiting = true
 			// Deferred after the unlock, so it runs first, locked.
@@ -481,6 +488,29 @@ func (l *Discipline) Read(p []byte) (int, error) {
 		l.queue = l.queue[1:]
 	}
 	return n, nil
+}
+
+// SetReadDeadline makes Read return os.ErrDeadlineExceeded, as a
+// net.Conn's does, when nothing is queued at t or after it: what
+// VMIN = 0 / VTIME, or select(2) with a timeout, give a program that
+// must not wait for ever (a file transfer protocol's timeouts). The zero
+// time removes the deadline.
+func (l *Discipline) SetReadDeadline(t time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.timer != nil {
+		l.timer.Stop()
+		l.timer = nil
+	}
+	l.deadline = t
+	if !t.IsZero() {
+		l.timer = time.AfterFunc(time.Until(t), func() {
+			l.mu.Lock()
+			l.cond.Broadcast()
+			l.mu.Unlock()
+		})
+	}
+	l.cond.Broadcast()
 }
 
 // Write sends program output to the client through output processing.

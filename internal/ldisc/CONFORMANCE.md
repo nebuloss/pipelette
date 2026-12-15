@@ -49,3 +49,11 @@ back afterwards, without touching the stored modes, so `stty` and the
 protocol's changes made meanwhile hold. Bytes reach `Read` untouched; a
 telnet EC, EL or IP (`Special`) arrives as the erase, kill or interrupt
 character.
+
+## Read deadline
+
+`SetReadDeadline` gives a program the timed read POSIX offers with
+`VMIN = 0`, `VTIME > 0` or `select(2)`: past the deadline a `Read` with
+nothing queued returns `os.ErrDeadlineExceeded` (as a `net.Conn` does);
+queued input is returned first. The shell's `kermit` uses it for the
+Kermit protocol's timeouts. Test: `TestReadDeadline`.
