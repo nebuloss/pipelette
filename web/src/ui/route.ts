@@ -71,8 +71,6 @@ export type ServerPageId = (typeof SERVER_PAGES)[number]['id'] | ''
 
 /** A path segment as one of a server's pages, or '' (its overview) for anything else. */
 export function serverPageOf(segment: string | undefined): ServerPageId {
-  // What Sessions was called before.
-  if (segment === 'terminal') return 'sessions'
   return SERVER_PAGES.find((p) => p.id === segment)?.id ?? ''
 }
 
@@ -169,11 +167,11 @@ export function pathOf(...parts: (string | number)[]): string {
 /** A server's or an account's UID, as the API gives it (a random UUID). */
 const UID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-/**
- * Whether a path segment names a server or an account: its UID, or its row
- * number from a URL of before (the API takes either).
- */
-export const isItemId = (s: string | undefined): s is string => s !== undefined && (UID.test(s) || /^\d+$/.test(s))
+/** Whether a path segment names a server or an account: its UID. */
+export const isItemId = (s: string | undefined): s is string => s !== undefined && UID.test(s)
+
+/** Whether a path segment names a live session: an admin terminal's UUID or a session's number. */
+export const isSessionId = (s: string | undefined): s is string => s !== undefined && (UID.test(s) || /^\d+$/.test(s))
 
 /** One account of a server: /servers/<uid>/accounts/<account-uid>. */
 export const accountHref = (server: string, account: string) => pathOf('servers', server, 'accounts', account)
@@ -195,12 +193,9 @@ export function canonical(pathname: string): string {
       if (a === undefined) return pathOf(top)
       if (a === NEW) return NEW_SERVER_HREF
       if (isItemId(a) && b === 'accounts' && isItemId(c)) return accountHref(a, c)
-      if (isItemId(a) && (b === 'sessions' || b === 'terminal') && isItemId(c)) return sessionHref(a, c)
+      if (isItemId(a) && b === 'sessions' && isSessionId(c)) return sessionHref(a, c)
       // A page it does not have lands on its overview.
       return isItemId(a) ? serverHref(a, serverPageOf(b)) : pathOf(top)
-    // What it was called before Settings.
-    case 'extensions':
-      return pathOf('settings')
     case 'monitor':
       return trafficPageOf(a) === '' ? pathOf(top) : pathOf(top, a!)
     // A page per kind, which only the catalog knows: any page-like segment
@@ -209,7 +204,7 @@ export function canonical(pathname: string): string {
       return a !== undefined && /^[a-z0-9-]+$/.test(a) ? pathOf(top, a) : pathOf(top)
     case POPOUT:
       // /popout/terminal/<session-id>: a session alone, in its own window.
-      return a === 'terminal' && isItemId(b) ? pathOf(POPOUT, 'terminal', b) : '/'
+      return a === 'terminal' && isSessionId(b) ? pathOf(POPOUT, 'terminal', b) : '/'
   }
   return '/'
 }
@@ -366,17 +361,6 @@ let reloadOnNavigate = false
 /** A newer UI is served: the next move to another page loads it for real. */
 export function reloadOnNextNavigation() {
   reloadOnNavigate = true
-}
-
-/**
- * The same page at another address, without a step in the history: an old
- * URL by row number moved to the UID once the page knows it.
- */
-export function redirect(pathname: string) {
-  const { search, hash } = window.location
-  if (pathname === window.location.pathname) return
-  window.history.replaceState(null, '', pathname + search + hash)
-  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 export function navigate(url: string) {

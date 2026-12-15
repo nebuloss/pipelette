@@ -5,7 +5,7 @@ import { Account } from '../../domain/account'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
 import { describeItem, nameItem } from '../../names'
-import { redirect, segments, serverHref, pathOf, type ServerPageId } from '../../route'
+import { serverHref, type ServerPageId } from '../../route'
 import { Banner, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
 import { AccountPage, AccountsCard } from './accounts'
@@ -43,7 +43,7 @@ export default function ServerPage({
   account = null,
   session = null,
 }: {
-  /** As the path names it: its UID, or its row number from an older URL. */
+  /** Its UID, as the path names it. */
   id: string
   page: ServerPageId
   /** On Accounts: one account's page, by the id in the path. */
@@ -72,14 +72,6 @@ function ExistingServer({
     { deps: [id], every: POLL_MS },
   )
   const edit = useServerDraft(data, catalog)
-
-  // An older URL by row number moves to the UID, page and all.
-  const uid = data?.uid
-  useEffect(() => {
-    if (uid === undefined || uid === id) return
-    const [top, , ...rest] = segments(window.location.pathname)
-    redirect(pathOf(top ?? 'servers', uid, ...rest))
-  }, [id, uid])
 
   // The rail's heading: its state and address, and no Accounts entry for a
   // type without accounts.

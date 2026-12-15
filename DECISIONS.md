@@ -405,6 +405,8 @@ admin UI's URLs use it: a row number says how many came before and is
 reused after a restore, a UUID stays the same. The API takes either in a
 path (`/api/listeners/<uid or id>`), so scripts written against numbers
 go on working; UIDs are random, so one names one row of either table.
+The UI's URLs take the UUID only: no redirect from a row number, nor
+from the pages' old names (`/extensions`, a server's `/terminal`).
 
 ## Terminal sessions live in pipelette, not in the browser tab
 

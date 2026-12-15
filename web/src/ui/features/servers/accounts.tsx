@@ -6,7 +6,7 @@ import { landingPhrase, openAccessPhrase } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { nameItem } from '../../names'
-import { accountHref, navigate, redirect, serverHref } from '../../route'
+import { accountHref, navigate, serverHref } from '../../route'
 import {
   Actions,
   Button,
@@ -170,7 +170,7 @@ export function AccountPage({
   onChanged,
 }: {
   server: Server
-  /** As the path names it: its UID, or its row number from an older URL. */
+  /** Its UID, as the path names it. */
   id: string
   accounts: Account[] | null
   error: string
@@ -180,10 +180,6 @@ export function AccountPage({
   useEffect(() => {
     if (a !== undefined) nameItem('accounts', id, a.name)
   }, [id, a])
-  // An older URL by row number moves to the UIDs.
-  useEffect(() => {
-    if (a !== undefined && a.uid !== id) redirect(accountHref(s.uid, a.uid))
-  }, [id, a, s.uid])
   if (accounts === null) return error !== '' ? <ErrorBanner error={error} /> : <Loading />
   if (a === undefined) {
     return (

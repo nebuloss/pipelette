@@ -39,8 +39,15 @@ jobs:
       - run: make tidy-check
 
       # gofmt, vet, test -race (the race detector needs cgo; releases do
-      # not use it), tsc over the UI.
-      - run: make verify
+      # not use it), tsc over the UI. A failure is also given as annotations,
+      # which can be read without signing in to GitHub.
+      - run: |
+          set -o pipefail
+          make verify 2>&1 | tee verify.log || {
+            grep -E -- '--- FAIL|^FAIL|_test\.go:[0-9]+:|panic:|not gofmt-ed|error TS|vet:' verify.log | head -40 |
+              while IFS= read -r l; do echo "::error title=make verify::$l"; done
+            exit 1
+          }
 
       # The UI must also build, and the binary embed it.
       - run: make build

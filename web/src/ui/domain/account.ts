@@ -67,9 +67,9 @@ export class Account {
     return this.view.uid
   }
 
-  /** Whether a path's id names it: its UID, or its row number from an older URL. */
+  /** Whether a path's id (a UID) names it. */
   is(id: string): boolean {
-    return id === this.view.uid || id === String(this.view.id)
+    return id === this.view.uid
   }
 
   get name(): string {
