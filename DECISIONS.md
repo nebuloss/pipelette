@@ -907,3 +907,15 @@ in Settings are always listed, disabled with the reason.
   Host-side field checks with a VPLUS error line are not done.
 - The forms backend is a Greeter: its sign-on panel is the logon, so
   there is no getty login before it.
+
+## Protocol metadata and the New server dialog (2026-12-15)
+
+Protocols describe themselves like backends (`plugin.ServerMeta`:
+title, group, usual test port, emulation or not, whether the client
+reports its terminal type, starting terminal type); the UI's lists of
+ports, terminal types and names are gone. The New server dialog picks
+the protocol in the grouped picker and preselects none: the first by
+name was the character generator, never what anyone wanted. The
+terminal type is chosen first as the client's or a fixed one, the
+picker shown only for a fixed type; servers whose clients never say
+(NS/VT, raw) have no such choice.

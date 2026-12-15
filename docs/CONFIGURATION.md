@@ -286,7 +286,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | sign in and out |
 | `GET /api`, `GET /api/openapi.json` | the API described (OpenAPI 3.1), without signing in; `GET /llms.txt` a short guide for agents |
 | `GET /api/overview` | counts by state, open connections, live sessions, version; `process`: memory resident and its limit (GOMEMLIMIT or cgroup), Go heap, goroutines, collections, CPUs, Go version, free disk of the state directory |
-| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices; the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features` |
+| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices; the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features`; a protocol's `server` (`title`, `group` from the kind's `server_groups`, usual `port`, `emulation`, `reports_term`, starting `term`) |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |

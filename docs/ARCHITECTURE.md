@@ -183,11 +183,24 @@ a family (`plugin.TerminalFamilies`, a fixed ordered set, given in
 `profiles.json`). Emulations (by group) and terminal types (by family)
 are chosen in one modal picker, `CatalogPicker`. A server's and an
 account's emulation are changed in one dialog, Emulation settings
-(`EmulationModal`): emulation, its settings, terminal type (for a
-server, used when the client sends none or forced for every session),
-saved at once. The server's Overview and the account's page show it
+(`EmulationModal`): emulation, its settings, terminal type (chosen first
+as the client's, with a fallback for clients that do not say, or a fixed
+type, for a server whose protocol reports it, `ServerMeta.ReportsTerm`;
+else always the server's; for an account, the server's or a specific
+type), saved at once. The server's Overview and the account's page show it
 read only (`EmulationSummary`); the new-account and new-session dialogs
 use the same sections (`EmulationSections`).
+
+Every protocol registers a `plugin.ServerMeta` (`Info.Server`): its
+title for people ("Telnet", "HP NS/VT"), its group (`terminal`, `file`,
+`proxy`, `service`, in that display order, `plugin.ServerGroups`), the
+usual test port a new server is offered, whether its sessions run an
+emulation, whether the protocol reports the client's terminal type
+(telnet TERMINAL-TYPE, SSH pty-req), and the terminal type a new server
+starts with when it never does (NS/VT: hp2392). The Protocols registry
+refuses a protocol without it, so a new protocol appears in the New
+server dialog (a `CatalogPicker` by group) and under its title
+everywhere with no UI change.
 
 ## Logon
 
