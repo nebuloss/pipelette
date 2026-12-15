@@ -124,11 +124,6 @@ export function CardTitle({
  */
 export const tile = 'rounded-md3-l bg-surface-lowest'
 
-/** A box inside a card, padded for a row of content: a setting, an alias, a fact. */
-export function Tile({ children, as: Tag = 'div' }: { children: ReactNode; as?: 'div' | 'li' }) {
-  return <Tag className={`${tile} px-4 py-3`}>{children}</Tag>
-}
-
 /**
  * A titled group inside a card: the settings of one prefix, the aliases of one
  * kind. `title` may be left out where a group needs no heading on its own —

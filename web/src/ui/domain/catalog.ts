@@ -52,10 +52,6 @@ export class Extension {
     return this.info.maturity === 'experimental'
   }
 
-  get hasOptions(): boolean {
-    return (this.info.options ?? []).length > 0
-  }
-
   /** A protocol's ways for its accounts to sign in; none for one without accounts. */
   get auth(): AuthMethod[] {
     return this.info.auth ?? []
@@ -133,13 +129,6 @@ export class Extension {
   carries(d: Device): boolean {
     return d === 'stream' || (this.info.native ?? []).includes(d)
   }
-
-  /** The documents it implements, as their ids: "RFC 854, RFC 855". */
-  get specLine(): string {
-    const ids = this.specs.map((s) => s.id)
-    if (ids.length === 0) return this.info.reference ?? ''
-    return ids.join(', ')
-  }
 }
 
 /** What a choice says of an extension turned off in Settings that is still the one chosen. */
@@ -209,11 +198,6 @@ export class Catalog {
     return this.kind(kind).find((e) => e.name === name)
   }
 
-  /** The names registered under a kind: a choices_from field's choices. */
-  names(kind: string): string[] {
-    return this.kind(kind).map((e) => e.name)
-  }
-
   get protocols(): Extension[] {
     return this.kind(KIND.protocol)
   }
@@ -241,10 +225,6 @@ export class Catalog {
   /** The headings protocols are listed under, in the server's order. */
   get serverGroups(): ServerGroupInfo[] {
     return this.kinds.find((k) => k.kind === KIND.protocol)?.server_groups ?? []
-  }
-
-  get transports(): Extension[] {
-    return this.kind(KIND.transport)
   }
 
   get backends(): Extension[] {

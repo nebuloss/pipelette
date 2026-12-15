@@ -108,12 +108,3 @@ export function AddButton({
     </Button>
   )
 }
-
-/** The round badge a row leads with: a rank, or an icon. */
-export function RowBadge({ children }: { children: ReactNode }) {
-  return (
-    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-high text-xs font-medium text-on-surface-variant">
-      {children}
-    </span>
-  )
-}

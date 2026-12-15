@@ -149,43 +149,6 @@ export function Button({
   )
 }
 
-/**
- * A link drawn as a button: somewhere to go, or a file to save, with the
- * prominence of an action.
- *
- * An anchor rather than a button with an onClick, so the browser's own link
- * handling — a new tab, a download, the status bar — still applies. `external`
- * opens it in a new tab and marks it with the arrow that says it leaves the
- * admin UI.
- */
-export function ButtonLink({
-  href,
-  children,
-  external = false,
-  variant = 'outlined',
-  size = 'md',
-  tone,
-  icon,
-}: ButtonLook & { href: string; children: ReactNode; external?: boolean; icon?: IconName }) {
-  return (
-    <a
-      href={href}
-      // noreferrer as well as noopener: the opened page has no business
-      // knowing which admin sent it.
-      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      className={`${buttonClass({ variant, size, tone })} ${icon !== undefined ? ICON_PAD[variant][size] : ''}`}
-    >
-      {icon !== undefined && <Glyph icon={icon} size={size} />}
-      {children}
-      {external && (
-        <svg viewBox="0 0 24 24" aria-hidden className="-ml-0.5 size-3.5 shrink-0 fill-current">
-          <path d="M14 3h7v7h-2V6.41l-9.29 9.3-1.42-1.42 9.3-9.29H14V3zM5 5h5v2H7v10h10v-3h2v5H5V5z" />
-        </svg>
-      )}
-    </a>
-  )
-}
-
 /** A square icon-only button. `children` is the SVG path data. */
 export function IconButton({
   label,

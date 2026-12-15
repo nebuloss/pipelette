@@ -85,5 +85,3 @@ export class ApiCallRecord {
     return 'neutral'
   }
 }
-
-/** The `who` an API token's calls are logged under. */

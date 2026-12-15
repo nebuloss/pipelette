@@ -3,7 +3,6 @@ import { ICON } from './icons'
 import { Help, Tip } from './info'
 import { Overline } from './data'
 import { Popover, menuItem, useAnchoredPanel } from './popover'
-import { tile } from './surface'
 
 /** The controls that hold a value: text fields, selects, switches, sliders. */
 
@@ -485,37 +484,6 @@ export function SearchField({
         </span>
       )}
     </label>
-  )
-}
-
-/**
- * One setting that is a switch, in its own tile: the switch, what it does, and
- * whatever has to stay on the page under it — a cost, where it is published.
- *
- * Four settings cards drew this by hand; the switch moving at once and moving
- * back on a failure is useOptimistic's, so a card is its copy and its write.
- */
-export function SettingSwitch({
-  checked,
-  onChange,
-  label,
-  info,
-  disabled,
-  children,
-}: {
-  checked: boolean
-  onChange: (v: boolean) => void
-  label: string
-  info?: ReactNode
-  disabled?: boolean
-  /** Under the switch: a Note, a list of the paths it governs. */
-  children?: ReactNode
-}) {
-  return (
-    <div className={`${tile} px-4 py-3`}>
-      <Switch checked={checked} onChange={onChange} label={label} info={info} disabled={disabled} />
-      {children !== undefined && <div className="mt-3 empty:hidden">{children}</div>}
-    </div>
   )
 }
 

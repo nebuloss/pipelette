@@ -27,14 +27,3 @@ export const toneInk: Record<Tone, string> = {
   error: 'text-error',
   neutral: 'text-on-surface',
 }
-
-/**
- * A solid fill, such as a bar's: the role colour itself. Neutral is the
- * accent, for a figure that is only a figure and passes no judgement.
- */
-export const toneFill: Record<Tone, string> = {
-  ok: 'bg-success',
-  warn: 'bg-warning',
-  error: 'bg-error',
-  neutral: 'bg-primary',
-}

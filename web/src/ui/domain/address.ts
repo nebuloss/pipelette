@@ -67,9 +67,4 @@ export class Address {
     if (this.loopback) return { title: 'Loopback only', hint: `${this.host}: this machine alone` }
     return { title: this.host, hint: 'this address only' }
   }
-
-  /** How the screens print it: "all interfaces, port 23". */
-  describe(): string {
-    return this.allInterfaces ? `port ${this.port}` : this.toString()
-  }
 }

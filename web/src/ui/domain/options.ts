@@ -227,13 +227,6 @@ export class OptionsModel {
     return new OptionsModel(this.fields, next, this.dropped)
   }
 
-  /** Back to the extension's default. */
-  reset(name: string): OptionsModel {
-    const next = new Map(this.values)
-    next.delete(name)
-    return new OptionsModel(this.fields, next, this.dropped)
-  }
-
   /** The field's value as the extension will read it: for show_if. */
   effective(name: string): unknown {
     const f = this.field(name)
@@ -295,11 +288,6 @@ export class OptionsModel {
    */
   get changes(): [string, string][] {
     return Object.entries(this.toWire() ?? {}).map(([name, v]) => [this.field(name)?.label ?? name, sayValue(v)])
-  }
-
-  /** How many fields differ from their default: for a folded section's title. */
-  get changedCount(): number {
-    return Object.keys(this.toWire() ?? {}).length
   }
 }
 

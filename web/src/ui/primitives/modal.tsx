@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeKey } from '../hooks'
-import { Button, IconButton } from './button'
+import { IconButton } from './button'
 
 /** Everything inside a dialog that can hold focus. */
 const FOCUSABLE =
@@ -127,43 +127,5 @@ export function Modal({
       </div>
     </div>,
     document.body,
-  )
-}
-
-/**
- * A failure worth stopping for, rather than a line of text under a field.
- *
- * `size` is passed through for the same reason Modal has it: an upstream error
- * is wrapped JSON, and narrowing it to a confirmation's width turns the one
- * thing worth reading into a column of fragments.
- */
-export function ErrorModal({
-  title,
-  message,
-  children,
-  onClose,
-  size = 'md',
-}: {
-  title: string
-  message: ReactNode
-  children?: ReactNode
-  onClose: () => void
-  size?: 'md' | 'lg'
-}) {
-  return (
-    <Modal title={title} onClose={onClose} size={size}>
-      <div className="flex gap-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-error-container text-on-error-container">
-          <svg viewBox="0 0 24 24" className="size-6 fill-current" aria-hidden>
-            <path d="M11 15h2v2h-2v-2zm0-8h2v6h-2V7zm1-5C6.47 2 2 6.5 2 12a10 10 0 1 0 10-10zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z" />
-          </svg>
-        </span>
-        <div className="min-w-0 flex-1 text-sm text-on-surface-variant">{message}</div>
-      </div>
-      {children !== undefined && <div className="mt-4">{children}</div>}
-      <div className="mt-6 flex justify-end">
-        <Button onClick={onClose}>Close</Button>
-      </div>
-    </Modal>
   )
 }

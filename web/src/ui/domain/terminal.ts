@@ -58,10 +58,4 @@ export class TerminalLogin {
   account(choice: string): Account | undefined {
     return this.accounts.find((a) => String(a.id) === choice)
   }
-
-  /** The status line's words: "signed in as zoe", "asks at login". */
-  describe(choice: string): string {
-    const a = this.account(choice)
-    return a === undefined ? 'asks at login' : `signed in as ${a.name}`
-  }
 }

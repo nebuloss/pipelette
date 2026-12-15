@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { toneContainer, toneInk, type Tone } from '../styles/tone'
-import { Tip } from './info'
 import { tile } from './surface'
 
 /** Figures and states, as the screens print them: chips, stats, label/value pairs. */
@@ -13,36 +12,6 @@ export function Chip({ children, tone = 'neutral' }: { children: ReactNode; tone
     >
       {children}
     </span>
-  )
-}
-
-/**
- * A chip that is a choice already made, and the way to unmake it: a filter
- * in force, pressed to take it off. Outlined rather than filled, so a row of
- * them reads as controls and not as states.
- */
-export function InputChip({
-  children,
-  onRemove,
-  title,
-}: {
-  children: ReactNode
-  onRemove: () => void
-  title?: string
-}) {
-  return (
-    <Tip tip={title}>
-      <button
-        type="button"
-        onClick={onRemove}
-        className="state-layer inline-flex h-7 items-center gap-1.5 rounded-md3-s border border-outline px-2.5 text-xs font-medium text-on-surface-variant"
-      >
-        {children}
-        <span aria-hidden className="text-base leading-none">
-          &times;
-        </span>
-      </button>
-    </Tip>
   )
 }
 
@@ -118,15 +87,6 @@ export function KeyValue({ items }: { items: [string, ReactNode][] }) {
         </div>
       ))}
     </dl>
-  )
-}
-
-/** A figure with its label in front, inline: "Rate 200 / minute". */
-export function Figure({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <span>
-      <span className="text-on-surface-variant">{label}</span> {children}
-    </span>
   )
 }
 

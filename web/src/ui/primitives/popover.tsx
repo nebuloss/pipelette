@@ -203,11 +203,6 @@ export function menuItem({ active = false, selected = false } = {}): string {
   return `state-layer flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md3-m px-3 py-2 text-left text-sm font-normal tracking-normal ${tone}`
 }
 
-/** A line between groups of a menu's items. */
-export function MenuDivider() {
-  return <div role="separator" className="-mx-1.5 my-1.5 border-t border-outline-variant" />
-}
-
 /** A popup's surface, portalled, where a Placement or a point puts it. */
 export function Popover({
   panelRef,

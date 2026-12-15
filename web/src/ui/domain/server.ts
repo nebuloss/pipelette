@@ -138,11 +138,6 @@ export class Server {
     return this.view.backend ?? ''
   }
 
-  /** Its port, as the screens shorten it beside its name: ":2222". */
-  get portLabel(): string {
-    return `:${this.address.port}`
-  }
-
   /**
    * Whether its login prompt is switched off (the `login` option of telnet,
    * raw and NS/VT): then nobody is asked anything, and every connection runs
@@ -307,18 +302,6 @@ export class ServerDraft {
 
   withTransportOptions(o: OptionsModel): ServerDraft {
     return this.copy({ transportOptions: o })
-  }
-
-  withBackend(name: string, catalog: Catalog): ServerDraft {
-    if (name === this.backend) return this
-    return this.copy({
-      backend: name,
-      backendOptions: OptionsModel.from(name === '' ? undefined : catalog.extension(KIND.backend, name)?.info.options),
-    })
-  }
-
-  withBackendOptions(o: OptionsModel): ServerDraft {
-    return this.copy({ backendOptions: o })
   }
 
   /**
