@@ -22,6 +22,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 	"github.com/nebuloss/pipelette/internal/session"
+	"github.com/nebuloss/pipelette/internal/vfs"
 )
 
 func init() {
@@ -61,6 +62,7 @@ type app struct {
 	// The keys panel's history.
 	lastPF3 bool
 	keys    []string
+	files   *vfs.FS // IND$FILE's, made on first use
 }
 
 func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, login bool, user string) error {
@@ -218,6 +220,7 @@ func (a *app) show(name string, vars map[string]string) error {
 		vars = map[string]string{}
 	}
 	vars["USER"] = a.user
+	vars["INDFILE"] = msg("indfile-usage")
 	rec, fields, err := render(set.Panels[name], a.sc, vars)
 	if err != nil {
 		return err
@@ -325,6 +328,14 @@ func (a *app) menu(ctx context.Context) error {
 			continue
 		}
 		opt := strings.ToUpper(strings.TrimSpace(f["OPT"]))
+		if t, ok, err := parseIndFile(f["OPT"]); ok {
+			if err != nil {
+				v["MSG"] = err.Error()
+			} else {
+				v["MSG"] = a.indFile(ctx, t)
+			}
+			continue
+		}
 		var err2 error
 		switch opt {
 		case "":

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"net"
 	"strings"
 	"testing"
@@ -46,6 +47,13 @@ type client struct {
 	subs    chan []byte // TN3270E subnegotiations received
 	state   map[[2]byte]bool
 	seq     uint16
+	// IND$FILE, as x3270's ft_dft.c: what an upload sends, what a
+	// download and the message channel received.
+	upload   []byte
+	download []byte
+	ftMsg    string
+	ftMsgCh  bool
+	recnum   uint32
 }
 
 func dial(t *testing.T, addr string, e bool, device, lu string, fns []byte) *client {
@@ -166,6 +174,10 @@ func (cl *client) next() []byte {
 					cl.t.Fatalf("short TN3270E record % x", rec)
 				}
 				rec = rec[5:]
+			}
+			if len(rec) > 3 && rec[0] == tn3270.CmdWriteStructure && rec[3] == 0xD0 {
+				cl.dft(rec[1:])
+				continue
 			}
 			if len(rec) > 0 && rec[0] == tn3270.CmdWriteStructure {
 				cl.send(append([]byte{0x88}, cl.replies...))
@@ -420,5 +432,113 @@ func TestPanelsRender(t *testing.T) {
 				t.Errorf("%s at %dx%d: %v", name, sc.Rows, sc.Cols, err)
 			}
 		}
+	}
+}
+
+// dft answers one DFT structured field as x3270 does.
+func (cl *client) dft(f []byte) {
+	code := binary.BigEndian.Uint16(f[3:])
+	reply := func(b ...byte) {
+		r := append([]byte{0x88, 0, 0}, b...)
+		binary.BigEndian.PutUint16(r[1:], uint16(len(r)-1))
+		cl.send(r)
+	}
+	rec := func() []byte {
+		b := make([]byte, 4)
+		binary.BigEndian.PutUint32(b, cl.recnum)
+		cl.recnum++
+		return b
+	}
+	switch code {
+	case 0x0012: // open: the name at 28, 7 bytes
+		cl.ftMsgCh = string(f[28:35]) == "FT:MSG "
+		cl.recnum = 1
+		reply(0xD0, 0x00, 0x09)
+	case 0x4704: // data insert
+		n := int(binary.BigEndian.Uint16(f[8:])) - 5
+		data := f[10 : 10+n]
+		if cl.ftMsgCh {
+			cl.ftMsg += string(data)
+		} else {
+			cl.download = append(cl.download, data...)
+		}
+		reply(append([]byte{0xD0, 0x47, 0x05, 0x63, 0x06}, rec()...)...)
+	case 0x4611: // get
+		if len(cl.upload) == 0 {
+			reply(0xD0, 0x46, 0x08, 0x69, 0x04, 0x22, 0x00)
+			return
+		}
+		n := min(len(cl.upload), 1000)
+		r := append([]byte{0xD0, 0x46, 0x05, 0x63, 0x06}, rec()...)
+		r = append(r, 0xC0, 0x80, 0x61, byte((n+5)>>8), byte(n+5))
+		reply(append(r, cl.upload[:n]...)...)
+		cl.upload = cl.upload[n:]
+	case 0x4112: // close
+		reply(0xD0, 0x41, 0x09)
+	}
+}
+
+// IND$FILE: an ASCII upload with CRLF lands with LF; a binary upload of
+// every byte value, larger than one insert, comes back unchanged; a
+// missing file is reported on the message channel.
+func TestIndFile(t *testing.T) {
+	cl := dial(t, telnetServer(t), true, "IBM-3278-2-E", "", []byte{2})
+	_, in := screen(t, cl.next(), 80)
+	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	_, in = screen(t, cl.next(), 80)
+	run := func(cmd string) string {
+		t.Helper()
+		cl.ftMsg = ""
+		cl.key(tn3270.AIDEnter, map[int]string{in[0]: cmd})
+		text, _ := screen(t, cl.next(), 80)
+		return text
+	}
+	cl.upload = []byte("hello\r\nworld\r\n\x1a")
+	expect(t, run("IND$FILE PUT notes.txt ASCII CRLF"), "/notes.txt, 12 bytes")
+	if !strings.HasPrefix(cl.ftMsg, "TRANS03") {
+		t.Errorf("message %q", cl.ftMsg)
+	}
+	cl.download = nil
+	expect(t, run("IND$FILE GET NOTES.TXT ASCII CRLF"), "/notes.txt")
+	if string(cl.download) != "hello\r\nworld\r\n" {
+		t.Errorf("download %q", cl.download)
+	}
+	var all []byte
+	for i := 0; i < 20; i++ {
+		for b := 0; b < 256; b++ {
+			all = append(all, byte(b))
+		}
+	}
+	cl.upload = append([]byte(nil), all...)
+	run("IND$FILE PUT 'bin.dat'")
+	cl.download = nil
+	run("IND$FILE GET bin.dat")
+	if !bytes.Equal(cl.download, all) {
+		t.Errorf("binary round trip: %d bytes back, want %d", len(cl.download), len(all))
+	}
+	expect(t, run("IND$FILE GET nosuch.file"), "IND$FILE failed")
+	if !strings.Contains(cl.ftMsg, "not found") {
+		t.Errorf("message %q", cl.ftMsg)
+	}
+}
+
+func TestParseIndFile(t *testing.T) {
+	for cmd, want := range map[string]string{
+		"IND$FILE GET notes.txt ASCII CRLF":        "get notes.txt true true",
+		"ind$file put 'USER.DATA' ascii crlf":      "put USER.DATA true true",
+		"IND$FILE PUT fn ft a (ASCII CRLF RECFM V": "put fn.ft.a true true",
+		"TSO IND$FILE GET x":                       "get x false false",
+	} {
+		tr, ok, err := tn3270.ParseIndFile(cmd)
+		dir := "put"
+		if tr.Get {
+			dir = "get"
+		}
+		if got := fmt.Sprint(dir, " ", tr.Name, " ", tr.ASCII, " ", tr.CRLF); !ok || err != nil || got != want {
+			t.Errorf("%q: %s %v %v, want %s", cmd, got, ok, err, want)
+		}
+	}
+	if _, ok, _ := tn3270.ParseIndFile("1"); ok {
+		t.Error("an option taken for IND$FILE")
 	}
 }

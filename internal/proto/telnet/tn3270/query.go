@@ -61,6 +61,9 @@ type Caps struct {
 	// usable area (Usable Area), 0 when not said.
 	Rows, Cols       int
 	AltRows, AltCols int
+	// DFTBuffer is the file transfer buffer (DDM reply's INLIM), 0 when
+	// not said.
+	DFTBuffer int
 }
 
 // CapsOf reads the replies.
@@ -78,6 +81,11 @@ func CapsOf(rs []QueryReply) Caps {
 			if len(r.Data) >= 6 && c.Cols == 0 {
 				c.Cols = int(binary.BigEndian.Uint16(r.Data[2:]))
 				c.Rows = int(binary.BigEndian.Uint16(r.Data[4:]))
+			}
+		case 0x95:
+			// DDM: flags(2), INLIM(2), OUTLIM(2)...
+			if len(r.Data) >= 4 {
+				c.DFTBuffer = int(binary.BigEndian.Uint16(r.Data[2:]))
 			}
 		case 0xA6:
 			// Reserved(2), then a self-defining parameter: length 0B,

@@ -9,9 +9,9 @@ cursor OPT
 +  5  Screen      the whole screen, edge to edge, numbered
 +
 +  X  Sign off
++  Or a command:  &INDFILE
 +
-+
-+  Option ===>_OPT+
++  Option ===>_OPT                                                         +
 +
 ~  &MSG
 +

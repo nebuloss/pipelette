@@ -18,3 +18,10 @@ printer-line1: Device type {device}, LU {lu}, functions {funcs}.
 printer-line2: This page was sent as {how} at {time}.
 printer-line3: ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789
 printer-line4: Line 5 is the last line of the test page.
+ft-complete: TRANS03 File transfer complete
+ft-notfound: TRANS34 File {file} not found: file transfer canceled
+ft-toolarge: TRANS13 Error writing file to host: file transfer canceled
+ft-writefail: TRANS13 Error writing file to host: {err}
+ft-done: IND$FILE: {file}, {bytes} bytes transferred.
+ft-failed: IND$FILE failed: {err}
+indfile-usage: IND$FILE GET|PUT name [ASCII CRLF]   (file transfer)
