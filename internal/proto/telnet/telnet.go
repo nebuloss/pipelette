@@ -190,7 +190,7 @@ func (h *handler) wait(ctx context.Context, c *Conn) {
 		select {
 		case <-c.kick:
 		case <-t.C:
-			c.log.Info("telnet.negotiation-timeout", "after", h.timeout)
+			c.log.Info("Telnet: negotiation timed out, going on", "after", h.timeout)
 			return
 		case <-ctx.Done():
 			return

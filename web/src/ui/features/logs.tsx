@@ -37,6 +37,9 @@ const PROBLEM = ['err', 'error', 'reason']
 /** Fields only the program uses. */
 const HIDDEN = ['listener_id']
 
+/** What went wrong, if the record says: its error, else its reason. */
+const problemOf = (r: LogRecord): string => r.attrs?.err ?? r.attrs?.error ?? r.attrs?.reason ?? ''
+
 /** The record as text, to paste into an issue or a message. */
 function asText(r: LogRecord): string {
   const fields = Object.entries(r.attrs ?? {}).map(([k, v]) => `${k}=${v}`)
@@ -141,9 +144,12 @@ export function LogsCard({ server }: { server?: Server }) {
                   <span className={`font-mono text-xs font-semibold ${r.level === 'DEBUG' ? 'text-on-surface-variant' : toneInk[toneOf(r.level)]}`}>{r.level}</span>
                 </Td>
                 <Td truncate>
+                  {/* One line: the server (on Monitor's logs), the message, what went wrong. */}
+                  {server === undefined && r.attrs?.listener !== undefined && (
+                    <span className="mr-2 font-medium text-on-surface-variant">{r.attrs.listener}</span>
+                  )}
                   {r.msg}
-                  {server === undefined && r.attrs?.listener !== undefined && <Muted size="xs"> · {r.attrs.listener}</Muted>}
-                  {PROBLEM.some((k) => r.attrs?.[k] !== undefined) && <Muted size="xs"> · {r.attrs?.err ?? r.attrs?.error ?? r.attrs?.reason}</Muted>}
+                  {problemOf(r) !== '' && <span className="text-on-surface-variant">: {problemOf(r)}</span>}
                 </Td>
               </Tr>
             ))}

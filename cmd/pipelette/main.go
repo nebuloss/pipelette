@@ -161,7 +161,7 @@ func run(args []string) error {
 		if err != nil {
 			return fmt.Errorf("admin.listen: %w", err)
 		}
-		log.Info("admin UI", "url", "http://"+nl.Addr().String()+"/")
+		log.Info("Admin UI listening", "url", "http://"+nl.Addr().String()+"/")
 		go func() { errc <- hs.Serve(nl) }()
 		defer func() {
 			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -68,11 +68,11 @@ func Run(ctx context.Context, args []string, ch io.ReadWriter, fsys *vfs.FS, cwd
 	opt, operands, err := parseArgs(args)
 	if err != nil {
 		s.runErr("%v", err)
-		log.Warn("scp.usage", "args", args, "err", err)
+		log.Warn("SCP: bad command line", "args", args, "err", err)
 		return 1
 	}
 	s.opt = opt
-	log.Info("scp.start", "args", args, "cwd", s.cwd)
+	log.Info("SCP: transfer started", "args", args, "cwd", s.cwd)
 	switch {
 	// scp.c tests -f first.
 	case opt.source:
@@ -110,7 +110,7 @@ func (s *scp) exit(err error) int {
 	if err != nil || s.errs > 0 {
 		status = 1
 	}
-	s.log.Info("scp.end", "status", status, "errors", s.errs, "err", err)
+	s.log.Info("SCP: transfer finished", "status", status, "errors", s.errs, "err", err)
 	return status
 }
 
@@ -193,7 +193,7 @@ func strerror(err error) string {
 func (s *scp) runErr(format string, a ...any) {
 	s.errs++
 	msg := fmt.Sprintf(format, a...)
-	s.log.Info("scp.error", "msg", msg)
+	s.log.Info("SCP: error", "msg", msg)
 	// The newline ends the record; one inside the message would start a
 	// new one.
 	msg = strings.ReplaceAll(msg, "\n", " ")
@@ -221,7 +221,7 @@ func (s *scp) response() (bool, error) {
 		return false, errExit
 	}
 	s.errs++
-	s.log.Info("scp.peer_error", "code", b, "msg", strings.TrimSuffix(msg, "\n"))
+	s.log.Info("SCP: client reported an error", "code", b, "msg", strings.TrimSuffix(msg, "\n"))
 	if b == 1 {
 		return false, nil
 	}
@@ -278,7 +278,7 @@ func (s *scp) sink(target string, depth int) error {
 		}
 		if c == 1 || c == 2 {
 			s.errs++
-			s.log.Info("scp.peer_error", "code", c, "msg", strings.TrimSuffix(line[1:], "\n"))
+			s.log.Info("SCP: client reported an error", "code", c, "msg", strings.TrimSuffix(line[1:], "\n"))
 			if c == 2 {
 				return errExit
 			}
@@ -367,7 +367,7 @@ func (s *scp) recvDir(np string, rec record, t *record, depth int) error {
 			return nil
 		}
 	}
-	s.log.Info("scp.dir", "path", np, "mode", rec.mode)
+	s.log.Info("SCP: directory", "path", np, "mode", rec.mode)
 	if err := s.sink(np, depth+1); err != nil {
 		return err
 	}
@@ -414,7 +414,7 @@ func (s *scp) recvFile(np string, rec record, t *record) error {
 		at := len(data)
 		data = slices.Grow(data, n)[:at+n]
 		if _, err := io.ReadFull(s.in, data[at:]); err != nil {
-			s.log.Info("scp.error", "msg", "lost connection", "path", np)
+			s.log.Info("SCP: error", "msg", "lost connection", "path", np)
 			return errExit
 		}
 	}
@@ -435,7 +435,7 @@ func (s *scp) recvFile(np string, rec record, t *record) error {
 	if wrErr == nil && t != nil && t.timesOK {
 		wrErr = s.fs.Chtimes(np, time.Unix(t.mtime, 0))
 	}
-	s.log.Info("scp.file", "direction", "upload", "path", np, "size", rec.size, "mode", mode, "err", wrErr)
+	s.log.Info("SCP: file", "direction", "upload", "path", np, "size", rec.size, "mode", mode, "err", wrErr)
 	if wrErr != nil {
 		s.runErr("%s: %s", np, strerror(wrErr))
 		return nil
@@ -504,7 +504,7 @@ func (s *scp) send(name string) error {
 	if ok, err := s.response(); err != nil || !ok {
 		return err
 	}
-	s.log.Info("scp.file", "direction", "download", "path", abs, "size", st.Size())
+	s.log.Info("SCP: file", "direction", "download", "path", abs, "size", st.Size())
 	buf := make([]byte, min(st.Size(), blockSize))
 	var readErr error
 	for off := int64(0); off < st.Size(); {
@@ -570,7 +570,7 @@ func (s *scp) sendDir(name, abs string, st vfs.Info) error {
 	if ok, err := s.response(); err != nil || !ok {
 		return err
 	}
-	s.log.Info("scp.dir", "direction", "download", "path", abs)
+	s.log.Info("SCP: directory", "direction", "download", "path", abs)
 	for _, e := range list {
 		child := name + "/" + e.Name()
 		if name == "/" {

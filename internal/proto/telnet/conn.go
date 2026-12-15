@@ -107,7 +107,7 @@ func (c *Conn) Request(side Side, code byte, on bool) {
 		r, err = q.askNo()
 	}
 	if err != "" {
-		c.log.Debug("telnet.request", "option", OptionName(code), "side", side.String(), "on", on, "note", err)
+		c.log.Debug("Telnet: option asked", "option", OptionName(code), "side", side.String(), "on", on, "note", err)
 	}
 	c.sendReply(side, code, r)
 	c.after(side, code, before)
@@ -134,13 +134,13 @@ func (c *Conn) SendSub(code byte, data ...byte) {
 		b = append(b, x)
 	}
 	b = append(b, IAC, SE)
-	c.log.Debug("telnet.sb.send", "option", OptionName(code), "data", fmt.Sprintf("% x", data))
+	c.log.Debug("Telnet: subnegotiation sent", "option", OptionName(code), "data", fmt.Sprintf("% x", data))
 	c.send(b)
 }
 
 // SendCommand sends IAC cmd.
 func (c *Conn) SendCommand(cmd byte) {
-	c.log.Debug("telnet.send", "command", CommandName(cmd))
+	c.log.Debug("Telnet: sent", "command", CommandName(cmd))
 	c.send([]byte{IAC, cmd})
 }
 
@@ -149,14 +149,14 @@ func (c *Conn) SetFact(key, value string) { c.s.SetFact("telnet."+key, value) }
 
 // Logout ends the session and the connection (LOGOUT, RFC 727).
 func (c *Conn) Logout(reason string) {
-	c.log.Info("telnet.logout", "reason", reason)
+	c.log.Info("Telnet: client logged out (LOGOUT)", "reason", reason)
 	c.s.Close(reason)
 	c.nc.Close()
 }
 
 func (c *Conn) send(b []byte) {
 	if err := c.w.command(b); err != nil {
-		c.log.Debug("telnet.send failed", "err", err)
+		c.log.Debug("Telnet: send failed", "err", err)
 	}
 }
 
@@ -170,7 +170,7 @@ func (c *Conn) sendReply(side Side, code byte, r reply) {
 		return
 	}
 	v := verbs[side][r]
-	c.log.Debug("telnet.send", "verb", CommandName(v), "option", OptionName(code))
+	c.log.Debug("Telnet: sent", "verb", CommandName(v), "option", OptionName(code))
 	c.send([]byte{IAC, v, code})
 }
 
@@ -190,7 +190,7 @@ func (c *Conn) after(side Side, code byte, before bool) {
 	if before == now {
 		return
 	}
-	c.log.Info("telnet.option", "option", OptionName(code), "side", side.String(), "enabled", now)
+	c.log.Info("Telnet: option negotiated", "option", OptionName(code), "side", side.String(), "enabled", now)
 	if code == OptBinary {
 		// The NVT rules belong to the core (RFC 854, RFC 856).
 		if side == Us {
@@ -210,7 +210,7 @@ func (c *Conn) negotiate(verb, code byte) {
 	if verb == DO || verb == DONT {
 		side = Us
 	}
-	c.log.Debug("telnet.recv", "verb", CommandName(verb), "option", OptionName(code))
+	c.log.Debug("Telnet: received", "verb", CommandName(verb), "option", OptionName(code))
 	o, known := c.opts[code]
 	accept := o.AcceptUs
 	if side == Him {
@@ -228,7 +228,7 @@ func (c *Conn) negotiate(verb, code byte) {
 		r, err = q.recvNo()
 	}
 	if err != "" {
-		c.log.Warn("telnet.q-error", "option", OptionName(code), "side", side.String(), "error", err)
+		c.log.Warn("Telnet: option negotiation error", "option", OptionName(code), "side", side.String(), "error", err)
 	}
 	if (verb == WILL || verb == DO) && wasNo && !agree {
 		switch {
@@ -240,12 +240,12 @@ func (c *Conn) negotiate(verb, code byte) {
 			}
 			sort.Strings(list)
 			c.SetFact("refused", strings.Join(list, ","))
-			c.log.Info("telnet.refused", "option", code, "verb", CommandName(verb), "reason", "unknown option")
+			c.log.Info("Telnet: option refused", "option", code, "verb", CommandName(verb), "reason", "unknown option")
 		case o.Refused != "":
-			c.log.Info("telnet.refused", "option", OptionName(code), "verb", CommandName(verb), "reason", o.Refused)
+			c.log.Info("Telnet: option refused", "option", OptionName(code), "verb", CommandName(verb), "reason", o.Refused)
 			c.SetFact(OptionName(code), "refused")
 		default:
-			c.log.Info("telnet.refused", "option", OptionName(code), "verb", CommandName(verb), "reason", "not offered on this side")
+			c.log.Info("Telnet: option refused", "option", OptionName(code), "verb", CommandName(verb), "reason", "not offered on this side")
 		}
 	}
 	c.sendReply(side, code, r)
@@ -254,11 +254,11 @@ func (c *Conn) negotiate(verb, code byte) {
 
 // sub dispatches a subnegotiation.
 func (c *Conn) sub(code byte, data []byte) {
-	c.log.Debug("telnet.sb.recv", "option", OptionName(code), "data", fmt.Sprintf("% x", data))
+	c.log.Debug("Telnet: subnegotiation received", "option", OptionName(code), "data", fmt.Sprintf("% x", data))
 	h := c.handlers[code]
 	if h == nil || (!c.Enabled(Us, code) && !c.Enabled(Him, code)) {
 		// RFC 855: subnegotiation only follows an agreement.
-		c.log.Debug("telnet.sb.ignored", "option", OptionName(code), "reason", "option not enabled")
+		c.log.Debug("Telnet: subnegotiation ignored", "option", OptionName(code), "reason", "option not enabled")
 		return
 	}
 	h.Sub(data)
@@ -266,7 +266,7 @@ func (c *Conn) sub(code byte, data []byte) {
 
 // command handles the RFC 854 (and RFC 1184 section 2.5) commands.
 func (c *Conn) command(cmd byte) {
-	c.log.Debug("telnet.command", "command", CommandName(cmd))
+	c.log.Debug("Telnet: command received", "command", CommandName(cmd))
 	ld := c.s.LD()
 	switch cmd {
 	case BRK:
@@ -296,7 +296,7 @@ func (c *Conn) command(cmd byte) {
 		c.SendCommand(DM)
 	case AYT:
 		if _, err := c.w.Write([]byte("\r\n" + aytReply + "\r\n")); err != nil {
-			c.log.Debug("telnet.ayt write failed", "err", err)
+			c.log.Debug("Telnet: Are You There answer not sent", "err", err)
 		}
 	case DM, NOP, GA, EOR, SE:
 		// DM: TCP urgent data is not readable portably, so a Synch
@@ -411,7 +411,7 @@ func (e events) Sub(opt byte, data []byte) {
 	e.c.poke()
 }
 
-func (e events) Error(msg string) { e.c.log.Warn("telnet.protocol-error", "error", msg) }
+func (e events) Error(msg string) { e.c.log.Warn("Telnet: protocol error", "error", msg) }
 
 // read feeds the parser until the client goes away.
 func (c *Conn) read() {

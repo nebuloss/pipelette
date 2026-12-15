@@ -302,7 +302,7 @@ func TestTerminalSessions(t *testing.T) {
 		msgs = append(msgs, r.Msg)
 	}
 	got := strings.Join(msgs, ",")
-	if !strings.Contains(got, "admin terminal ended") || !strings.Contains(got, "admin terminal opened") || !strings.Contains(got, "login") {
+	if !strings.Contains(got, "Admin terminal closed") || !strings.Contains(got, "Admin terminal opened") || !strings.Contains(got, "User signed in") {
 		t.Errorf("server logs: %s", got)
 	}
 	c.do("GET", "/api/logs?level=warn&q=admin+terminal", nil, &logs)
@@ -642,7 +642,7 @@ func TestRenameKeepsSessionsAndLogs(t *testing.T) {
 		}
 	}
 	var logs []struct{ Msg string }
-	c.do("GET", fmt.Sprintf("/api/listeners/%d/logs?q=login", l.ID), nil, &logs)
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/logs?q=signed+in", l.ID), nil, &logs)
 	if len(logs) < 2 {
 		t.Errorf("the server's logs lost its sessions after the rename: %+v", logs)
 	}

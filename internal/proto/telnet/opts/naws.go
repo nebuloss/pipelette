@@ -47,7 +47,7 @@ func (n *naws) Sub(data []byte) {
 		return
 	}
 	if len(data) != 4 {
-		n.c.Log().Warn("telnet.naws.invalid", "length", len(data))
+		n.c.Log().Warn("Telnet: malformed window size (NAWS)", "length", len(data))
 		return
 	}
 	n.got = true

@@ -67,7 +67,7 @@ func (c *Control) SetExtension(ctx context.Context, kind, name string, on bool) 
 		off = append(remove(off, name), name)
 	}
 	l.SetOff(off)
-	c.log.Info("extension switched", "kind", kind, "name", name, "on", on)
+	c.log.Info("Extension turned on or off", "kind", kind, "name", name, "on", on)
 
 	ls, err := c.st.Listeners(ctx)
 	if err != nil {
@@ -154,7 +154,7 @@ func (c *Control) record(sc server.Conn) {
 	}
 	conn := connOf(sc)
 	if err := c.st.AddConnection(context.Background(), conn); err != nil {
-		c.log.Warn("connection log", "err", err)
+		c.log.Warn("Connection not logged", "err", err)
 	}
 }
 
@@ -207,7 +207,7 @@ func (c *Control) Connections(ctx context.Context, listener int64, limit int) ([
 // RecordAPI writes one admin API call to the log.
 func (c *Control) RecordAPI(r store.APIRequest) {
 	if err := c.st.AddAPIRequest(context.Background(), r); err != nil {
-		c.log.Warn("API log", "err", err)
+		c.log.Warn("API call not logged", "err", err)
 	}
 }
 

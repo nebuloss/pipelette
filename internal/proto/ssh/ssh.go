@@ -191,7 +191,7 @@ func (h *handler) serverConfig() *xssh.ServerConfig {
 				h.negotiated.Store(c.RemoteAddr().String(), a.Algorithms())
 			}
 			if err != nil && method != "none" {
-				h.env.Log.Info("ssh auth failed", "remote", c.RemoteAddr().String(), "user", c.User(), "method", method, "err", err)
+				h.env.Log.Info("SSH: authentication failed", "remote", c.RemoteAddr().String(), "user", c.User(), "method", method, "err", err)
 			}
 		},
 	}
@@ -249,10 +249,10 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 	defer h.negotiated.Delete(nc.RemoteAddr().String())
 	kc := kexlog.Wrap(nc, func(o kexlog.Offer, err error) {
 		if err != nil {
-			c.log.Info("ssh: client opening not parsed", "err", err)
+			c.log.Info("SSH: client's first message not understood", "err", err)
 			return
 		}
-		c.log.Info("ssh client offer", "version", o.ClientVersion, "kex", o.Kex, "hostkeys", o.HostKeys,
+		c.log.Info("SSH: client's algorithms", "version", o.ClientVersion, "kex", o.Kex, "hostkeys", o.HostKeys,
 			"ciphers", o.CiphersC2S, "macs", o.MACsC2S, "compression", o.CompressionC2S)
 		c.setFact("ssh.client-offer.kex", strings.Join(o.Kex, ","))
 		c.setFact("ssh.client-offer.hostkeys", strings.Join(o.HostKeys, ","))
@@ -292,7 +292,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 			return m
 		}
 		c.setFact("ssh.mac", fmt.Sprintf("in %s, out %s", mac(n.Read.MAC), mac(n.Write.MAC)))
-		c.log.Info("ssh negotiated", "user", c.user.Name, "kex", n.KeyExchange, "hostkey", n.HostKey,
+		c.log.Info("SSH: algorithms negotiated", "user", c.user.Name, "kex", n.KeyExchange, "hostkey", n.HostKey,
 			"cipher-in", n.Read.Cipher, "cipher-out", n.Write.Cipher, "mac-in", n.Read.MAC, "mac-out", n.Write.MAC)
 	}
 	go c.globalRequests(reqs)
@@ -311,7 +311,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 				c.directTCPIP(nch)
 			}()
 		default:
-			c.log.Info("ssh: channel type refused", "type", nch.ChannelType())
+			c.log.Info("SSH: channel type refused", "type", nch.ChannelType())
 			nch.Reject(xssh.UnknownChannelType, "pipelette does not offer "+nch.ChannelType())
 		}
 	}
@@ -342,7 +342,7 @@ func (c *conn) globalRequests(reqs <-chan *xssh.Request) {
 		default:
 			// keepalive@openssh.com and unknown requests: failure, as
 			// OpenSSH answers keepalives.
-			c.log.Debug("ssh global request", "type", r.Type, "want-reply", r.WantReply)
+			c.log.Debug("SSH: global request", "type", r.Type, "want-reply", r.WantReply)
 			if r.WantReply {
 				r.Reply(false, nil)
 			}

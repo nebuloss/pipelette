@@ -110,13 +110,13 @@ func (c *conn) request(ch xssh.Channel, st *chanState, r *xssh.Request, finish f
 		}
 		m, err := applyModes(ldisc.Sane(), []byte(p.Modes))
 		if err != nil {
-			log.Info("ssh: bad terminal modes", "err", err)
+			log.Info("SSH: malformed terminal modes", "err", err)
 		}
 		st.mu.Lock()
 		st.pty, st.modes = &p, &m
 		st.size = session.Size{Cols: int(p.Cols), Rows: int(p.Rows), XPixels: int(p.Width), YPixels: int(p.Height)}
 		st.mu.Unlock()
-		log.Info("ssh pty", "term", p.Term, "cols", p.Cols, "rows", p.Rows, "modes", strings.Join(m.summary, " "))
+		log.Info("SSH: terminal requested", "term", p.Term, "cols", p.Cols, "rows", p.Rows, "modes", strings.Join(m.summary, " "))
 		return true
 	case "env":
 		var e envReq
@@ -160,14 +160,14 @@ func (c *conn) request(ch xssh.Channel, st *chanState, r *xssh.Request, finish f
 		if s := st.current(); s != nil {
 			s.Break()
 		}
-		log.Info("ssh break", "length-ms", b.Length)
+		log.Info("SSH: break received", "length-ms", b.Length)
 		return true
 	case "xon-xoff":
-		log.Info("ssh xon-xoff")
+		log.Info("SSH: flow control (XON/XOFF)")
 		return true
 	case "x11-req":
 		c.setFact("ssh.x11-req", "requested (refused: no X server here)")
-		log.Info("ssh x11 forwarding requested")
+		log.Info("SSH: X11 forwarding asked (refused)")
 		return false
 	case "auth-agent-req@openssh.com":
 		if !on(c.h.o.Agent) {
@@ -185,7 +185,7 @@ func (c *conn) request(ch xssh.Channel, st *chanState, r *xssh.Request, finish f
 		st.mu.Unlock()
 		return c.start(ch, st, r, finish)
 	}
-	log.Info("ssh: request refused")
+	log.Info("SSH: request refused")
 	return false
 }
 
@@ -257,7 +257,7 @@ func (c *conn) start(ch xssh.Channel, st *chanState, r *xssh.Request, finish fun
 		go func() {
 			err := c.h.env.RunBackend(ctx, s, c.user)
 			if err != nil && !errors.Is(err, io.EOF) {
-				s.Log().Info("backend ended", "err", err)
+				s.Log().Info("Session ended by the program", "err", err)
 			}
 			if s.InputClosed() {
 				s.Close("client closed")
@@ -276,7 +276,7 @@ func (c *conn) start(ch xssh.Channel, st *chanState, r *xssh.Request, finish fun
 		if err != nil {
 			return false
 		}
-		c.log.Info("ssh exec", "command", e.Command)
+		c.log.Info("SSH: command run", "command", e.Command)
 		if len(args) > 0 && args[0] == "scp" {
 			if !on(c.h.o.SCP) {
 				return false
@@ -302,13 +302,13 @@ func (c *conn) start(ch xssh.Channel, st *chanState, r *xssh.Request, finish fun
 			return false
 		}
 		if sub.Name != "sftp" || !on(c.h.o.SFTP) {
-			c.log.Info("ssh: subsystem refused", "name", sub.Name)
+			c.log.Info("SSH: subsystem refused", "name", sub.Name)
 			return false
 		}
 		go func() {
 			err := sftp.Serve(ctx, ch, c.files, c.log.With("subsystem", "sftp"))
 			if err != nil && !errors.Is(err, io.EOF) {
-				c.log.Info("sftp ended", "err", err)
+				c.log.Info("SFTP session ended", "err", err)
 			}
 			finish(0)
 		}()
@@ -337,5 +337,5 @@ func (c *conn) probeAgent() {
 		desc[i] = fmt.Sprintf("%s %s", k.Format, k.Comment)
 	}
 	c.setFact("ssh.agent", fmt.Sprintf("%d keys: %s", len(keys), strings.Join(desc, "; ")))
-	c.log.Info("ssh agent forwarded", "keys", len(keys))
+	c.log.Info("SSH: agent forwarding asked", "keys", len(keys))
 }

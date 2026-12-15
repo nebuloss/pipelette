@@ -215,7 +215,7 @@ func (s *Session) SetUser(u string) {
 	s.mu.Lock()
 	s.user = u
 	s.mu.Unlock()
-	s.log.Info("login", "user", u)
+	s.log.Info("User signed in", "user", u)
 	if s.p.OnUser != nil {
 		s.p.OnUser(u)
 	}
@@ -255,7 +255,7 @@ func (s *Session) SetTerm(t string) {
 		s.asked = t
 		s.mu.Unlock()
 		if asked {
-			s.log.Info("term asked for, server's forced", "asked", t, "term", s.Term())
+			s.log.Info("Terminal type asked for ignored: the server forces its own", "asked", t, "term", s.Term())
 		}
 		return
 	}
@@ -265,7 +265,7 @@ func (s *Session) SetTerm(t string) {
 	s.termDef = false
 	s.mu.Unlock()
 	if changed {
-		s.log.Info("term", "term", t)
+		s.log.Info("Terminal type set", "term", t)
 		s.post(Event{Kind: EventTerm, Term: t})
 	}
 }
@@ -280,7 +280,7 @@ func (s *Session) Term() string {
 // absurd) are logged and ignored.
 func (s *Session) SetSize(z Size) {
 	if z.Cols <= 0 || z.Rows <= 0 || z.Cols > 4096 || z.Rows > 4096 {
-		s.log.Warn("ignored window size", "cols", z.Cols, "rows", z.Rows)
+		s.log.Warn("Window size ignored (out of range)", "cols", z.Cols, "rows", z.Rows)
 		return
 	}
 	s.mu.Lock()
@@ -288,7 +288,7 @@ func (s *Session) SetSize(z Size) {
 	s.size = z
 	s.mu.Unlock()
 	if changed {
-		s.log.Debug("resize", "cols", z.Cols, "rows", z.Rows, "xpixels", z.XPixels, "ypixels", z.YPixels)
+		s.log.Debug("Window resized", "cols", z.Cols, "rows", z.Rows, "xpixels", z.XPixels, "ypixels", z.YPixels)
 		s.post(Event{Kind: EventResize, Size: z})
 	}
 }
@@ -304,7 +304,7 @@ func (s *Session) SetSpeed(sp Speed) {
 	s.mu.Lock()
 	s.speed = sp
 	s.mu.Unlock()
-	s.log.Debug("speed", "tx", sp.Tx, "rx", sp.Rx)
+	s.log.Debug("Terminal speed received", "tx", sp.Tx, "rx", sp.Rx)
 	s.post(Event{Kind: EventSpeed, Speed: sp})
 }
 
@@ -319,7 +319,7 @@ func (s *Session) SetEnv(name, value string) {
 	s.mu.Lock()
 	s.env[name] = value
 	s.mu.Unlock()
-	s.log.Debug("env", "name", name, "value", value)
+	s.log.Debug("Environment received", "name", name, "value", value)
 	s.post(Event{Kind: EventEnv, Name: name, Value: value})
 }
 
@@ -332,13 +332,13 @@ func (s *Session) Env() map[string]string {
 
 // Break reports a BREAK from the client.
 func (s *Session) Break() {
-	s.log.Info("break")
+	s.log.Info("Break received")
 	s.post(Event{Kind: EventBreak})
 }
 
 // Signal reports a signal the protocol carried (SSH "signal", telnet IP).
 func (s *Session) Signal(name string) {
-	s.log.Info("signal", "signal", name)
+	s.log.Info("Signal", "signal", name)
 	s.post(Event{Kind: EventSignal, Name: name})
 }
 
@@ -381,7 +381,7 @@ func (s *Session) Close(reason string) {
 		s.ld.Close()
 		s.mirror.close()
 		close(s.done)
-		s.log.Info("session closed", "reason", reason, "duration", time.Since(s.started).Round(time.Millisecond))
+		s.log.Info("Session closed", "reason", reason, "duration", time.Since(s.started).Round(time.Millisecond))
 	})
 }
 

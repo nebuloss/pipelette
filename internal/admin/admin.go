@@ -243,7 +243,7 @@ func (a *Admin) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "conflict", "already used: an account of this name on this server, a key already on this account, a server or an API token of this name")
 	case errors.Is(err, context.Canceled):
 	default:
-		a.log.Error("admin api", "method", r.Method, "path", r.URL.Path, "err", err)
+		a.log.Error("Admin API request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 	}
 }
@@ -272,14 +272,14 @@ func (a *Admin) login(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	if !a.checkPassword(in.Password) {
-		a.log.Warn("admin sign-in refused", "remote", ip)
+		a.log.Warn("Admin sign-in refused: wrong password", "remote", ip)
 		writeError(w, http.StatusUnauthorized, "wrong_password", "wrong password")
 		return nil
 	}
 	a.throttle.clear(ip)
 	id := a.sessions.create()
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: a.secure, SameSite: http.SameSiteStrictMode})
-	a.log.Info("admin signed in", "remote", ip)
+	a.log.Info("Admin signed in", "remote", ip)
 	return writeJSON(w, http.StatusOK, sessionInfo{Authenticated: true, Version: version.Version})
 }
 

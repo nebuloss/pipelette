@@ -54,7 +54,7 @@ func Prompt(ctx context.Context, s *session.Session, users *auth.Users, opt Opti
 	if name, ok := auth.SignedIn(s.Remote()); ok {
 		if u, ok := users.Lookup(name); ok {
 			s.SetUser(u.Name)
-			s.Log().Info("login", "user", u.Name, "method", "admin")
+			s.Log().Info("User signed in", "user", u.Name, "method", "admin")
 			return u, nil
 		}
 	}
@@ -90,7 +90,7 @@ func Prompt(ctx context.Context, s *session.Session, users *auth.Users, opt Opti
 			s.SetUser(u.Name)
 			return u, nil
 		}
-		s.Log().Warn("login failed", "user", name, "attempt", attempt)
+		s.Log().Warn("Login failed", "user", name, "attempt", attempt)
 		select {
 		case <-time.After(opt.Delay):
 		case <-ctx.Done():
