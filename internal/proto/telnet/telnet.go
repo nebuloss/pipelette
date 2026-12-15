@@ -48,7 +48,13 @@ type Config struct {
 	// (default: DFT when the terminal's query reply has a DDM reply,
 	// else CUT), "dft" or "cut".
 	IndFile string `json:"ind_file,omitempty"`
+	// PrintRepeatS sends a 5250 printer session its test job again every
+	// so many seconds (default 0: once, at the start).
+	PrintRepeatS int `json:"print_repeat_s,omitempty"`
 }
+
+// MaxPrintRepeat bounds print_repeat_s: a day.
+const MaxPrintRepeat = 24 * time.Hour
 
 // IndFileModes are the values of ind_file.
 var IndFileModes = []string{"auto", "dft", "cut"}
@@ -116,6 +122,9 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	default:
 		return nil, fmt.Errorf("ind_file %q: must be one of %s", cfg.IndFile, strings.Join(IndFileModes, ", "))
 	}
+	if cfg.PrintRepeatS < 0 || cfg.PrintRepeatS > int(MaxPrintRepeat/time.Second) {
+		return nil, fmt.Errorf("print_repeat_s %d: must be between 0 and %d", cfg.PrintRepeatS, int(MaxPrintRepeat.Seconds()))
+	}
 	names := cfg.Offer
 	if names == nil {
 		names = DefaultOffer()
@@ -175,7 +184,8 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		c.log.Info("The telnet client is a block-mode terminal", "mode", name, "term", s.RequestedTerm())
 		s.SetFact("telnet.mode", name)
 		login := h.cfg.Login == nil || *h.cfg.Login
-		return m.Serve(ctx, c, h.env, BlockOptions{Login: login, User: h.cfg.User, IndFile: h.cfg.IndFile})
+		return m.Serve(ctx, c, h.env, BlockOptions{Login: login, User: h.cfg.User, IndFile: h.cfg.IndFile,
+			PrintRepeat: time.Duration(h.cfg.PrintRepeatS) * time.Second})
 	}
 
 	var u auth.User
