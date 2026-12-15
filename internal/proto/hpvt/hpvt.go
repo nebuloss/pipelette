@@ -131,9 +131,11 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 	if h.o.Login == nil || *h.o.Login {
 		u, err = login.Prompt(ctx, s, h.env.Users, login.Options{})
 		if err != nil {
-			reason := uint16(terminateNormal)
-			if errors.Is(err, login.ErrFailed) {
-				reason = terminateLogonFailed
+			// Wrong passwords, or the login timeout: VT 32 names both
+			// ("the logon timed out"). A host stopping: a control request.
+			reason := uint16(terminateLogonFailed)
+			if ctx.Err() != nil {
+				reason = terminateControlRequest
 			}
 			c.terminate(reason)
 			return err
@@ -145,6 +147,15 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		s.SetUser(u.Name)
 	}
 	err = h.env.RunBackend(ctx, s, u)
-	c.terminate(terminateNormal)
+	switch {
+	case ctx.Err() != nil:
+		// The server stopped or the session was closed from the admin.
+		c.terminate(terminateControlRequest)
+	case err != nil:
+		// The backend could not run (turned off, unknown) or failed.
+		c.terminate(terminateInitFailed)
+	default:
+		c.terminate(terminateNormal)
+	}
 	return err
 }

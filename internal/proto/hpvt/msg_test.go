@@ -167,3 +167,12 @@ func TestMessageRoundTrip(t *testing.T) {
 		t.Errorf("reply header: %v", r)
 	}
 }
+
+// Every terminate reason names the VT error of HP's manual it stands for.
+func TestReasonText(t *testing.T) {
+	for r, vt := range map[uint16]string{0: "VT 48", 1: "VT 33", 2: "VT 46", 3: "VT 31", 4: "VT 36", 5: "VT 37", 6: "VT 32", 7: "VT 35", 8: "VT 50"} {
+		if got := reasonText(r); !strings.Contains(got, vt) {
+			t.Errorf("reason %d: %q, want %s", r, got, vt)
+		}
+	}
+}

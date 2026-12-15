@@ -95,6 +95,7 @@ func (c *conn) negotiate(ctx context.Context, clientEcho, breaks bool) (string, 
 		case m.cls == clsEnvResp && m.typ == typAMNeg:
 			if st := m.u16(8); st != statusSuccess {
 				c.log.Info("The NS/VT client refused the AM negotiation", "status", fmt.Sprintf("%#04x", st))
+				c.refuse(terminateBadNegotiation)
 				return "", fmt.Errorf("NS/VT negotiation refused: status %#04x", st)
 			}
 		case m.cls == clsEnvReq && m.typ == typTMNeg:
@@ -233,6 +234,15 @@ func (c *conn) brk(m msg) {
 
 // terminate ends the session: a Terminate request, then the client's
 // answer (or terminateTime); the caller closes the connection.
+// refuse sends a terminate request during negotiation, when no reader
+// runs to collect the answer, and does not wait for it.
+func (c *conn) refuse(reason uint16) {
+	c.ending.Store(true)
+	if c.send(terminate(c.nextID(), reason)) == nil {
+		c.log.Info("Ended the NS/VT session", "reason", reasonText(reason))
+	}
+}
+
 func (c *conn) terminate(reason uint16) {
 	select {
 	case <-c.done:
@@ -247,7 +257,7 @@ func (c *conn) terminate(reason uint16) {
 	defer t.Stop()
 	select {
 	case <-c.terminated:
-		c.log.Info("Ended the NS/VT session", "reason", reason)
+		c.log.Info("Ended the NS/VT session", "reason", reasonText(reason))
 	case <-c.done:
 	case <-t.C:
 		c.log.Info("The NS/VT client did not answer the terminate request", "after", terminateTime)

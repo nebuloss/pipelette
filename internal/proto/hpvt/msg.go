@@ -65,9 +65,47 @@ const (
 
 	breakSystem = 1 // set break index: TTerm's Break and ^Y; freevt3k's Break
 
-	terminateNormal      = 0 // terminate reasons (TTerm's TermReasonString)
-	terminateLogonFailed = 6
+	// Terminate reasons (0/2 bytes 10-11), in freevt3k's order, which
+	// TTerm shows too. Their meaning follows the VT errors of the
+	// NS3000/iX Error Messages Reference Manual (B3692390021), chapter 6:
+	// see reasonText and CONFORMANCE.md. Never above 8: TTerm indexes its
+	// texts without a bound check.
+	terminateNormal         = 0 // VT 48 terminated normally
+	terminateUserAbort      = 1 // VT 33 remote session aborted
+	terminateControlRequest = 2 // VT 46 remote VT requested stop
+	terminateProgramError   = 3 // VT 31 fatal internal error
+	terminateBadNegotiation = 4 // VT 36 negotiations failed
+	terminateVTSError       = 5 // VT 37 VTS message protocol error (4-7)
+	terminateLogonFailed    = 6 // VT 32 remote session logon failed
+	terminateInitFailed     = 7 // VT 35 VT initialization failed
+	terminateNoDevice       = 8 // VT 50 pseudo terminal unavailable
 )
+
+// reasonText names a terminate reason for the logs, with the VT error
+// HP's manual gives for the same condition.
+func reasonText(r uint16) string {
+	switch r {
+	case terminateNormal:
+		return "normal exit (VT 48)"
+	case terminateUserAbort:
+		return "session aborted (VT 33)"
+	case terminateControlRequest:
+		return "stopped by the host (VT 46)"
+	case terminateProgramError:
+		return "program error (VT 31)"
+	case terminateBadNegotiation:
+		return "negotiation failed (VT 36)"
+	case terminateVTSError:
+		return "protocol error (VT 37)"
+	case terminateLogonFailed:
+		return "logon failed (VT 32)"
+	case terminateInitFailed:
+		return "initialization failed (VT 35)"
+	case terminateNoDevice:
+		return "no terminal available (VT 50)"
+	}
+	return fmt.Sprintf("reason %d", r)
+}
 
 // msg is one NS/VT message.
 type msg struct {

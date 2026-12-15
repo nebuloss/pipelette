@@ -443,3 +443,38 @@ func TestOptionErrors(t *testing.T) {
 		}
 	}
 }
+
+// A client that refuses the AM negotiation gets a terminate request with
+// reason 4, "bad negotiation" (VT error 36, negotiations failed).
+func TestBadNegotiationTerminates(t *testing.T) {
+	nc, err := net.Dial("tcp", start(t, hpvt.Options{}, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nc.Close()
+	nc.SetDeadline(time.Now().Add(plugintest.Timeout))
+	read := func() []byte {
+		t.Helper()
+		h := make([]byte, 2)
+		if _, err := io.ReadFull(nc, h); err != nil {
+			t.Fatal(err)
+		}
+		b := make([]byte, binary.BigEndian.Uint16(h))
+		copy(b, h)
+		if _, err := io.ReadFull(nc, b[2:]); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	am := read()
+	// AM negotiation reply (class 1, type 1, the request's id), status
+	// 0x0001: not success.
+	nc.Write([]byte{0, 10, 2, 1, 0, 1, am[6], am[7], 0x00, 0x01})
+	m := read()
+	if m[3] != 0 || m[5] != 2 {
+		t.Fatalf("expected a terminate request, got % x", m)
+	}
+	if r := binary.BigEndian.Uint16(m[10:]); r != 4 {
+		t.Errorf("terminate reason %d, want 4", r)
+	}
+}

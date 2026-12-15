@@ -38,7 +38,7 @@ the reason given), **delegated** (handled by another component, named),
 | 4/1 | terminal driver control: echo (1 off / 3 on), edit mode 2 (unedited), byte 14 CR | TTerm; freevt3k `ProcessDriverControlRequest` | done | `TestWorkedExchangeHostMessages`, `TestNegotiation`, `TestClientEcho` |
 | 2/0 | read: flags 0x2000 (no LF echo after CR), count 1, timeout 0 | TTerm; freevt3k `ProcessReadRequest` | done, one always pending | `TestWorkedExchangeHostMessages`, `TestPerKeyInput` |
 | 2/1 | write: flags 0 (no carriage control, no completion), data as the line discipline produced it | TTerm; freevt3k `ProcessWriteRequest` | done | `TestWorkedExchangeHostMessages`, `TestLoginAndShell` |
-| 0/2 | terminate: type 0 (agreed), reason 0 normal or 6 logon failed; then wait for the reply (5 s), then close | TTerm; freevt3k `ProcessTerminationRequest` | done | `TestLoginAndShell`, `TestLoginFailedTerminates` |
+| 0/2 | terminate: type 0 (agreed), a reason from the table below; then wait for the reply (5 s), then close | TTerm; freevt3k `ProcessTerminationRequest` | done | `TestLoginAndShell`, `TestLoginFailedTerminates`, `TestBadNegotiationTerminates`, `TestReasonText` |
 | 2/3 | abort the pending read | TTerm | refused: never needed, the pending read stays valid (a new read replaces it); avoids TTerm's garbage completion | |
 | 0/3 | logon info request | TTerm | n/a: carries nothing the host needs | |
 | 7/0 | answer to a break | TTerm | refused: TTerm ignores it, freevt3k's docs say none exists | |
@@ -58,6 +58,30 @@ the reason given), **delegated** (handled by another component, named),
 | 6/x | break: index 1 (TTerm's Break and ^Y; freevt3k's ^Y), 0 (freevt3k's Break) | TTerm; freevt3k `GenerateApplControlReq` | done: the session's break event and interrupt (VINTR), then a fresh read | `TestBreakInterrupts`, interop |
 | 1/2 | terminate reply | TTerm; freevt3k `ProcessTerminationRequest` | done: any status accepted | `TestLoginAndShell` |
 | TCP close | the user disconnects | TTerm | done: the session ends | `TestClientCloses` |
+
+## Terminate reasons and VT errors
+
+The reasons (bytes 10-11 of a terminate request) are numbered as in
+freevt3k; TTerm shows the same list. HP's *NS3000/iX Error Messages
+Reference Manual* (B3692390021), chapter 6 "Virtual Terminal (VT ERROR)
+Error Messages", describes the conditions; each reason is paired with the
+VT error whose cause is the same condition. The pairing is by meaning:
+no public document states it.
+
+| Reason | Name | VT error (cause, from the manual) | pipelette sends it when |
+|---|---|---|---|
+| 0 | normal exit | 48 VT TERMINATED NORMALLY (no error) | the session ends (`exit`, the backend returns) |
+| 1 | user abort | 33 REMOTE SESSION ABORTED (an operator command forced the session to be aborted) | never: an admin closing a session stops the host (reason 2) |
+| 2 | control request | 46 REMOTE VT REQUESTED STOP (a condition on the remote system forced VT to terminate); 55 when NS goes down | the server stops, the listener is removed, or the session is closed from the admin |
+| 3 | program error | 31 FATAL INTERNAL ERROR OCCURRED | never |
+| 4 | bad negotiation | 36 VT NEGOTIATIONS FAILED (an option the other side cannot support) | the client's AM negotiation reply is not a success |
+| 5 | VTS error | 37 VTS MESSAGE PROTOCOL ERROR (also 4-7: no parameters, invalid parameter, invalid format, bad response) | never: a malformed client message ends the connection |
+| 6 | logon failed | 32 REMOTE SESSION LOGON FAILED (logon timed out, break during logon, CI aborted) | three wrong passwords, or the login timeout |
+| 7 | init failed | 35 VT INITIALIZATION FAILED (internal error or resource shortage) | the backend cannot run (turned off, unknown) or fails |
+| 8 | no device | 50 VT TERMINATED, PSEUDO TERMINAL UNAVAILABLE (also 26, 29, 34, 51, 52) | never: over `max_conns` the server closes the connection before NS/VT starts |
+
+The logs name both: "Ended the NS/VT session" with `reason="logon failed
+(VT 32)"`.
 
 ## Deviations
 
