@@ -458,6 +458,17 @@ check, not as the specification.
 - The test page itself needs xterm.js; it is not bundled (no JavaScript in
   the repo). Clients bring their own.
 
+### `kermit`
+
+The Kermit protocol for the shell's `kermit` command: send and receive on
+the session's files, in band (TTerm, C-Kermit, Kermit 95 transfer this way
+over any connection).
+
+| Spec | What |
+|---|---|
+| Kermit Protocol Manual, 6th ed. (da Cruz, 1987) | packets, Send-Init, block checks 1-3, prefixing, timeouts and retries |
+| C-Kermit extensions | long packets, attribute packets; sliding windows declined (window 1) |
+
 ### `proto/ftp`
 
 FTP for emulators with a built-in FTP client (TTerm), on the session's copy

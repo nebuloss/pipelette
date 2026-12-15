@@ -89,6 +89,18 @@ with a note: emulators often do more than their TERM says. The key
 inspector shows how each key is named for that terminal type (for
 example, cursor keys in application or normal mode).
 
+## File transfer in the session
+
+- **Kermit** (any shell server): `kermit -s /README.txt /big/1MiB.bin`
+  then the emulator's receive; `kermit -r` then its send. Files arrive
+  identical; Ctrl-C twice cancels; the shell prompt comes back with one
+  line saying what was transferred.
+- **IND$FILE** (telnet, 3270 device): sign on, then type
+  `IND$FILE PUT name ASCII CRLF` (or GET) on the menu's Option line, or
+  use the emulator's file transfer dialog. TRANS03 means success.
+- **FTP** (an `ftp` server): passive transfers both ways, `ls`, resume;
+  active mode is refused with a message.
+
 ## Small services (7, 9, 13, 19, 37)
 
 Echo, discard, daytime, chargen (endless lines: a scrolling and

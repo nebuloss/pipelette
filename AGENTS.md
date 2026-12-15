@@ -125,6 +125,7 @@ deployment").
 | `internal/term/screen`, `internal/term/vtparse` | the abstract drawing operations; ECMA-48 sequence splitter |
 | `internal/screens` | test screens: data files in `defs/`, texts in `text/`, generators |
 | `internal/backend/menu` | full-screen test menu: screens, key inspector, identification, session info |
+| `internal/kermit` | Kermit file transfer (send and receive), used by the shell's `kermit` command |
 | `internal/backend/shell`, `internal/backend/echo` | emulated shell and its command registry; echo / hex dump |
 | `internal/pattern` | shared test patterns (RFC 864 chargen) |
 | `internal/plugintest` | the test kit: a real server on loopback, a scripted client |

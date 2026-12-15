@@ -146,4 +146,7 @@ call DELETE "/listeners/$(ids echo)"
 if printf 'x\n' | nc -q1 127.0.0.1 15007 >/dev/null 2>&1; then fail "echo still answers after removal"; fi
 echo "ok   admin API: server removed live"
 
+# Kermit has its own script: it fetches C-Kermit and runs its own server.
+"$(dirname "$0")/interop-kermit.sh" || fail "kermit"
+
 echo "all interop checks passed"

@@ -644,3 +644,19 @@ address family works). ACCT gets 502; STRU R, MODE B/C and TYPE E get
 other than the client's is closed (RFC 2577). TYPE A adds CR only before
 a bare LF, so CRLF files are not doubled; SIZE and REST count bytes on
 the wire. `idle_seconds` is RFC 1123 4.1.3.2's idle timeout.
+
+## Kermit in the shell (2026-12-15)
+
+`kermit -s` / `kermit -r` run the Kermit protocol (Kermit Protocol Manual,
+6th edition, with long packets and attribute packets as C-Kermit does) in
+band on the session, on its file system, in raw mode with the modes
+restored afterwards. Stop-and-wait only: window 1 is offered (over TCP
+sliding windows gain little and need selective retransmission). Binary
+only (no text mode or character sets), no server mode (X and generic
+commands get an E packet), no RESEND or checkpointing. Two hooks were
+needed outside the command: `ldisc.Discipline.SetReadDeadline` (the
+protocol's timeouts, without a reader goroutine stealing the shell's next
+input) and type-ahead kept by the line editor (C-Kermit's `send` types
+`kermit -ir` and the first packet in one burst; pasted lines are no longer
+lost either). The sender waits 1 s before the first packet, like C-Kermit's
+SET DELAY.
