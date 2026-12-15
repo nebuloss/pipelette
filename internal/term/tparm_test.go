@@ -58,7 +58,7 @@ func TestTparm(t *testing.T) {
 	if _, err := Tparm("%p1%PZ", &statics, 7); err != nil || statics[25] != 7 {
 		t.Errorf("static variable: %v %v", statics[25], err)
 	}
-	for _, bad := range []string{"%", "%p0", "%{12", "%?%p1%{0}%=%tA", "%z"} {
+	for _, bad := range []string{"%p0", "%{12", "%?%p1%{0}%=%tA", "%z"} {
 		if _, err := Tparm(bad, nil, 1); err == nil {
 			t.Errorf("Tparm(%q) accepted", bad)
 		}
@@ -104,5 +104,12 @@ next|second entry,
 	}
 	if _, err := ParseSource([]byte("x|y,\n\tam\n")); err == nil {
 		t.Error("missing comma accepted")
+	}
+}
+
+// A % ending a string reaches the terminal (ncurses tvi955 rmacs=\E%).
+func TestTparmTrailingPercent(t *testing.T) {
+	if got, err := Tparm("\x1b%", nil); err != nil || got != "\x1b%" {
+		t.Errorf("Tparm(ESC %%) = %q, %v", got, err)
 	}
 }

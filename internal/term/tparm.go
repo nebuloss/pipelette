@@ -58,7 +58,11 @@ func Tparm(s string, statics *[26]any, params ...any) (string, error) {
 		}
 		i++
 		if i >= len(s) {
-			return "", fmt.Errorf("tparm: trailing %% in %q", s)
+			// A % ending the string is the terminal's own byte (TeleVideo
+			// rmacs=\E%): applications send parameterless strings with
+			// tputs, which never reads %, so it reaches the terminal.
+			out.WriteByte('%')
+			break
 		}
 		c = s[i]
 		switch c {
