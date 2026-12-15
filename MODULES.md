@@ -566,7 +566,7 @@ Callbacks of `ssh.ServerConfig`: `PasswordCallback` (checked by
 `internal/secret`), `PublicKeyCallback` (keys from the config in OpenSSH
 `authorized_keys` format, parsed by `ssh.ParseAuthorizedKey`),
 `KeyboardInteractiveCallback` (configurable multi-prompt dialogs, RFC 4256),
-`BannerCallback` (section 5.4), `NoClientAuth` for a guest listener.
+`BannerCallback` (section 5.4), `NoClientAuthCallback`, per user, for an account with neither a password nor keys (it also takes any password).
 Unsupported methods (GSSAPI RFC 4462, hostbased) are simply not offered.
 
 ### `proto/ssh/conn`: RFC 4254 requests

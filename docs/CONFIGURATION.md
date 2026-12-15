@@ -11,8 +11,9 @@ pipelette has two kinds of settings:
   UI (or its API) and take effect at once, without a restart. A new
   database starts with the classic set of servers (SSH on 22 and 2222,
   telnet on 23 and 2323, raw TCP on 5000 to 5002, the small services on 7,
-  9, 13, 19 and 37) and a `guest` account on each SSH, telnet and raw
-  server (test menu, any password).
+  9, 13, 19 and 37) and a `guest` account without a password on each SSH,
+  telnet and raw server (test menu); `raw-menu` and `raw-echo`, login
+  off, run as theirs.
 
 Check both without starting anything:
 
@@ -48,22 +49,26 @@ block it for a quarter of an hour.
 Accounts exist only in pipelette's database; pipelette never looks at the
 host's accounts. **Each server has its own accounts**, made and changed on
 its page in the admin UI; removing a server removes them. The same name on
-two servers is two accounts. Servers whose protocol has no logins (the
-small services) have none, and telnet or raw with `login: false` don't use
-them. A protocol says which methods its accounts take (`auth` in its
-catalog entry): SSH takes passwords and keys, telnet and raw passwords.
+two servers is two accounts. Servers whose protocol has no logins (the small services) have none. A
+protocol says which methods its accounts take (`auth` in its catalog
+entry: SSH passwords and keys, the others passwords) and what its
+accounts are (`account`: the name's form, the password's wording, keys).
+
+An account is a name and an optional password. **Without a password it
+logs on without one**: anyone who knows the name. Telnet and raw ask no
+`Password:`, NS/VT's HELLO no user password, SSH nothing ("none"), FTP
+answers USER with 230; a password sent anyway is accepted. An account
+with SSH keys and no password logs on only with a key.
 
 | Field | Meaning |
 |---|---|
-| name | login name, unique on its server |
-| password | typed in clear in the UI, stored as a PBKDF2-SHA256 hash; can be removed |
-| guest | open access: no password is asked (the login prompt, and SSH, let a guest straight in); a guest has no password |
+| name | login name, unique on its server (on NS/VT an MPE user, stored upper case) |
+| password | optional; typed in clear in the UI, stored as a PBKDF2-SHA256 hash; can be removed |
 | SSH keys | public keys, one `authorized_keys` line each; added and removed one by one; SSH servers only |
 | backend, backend options | where the account lands after login, unless the server forces a backend; default `shell` |
 | term | the TERM its sessions get when the client sends none; default the server's |
 
-An account with no password, no key and not a guest cannot log in (the UI
-says so). Changes apply to the next login; sessions already open go on. A
+Changes apply to the next login; sessions already open go on. A
 server's protocol is chosen when it is added and kept: its accounts and
 options are that protocol's. For another protocol, add another server.
 
@@ -116,8 +121,8 @@ The forms in the UI are drawn from each extension's `options.json`
 
 | Option | Default | Meaning |
 |---|---|---|
-| `login` | true | ask a name and password, checked against this type's accounts; `false`: nobody signs in |
-| `user` | `guest` | with `login: false`, the name sessions run as (no account needed); they land in the server's backend, else `shell` |
+| `login` | true | ask a name, then its password if the account has one, checked against this server's accounts; `false`: nobody is asked anything |
+| `account` | | with `login: false`, required: the account (one of this server's) every connection runs as, in its emulation unless the server forces one; it cannot be removed or renamed meanwhile |
 | `banner` | | text sent before the login prompt |
 | `offer` | echo, sga, send-location, terminal-type, naws, terminal-speed, x-display-location, new-environ, tn3270e | options proposed at connection (names or aliases: `pipelette list`); `[]` proposes nothing. Options not offered are still accepted when the client asks, if the option allows it |
 | `ind_file` | `auto` | IND$FILE transfers for 3270 terminals: `auto` uses DFT (structured fields) when the terminal's query reply has a DDM reply, else CUT (frames through the 24x80 screen); `dft` or `cut` force that mode whatever the terminal says |
@@ -146,8 +151,8 @@ shown.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `login` | true | ask a name and password, checked against this type's accounts; `false`: nobody signs in |
-| `user` | `guest` | with `login: false`, the name sessions run as (no account needed); they land in the server's backend, else `shell` |
+| `login` | true | ask a name, then its password if the account has one, checked against this server's accounts; `false`: nobody is asked anything |
+| `account` | | with `login: false`, required: the account (one of this server's) every connection runs as, in its emulation unless the server forces one; it cannot be removed or renamed meanwhile |
 | `echo` | false | the server echoes (raw clients usually echo themselves) |
 | `banner` | | text sent first |
 
@@ -162,13 +167,13 @@ server.
 
 Its accounts are MPE users of the account PIPELINE: the name is the
 user (1-8 letters and digits, a letter first, stored upper case: `test`
-is `TEST`), the password the user password. There are no other accounts,
+is `TEST`), the password, optional, the user password. There are no other accounts,
 no account or group passwords, and the home group is PUB.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `login` | true | MPE's logon, whatever the emulation: `MPE XL:`, `HELLO user.PIPELINE`, the user password (echo off); another account is CIERR 1437; three failed HELLOs end the session (Terminate reason 6) |
-| `user` | `GUEST` | with `login: false`: the MPE user (of PIPELINE) sessions run as; no account needed |
+| `login` | true | MPE's logon, whatever the emulation: `MPE XL:`, `HELLO user.PIPELINE`, the user password (echo off) when the account has one; another account is CIERR 1437; three failed HELLOs end the session (Terminate reason 6) |
+| `account` | | with `login: false`, required: the account (an MPE user of PIPELINE, one of this server's) every connection runs as; it cannot be removed or renamed meanwhile |
 | `echo` | server | `server`: the terminal's local echo is off and pipelette echoes; `client`: the terminal echoes each key itself (the shell's editor still redraws its line) |
 | `break` | true | enable the terminal's Break (and ^Y on TTerm): an interrupt, like ^C; off: the terminal sends nothing for Break |
 
@@ -195,7 +200,7 @@ connection. A proxy cannot reach itself.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `auth` | `none` | `none`: anyone through (credentials sent are logged, not checked); `password`: SOCKS5 user name and password (RFC 1929) or HTTP Basic `Proxy-Authorization`, checked against this server's accounts. SOCKS4 has no password and is then refused |
+| `auth` | `none` | `none`: anyone through (credentials sent are logged, not checked); `password`: SOCKS5 user name and password (RFC 1929) or HTTP Basic `Proxy-Authorization`, checked against this server's accounts (one without a password takes any, empty included). SOCKS4 has no password: it then gets through only when its user id names an account without one |
 
 ### `echo`, `discard`, `chargen`, `daytime`, `time`
 
@@ -294,7 +299,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | sign in and out |
 | `GET /api`, `GET /api/openapi.json` | the API described (OpenAPI 3.1), without signing in; `GET /llms.txt` a short guide for agents |
 | `GET /api/overview` | counts by state, open connections, live sessions, version; `process`: memory resident and its limit (GOMEMLIMIT or cgroup), Go heap, goroutines, collections, CPUs, Go version, free disk of the state directory |
-| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices, a protocol's `account_name` (label, help, example, logon) when its account names have a form of their own; the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features`; a protocol's `server` (`title`, `group` from the kind's `server_groups`, usual `port`, `emulation`, `reports_term`, starting `term`) |
+| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices, a protocol's `account` when it has accounts (`name`: label, help, example; `password`: label, help, `none`; `keys` where keys sign in; `logon`); the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features`; a protocol's `server` (`title`, `group` from the kind's `server_groups`, usual `port`, `emulation`, `reports_term`, starting `term`) |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |

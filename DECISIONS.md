@@ -3,6 +3,88 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-15: an account is a name and an optional password
+
+- **An account is a name and an optional password** (and SSH keys where
+  the protocol takes them), on every server; the owner: "an account is a
+  user + optionally a password", "the goal is to unify account ui across
+  servers". Without a password it logs on without one, as each protocol
+  really does: no `Password:` after `login:` (login(1) with an empty
+  password), `HELLO user.PIPELINE` without the user password prompt (MPE
+  asks only for passwords that are set), SSH "none" (decided per user by
+  NoClientAuthCallback) and any password, FTP 230 straight after USER
+  (RFC 959 4.1.1; a later PASS gets 202), any password on SOCKS5 and HTTP
+  CONNECT, the user id on SOCKS4. With keys and no password, only a key.
+  The guest flag goes; this replaces "a guest is asked no password" and
+  "open access" of 2026-12-11.
+- **Each protocol describes its accounts** (`plugin.AccountForm`,
+  `res/account.json`): the name's label, help, example and check, the
+  password's label, help and what having none means, `keys` exactly when
+  publickey is accepted, its logon. The admin UI draws one set of
+  account screens (list, page, new-account dialog) from it, with no
+  protocol knowledge: since a server keeps its protocol, its accounts may
+  differ by protocol (owner).
+- **Login off runs as an account.** telnet, raw and NS/VT with `login:
+  false` name one of the server's accounts in `account` (field type
+  `account`), required; it replaces `user` and "login off needs no
+  account" (2026-12-11). The admin refuses a name the server has no
+  account for, and refuses to remove or rename that account (renaming it
+  in the option would reopen the server and drop its sessions).
+- **Migration 012**: guests lose the flag and any keys (keys would make
+  them key-only); an account that could not log in (no password, no
+  keys, not a guest) gets the hash of a random password nobody knows,
+  so it still cannot (a Go step after the SQL, store/after.go); a
+  login-off server's `user` becomes an account of that name on that
+  server, found or made without a password (`guest`, `GUEST` on NS/VT,
+  for a name no account could have). The `guest` column is dropped.
+
+## MPE accounts (2026-12-15)
+
+On an HP 3000 the logon belongs to the host, not to the command
+interpreter: NS/VT servers own it (`internal/mpe`), whatever the
+emulation, with HP's CIERR texts and the release 3.0+ prompt ("ENTER
+USER (MANAGER) PASSWORD:"). The accounting structure is MPE's at its
+simplest: one account, PIPELINE, without a password, whose users are the
+server's accounts, group PUB. An account stays a name and a password; on
+NS/VT the name is an MPE user name, stored upper case
+(`plugin.AccountName`). HELLO naming another account is CIERR 1437. A
+first version (3766c71) had USER.ACCOUNT names, per-user attributes
+(home group, account password) and a generic secret field type; the
+owner chose the simpler binding ("an account is a username and a
+password so we can simply bind account to mpe and pipeline"), and it was
+removed. The mpe backend has no account or group options; on other
+protocols its identity is the account's name, of PIPELINE. Migration 010
+made hpvt accounts USER.ACCOUNT; 011 makes them USER (duplicates Un),
+drops the attrs column and turns the hpvt `user` option into the user
+alone.
+
+## The admin terminal on every protocol (2026-12-15)
+
+The NS/VT wire format is `internal/proto/hpvt/vtwire`, shared by the
+host and the admin terminal's NS/VT client (termclient/hpvt.go), which
+behaves as freevt3k for a terminal that is not an HP block-mode
+terminal: block mode refused (forms fall back to character mode),
+Ctrl-Y the break, Backspace BS, no window size. `auth.SignedInAddr`
+carries the connection's hints, `User` and now `Term`;
+`plugin.Env.NewSession` takes `Term` as the client's own when the
+protocol sent none, `term_force` winning: the same rule as a telnet
+TTYPE. The admin terminal opens only on telnet, ssh, raw and hpvt;
+other protocols get 400 and the UI does not offer them. A matrix test
+runs every one of those protocols with every emulation through the
+admin terminal's client.
+
+## Protocol metadata and the New server dialog (2026-12-15)
+
+Protocols describe themselves like backends (`plugin.ServerMeta`:
+title, group, usual test port, emulation or not, whether the client
+reports its terminal type, starting terminal type); the UI's lists of
+ports, terminal types and names are gone. The New server dialog picks
+the protocol in the grouped picker and preselects none: the first by
+name was the character generator, never what anyone wanted. The
+terminal type is chosen first as the client's or a fixed one, the
+picker shown only for a fixed type; servers whose clients never say
+(NS/VT, raw) have no such choice.
+
 ## 2026-12-15: TTerm for Linux is a target too
 
 - **What pipelette serves is now planned against TTerm** as well as
@@ -907,50 +989,3 @@ in Settings are always listed, disabled with the reason.
   Host-side field checks with a VPLUS error line are not done.
 - The forms backend is a Greeter: its sign-on panel is the logon, so
   there is no getty login before it.
-
-## Protocol metadata and the New server dialog (2026-12-15)
-
-Protocols describe themselves like backends (`plugin.ServerMeta`:
-title, group, usual test port, emulation or not, whether the client
-reports its terminal type, starting terminal type); the UI's lists of
-ports, terminal types and names are gone. The New server dialog picks
-the protocol in the grouped picker and preselects none: the first by
-name was the character generator, never what anyone wanted. The
-terminal type is chosen first as the client's or a fixed one, the
-picker shown only for a fixed type; servers whose clients never say
-(NS/VT, raw) have no such choice.
-
-## The admin terminal on every protocol (2026-12-15)
-
-The NS/VT wire format is `internal/proto/hpvt/vtwire`, shared by the
-host and the admin terminal's NS/VT client (termclient/hpvt.go), which
-behaves as freevt3k for a terminal that is not an HP block-mode
-terminal: block mode refused (forms fall back to character mode),
-Ctrl-Y the break, Backspace BS, no window size. `auth.SignedInAddr`
-carries the connection's hints, `User` and now `Term`;
-`plugin.Env.NewSession` takes `Term` as the client's own when the
-protocol sent none, `term_force` winning: the same rule as a telnet
-TTYPE. The admin terminal opens only on telnet, ssh, raw and hpvt;
-other protocols get 400 and the UI does not offer them. A matrix test
-runs every one of those protocols with every emulation through the
-admin terminal's client.
-
-## MPE accounts (2026-12-15)
-
-On an HP 3000 the logon belongs to the host, not to the command
-interpreter: NS/VT servers own it (`internal/mpe`), whatever the
-emulation, with HP's CIERR texts and the release 3.0+ prompt ("ENTER
-USER (MANAGER) PASSWORD:"). The accounting structure is MPE's at its
-simplest: one account, PIPELINE, without a password, whose users are the
-server's accounts, group PUB. An account stays a name and a password; on
-NS/VT the name is an MPE user name, stored upper case
-(`plugin.AccountName`). HELLO naming another account is CIERR 1437. A
-first version (3766c71) had USER.ACCOUNT names, per-user attributes
-(home group, account password) and a generic secret field type; the
-owner chose the simpler binding ("an account is a username and a
-password so we can simply bind account to mpe and pipeline"), and it was
-removed. The mpe backend has no account or group options; on other
-protocols its identity is the account's name, of PIPELINE. Migration 010
-made hpvt accounts USER.ACCOUNT; 011 makes them USER (duplicates Un),
-drops the attrs column and turns the hpvt `user` option into the user
-alone.

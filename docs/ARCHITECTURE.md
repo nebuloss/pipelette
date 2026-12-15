@@ -220,11 +220,16 @@ it runs the dialog (the forms sign-on panel); otherwise `login.Prompt`
 (`internal/mpe`, shared with the mpe backend), whatever the emulation:
 the identity reaches the backend as `mpe.*` session facts.
 
-A protocol whose account names have a form of their own says so
-(`Info.AccountName`, from `res/account.json`: label, help, example, its
-logon) with a check that returns the name as stored. NS/VT's accounts
-are plain accounts whose name is an MPE user (stored upper case) of the
-host's one account, PIPELINE, group PUB. The one path is
+An account is a name and an optional password (SSH keys where the
+protocol takes them); without a password it logs on without one
+(`auth.User.Open`), with keys and no password only by key. Each protocol
+with accounts describes them (`Info.Account`, from `res/account.json`:
+the name's label, help, example and check, the password's wording and
+what having none means, keys, its logon); the admin UI draws the account
+screens from it alone. NS/VT's accounts are plain accounts whose name is
+an MPE user (stored upper case) of the host's one account, PIPELINE,
+group PUB. With login off, telnet, raw and NS/VT run every connection as
+the account their `account` option names (`login.As`). The one path is
 `plugin.Env.Logon`, which every protocol without authentication calls.
 The identity reaches the backend's Run as session facts, since Run gets
 a fresh backend instance.
