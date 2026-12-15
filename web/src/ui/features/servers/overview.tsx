@@ -1,3 +1,5 @@
+import { useCatalog } from '../../catalog'
+import { KIND } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
 import { serverHref } from '../../route'
 import { Card, InlineLink, Stat, StatGrid, Verbatim } from '../../primitives'
@@ -20,10 +22,16 @@ export function ServerOverview({
   /** Read the server again after a save. */
   onSaved: () => void
 }) {
+  const catalog = useCatalog()
+  // Echo, FTP, a proxy: their connections are no terminal sessions, and
+  // have no emulation to show or change. One not built in may still.
+  const protocol = catalog.extension(KIND.protocol, server.view.proto)
   return (
     <>
       <StatusCard server={server} />
-      <ServerEmulationCard server={server} accounts={accounts} onSaved={onSaved} />
+      {(protocol === undefined || protocol.runsEmulation) && (
+        <ServerEmulationCard server={server} accounts={accounts} onSaved={onSaved} />
+      )}
     </>
   )
 }

@@ -8,12 +8,14 @@ import { EmulationModal, EmulationSummary, type EmulationPlace } from '../emulat
 
 /** A server's place: '' is each account's own; its terminal type is always set, offered or forced. */
 export function serverPlace(server: Server, catalog: Catalog): EmulationPlace {
+  const fallback = catalog.emulationTitle('').toLowerCase()
   return {
     proto: server.view.proto,
-    none: {
-      label: "Account's own",
-      hint: `each account's emulation (${catalog.emulationTitle('').toLowerCase()} unless it says otherwise)`,
-    },
+    // Without accounts there is no account's own to defer to.
+    none:
+      catalog.accountType(server.view.proto) !== undefined
+        ? { label: "Account's own", hint: `each account's emulation (${fallback} unless it says otherwise)` }
+        : { label: `Default (${fallback})`, hint: 'what a session that names nothing else gets' },
     forceable: true,
   }
 }
