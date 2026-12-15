@@ -726,13 +726,18 @@ each download frame starts with a quadrant selector so a resend decodes
 alike; a missing file gets an abort frame with TRANS34 and no start.
 The translation tables are protocol constants and stay in Go.
 
-## HP NS/VT from TTerm and freevt3k (2026-12-15)
+## HP NS/VT from freevt3k, checked with TTerm (2026-12-15)
 
 HP never published NS/VT's message formats (the NS Message Formats
-Reference Manual is not online). `proto/hpvt` follows TTerm for Linux's
-client, observed for interoperability (no code copied), and
-the freevt3k client source (GPL, read as a description); TTerm wins where
-they differ (abort type, driver echo values, echo byte, terminate reply).
+Reference Manual is not online). `proto/hpvt` follows the freevt3k client
+source (GPL, read as a description; its layouts come from HP's manual "as
+modified by experience" with real HP 3000 hosts), and the HP manuals that
+are public (MPE intrinsics, carriage control). TTerm for Linux is a
+working client, not a reference (a private product may err): where the
+two clients differ (abort type, driver echo values, echo byte, terminate
+reply), pipelette sends what both read the same, and TTerm's differences
+are listed as quirks in CONFORMANCE.md. The TM negotiation reply is the
+public 14-byte layout.
 The bridge to pipelette's sessions is character at a time: one read of
 count 1 always pending (flag 0x2000, timeout 0, clear of TTerm's
 read-with-timeout trap), the terminal's echo and line editing off, the

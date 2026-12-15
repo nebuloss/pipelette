@@ -4,8 +4,8 @@
 // text and read requests to get keys.
 //
 // No specification is public. The protocol follows two clients that
-// agree: TTerm for Linux (observed as a client, the reference where
-// they differ) and freevt3k (GPL source, read as a specification only).
+// agree: freevt3k (GPL source, read as a specification only; its
+// layouts follow HP's manual) and TTerm for Linux (a working client).
 // CONFORMANCE.md has the details.
 //
 // Bridge to the session: NS/VT terminals edit lines locally and the host
@@ -53,7 +53,7 @@ func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "hpvt",
 		Summary:   "HP NS/VT host (HP 3000 Network Services Virtual Terminal), character at a time",
-		Reference: "no public specification: as TTerm for Linux and freevt3k speak it; see CONFORMANCE.md",
+		Reference: "no public specification: freevt3k's layouts (from HP's manual), checked with freevt3k and TTerm; see CONFORMANCE.md",
 		Maturity:  plugin.Experimental,
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},

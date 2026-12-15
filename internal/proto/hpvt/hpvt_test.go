@@ -281,7 +281,7 @@ func TestNegotiation(t *testing.T) {
 		t.Errorf("AM negotiation request: % x", am)
 	}
 	// The TM negotiation reply accepts the client's request (its id 1).
-	if !bytes.Equal(tm, unhex("00 0b 02 01 00 00 00 01  80 00 00")) {
+	if !bytes.Equal(tm, unhex("00 0e 02 01 00 00 00 01  80 00 00 00 00 04")) {
 		t.Errorf("TM negotiation reply: % x", tm)
 	}
 	// System break enabled, then echo off and line editing off.

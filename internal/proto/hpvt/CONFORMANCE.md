@@ -5,8 +5,11 @@ Terminal, HP 3000), character at a time. HP's *NS Message Formats
 Reference Manual* (5958-8523 / 91790-61024) is not public. The protocol
 comes from two clients that agree on the wire:
 
-- **TTerm for Linux**, observed as a client. **TTerm wins** where the two
-  differ.
+- **freevt3k**'s layouts follow HP's manual "as modified by experience"
+  against real HP 3000 hosts: they are the reference.
+- **TTerm for Linux**, a working client (a private product, not a
+  reference): where it differs, pipelette stays compatible with both
+  when it can, and the difference is listed as a TTerm quirk.
 - **freevt3k** (GPL, SVN revision 11, `freevt3k/vt.h` and `vtconn.c`),
   read as a specification; no code was copied.
 
@@ -30,7 +33,7 @@ the reason given), **delegated** (handled by another component, named),
 | cls/typ | Message | Source | Status | Test |
 |---|---|---|---|---|
 | 0/1 | AM negotiation request: echo (16), echo control (17), delete keys 0 (18-21), no type-ahead (22-24), break info block at 46 | TTerm; freevt3k `tVTMAMNegotiationRequest` | done, 54 bytes (46 without break) | `TestAMNegotiation`, `TestNegotiation` |
-| 1/0 | TM negotiation reply: `80 00` accepted, `00` link accepted | TTerm; freevt3k `ProcessTMNegotiationResponse` | done, TTerm's 11 bytes | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
+| 1/0 | TM negotiation reply: `80 00` accepted, `00` link accepted | TTerm; freevt3k `ProcessTMNegotiationResponse` | done, 14 bytes | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
 | 4/0 | set break: index 1 (system break) enabled | TTerm; freevt3k `ProcessSetBreakRequest` | done, unless `break: false` | `TestWorkedExchangeHostMessages`, `TestBreakDisabled` |
 | 4/1 | terminal driver control: echo (1 off / 3 on), edit mode 2 (unedited), byte 14 CR | TTerm; freevt3k `ProcessDriverControlRequest` | done | `TestWorkedExchangeHostMessages`, `TestNegotiation`, `TestClientEcho` |
 | 2/0 | read: flags 0x2000 (no LF echo after CR), count 1, timeout 0 | TTerm; freevt3k `ProcessReadRequest` | done, one always pending | `TestWorkedExchangeHostMessages`, `TestPerKeyInput` |
@@ -72,15 +75,15 @@ the reason given), **delegated** (handled by another component, named),
 - **TERM is the server's** `term` setting: NS/VT sends none. The window
   is 80x24. The line discipline's erase character is BS, which HP
   terminals send for Backspace.
-- **Where the sources differ (TTerm wins):**
+- **Where the two clients differ (pipelette works with both):**
   - Abort is type 3 in TTerm and type 4 (`kVTIOAbort`) in freevt3k.
     pipelette sends neither.
   - Driver control echo value 2 means "on" for TTerm and "off next" for
     freevt3k. pipelette sends 1 (off) or 3 (on), which both read the same.
   - TTerm takes echo from AM byte 16; freevt3k takes it from byte 17
     (echo control, off when 1). Both bytes are set.
-  - The TM negotiation reply is TTerm's 11 bytes. freevt3k's struct is
-    14 bytes, but it reads only the status.
+  - The TM negotiation reply is the public 14-byte layout (terminal class
+    4). TTerm reads only the status and link bytes and ignores the rest.
   - The terminate reply status is `80 00` from TTerm and `00 00` from
     freevt3k. Either is accepted.
   - The aborted-read status is `40 00` in TTerm and `80 00` in freevt3k.

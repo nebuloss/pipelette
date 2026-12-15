@@ -172,10 +172,11 @@ func amNegotiation(id uint16, clientEcho, breaks bool) msg {
 	return msg{cls: clsEnvReq, typ: typAMNeg, id: id, body: body}
 }
 
-// tmNegotiationReply accepts the client's TM negotiation request: status
-// 0x8000, link accepted (TTerm's 11 bytes).
+// tmNegotiationReply accepts the client's TM negotiation request in the
+// public 14-byte layout: status 0x8000, link accepted, unused, terminal
+// class 4. Clients read only the status and the link byte.
 func tmNegotiationReply(req msg) msg {
-	return msg{cls: clsEnvResp, unused: req.unused, typ: typTMNeg, id: req.id, body: []byte{0x80, 0x00, 0x00}}
+	return msg{cls: clsEnvResp, unused: req.unused, typ: typTMNeg, id: req.id, body: []byte{0x80, 0x00, 0x00, 0x00, 0x00, 0x04}}
 }
 
 // setBreak enables or disables a break index (class 4 type 0).

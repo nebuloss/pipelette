@@ -52,7 +52,7 @@ func TestWorkedExchangeClientMessages(t *testing.T) {
 	if got := tmNodeName(m); got != "PC1.DEV.ORG" {
 		t.Errorf("node name %q", got)
 	}
-	same(t, "TM negotiation reply", tmNegotiationReply(m).encode(), "00 0b 02 01 00 00 00 01  80 00 00")
+	same(t, "TM negotiation reply", tmNegotiationReply(m).encode(), "00 0e 02 01 00 00 00 01  80 00 00 00 00 04")
 
 	// Read completion: "ls", the CR not included.
 	rc, err := readCompletion(decode(t, "00 10 02 03 00 00 00 04  80 00 80 00  00 02  6c 73"))
