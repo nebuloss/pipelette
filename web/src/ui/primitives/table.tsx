@@ -14,11 +14,20 @@ export function Table({
   head,
   children,
   cap = false,
+  dense = false,
 }: {
-  /** The headings; `{ label, align: 'end' }` for a column of figures. */
-  head: (string | { label: string; align?: 'end' })[]
+  /**
+   * The headings; `{ label, align: 'end' }` for a column of figures,
+   * `shrink` for one as narrow as its content (a date, a level).
+   */
+  head: (string | { label: string; align?: 'end'; shrink?: boolean })[]
   children: ReactNode
   cap?: boolean
+  /**
+   * A log's layout: tight rows, and the table as wide as its box, so the
+   * columns not shrunk take the rest and wrap, instead of widening it.
+   */
+  dense?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   // On a screen that does not scroll (FitContext), a capped table ends at
@@ -30,17 +39,17 @@ export function Table({
       style={cap && fit !== undefined ? { maxHeight: fit } : undefined}
       className={`isolate ${cap ? `${fit === undefined ? 'max-h-[36rem]' : ''} overflow-auto` : 'overflow-x-auto'} rounded-md3-l bg-surface-lowest ring-1 ring-outline-variant/60`}
     >
-      <table className="w-full min-w-max text-sm [&_td]:align-middle [&>tbody>tr>td]:border-r [&>tbody>tr>td]:border-outline-variant/50 [&>tbody>tr>td:last-child]:border-r-0 [&>thead>tr>th]:border-r [&>thead>tr>th]:border-outline-variant/50 [&>thead>tr>th:last-child]:border-r-0">
+      <table className={`w-full ${dense ? '[&>tbody>tr>td]:py-1 [&>thead>tr>th]:py-2' : 'min-w-max'} text-sm [&_td]:align-middle [&>tbody>tr>td]:border-r [&>tbody>tr>td]:border-outline-variant/50 [&>tbody>tr>td:last-child]:border-r-0 [&>thead>tr>th]:border-r [&>thead>tr>th]:border-outline-variant/50 [&>thead>tr>th:last-child]:border-r-0`}>
         <thead>
           <tr>
             {head.map((h, i) => {
-              const col = typeof h === 'string' ? { label: h } : h
+              const col: { label: string; align?: 'end'; shrink?: boolean } = typeof h === 'string' ? { label: h } : h
               return (
                 <th
                   key={col.label === '' ? `blank-${i}` : col.label}
                   className={`bg-surface-container px-3 py-2.5 text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase first:pl-5 last:pr-5 ${
                     col.align === 'end' ? 'text-right' : 'text-left'
-                  } ${cap ? 'sticky top-0 z-10' : ''}`}
+                  } ${col.shrink === true ? 'w-px whitespace-nowrap' : ''} ${cap ? 'sticky top-0 z-10' : ''}`}
                 >
                   {col.label}
                 </th>

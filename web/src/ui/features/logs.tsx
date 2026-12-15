@@ -3,6 +3,7 @@ import { api, type LogQuery } from '../../api/client'
 import type { LogRecord } from '../../api/types'
 import type { Server } from '../domain/server'
 import { fullStamp } from '../format/time'
+import { toneInk } from '../styles/tone'
 import { useLoader } from '../hooks'
 import { Card, Chip, CopyButton, ErrorState, Freshness, KeyValue, Loading, Modal, Muted, Overline, SearchField, Segmented, Stack, Table, Td, Tr } from '../primitives'
 
@@ -129,17 +130,18 @@ export function LogsCard({ server }: { server?: Server }) {
         ) : data.length === 0 ? (
           <Muted>Nothing logged{q !== '' ? ' that matches' : ''} at this level.</Muted>
         ) : (
-          <Table head={['Time', 'Level', 'Message']} cap>
+          <Table head={[{ label: 'Time', shrink: true }, { label: 'Level', shrink: true }, 'Message']} cap dense>
             {data.map((r) => (
               <Tr key={r.seq} onClick={() => setOpen(r)} selected={open?.seq === r.seq}>
                 <Td muted nowrap mono>
                   {fullStamp(r.time)}
                 </Td>
                 <Td nowrap>
-                  <Chip tone={toneOf(r.level)}>{r.level.toLowerCase()}</Chip>
+                  {/* As a log file prints it: the word, coloured, every row as tall as a line. */}
+                  <span className={`font-mono text-xs font-semibold ${r.level === 'DEBUG' ? 'text-on-surface-variant' : toneInk[toneOf(r.level)]}`}>{r.level}</span>
                 </Td>
                 <Td>
-                  {r.msg}
+                  <span className="break-words">{r.msg}</span>
                   {server === undefined && r.attrs?.listener !== undefined && <Muted size="xs"> · {r.attrs.listener}</Muted>}
                   {PROBLEM.some((k) => r.attrs?.[k] !== undefined) && <Muted size="xs"> · {r.attrs?.err ?? r.attrs?.error ?? r.attrs?.reason}</Muted>}
                 </Td>
