@@ -4,7 +4,8 @@ import { OFF_HINT, type Catalog } from '../../domain/catalog'
 import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
 import { Card, Field, Muted, Note, Select, type SelectOption, Stack } from '../../primitives'
-import { ExtensionSelect, OptionsForm } from '../options'
+import { LandingPicker } from '../landing'
+import { OptionsForm } from '../options'
 
 /**
  * A server's settings, as cards, in two parts: on its Overview its address
@@ -100,12 +101,23 @@ export function ServerEditor({
         info={<p>Where a connection lands once signed in (its backend), where the protocol has a session.</p>}
       >
         <Stack gap={4}>
-          <ExtensionSelect
-            label="Lands in"
+          <LandingPicker
+            catalog={catalog}
             value={draft.backend}
-            extensions={catalog.backends}
             onChange={(name) => onChange(draft.withBackend(name, catalog))}
-            none={{ label: "Account's own", hint: 'where each account lands (the shell unless it says otherwise)' }}
+            none={{
+              label: "Account's own",
+              hint: `where each account lands (${catalog.landingPhrase('')} unless it says otherwise)`,
+            }}
+            proto={draft.proto}
+            term={{
+              // Not forced: the client's offer, and the type set for a
+              // client that sends none, which the suggestion sets.
+              value: draft.plain.term,
+              isDefault: !draft.plain.termForce,
+              use: (term) => onChange(draft.with({ term, termForce: false })),
+              now: `the client's offer, ${draft.plain.term} when it sends none`,
+            }}
           />
           {draft.backend !== '' && (
             <div className="border-l-2 border-outline-variant pl-4">
@@ -113,7 +125,7 @@ export function ServerEditor({
                 model={draft.backendOptions}
                 onChange={(m) => onChange(draft.withBackendOptions(m))}
                 accounts={accounts}
-                empty={`${draft.backend} has no settings.`}
+                empty={`${catalog.landingTitle(draft.backend)} has no settings.`}
               />
             </div>
           )}

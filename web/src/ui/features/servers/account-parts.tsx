@@ -1,6 +1,7 @@
 import type { Account, LandingDraft, SignInMethod } from '../../domain/account'
-import { DEFAULT_BACKEND, OFF_HINT, landingTitle, openAccessPhrase, type Catalog } from '../../domain/catalog'
+import { DEFAULT_BACKEND, OFF_HINT, openAccessPhrase, type Catalog } from '../../domain/catalog'
 import { Chip, Overline, Select, type SelectOption } from '../../primitives'
+import { LandingPicker } from '../landing'
 import { OptionsForm } from '../options'
 
 /** How an account signs in on a server of `proto`, as one chip: amber when it cannot. */
@@ -78,12 +79,14 @@ export function SignInChoice({
 
 /**
  * Where a session lands once signed in: the default or one of the
- * backends, from a list, then the chosen one's settings.
+ * backends (LandingPicker, grouped, with what each emulates), the terminal
+ * type, then the chosen backend's settings.
  */
 export function LandingChoice({
   catalog,
   draft,
   onChange,
+  proto,
   disabled,
   defaultOption,
   defaultTerm,
@@ -91,51 +94,52 @@ export function LandingChoice({
   catalog: Catalog
   draft: LandingDraft
   onChange: (d: LandingDraft) => void
+  /** The server's protocol: whether it carries the landing's device itself. */
+  proto: string
   disabled?: boolean
   /** What the '' choice means here, in place of the default backend. */
   defaultOption?: { label: string; hint: string }
-  /** What the '' terminal type means here: the server's, the terminal's own. */
-  defaultTerm: { label: string; hint: string }
+  /**
+   * What the '' terminal type means here: the server's, the terminal's
+   * own; value is the type it stands for.
+   */
+  defaultTerm: { label: string; hint: string; value: string }
 }) {
   const value = draft.backend
-  const options: SelectOption[] = [
-    defaultOption !== undefined
-      ? { value: '', ...defaultOption }
-      : { value: '', label: `Default (${landingTitle(DEFAULT_BACKEND).toLowerCase()})`, hint: 'what a session that names nothing else gets' },
-    // Those turned off in Settings are not offered; still the one set, listed and disabled.
-    ...catalog.backends
-      .filter((b) => b.on || b.name === value)
-      .map((b) => ({ value: b.name, label: landingTitle(b.name), hint: b.off ? OFF_HINT : b.summary, disabled: b.off })),
-  ]
-  if (value !== '' && !options.some((o) => o.value === value)) {
-    options.push({ value, label: value, hint: 'not built into this pipelette', disabled: true })
+  const none = defaultOption ?? {
+    label: `Default (${catalog.landingTitle(DEFAULT_BACKEND).toLowerCase()})`,
+    hint: 'what a session that names nothing else gets',
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-4">
-        <Select
-          label="Lands in"
-          value={value}
-          onChange={(b) => onChange(draft.withBackend(b, catalog))}
-          options={options}
-          disabled={disabled}
-          width="fixed"
-        />
-        <Select
-          label="Terminal type"
-          value={draft.term}
-          onChange={(t) => onChange(draft.withTerm(t))}
-          options={terminalOptions(catalog, draft.term, defaultTerm)}
-          disabled={disabled}
-          width="fixed"
-        />
-      </div>
+      <LandingPicker
+        catalog={catalog}
+        value={value}
+        onChange={(b) => onChange(draft.withBackend(b, catalog))}
+        none={none}
+        proto={proto}
+        disabled={disabled}
+        term={{
+          value: draft.term === '' ? defaultTerm.value : draft.term,
+          isDefault: draft.term === '',
+          use: (t) => onChange(draft.withTerm(t)),
+          now: defaultTerm.label.charAt(0).toLowerCase() + defaultTerm.label.slice(1),
+        }}
+      />
+      <Select
+        label="Terminal type"
+        value={draft.term}
+        onChange={(t) => onChange(draft.withTerm(t))}
+        options={terminalOptions(catalog, draft.term, defaultTerm)}
+        disabled={disabled}
+        width="fixed"
+      />
       {value !== '' && (
         <div className="border-l-2 border-outline-variant pl-4">
           <OptionsForm
             model={draft.options}
             onChange={(m) => onChange(draft.withOptions(m))}
-            empty={`${landingTitle(value)} has no settings.`}
+            empty={`${catalog.landingTitle(value)} has no settings.`}
           />
         </div>
       )}

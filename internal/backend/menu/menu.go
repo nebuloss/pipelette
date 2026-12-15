@@ -78,6 +78,12 @@ func init() {
 		Reference: "built-in; screens listed under \"test screen\"",
 		Maturity:  plugin.Experimental,
 		Options:   plugin.MustFields(optionsJSON),
+		Landing: &plugin.Landing{
+			Title:  "Test menu",
+			Phrase: "the test menu",
+			Group:  plugin.GroupFullScreen,
+			Device: plugin.DeviceStream,
+		},
 	}, func(raw json.RawMessage) (plugin.Backend, error) {
 		o := Options{FallbackTerm: "vt100", IdentifyTimeoutMs: 1500, EscTimeoutMs: 50}
 		if err := plugin.DecodeOptions(raw, &o); err != nil {

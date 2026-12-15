@@ -1,4 +1,4 @@
-import type { AuthMethod, CatalogKind, ExtensionInfo, Spec } from '../../api/client'
+import type { AuthMethod, CatalogKind, Device, ExtensionInfo, LandingGroupInfo, LandingInfo, Spec } from '../../api/client'
 
 /** The registries a server or an account picks its extensions from. */
 export const KIND = {
@@ -41,30 +41,8 @@ export function openAccessPhrase(proto: string): string {
   return OPEN_ACCESS[proto] ?? 'any password'
 }
 
-/**
- * Where a session lands, as a sentence ends: "lands in the test menu". The
- * backends are the generic word for it, which the screens keep for help
- * text; '' is the default.
- */
-const LANDINGS: Record<string, { title: string; phrase: string }> = {
-  shell: { title: 'Shell', phrase: 'the shell' },
-  menu: { title: 'Test menu', phrase: 'the test menu' },
-  echo: { title: 'Echo', phrase: 'echo' },
-}
-
 /** The backend an account or a server lands in when it names none (model.DefaultBackend). */
 export const DEFAULT_BACKEND = 'shell'
-
-/** "the test menu"; '' is the default, "the shell". */
-export function landingPhrase(backend: string): string {
-  const b = backend === '' ? DEFAULT_BACKEND : backend
-  return LANDINGS[b]?.phrase ?? b
-}
-
-/** "Test menu": a backend as a choice's title. */
-export function landingTitle(backend: string): string {
-  return LANDINGS[backend]?.title ?? backend
-}
 
 /** One registered extension, with what the screens ask of it. */
 export class Extension {
@@ -112,6 +90,26 @@ export class Extension {
   /** A protocol whose accounts can have SSH keys. */
   get acceptsKeys(): boolean {
     return this.auth.includes('publickey')
+  }
+
+  /** A backend's landing (title, group, device...); none from a server that does not say. */
+  get landing(): LandingInfo | undefined {
+    return this.info.landing ?? undefined
+  }
+
+  /** "Test menu": as a choice names it; its name when it says nothing else. */
+  get title(): string {
+    return this.landing?.title ?? this.name
+  }
+
+  /** "the test menu": how "lands in ..." ends. */
+  get phrase(): string {
+    return this.landing?.phrase ?? this.name
+  }
+
+  /** Whether a protocol carries a device itself; the stream always. */
+  carries(d: Device): boolean {
+    return d === 'stream' || (this.info.native ?? []).includes(d)
   }
 
   /** "SSH", "Telnet": as the screens name a server type. */
@@ -201,6 +199,22 @@ export class Catalog {
 
   get backends(): Extension[] {
     return this.kind(KIND.backend)
+  }
+
+  /** The headings backends are listed under, in the server's order. */
+  get landingGroups(): LandingGroupInfo[] {
+    return this.kinds.find((k) => k.kind === KIND.backend)?.groups ?? []
+  }
+
+  /** "Test menu": a backend as a choice names it; its name when not built in. */
+  landingTitle(backend: string): string {
+    return this.extension(KIND.backend, backend)?.title ?? backend
+  }
+
+  /** "the test menu": how "lands in ..." ends; '' is the default backend. */
+  landingPhrase(backend: string): string {
+    const b = backend === '' ? DEFAULT_BACKEND : backend
+    return this.extension(KIND.backend, b)?.phrase ?? b
   }
 
   get terminals(): Extension[] {

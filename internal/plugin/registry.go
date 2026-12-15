@@ -81,6 +81,14 @@ type Info struct {
 	// same Name share their accounts: every SSH server knows the SSH
 	// accounts.
 	Auth []AuthMethod `json:"auth,omitempty"`
+	// Native, for a protocol, lists the devices it carries natively
+	// beyond the stream (landing.go): "record" for a terminal that edits
+	// lines itself. A backend on another device runs on the stream, the
+	// server emulating the device.
+	Native []Device `json:"native,omitempty"`
+	// Landing, for a backend, says what a session lands in: required in
+	// the Backends registry.
+	Landing *Landing `json:"landing,omitempty"`
 }
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
@@ -113,6 +121,9 @@ func (i Info) Validate() error {
 	default:
 		return fmt.Errorf("%s: unknown maturity %q", i.Name, i.Maturity)
 	}
+	if err := i.validateKinds(); err != nil {
+		return fmt.Errorf("%s: %w", i.Name, err)
+	}
 	return nil
 }
 
@@ -124,6 +135,9 @@ type Registry[T any] struct {
 	// off: turned off in the admin's Settings. Lookup refuses them and
 	// Names leaves them out; Infos still lists them, for the switches.
 	off map[string]bool
+	// require, if set, is the kind's own check of an Info (a backend's
+	// Landing), on top of Info.Validate.
+	require func(Info) error
 }
 
 // ErrOff is wrapped by Lookup for an extension turned off in Settings.
@@ -145,7 +159,7 @@ func (r *Registry[T]) Kind() string { return r.kind }
 // Register adds an extension. It panics on invalid metadata or a
 // duplicate name: both are programming errors found at start-up.
 func (r *Registry[T]) Register(info Info, value T) {
-	if err := info.Validate(); err != nil {
+	if err := r.Check(info); err != nil {
 		panic(fmt.Sprintf("plugin: %s: %v", r.kind, err))
 	}
 	r.mu.Lock()
@@ -154,6 +168,20 @@ func (r *Registry[T]) Register(info Info, value T) {
 		panic(fmt.Sprintf("plugin: %s %q registered twice", r.kind, info.Name))
 	}
 	r.entries[info.Name] = entry[T]{info: info, value: value}
+}
+
+// Check validates metadata as Register does: Info.Validate, and what
+// this kind requires of it.
+func (r *Registry[T]) Check(info Info) error {
+	if err := info.Validate(); err != nil {
+		return err
+	}
+	if r.require != nil {
+		if err := r.require(info); err != nil {
+			return fmt.Errorf("%s: %w", info.Name, err)
+		}
+	}
+	return nil
 }
 
 // Lookup returns the extension registered under name. The error lists
@@ -248,4 +276,6 @@ type Lister interface {
 	Info(name string) (Info, bool)
 	SetOff(names []string)
 	Off() []string
+	// Check validates metadata as Register does.
+	Check(info Info) error
 }

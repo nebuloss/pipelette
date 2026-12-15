@@ -1,6 +1,6 @@
 import type { AccountChangeBody, AccountView, KeyView, NewAccountBody } from '../../api/client'
 import type { Tone } from '../styles/tone'
-import { DEFAULT_BACKEND, KIND, landingPhrase, openAccessPhrase, type Catalog } from './catalog'
+import { DEFAULT_BACKEND, KIND, openAccessPhrase, type Catalog } from './catalog'
 import { OptionsModel } from './options'
 
 export { DEFAULT_BACKEND }
@@ -101,8 +101,8 @@ export class Account {
   }
 
   /** "lands in the test menu". */
-  get landing(): string {
-    return `lands in ${landingPhrase(this.backend)}`
+  landing(catalog: Catalog): string {
+    return `lands in ${catalog.landingPhrase(this.backend)}`
   }
 
   /** How it signs in on a server of `proto`, in plain words: "password or key", "open access: any password"… */

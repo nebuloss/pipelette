@@ -417,6 +417,61 @@ func TestCatalogDescribesOptions(t *testing.T) {
 	}
 }
 
+// The backends carry their landing (title, phrase, group, device), and
+// their kind the groups' headings in order.
+func TestCatalogLandings(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var kinds []struct {
+		Kind       string `json:"kind"`
+		Extensions []struct {
+			Name    string `json:"name"`
+			Landing *struct {
+				Title    string `json:"title"`
+				Phrase   string `json:"phrase"`
+				Group    string `json:"group"`
+				Emulates string `json:"emulates"`
+				Device   string `json:"device"`
+			} `json:"landing"`
+		} `json:"extensions"`
+		Groups []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"groups"`
+	}
+	c.do("GET", "/api/catalog", nil, &kinds)
+	seen := false
+	for _, k := range kinds {
+		if k.Kind != "backend" {
+			if len(k.Groups) > 0 {
+				t.Errorf("%s: groups %v", k.Kind, k.Groups)
+			}
+			continue
+		}
+		seen = true
+		groups := map[string]bool{}
+		for _, g := range k.Groups {
+			groups[g.ID] = g.Title != ""
+		}
+		if len(k.Groups) == 0 || k.Groups[0].ID != "shell" {
+			t.Errorf("backend groups %+v", k.Groups)
+		}
+		for _, e := range k.Extensions {
+			l := e.Landing
+			if l == nil || l.Title == "" || l.Phrase == "" || !groups[l.Group] || l.Device == "" {
+				t.Errorf("backend %s: landing %+v", e.Name, l)
+				continue
+			}
+			if e.Name == "shell" && (l.Title != "Shell" || l.Emulates != "Unix (POSIX)" || l.Device != "stream") {
+				t.Errorf("shell landing %+v", l)
+			}
+		}
+	}
+	if !seen {
+		t.Error("no backend kind in the catalog")
+	}
+}
+
 func TestUINotBuilt(t *testing.T) {
 	c, _ := setup(t)
 	resp, err := c.http.Get(c.base + "/servers")

@@ -38,6 +38,12 @@ func init() {
 		Reference: "built-in test tool",
 		Maturity:  plugin.Stable,
 		Options:   plugin.MustFields(optionsJSON),
+		Landing: &plugin.Landing{
+			Title:  "Echo",
+			Phrase: "echo",
+			Group:  plugin.GroupDiagnostic,
+			Device: plugin.DeviceStream,
+		},
 	}, func(raw json.RawMessage) (plugin.Backend, error) {
 		var o Options
 		if err := plugin.DecodeOptions(raw, &o); err != nil {

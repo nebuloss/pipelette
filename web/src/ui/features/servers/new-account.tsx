@@ -91,7 +91,8 @@ export function NewAccount({
               catalog={catalog}
               draft={draft.landing}
               onChange={(l) => setDraft(draft.withLanding(l))}
-              defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none' }}
+              proto={s.view.proto}
+              defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none', value: s.view.term }}
             />
             <p className="m-0 px-1 text-xs text-on-surface-variant">
               {s.forcedBackend !== ''

@@ -119,7 +119,15 @@ export function Field({
  * disabled one is shown — a current value that may no longer be chosen — and
  * cannot be picked.
  */
-export type SelectOption = { value: string; label: string; hint?: string; group?: string; disabled?: boolean }
+export type SelectOption = {
+  value: string
+  label: string
+  hint?: string
+  group?: string
+  disabled?: boolean
+  /** Short facts, as small tags under the hint: "Emulates HP 3000 MPE/iX". */
+  tags?: string[]
+}
 
 /**
  * A choice from a list, as an MD3 outlined select: the field the text fields
@@ -246,6 +254,15 @@ export function Select({
                 <span className="block truncate">{o.label}</span>
                 {o.hint !== undefined && (
                   <span className="block truncate font-mono text-xs opacity-75">{o.hint}</span>
+                )}
+                {o.tags !== undefined && o.tags.length > 0 && (
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {o.tags.map((t) => (
+                      <span key={t} className="rounded-md3-xs bg-surface-high px-1.5 py-0.5 text-[11px] leading-none opacity-90">
+                        {t}
+                      </span>
+                    ))}
+                  </span>
                 )}
               </span>
               {o.value === value && (

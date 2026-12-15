@@ -1,5 +1,5 @@
 import type { Server } from '../../domain/server'
-import { landingTitle } from '../../domain/catalog'
+import { useCatalog } from '../../catalog'
 import { Card, Chip, Stat, StatGrid, Verbatim } from '../../primitives'
 import { StateChip } from './parts'
 
@@ -13,6 +13,7 @@ export function ServerOverview({ server }: { server: Server }) {
 
 /** Its state now: where it listens and since when, and its connections; or why it does not. */
 function StatusCard({ server: s }: { server: Server }) {
+  const catalog = useCatalog()
   const v = s.view
   if (v.state === 'disabled') {
     return (
@@ -47,7 +48,7 @@ function StatusCard({ server: s }: { server: Server }) {
         <Stat label="Open" value={v.conns} hint={`of ${v.max_conns} at most`} dense />
         <Stat label="Accepted" value={v.total} hint="since it started" dense />
         <Stat label="Refused" value={v.refused} hint="over the limit" tone={v.refused > 0 ? 'warn' : undefined} dense />
-        <Stat label="Lands in" value={<span className="text-base">{s.forcedBackend !== '' ? landingTitle(s.forcedBackend) : "account's own"}</span>} hint={`TERM ${v.term}${v.term_force ? ' (forced)' : ''}`} dense />
+        <Stat label="Lands in" value={<span className="text-base">{s.forcedBackend !== '' ? catalog.landingTitle(s.forcedBackend) : "account's own"}</span>} hint={`TERM ${v.term}${v.term_force ? ' (forced)' : ''}`} dense />
       </StatGrid>
     </Card>
   )

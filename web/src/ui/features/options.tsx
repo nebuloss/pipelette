@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { OFF_HINT, type Catalog, type Extension } from '../domain/catalog'
-import { settingsHref } from '../route'
 import type { DraftValue, OptionField, OptionsModel } from '../domain/options'
 import { useCatalog } from '../catalog'
-import { Checkbox, Chip, Field, InlineLink, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
+import { Checkbox, Chip, Field, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
 
 /**
  * The form of an extension's options, drawn from its fields (OptionsModel):
@@ -238,54 +237,3 @@ export function SpecChips({ ext }: { ext: Extension }) {
   )
 }
 
-/** An extension picked from its kind: its name, and its summary and specs under it. */
-export function ExtensionSelect({
-  label,
-  value,
-  extensions,
-  onChange,
-  none,
-}: {
-  label: string
-  value: string
-  extensions: Extension[]
-  onChange: (name: string) => void
-  /** An entry for picking none: the value '' with this label. */
-  none?: { label: string; hint?: string }
-}) {
-  const options: SelectOption[] = []
-  if (none !== undefined) options.push({ value: '', label: none.label, hint: none.hint })
-  for (const e of extensions) {
-    // One turned off in Settings is not offered; still the one chosen, it
-    // is listed, and cannot be picked again.
-    if (e.off) {
-      if (e.name === value) options.push({ value: e.name, label: e.name, hint: OFF_HINT, disabled: true })
-      continue
-    }
-    // A protocol is said by its name and its specification, without its
-    // description, which only repeated the name.
-    const summary = e.kind === 'protocol' ? '' : e.summary
-    options.push({ value: e.name, label: e.name, hint: [summary, e.specLine].filter((x) => x !== '').join(' · ') })
-  }
-  if (value !== '' && !extensions.some((e) => e.name === value)) {
-    options.push({ value, label: `${value} (not built in)`, disabled: true })
-  }
-  const ext = extensions.find((e) => e.name === value)
-  return (
-    <div className="flex flex-col gap-2">
-      <Select label={label} value={value} onChange={onChange} options={options} />
-      {ext !== undefined && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4">
-          {ext.kind !== 'protocol' && <span className="text-sm text-on-surface-variant">{ext.summary}</span>}
-          <SpecChips ext={ext} />
-        </div>
-      )}
-      {ext?.off === true && (
-        <Note tone="warn">
-          {ext.name} is {OFF_HINT}: choose another, or turn it on again in{' '}
-          <InlineLink href={settingsHref(ext.kind)}>Settings</InlineLink>.
-        </Note>
-      )}
-    </div>
-  )
-}

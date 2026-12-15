@@ -8,7 +8,6 @@ import { TerminalSocket, type TerminalHandlers } from '../../../api/terminal'
 import { useCatalog } from '../../catalog'
 import { LandingDraft, type Account } from '../../domain/account'
 import type { Server } from '../../domain/server'
-import { landingPhrase } from '../../domain/catalog'
 import { ASK, TerminalLogin } from '../../domain/terminal'
 import { ago } from '../../format/time'
 import { useAction, useLoader } from '../../hooks'
@@ -57,7 +56,11 @@ const isDetached = (reason: string) => /behind|disconnected/.test(reason)
 const LEAVE_MS = 1200
 
 /** An admin terminal's TERM unless another is chosen: what it is. */
-const TERMINAL_DEFAULT = { label: 'xterm-256color (this terminal)', hint: 'what the terminal here is; another is announced as chosen' }
+const TERMINAL_DEFAULT = {
+  label: 'xterm-256color (this terminal)',
+  hint: 'what the terminal here is; another is announced as chosen',
+  value: 'xterm-256color',
+}
 
 /** A UUID names an admin terminal; a number, any session. */
 const isTerminalId = (id: string) => !/^\d+$/.test(id)
@@ -260,7 +263,7 @@ function NewSession({
           <Muted>{hint}</Muted>
           {server.forcedBackend !== '' ? (
             <>
-              <Muted>Lands in {landingPhrase(server.forcedBackend)}: this server sends every session there.</Muted>
+              <Muted>Lands in {catalog.landingPhrase(server.forcedBackend)}: this server sends every session there.</Muted>
               <Select
                 label="Terminal type"
                 value={landing.term}
@@ -274,6 +277,7 @@ function NewSession({
               catalog={catalog}
               draft={landing}
               onChange={setLanding}
+              proto={server.view.proto}
               defaultTerm={TERMINAL_DEFAULT}
               defaultOption={
                 login !== null && login.account(choice) !== undefined

@@ -97,10 +97,44 @@ export interface ExtensionInfo {
    * accounts also takes open ones (`guest`).
    */
   auth?: AuthMethod[] | null
+  /**
+   * A protocol's devices carried natively beyond the stream (plugin.Info
+   * Native). A backend on another device runs with the server emulating it.
+   */
+  native?: Device[] | null
+  /** A backend's landing: what a session lands in (plugin.Landing). */
+  landing?: LandingInfo | null
 }
 
 /** A way an account signs in (plugin.AuthMethod). */
 export type AuthMethod = 'password' | 'publickey'
+
+/** What an application sees of the terminal (plugin.Device, docs/ARCHITECTURE.md). */
+export type Device = 'stream' | 'record' | 'form'
+
+/** What a backend lands a session in (plugin.Landing). */
+export interface LandingInfo {
+  /** As a choice: "Test menu". */
+  title: string
+  /** Ends "lands in ...": "the test menu". */
+  phrase: string
+  /** One of the backend kind's groups. */
+  group: string
+  /** The host or system imitated: "Unix (POSIX)"; absent for a test tool. */
+  emulates?: string
+  device: Device
+  /** Its own logon dialog ("MPE HELLO"); absent: the protocol's or the login prompt. */
+  logon?: string
+  /** Terminal types it suits, best first; absent: any. */
+  terms?: string[] | null
+}
+
+/** A heading backends are listed under (plugin.GroupInfo), in display order. */
+export interface LandingGroupInfo {
+  id: string
+  title: string
+  summary: string
+}
 
 /** One registry: its kind and what is registered in it. */
 export interface CatalogKind {
@@ -108,6 +142,8 @@ export interface CatalogKind {
   extensions: ExtensionInfo[] | null
   /** The names turned off in Settings: not offered, and refused where used. */
   off?: string[] | null
+  /** For the backends: the groups their landings are listed under, in order. */
+  groups?: LandingGroupInfo[] | null
 }
 
 /** A JSON object of an extension's options, as stored. */

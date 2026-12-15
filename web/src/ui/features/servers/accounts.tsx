@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import type { Account, SignInMethod, SshKey } from '../../domain/account'
-import { landingPhrase, openAccessPhrase } from '../../domain/catalog'
+import { openAccessPhrase } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { nameItem } from '../../names'
@@ -69,7 +69,7 @@ export function AccountsCard({
         <Note>
           <p>
             Login is off: every connection runs as <span className="font-mono">{s.runsAs(catalog)}</span> and lands in{' '}
-            {landingPhrase(s.forcedBackend)}.
+            {catalog.landingPhrase(s.forcedBackend)}.
           </p>
           <p>
             Switch the login prompt on in the {proto} settings (<InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>) to use accounts
@@ -105,7 +105,7 @@ export function AccountsCard({
       <Stack gap={4}>
         {s.forcedBackend !== '' && (
           <Note>
-            This server sends every session to {landingPhrase(s.forcedBackend)}, whatever each account says it lands in.
+            This server sends every session to {catalog.landingPhrase(s.forcedBackend)}, whatever each account says it lands in.
           </Note>
         )}
         <ErrorBanner error={error} />
@@ -132,7 +132,8 @@ export function AccountsCard({
 
 /** One account: its name, how it signs in and where it lands; a link to its page. */
 function AccountRow({ account: a, server: s }: { account: Account; server: Server }) {
-  const landing = s.forcedBackend !== '' ? `lands in ${landingPhrase(s.forcedBackend)} (this server's choice)` : a.landing
+  const catalog = useCatalog()
+  const landing = s.forcedBackend !== '' ? `lands in ${catalog.landingPhrase(s.forcedBackend)} (this server's choice)` : a.landing(catalog)
   const href = accountHref(s.uid, a.uid)
   return (
     <li className={tile}>
@@ -523,13 +524,14 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
   return (
     <Stack gap={4}>
       {s.forcedBackend !== '' && (
-        <Muted>Kept with the account; this server sends every session to {landingPhrase(s.forcedBackend)} instead.</Muted>
+        <Muted>Kept with the account; this server sends every session to {catalog.landingPhrase(s.forcedBackend)} instead.</Muted>
       )}
       <LandingChoice
         catalog={catalog}
         draft={draft}
         onChange={setDraft}
-        defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none' }}
+        proto={s.view.proto}
+        defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none', value: s.view.term }}
       />
       {dirty && problems.length > 0 && <Muted size="xs">{problems.join(' ')}</Muted>}
       <ErrorBanner error={error} />

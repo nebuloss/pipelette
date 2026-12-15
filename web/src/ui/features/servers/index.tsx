@@ -1,5 +1,5 @@
 import { api } from '../../../api/client'
-import { landingPhrase } from '../../domain/catalog'
+import { useCatalog } from '../../catalog'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
 import { NEW_SERVER_HREF, navigate, pathOf, serverHref } from '../../route'
@@ -27,6 +27,7 @@ import { ConnFigures, EnableSwitch, POLL_MS, StateChip } from './parts'
  * page, where everything about it is changed.
  */
 export default function Servers({ adding: deepLinked = false }: { adding?: boolean }) {
+  const catalog = useCatalog()
   // /servers/new opens the list with the dialog: a link to adding one works.
   const [adding, setAdding] = useState(deepLinked)
   const closeAdding = () => {
@@ -81,7 +82,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
                     ) : (
                       <>
                         {s.where}
-                        {s.forcedBackend !== '' && <> · everyone lands in {landingPhrase(s.forcedBackend)}</>}
+                        {s.forcedBackend !== '' && <> · everyone lands in {catalog.landingPhrase(s.forcedBackend)}</>}
                       </>
                     )
                   }

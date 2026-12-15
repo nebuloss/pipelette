@@ -20,7 +20,10 @@
 
 - What runs, health: GET /api/overview
 - What can be set (protocols, backends, terminal types, their options):
-  GET /api/catalog
+  GET /api/catalog. A backend's `landing` says what a session lands in
+  (title, group, what it emulates, its device, its own logon, the
+  terminal types it suits); a protocol's `native` lists the devices it
+  carries without the server emulating them.
 - Servers: GET /api/listeners; POST /api/listeners
   `{"name","proto","addr":":2323","enabled":true}`; PUT /api/listeners/{id}/enabled
   `{"enabled":false}`; DELETE /api/listeners/{id}

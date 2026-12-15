@@ -93,6 +93,13 @@ func init() {
 		Reference: "built-in; commands listed under \"shell command\"",
 		Maturity:  plugin.Experimental,
 		Options:   plugin.MustFields(optionsJSON),
+		Landing: &plugin.Landing{
+			Title:    "Shell",
+			Phrase:   "the shell",
+			Group:    plugin.GroupShell,
+			Emulates: "Unix (POSIX)",
+			Device:   plugin.DeviceStream,
+		},
 	}, func(raw json.RawMessage) (plugin.Backend, error) {
 		o := Options{Hostname: "pipelette"}
 		if err := plugin.DecodeOptions(raw, &o); err != nil {

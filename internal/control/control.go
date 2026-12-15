@@ -617,6 +617,9 @@ type Kind struct {
 	Extensions []plugin.Info `json:"extensions"`
 	// Off lists those turned off in Settings.
 	Off []string `json:"off"`
+	// Groups, for the backends, are the headings their landings are
+	// listed under, in display order (plugin.LandingGroups).
+	Groups []plugin.GroupInfo `json:"groups,omitempty"`
 }
 
 // Catalog lists every registry: what can be chosen in a listener or an
@@ -624,7 +627,11 @@ type Kind struct {
 func (c *Control) Catalog() []Kind {
 	var out []Kind
 	for _, l := range plugin.AllListers() {
-		out = append(out, Kind{Kind: l.Kind(), Extensions: l.Infos(), Off: l.Off()})
+		k := Kind{Kind: l.Kind(), Extensions: l.Infos(), Off: l.Off()}
+		if l.Kind() == plugin.Backends.Kind() {
+			k.Groups = plugin.LandingGroups
+		}
+		out = append(out, k)
 	}
 	return out
 }

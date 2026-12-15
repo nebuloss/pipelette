@@ -2056,6 +2056,82 @@
            "default": {}
           }
          }
+        },
+        "auth": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "enum": [
+           "password",
+           "publickey"
+          ]
+         },
+         "description": "A protocol's ways for its accounts to sign in; absent: no accounts."
+        },
+        "native": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "enum": [
+           "record",
+           "form"
+          ]
+         },
+         "description": "A protocol's devices carried natively beyond the stream; a backend on another device runs with the server emulating it."
+        },
+        "landing": {
+         "type": "object",
+         "description": "A backend's landing: what a session lands in. Every backend has one.",
+         "properties": {
+          "title": {
+           "type": "string",
+           "description": "As a choice: \"Test menu\"."
+          },
+          "phrase": {
+           "type": "string",
+           "description": "Ends \"lands in ...\": \"the test menu\"."
+          },
+          "group": {
+           "type": "string",
+           "enum": [
+            "shell",
+            "full-screen",
+            "forms",
+            "diagnostic"
+           ],
+           "description": "The heading it is listed under (the kind's groups)."
+          },
+          "emulates": {
+           "type": "string",
+           "description": "The host or system imitated: \"Unix (POSIX)\"; absent for a test tool."
+          },
+          "device": {
+           "type": "string",
+           "enum": [
+            "stream",
+            "record",
+            "form"
+           ],
+           "description": "The terminal device the application uses."
+          },
+          "logon": {
+           "type": "string",
+           "description": "Its own logon dialog (\"MPE HELLO\"); absent: the protocol's authentication or the login prompt."
+          },
+          "terms": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Terminal types it suits, best first; absent: any."
+          }
+         },
+         "required": [
+          "title",
+          "phrase",
+          "group",
+          "device"
+         ]
         }
        }
       }
@@ -2065,6 +2141,24 @@
       "items": {
        "type": "string",
        "description": "Turned off in Settings."
+      }
+     },
+     "groups": {
+      "type": "array",
+      "description": "For the backend kind: the landing groups, in display order.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "title": {
+         "type": "string"
+        },
+        "summary": {
+         "type": "string"
+        }
+       }
       }
      }
     }

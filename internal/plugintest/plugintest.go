@@ -273,8 +273,9 @@ func (c *Conn) ExpectClosed() string {
 }
 
 // CheckRegistries verifies the metadata of every registered extension.
-// Register already refuses invalid metadata; this also makes sure each
-// registry is visible to `pipelette list`.
+// Register already refuses invalid metadata (Registry.Check: every
+// backend has a Landing); this also makes sure each registry is visible
+// to `pipelette list`.
 func CheckRegistries(t testing.TB) {
 	t.Helper()
 	kinds := map[string]bool{}
@@ -284,7 +285,7 @@ func CheckRegistries(t testing.TB) {
 		}
 		kinds[l.Kind()] = true
 		for _, info := range l.Infos() {
-			if err := info.Validate(); err != nil {
+			if err := l.Check(info); err != nil {
 				t.Errorf("%s: %v", l.Kind(), err)
 			}
 		}
