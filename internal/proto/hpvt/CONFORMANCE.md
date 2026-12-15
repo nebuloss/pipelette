@@ -51,9 +51,9 @@ the reason given), **delegated** (handled by another component, named),
 | 2/0 | read, block mode: flags 0xa000, the count (4000 for a form), no timeout | freevt3k `ProcessReadRequest` | done | `TestFormsBlockMode` |
 | 2/0 | read, character mode: flags 0x2000 (no LF echo after CR), count 1, timeout 0 | TTerm; freevt3k `ProcessReadRequest` | done: pending while a stream reader waits | `TestWorkedExchangeHostMessages`, `TestPerKeyInput` |
 | 2/0 | read, record mode: flags 0x8000 (type-ahead), plus 0x2000 when echo is off or binary; the record's count; the timeout in seconds (rounded up) | freevt3k `ProcessReadRequest`; MPE FREAD, FCONTROL 4 | done | `TestMPERecordReads`, `TestModeSwitch` |
-| 2/1 | write, character mode: flags 0 (no carriage control, no completion), data as the line discipline produced it | TTerm; freevt3k `ProcessWriteRequest` | done | `TestWorkedExchangeHostMessages`, `TestLoginAndShell` |
+| 2/1 | write, character mode: flags 0 (no carriage control, no completion), data as the line discipline produced it | TTerm; freevt3k `ProcessWriteRequest` | done | `TestWorkedExchangeHostMessages`, `TestLogonAndShell` |
 | 2/1 | write, record mode: flags 0x8000 (CCTL: the first data byte is the carriage-control code of FWRITE's table 4-10), plus 0x4000 for prespace; a record longer than a message is split, the pieces but the one that moves carrying %320 | freevt3k `ProcessWriteRequest`, `ProcessCCTL`; MPE Intrinsics manual table 4-10 | done | `TestMPECarriageControl` |
-| 0/2 | terminate: type 0 (agreed), a reason from the table below; then wait for the reply (5 s), then close | TTerm; freevt3k `ProcessTerminationRequest` | done | `TestLoginAndShell`, `TestLoginFailedTerminates`, `TestBadNegotiationTerminates`, `TestReasonText` |
+| 0/2 | terminate: type 0 (agreed), a reason from the table below; then wait for the reply (5 s), then close | TTerm; freevt3k `ProcessTerminationRequest` | done | `TestLogonAndShell`, `TestLogonFailedTerminates`, `TestBadNegotiationTerminates`, `TestReasonText` |
 | 2/3 | abort the pending read | TTerm | refused: never needed, the pending read stays valid (a new read replaces it); avoids TTerm's garbage completion | |
 | 0/3 | logon info request | TTerm | n/a: carries nothing the host needs | |
 | 7/0 | answer to a break | TTerm | refused: TTerm ignores it, freevt3k's docs say none exists | |
@@ -65,7 +65,7 @@ the reason given), **delegated** (handled by another component, named),
 | cls/typ | Message | Source | Status | Test |
 |---|---|---|---|---|
 | 1/1 | AM negotiation reply: status `80 00` checked, the rest ignored | TTerm; freevt3k `ProcessAMNegotiationRequest` | done; another status ends the connection | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
-| 0/0 | TM negotiation request: node name (length at 18, name at 20) | TTerm; freevt3k `tVTMTMNegotiationRequest` | done: answered, node name kept as the fact `hpvt.node` | `TestWorkedExchangeClientMessages`, `TestLoginAndShell` |
+| 0/0 | TM negotiation request: node name (length at 18, name at 20) | TTerm; freevt3k `tVTMTMNegotiationRequest` | done: answered, node name kept as the fact `hpvt.node` | `TestWorkedExchangeClientMessages`, `TestLogonAndShell` |
 | 3/0 | read completion, character mode: status, reason, count, data | TTerm; freevt3k `VTSendData` | done: data fed to the session; an empty completion is CR | `TestWorkedExchangeClientMessages`, `TestPerKeyInput` |
 | 3/0 | read completion, record mode: the data is the record; success ends it by CR (the CR is not in the data) or by the count; 0x0008 (break-read) by the alternate terminator, which is in the data; 0x0800 by the timeout, with the keys typed so far | freevt3k `VTSendData`, `ProcessReadRequest` | done | `TestMPERecordReads` |
 | 3/0 | read completion, block mode: 0x0008 (the alternate terminator, RS, which is in the data), the block as the terminal sent it (the fields separated by GS or US); the client answered the terminal's DC2 itself (ESC h ESC c DC1) and wrote the read trigger DC1 to its terminal at the read | freevt3k `ProcessQueueToHost`, `ProcessSocket` | done: a `termio.ReasonTerminator` record; nothing echoed, no CR LF written | `TestFormsBlockMode`, interop |
@@ -75,7 +75,7 @@ the reason given), **delegated** (handled by another component, named),
 | 3/1, 3/3 | write completion, abort reply | TTerm | done: consumed | |
 | 5/0, 5/1 | set break and driver control replies | TTerm | done: a status other than `80 00` is logged; the reply to a driver mode request is awaited (above) | `TestNegotiation` |
 | 6/x | break: index 1 (TTerm's Break and ^Y; freevt3k's ^Y), 0 (freevt3k's Break) | TTerm; freevt3k `GenerateApplControlReq` | done: the session's break event; in character mode the interrupt (VINTR) and a fresh read; in record mode the read in progress ends with a break (the backend's next read replaces the client's) | `TestBreakInterrupts`, `TestMPEBreakAndStaleRead`, `TestBreakEndsRecordRead`, interop |
-| 1/2 | terminate reply | TTerm; freevt3k `ProcessTerminationRequest` | done: any status accepted | `TestLoginAndShell` |
+| 1/2 | terminate reply | TTerm; freevt3k `ProcessTerminationRequest` | done: any status accepted | `TestLogonAndShell` |
 | TCP close | the user disconnects | TTerm | done: the session ends | `TestClientCloses` |
 
 ## Terminate reasons and VT errors
@@ -95,12 +95,44 @@ no public document states it.
 | 3 | program error | 31 FATAL INTERNAL ERROR OCCURRED | never |
 | 4 | bad negotiation | 36 VT NEGOTIATIONS FAILED (an option the other side cannot support) | the client's AM negotiation reply is not a success |
 | 5 | VTS error | 37 VTS MESSAGE PROTOCOL ERROR (also 4-7: no parameters, invalid parameter, invalid format, bad response) | never: a malformed client message ends the connection |
-| 6 | logon failed | 32 REMOTE SESSION LOGON FAILED (logon timed out, break during logon, CI aborted) | three wrong passwords, or the login timeout |
+| 6 | logon failed | 32 REMOTE SESSION LOGON FAILED (logon timed out, break during logon, CI aborted) | three failed HELLOs |
 | 7 | init failed | 35 VT INITIALIZATION FAILED (internal error or resource shortage) | the backend cannot run (turned off, unknown) or fails |
 | 8 | no device | 50 VT TERMINATED, PSEUDO TERMINAL UNAVAILABLE (also 26, 29, 34, 51, 52) | never: over `max_conns` the server closes the connection before NS/VT starts |
 
 The logs name both: "Ended the NS/VT session" with `reason="logon failed
 (VT 32)"`.
+
+## Accounts and logon
+
+The host's accounts follow MPE's accounting structure (*MPE/iX
+Commands Reference Manual*, HELLO; *Manager's Guide to MPE/iX
+Security*): a pipelette account of an NS/VT server is an MPE user of an
+MPE account, named `USER.ACCOUNT` (each 1-8 letters and digits, a letter
+first, stored upper case), so MANAGER.SYS and MANAGER.PIPELINE are two
+users. Its password is the user password; its attributes
+(`res/account.json`) are the home group (default PUB) and an account
+password (stored hashed, optional). The dialog is `internal/mpe`'s,
+read with record reads (the terminal edits the line; passwords with its
+echo off), whatever the emulation the session lands in (`login: true`,
+the default).
+
+| Item | Source | Status | Test |
+|---|---|---|---|
+| `MPE XL:` prompt, carriage control %320 | Commands Reference, HELLO | done | `TestNegotiation`, `TestHelloForms` |
+| `HELLO [sessionname,]user[/userpass].acct[/acctpass][,group[/grouppass]][;TERM=nn][;keywords]`, also `:HELLO`, any case | HELLO | done: the group is the home group (the root directory) or a top-level directory; `;TERM=` kept as the fact `mpe.term`; other known keywords ignored | `TestHelloForms`, `TestHelloGuestAndFacts` |
+| the account password asked first when the account has one, then the user password; neither when given in the command | *Using Your System* (BA170790007): ACCOUNT, USER, GROUP order; Security Guide: an account password is required of all its users | done | `TestHelloPasswordPrompts` |
+| the prompts name what they ask for: `ENTER ACCOUNT (SYS) PASSWORD:`, `ENTER USER (MANAGER) PASSWORD:` | *Communicator 3000/XL* Release 3.0 (B3021690056), "Enhanced Logon Password Prompting" | done | `TestHelloPasswordPrompts` |
+| three tries per password, echo off; then CIERR 1441 | HELLO; Error Messages | done | `TestHelloPasswordPrompts`, `TestHelloErrors` |
+| a group password: not asked for the home group | HELLO ("not needed to log on to your home group"); Security Guide | done: groups have no passwords; one given is ignored, an empty one is CIERR 1430 | `TestHelloErrors` |
+| CIERR 1402, 1424, 1425, 1426, 1427, 1429, 1430, 1434-1438, 1441; CIWARN 1452 | *MPE/iX Error Messages Manual* Vol. I | done | `TestHelloErrors` |
+| three failed HELLOs: CIERR 1408's text (shown without its number), then Terminate reason 6 | Error Messages | done | `TestLogonFailedTerminates`, `TestHelloErrors` |
+| BYE before a session: nothing | BYE | done | `TestHelloErrors` |
+| an open (guest) account: no user password asked | (pipelette) | done | `TestHelloGuestAndFacts` |
+| `login: false`: no dialog, sessions run as the server's `user` (USER.ACCOUNT, default GUEST.PIPELINE) | (pipelette) | done | `TestMPEWithoutLogon`, `TestOptionErrors` |
+| the admin web terminal, signed in already: no dialog | (pipelette) | done | `TestTerminalSignedIn` (admin) |
+
+The forms backend's own sign-on panel is not shown on NS/VT: the forms
+start signed on after HELLO.
 
 ## Character mode and record mode
 
@@ -163,6 +195,11 @@ again with its own driver request.
   else in the client's driver (freevt3k applies the other bits of a
   request whose driver mode it refuses).
 - **MPE control (8/0) is not sent**, even when HELLO gave `;TERM=`.
+- **Passwords are case-sensitive** and have no MPE format check (MPE
+  folds them to upper case, eight characters at most): an account's
+  password is pipelette's, set in the admin UI.
+- **The account password is an attribute of each user**, not of the
+  account: give the users of one account the same one.
 - **TERM is the server's** `term` setting: NS/VT sends none. The admin
   web terminal is the exception: its TERM (xterm-256color unless
   another is chosen) comes as the connection's hint and is taken as the
@@ -232,6 +269,12 @@ and raw TCP) and `TestHPVTRecordReads` in `internal/admin/termclient`.
   trigger). On a VT-style terminal that is invisible. Without `-t` it
   drops keys typed while no read is pending. The host re-arms the read
   at once, so only very fast typing could lose a key.
+- **freevt3k and MPE accounts** (same build): a wrong password in
+  HELLO gives CIERR 1441 and `MPE XL:` again; `HELLO TEST.PIPELINE`
+  asks `ENTER USER (TEST) PASSWORD:`; HELLO in the session as
+  MANAGER.SYS (account password and home group BIG set) asks `ENTER
+  ACCOUNT (SYS) PASSWORD:` then `ENTER USER (MANAGER) PASSWORD:`, neither
+  echoed, and SHOWME shows `MANAGER.SYS,BIG`.
 - **freevt3k in record mode** (the `mpe` backend, same build): HELLO
   with the password read echo off, SHOWME, LISTF, an unknown command,
   `RUN TESTCC` and every `RUN TESTREAD` read work: the terminator read

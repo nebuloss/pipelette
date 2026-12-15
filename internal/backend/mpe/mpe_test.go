@@ -5,28 +5,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nebuloss/pipelette/internal/backend/mpe"
 	"github.com/nebuloss/pipelette/internal/model"
-	"github.com/nebuloss/pipelette/internal/plugin"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 )
 
-func TestOptionsDescribed(t *testing.T) {
-	_, info, err := plugin.Backends.Lookup("mpe")
-	if err != nil {
-		t.Fatal(err)
-	}
-	plugintest.CheckFields(t, info, mpe.Options{})
-}
-
-func TestOptionErrors(t *testing.T) {
-	for _, o := range []mpe.Options{{Account: "1BAD"}, {Account: "TOOLONGNAME"}, {Group: "A-B"}} {
-		cfg := model.Listener{Proto: "telnet", Addr: "127.0.0.1:0", Backend: "mpe", BackendOptions: plugintest.Options(t, o)}
-		if err := plugintest.Prepare(t, cfg); err == nil {
-			t.Errorf("options %+v accepted", o)
-		}
+// The interpreter has no options: the account and the groups are the
+// host's (internal/mpe).
+func TestNoOptions(t *testing.T) {
+	cfg := model.Listener{Proto: "telnet", Addr: "127.0.0.1:0", Backend: "mpe", BackendOptions: []byte(`{"account":"DEV"}`)}
+	if err := plugintest.Prepare(t, cfg); err == nil {
+		t.Error("an option accepted")
 	}
 }
 
@@ -37,20 +27,26 @@ const (
 	interrupt = iac + "\xf4"                        // IP
 )
 
-func startTelnet(t *testing.T, o mpe.Options) string {
+func startTelnet(t *testing.T) string {
 	t.Helper()
-	return plugintest.Start(t, model.Listener{Proto: "telnet", Backend: "mpe", BackendOptions: plugintest.Options(t, o),
+	return plugintest.Start(t, model.Listener{Proto: "telnet", Backend: "mpe",
 		Options: plugintest.Options(t, telnet.Config{Offer: []string{"echo", "sga"}})})["telnet"]
 }
 
-// dial connects and logs on with HELLO.
+// dial connects and signs in with telnet's login prompt: the logon
+// dialog is the NS/VT host's, telnet signs in its own way.
 func dial(t *testing.T, addr string) *plugintest.Conn {
+	t.Helper()
+	return signIn(t, addr, plugintest.User)
+}
+
+func signIn(t *testing.T, addr, user string) *plugintest.Conn {
 	t.Helper()
 	c := plugintest.Dial(t, addr)
 	c.Send(acceptAll)
-	c.Expect("MPE XL:")
-	c.Send("HELLO TEST.PIPELINE\r\n")
-	c.Expect("HELLO TEST.PIPELINE\r\nENTER USER PASSWORD:")
+	c.Expect("login: ")
+	c.Send(user + "\r\n")
+	c.Expect("Password: ")
 	c.Send(plugintest.Password + "\r\n")
 	if got := c.Expect("HP3000 Release:"); strings.Contains(got, plugintest.Password) {
 		t.Errorf("password echoed: %q", got)
@@ -72,7 +68,7 @@ func run(t *testing.T, c *plugintest.Conn, cmd string, want ...string) string {
 }
 
 func TestCommands(t *testing.T) {
-	c := dial(t, startTelnet(t, mpe.Options{}))
+	c := dial(t, startTelnet(t))
 	run(t, c, "SHOWME", "USER: #S", ",TEST.PIPELINE,PUB", "(NOT IN BREAK)", "CPU SECONDS:", "$STDIN LDEV:")
 	run(t, c, "SHOWJOB", "JOBNUM  STATE", "EXEC", "TEST.PIPELINE", "1 JOBS:", "JOBFENCE= 0")
 	run(t, c, "FROB", "UNKNOWN COMMAND NAME. (CIERR 975)")
@@ -120,7 +116,7 @@ func TestCommands(t *testing.T) {
 }
 
 func TestRecordReadsOnTelnet(t *testing.T) {
-	c := dial(t, startTelnet(t, mpe.Options{}))
+	c := dial(t, startTelnet(t))
 	c.Send("RUN TESTREAD;PARM=5\r\n")
 	c.Expect("5 BYTES>")
 	c.Send("abcde")
@@ -182,7 +178,7 @@ func TestRecordReadsOnTelnet(t *testing.T) {
 }
 
 func TestCarriageControlOnTelnet(t *testing.T) {
-	c := dial(t, startTelnet(t, mpe.Options{}))
+	c := dial(t, startTelnet(t))
 	c.Send("RUN TESTCC\r\n")
 	// A bare CR goes out as CR NUL on telnet.
 	c.Expect("\r\x00\fTESTCC")
@@ -192,64 +188,20 @@ func TestCarriageControlOnTelnet(t *testing.T) {
 	c.Expect("END OF TESTCC\r\n:")
 }
 
-func TestLogonErrors(t *testing.T) {
-	addr := startTelnet(t, mpe.Options{})
-	c := plugintest.Dial(t, addr)
-	c.Send(acceptAll)
-	c.Expect("MPE XL:")
-	c.Send("BYE\r\n")
-	c.Expect("MPE XL:")
-	c.Send("LOGIN\r\n")
-	c.Expect("EXPECTED HELLO, :JOB, :DATA, OR (CMD) AS LOGON. (CIERR 1402)\r\nMPE XL:")
-	c.Send("HELLO NOBODY.PIPELINE\r\n")
-	c.Expect("ACCT EXISTS, USER NAME DOESN'T. (CIERR 1438)\r\nMPE XL:")
-	c.Send("HELLO TEST.OTHER;FROB=1\r\n")
-	c.Expect("UNKNOWN KEYWORD.")
-	c.Expect("NON-EXISTENT ACCOUNT. (CIERR 1437)\r\nMPE XL:")
-	c.Send("HELLO TEST\r\n")
-	c.Expect("EXPECTED ACCOUNT NAME. (CIERR 1426)")
-	c.Expect("TOO MANY FAILED ATTEMPTS, THIS DEVICE IS NOW DISCONNECTED.")
-	c.ExpectClosed()
-
-	c = plugintest.Dial(t, addr)
-	c.Send(acceptAll)
-	c.Expect("MPE XL:")
-	c.Send("HELLO TEST.PIPELINE,NOGROUP\r\n")
-	c.Expect("ACCT/USER EXIST, GROUP NAME DOESN'T. (CIERR 1436)\r\nMPE XL:")
-	c.Send("HELLO TEST.PIPELINE\r\n")
-	for range 3 {
-		c.Expect("ENTER USER PASSWORD:")
-		c.Send("wrong\r\n")
-	}
-	c.Expect("INCORRECT PASSWORD. (CIERR 1441)\r\nMPE XL:")
-	// The password in the command, a session name, TERM=.
-	c.Send("HELLO JOB1,TEST/" + plugintest.Password + ".PIPELINE;TERM=10\r\n")
-	c.Expect("HP3000 Release:")
-	c.Expect("\r\n:")
-	run(t, c, "SHOWJOB", "JOB1,TEST.PIPELINE")
-	run(t, c, "ECHO !HPJOBNAME", "JOB1")
-	// HELLO in a session: the session ends, a new one starts.
-	c.Send("HELLO TEST.PIPELINE\r\n")
-	c.Expect("CPU=")
-	c.Expect("ENTER USER PASSWORD:")
-	c.Send(plugintest.Password + "\r\n")
-	c.Expect("HP3000 Release:")
-	c.Expect("\r\n:")
-	run(t, c, "ECHO [!HPJOBNAME]", "[]")
-	c.Send("EXIT\r\n")
-	c.ExpectClosed()
-}
-
-// A guest account needs no password; its name is turned into an MPE
-// user name.
-func TestGuestAndOptions(t *testing.T) {
-	c := plugintest.Dial(t, startTelnet(t, mpe.Options{Account: "dev", Group: "work"}))
-	c.Send(acceptAll)
-	c.Expect("MPE XL:")
-	// The home group must exist: WORK is not a directory, but the home
-	// group is always the root.
-	c.Send("HELLO GUEST.DEV\r\n")
-	c.Expect("HP3000 Release:")
-	c.Expect("\r\n:")
-	run(t, c, "ECHO !HPUSER.!HPACCOUNT,!HPGROUP", "GUEST.DEV,WORK")
+// On telnet the identity is made from the account's name: test is
+// TEST of the account PIPELINE, home group PUB; a name that is
+// USER.ACCOUNT is that user. HELLO cannot log on again: telnet's
+// accounts are not the host's.
+func TestIdentityOnTelnet(t *testing.T) {
+	addr := plugintest.StartWith(t, func(as []model.Account) []model.Account {
+		mgr := as[0]
+		mgr.Name = "manager.sys"
+		return append(as, mgr)
+	}, model.Listener{Proto: "telnet", Backend: "mpe",
+		Options: plugintest.Options(t, telnet.Config{Offer: []string{"echo", "sga"}})})["telnet"]
+	c := signIn(t, addr, "manager.sys")
+	run(t, c, "ECHO !HPUSER.!HPACCOUNT,!HPGROUP,!HPHGROUP", "MANAGER.SYS,PUB,PUB")
+	run(t, c, "LISTF L@,1", "ACCOUNT=  SYS      GROUP=  PUB")
+	run(t, c, "HELLO TEST.PIPELINE", "LOGON DEVICE WON'T ALLOW THIS COMMAND. (CIERR 1403)")
+	run(t, c, "HELP CIERR 1441", "INCORRECT PASSWORD. (CIERR 1441)")
 }

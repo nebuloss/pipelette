@@ -54,21 +54,7 @@ func TestTexts(t *testing.T) {
 	}
 }
 
-func TestNames(t *testing.T) {
-	for in, want := range map[string]string{
-		"README.txt":            "README",
-		"lines.txt":             "LINES",
-		"long-name.txt":         "LONGNAME",
-		"one-byte":              "ONEBYTE",
-		"2fast":                 "FAST",
-		"averyverylongname.txt": "AVERYVER",
-		"it's.txt":              "",
-		"spaces in":             "",
-	} {
-		if got := mpeName(in); got != want {
-			t.Errorf("mpeName(%q) = %q, want %q", in, got, want)
-		}
-	}
+func TestWildcards(t *testing.T) {
 	for _, tc := range []struct {
 		pat, name string
 		ok        bool
@@ -86,11 +72,6 @@ func TestNames(t *testing.T) {
 	} {
 		if got := wildcard(tc.pat, tc.name); got != tc.ok {
 			t.Errorf("wildcard(%q, %q) = %v", tc.pat, tc.name, got)
-		}
-	}
-	for n, ok := range map[string]bool{"TEST": true, "T2": true, "2T": false, "TOOLONGNAME": false, "A-B": false, "": false} {
-		if (checkName(n) == nil) != ok {
-			t.Errorf("checkName(%q): %v", n, checkName(n))
 		}
 	}
 }

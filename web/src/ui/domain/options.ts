@@ -14,7 +14,8 @@ import type { Catalog } from './catalog'
 /**
  * A field's value while it is edited: text for anything typed (an int, a
  * JSON value and a free list included, so a half-typed value is not lost),
- * a boolean for a switch, a list for a set of checkboxes.
+ * a boolean for a switch, a list for a set of checkboxes. A secret holds
+ * the new value typed ('' keeps the stored one) or false: cleared.
  */
 export type DraftValue = string | boolean | string[]
 
@@ -51,8 +52,13 @@ export class OptionField {
     return this.spec.advanced === true
   }
 
+  /** An account attribute stored hashed: never shown, only set or cleared. */
+  get secret(): boolean {
+    return this.type === 'secret'
+  }
+
   get hasDefault(): boolean {
-    return this.spec.default !== undefined && this.spec.default !== null
+    return !this.secret && this.spec.default !== undefined && this.spec.default !== null
   }
 
   /** A strings field picked from a fixed list, drawn as checkboxes. */
@@ -94,6 +100,9 @@ export class OptionField {
   /** A stored JSON value as the editor holds it. */
   toDraft(v: unknown): DraftValue {
     switch (this.type) {
+      case 'secret':
+        // Its value never comes back: the editor starts empty.
+        return ''
       case 'bool':
         return v === true
       case 'int':
@@ -117,6 +126,10 @@ export class OptionField {
   /** The editor's value as JSON: undefined when it says nothing. */
   parse(d: DraftValue): Parsed {
     switch (this.type) {
+      case 'secret':
+        // A new value, null to clear it, or nothing: the stored one kept.
+        if (d === false) return { value: null }
+        return String(d) === '' ? {} : { value: String(d) }
       case 'bool':
         return { value: d === true }
       case 'int': {
@@ -185,10 +198,16 @@ export class OptionsModel {
     private readonly values: ReadonlyMap<string, DraftValue>,
     /** Stored keys this extension does not describe: dropped on save. */
     readonly dropped: readonly string[],
+    /** The secret fields set on the server (their values never come back). */
+    private readonly secrets: ReadonlySet<string> = new Set(),
   ) {}
 
   /** The model of an extension's fields, filled in from stored options. */
-  static from(specs: readonly FieldSpec[] | undefined, raw?: Options | null): OptionsModel {
+  static from(
+    specs: readonly FieldSpec[] | undefined,
+    raw?: Options | null,
+    secretsSet?: readonly string[] | null,
+  ): OptionsModel {
     const fields = (specs ?? []).map((s) => new OptionField(s))
     const values = new Map<string, DraftValue>()
     const dropped: string[] = []
@@ -197,7 +216,7 @@ export class OptionsModel {
       if (f === undefined) dropped.push(k)
       else values.set(k, f.toDraft(v))
     }
-    return new OptionsModel(fields, values, dropped)
+    return new OptionsModel(fields, values, dropped, new Set(secretsSet ?? []))
   }
 
   /** No fields: nothing to draw. */
@@ -216,6 +235,17 @@ export class OptionsModel {
     return this.field(name)?.defaultDraft ?? ''
   }
 
+  /**
+   * A secret's state: set on the server and kept, a new value typed, cleared
+   * (on save), or not set.
+   */
+  secretState(name: string): 'set' | 'new' | 'cleared' | 'unset' {
+    const v = this.values.get(name)
+    if (v === false) return 'cleared'
+    if (typeof v === 'string' && v !== '') return 'new'
+    return this.secrets.has(name) ? 'set' : 'unset'
+  }
+
   /** Whether the field holds a value of its own. */
   isSet(name: string): boolean {
     return this.values.has(name)
@@ -224,14 +254,14 @@ export class OptionsModel {
   set(name: string, value: DraftValue): OptionsModel {
     const next = new Map(this.values)
     next.set(name, value)
-    return new OptionsModel(this.fields, next, this.dropped)
+    return new OptionsModel(this.fields, next, this.dropped, this.secrets)
   }
 
   /** Back to the extension's default. */
   reset(name: string): OptionsModel {
     const next = new Map(this.values)
     next.delete(name)
-    return new OptionsModel(this.fields, next, this.dropped)
+    return new OptionsModel(this.fields, next, this.dropped, this.secrets)
   }
 
   /** The field's value as the extension will read it: for show_if. */
@@ -294,7 +324,11 @@ export class OptionsModel {
    * shortly ("Banner: off"): what a summary lists of the settings.
    */
   get changes(): [string, string][] {
-    return Object.entries(this.toWire() ?? {}).map(([name, v]) => [this.field(name)?.label ?? name, sayValue(v)])
+    return Object.entries(this.toWire() ?? {}).map(([name, v]) => [
+      this.field(name)?.label ?? name,
+      // A secret's value is never shown back.
+      this.field(name)?.secret === true ? (v === null ? 'cleared' : 'set') : sayValue(v),
+    ])
   }
 
   /** How many fields differ from their default: for a folded section's title. */

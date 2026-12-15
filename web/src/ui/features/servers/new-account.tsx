@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, api, type AccountView } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import { NewAccountDraft } from '../../domain/account'
+import { NewAccountDraft, accountName } from '../../domain/account'
 import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { Actions, Banner, Button, Field, Modal, Muted, Stack, TextArea } from '../../primitives'
 import { EmulationSections } from '../emulation'
+import { OptionsForm } from '../options'
 import { SignInChoice, accountPlace, accountTermNote } from './account-parts'
 
 /**
  * Adding an account to one server: its name, how it signs in (a password,
  * an SSH key where the server's type takes keys, or open access: one of
- * them), and its emulation. The name is the server's own: another server may have the same.
+ * them), its protocol's attributes if it has any (NS/VT: an MPE user's home
+ * group and account password), and its emulation. The name is the server's
+ * own: another server may have the same.
  */
 export function NewAccount({
   server: s,
@@ -26,7 +29,9 @@ export function NewAccount({
   const catalog = useCatalog()
   const proto = s.view.proto
   const keys = catalog.acceptsKeys(proto)
-  const [draft, setDraft] = useState(() => NewAccountDraft.blank(keys, catalog))
+  const spec = catalog.accountSpec(proto)
+  const name = accountName(spec)
+  const [draft, setDraft] = useState(() => NewAccountDraft.blank(keys, catalog, spec))
   const { pending, error, setError, run } = useAction()
   const p = draft.plain
 
@@ -52,7 +57,15 @@ export function NewAccount({
     <Modal title={`New account on ${s.name}`} onClose={onClose} size="lg">
       <form onSubmit={(e) => void submit(e)}>
         <Stack>
-          <Field label="Name" value={p.name} onChange={(name) => setDraft(draft.with({ name }))} autoFocus />
+          <div>
+            <Field label={name.label} value={p.name} onChange={(n) => setDraft(draft.with({ name: n }))} autoFocus />
+            {name.help !== '' && (
+              <Muted size="xs">
+                {name.help}
+                {name.example !== '' ? ` For example ${name.example}.` : ''}
+              </Muted>
+            )}
+          </div>
 
           <SignInChoice proto={proto} keys={keys} value={p.method} onChange={(method) => setDraft(draft.with({ method }))} />
           {p.method === 'password' && (
@@ -86,6 +99,10 @@ export function NewAccount({
             />
           )}
           {p.method === 'open' && <Muted>No password: anyone may sign in as {p.name.trim() || 'this name'}.</Muted>}
+
+          {!draft.attrs.empty && (
+            <OptionsForm model={draft.attrs} onChange={(attrs) => setDraft(draft.withAttrs(attrs))} />
+          )}
 
           <EmulationSections
             catalog={catalog}

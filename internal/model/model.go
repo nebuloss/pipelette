@@ -128,6 +128,10 @@ type Account struct {
 	// Term is the TERM its sessions get when the client sends none, over
 	// the server's; empty: the server's.
 	Term string `json:"term,omitempty"`
+	// Attrs are the protocol's own attributes of the account (a JSON
+	// object, plugin.AccountSpec), secrets as hashes: never sent as they
+	// are (control.AccountView says which secrets are set).
+	Attrs json.RawMessage `json:"-"`
 }
 
 // Key is one SSH public key of an account.
@@ -141,6 +145,7 @@ type Key struct {
 func (a *Account) Normalize() {
 	a.Name = strings.TrimSpace(a.Name)
 	a.BackendOptions = compact(a.BackendOptions)
+	a.Attrs = compact(a.Attrs)
 	for i := range a.Keys {
 		a.Keys[i].Line = strings.TrimSpace(a.Keys[i].Line)
 	}
@@ -163,6 +168,9 @@ func (a Account) Validate() error {
 	}
 	if err := CheckObject(a.BackendOptions); err != nil {
 		errs = append(errs, fmt.Errorf("backend_options: %w", err))
+	}
+	if err := CheckObject(a.Attrs); err != nil {
+		errs = append(errs, fmt.Errorf("attrs: %w", err))
 	}
 	return errors.Join(errs...)
 }

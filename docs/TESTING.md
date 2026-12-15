@@ -93,25 +93,30 @@ example, cursor keys in application or normal mode).
 
 Add an `hpvt` server on 1570 with term `hp2392` (and one on 1537 to test
 the "message mode" fallback). In TTerm, make an "HP VT" connection to the
-host, port 1570 (stream mode on), emulation HP 700/92 or 2392. Check:
-`login:` appears and the name is echoed once, the password not at all;
+host, port 1570 (stream mode on), emulation HP 700/92 or 2392. Add an
+account `TEST.PIPELINE` (an MPE user: USER.ACCOUNT). Check: `MPE XL:`
+appears, `HELLO TEST.PIPELINE` is echoed by TTerm, `ENTER USER (TEST)
+PASSWORD:` takes the password without echo; with an account password
+set on the account, `ENTER ACCOUNT (PIPELINE) PASSWORD:` comes first;
 the shell prompt; each key echoes as typed, Backspace erases, arrows and
 Tab work in the editor; `echo hello` prints hello on its own line, with
 no blank line after Enter; `info` shows TERM hp2392 and `hpvt.node` =
 TTerm's "Local NS nodename"; Break (and ^Y) stops `sleep 30`; the menu
 backend draws and takes arrow keys; `exit` makes TTerm disconnect
-cleanly; three bad passwords give "Logon Failed". With `echo: client`,
+cleanly; three failed HELLOs give `TOO MANY FAILED ATTEMPTS` and
+"Logon Failed". With `echo: client`,
 TTerm echoes locally. Turn stream mode off to check the 1537 server.
 
 MPE interpreter over NS/VT (record mode): a server `hpvt` landing in
-`mpe`. `MPE XL:` appears; `HELLO user.PIPELINE` asks for the password
-without echo; `RUN TESTCC` (each line says what should happen); `RUN
+`mpe`. `MPE XL:` appears; `HELLO TEST.PIPELINE` asks for the password
+without echo; SHOWME shows `TEST.PIPELINE,PUB`, LISTF `ACCOUNT=
+PIPELINE`; `HELLO TEST.PIPELINE,BIG` logs on to the group BIG; `RUN TESTCC` (each line says what should happen); `RUN
 TESTREAD` and its six reads, each showing what came back and how the
 read ended; ^Y or Break during a read, then SHOWME (IN BREAK) and RESUME
 (READ PENDING); `BYE` ends the session cleanly.
 
 HP block-mode forms: a server `hpvt` landing in `forms`. In TTerm (HP
-700/92 or 2392): the sign-on panel is the logon; Tab moves between
+700/92 or 2392): HELLO first, then the forms start signed on; Tab moves between
 fields, Enter sends them, f1–f8 show their labels, f3 goes back; the
 Terminal panel says the NS/VT client's block driver mode is in use. Not
 yet seen with TTerm: whether it accepts driver mode 2, which field

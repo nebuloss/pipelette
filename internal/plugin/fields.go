@@ -18,7 +18,9 @@ type Field struct {
 	//   string, text (several lines), int, bool, choice (one of Choices),
 	//   strings (a list of strings), account (an account name),
 	//   terminal (a terminal type), json (a raw JSON value, for the
-	//   rare structured option).
+	//   rare structured option), secret (an account attribute stored
+	//   hashed with package secret and never shown: set, replaced or
+	//   cleared, as an account's password; AccountSpec).
 	Type    FieldType `json:"type"`
 	Help    string    `json:"help,omitempty"`
 	Choices []string  `json:"choices,omitempty"`
@@ -48,6 +50,7 @@ const (
 	FieldAccount  FieldType = "account"
 	FieldTerminal FieldType = "terminal"
 	FieldJSON     FieldType = "json"
+	FieldSecret   FieldType = "secret"
 )
 
 // MustFields parses an options.json resource; it panics on a malformed
@@ -60,7 +63,7 @@ func MustFields(src []byte) []Field {
 	seen := map[string]bool{}
 	for _, f := range fs {
 		switch f.Type {
-		case FieldString, FieldText, FieldInt, FieldBool, FieldStrings, FieldAccount, FieldTerminal, FieldJSON:
+		case FieldString, FieldText, FieldInt, FieldBool, FieldStrings, FieldAccount, FieldTerminal, FieldJSON, FieldSecret:
 		case FieldChoice:
 			if len(f.Choices) == 0 {
 				panic(fmt.Sprintf("options.json: %s: choice without choices", f.Name))

@@ -461,15 +461,25 @@ func (c *client) checkClean() {
 	}
 }
 
-// signIn logs in as the test account, key by key.
+// hello logs on as the test account, TEST.PIPELINE, with HELLO and the
+// user password prompt.
+func (c *client) hello() {
+	c.t.Helper()
+	c.Expect("MPE XL:")
+	c.Type("HELLO TEST.PIPELINE\r")
+	c.Expect("HELLO TEST.PIPELINE\r\nENTER USER (TEST) PASSWORD:")
+	c.Type(plugintest.Password + "\r")
+}
+
+// signIn logs on and waits for the shell's prompt.
 func (c *client) signIn() {
 	c.t.Helper()
-	c.Expect("login: ")
-	c.Type("test\r")
-	c.Expect("test\r\nPassword: ")
-	c.Type(plugintest.Password + "\r")
-	c.Expect("test@pipelette:/$ ")
+	c.hello()
+	c.Expect(shellPrompt)
 }
+
+// shellPrompt is the shell's prompt for the test account.
+const shellPrompt = "TEST.PIPELINE@pipelette:/$ "
 
 func start(t *testing.T, o hpvt.Options, backend string) string {
 	t.Helper()
@@ -478,7 +488,7 @@ func start(t *testing.T, o hpvt.Options, backend string) string {
 
 func TestNegotiation(t *testing.T) {
 	c := dial(t, start(t, hpvt.Options{}, ""))
-	c.Expect("login: ")
+	c.Expect("MPE XL:")
 	c.mu.Lock()
 	am, tm, control := c.am, c.tmReply, c.control
 	c.mu.Unlock()
@@ -492,8 +502,9 @@ func TestNegotiation(t *testing.T) {
 	if !bytes.Equal(tm, unhex("00 0e 02 01 00 00 00 01  80 00 00 00 00 04")) {
 		t.Errorf("TM negotiation reply: % x", tm)
 	}
-	// System break enabled, then echo off and line editing off.
-	if len(control) != 2 ||
+	// System break enabled, then echo off and line editing off (then
+	// the logon's record read asks for its own).
+	if len(control) < 2 ||
 		!bytes.Equal(control[0], unhex("00 0a 02 04 00 00 00 02  01 01")) ||
 		!bytes.Equal(control[1], unhex("00 14 02 04 00 01 00 03  c0 00 01 02 00 00 0d 00 00 00 00 00")) {
 		t.Errorf("terminal control: % x", control)
@@ -501,14 +512,15 @@ func TestNegotiation(t *testing.T) {
 	c.checkClean()
 }
 
-func TestLoginAndShell(t *testing.T) {
+// The logon is MPE's whatever the emulation: HELLO, then the shell.
+func TestLogonAndShell(t *testing.T) {
 	c := dial(t, start(t, hpvt.Options{}, ""))
-	c.Expect("login: ")
-	c.Type("test\r")
-	// The server echoes the name; the password is not echoed.
-	c.Expect("test\r\nPassword: ")
+	c.Expect("MPE XL:")
+	c.Type("HELLO TEST.PIPELINE\r")
+	// The terminal echoes the line; the password is not echoed.
+	c.Expect("HELLO TEST.PIPELINE\r\nENTER USER (TEST) PASSWORD:")
 	c.Type(plugintest.Password + "\r")
-	if got := c.Expect("test@pipelette:/$ "); strings.Contains(got, plugintest.Password) {
+	if got := c.Expect(shellPrompt); strings.Contains(got, plugintest.Password) {
 		t.Errorf("password echoed: %q", got)
 	}
 	c.Type("echo hello\r")
@@ -548,7 +560,7 @@ func TestBreakInterrupts(t *testing.T) {
 	c.Expect("sleep 30\r\n")
 	time.Sleep(100 * time.Millisecond)
 	c.Break()
-	c.Expect("test@pipelette:/$ ")
+	c.Expect(shellPrompt)
 	// A read is pending again: keys still arrive.
 	c.Type("echo after\r")
 	c.Expect("after\r\n")
@@ -558,29 +570,30 @@ func TestBreakInterrupts(t *testing.T) {
 func TestBreakDisabled(t *testing.T) {
 	f := false
 	c := dial(t, start(t, hpvt.Options{Break: &f}, ""))
-	c.Expect("login: ")
+	c.Expect("MPE XL:")
 	c.mu.Lock()
 	am, control, on := c.am, c.control, c.breakOn
 	c.mu.Unlock()
-	if on || len(control) != 1 || binary.BigEndian.Uint16(am[26:]) != 0 {
+	if on || len(control) < 1 || control[0][5] != 1 || binary.BigEndian.Uint16(am[26:]) != 0 {
 		t.Errorf("break enabled: AM % x, control % x", am, control)
 	}
 }
 
 func TestClientEcho(t *testing.T) {
 	c := dial(t, start(t, hpvt.Options{Echo: "client"}, ""))
-	c.Expect("login: ")
+	c.Expect("MPE XL:")
 	c.mu.Lock()
 	am, control := c.am, c.control
 	c.mu.Unlock()
 	if am[16] != 1 || control[1][10] != 3 {
 		t.Errorf("client echo not asked for: AM % x, driver % x", am, control[1])
 	}
-	// The server does not echo the name: the client did.
-	c.Type("test\r")
-	if got := c.Expect("Password: "); strings.Contains(got, "test") {
-		t.Errorf("server echoed: %q", got)
-	}
+	// The logon's lines are record reads: the terminal echoes them
+	// whatever the setting (the scripted client shows what it echoed).
+	c.Type("HELLO TEST.PIPELINE\r")
+	c.Expect("ENTER USER (TEST) PASSWORD:")
+	c.Type(plugintest.Password + "\r")
+	c.Expect(shellPrompt)
 }
 
 func TestNoLoginEcho(t *testing.T) {
@@ -595,26 +608,20 @@ func TestNoLoginEcho(t *testing.T) {
 	c.checkClean()
 }
 
-func TestLoginFailedTerminates(t *testing.T) {
+// Three failed HELLOs: CIERR 1408's text, then Terminate with reason 6,
+// logon failed (VT 32).
+func TestLogonFailedTerminates(t *testing.T) {
 	c := dial(t, start(t, hpvt.Options{}, ""))
 	for i := 0; i < 3; i++ {
-		c.Expect("login: ")
-		c.Type("test\rwrong\r")
-		c.Expect("Login incorrect")
+		c.Expect("MPE XL:")
+		c.Type("HELLO TEST/WRONG.PIPELINE\r")
+		c.Expect("INCORRECT PASSWORD. (CIERR 1441)")
 	}
-	c.mu.Lock()
-	// Three one-second delays: give it time.
-	deadline := time.Now().Add(10 * time.Second)
-	for !c.closed && time.Now().Before(deadline) {
-		c.mu.Unlock()
-		time.Sleep(50 * time.Millisecond)
-		c.mu.Lock()
+	c.Expect("TOO MANY FAILED ATTEMPTS, THIS DEVICE IS NOW DISCONNECTED.")
+	if r := c.ExpectTerminated(); r != 6 {
+		t.Errorf("terminate reason %d after failed logons", r)
 	}
-	term := c.terminate
-	c.mu.Unlock()
-	if term == nil || binary.BigEndian.Uint16(term[10:]) != 6 {
-		t.Errorf("terminate after failed logins: % x", term)
-	}
+	c.checkClean()
 }
 
 func TestClientCloses(t *testing.T) {
@@ -636,15 +643,18 @@ func TestOptionErrors(t *testing.T) {
 	f := false
 	for _, o := range []any{
 		map[string]any{"bogus": 1},
-		hpvt.Options{User: "nobody"},
+		hpvt.Options{User: "NOBODY.PIPELINE"},
 		hpvt.Options{Echo: "both"},
+		// Without logon the user is USER.ACCOUNT too.
+		hpvt.Options{Login: &f, User: "nobody"},
+		hpvt.Options{Login: &f, User: "1A.PIPELINE"},
 	} {
 		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err == nil {
 			t.Errorf("options %+v accepted", o)
 		}
 	}
-	for _, o := range []hpvt.Options{{Login: &f}, {Login: &f, User: "nobody"}, {Echo: "client", Break: &f}} {
+	for _, o := range []hpvt.Options{{Login: &f}, {Login: &f, User: "manager.sys"}, {Echo: "client", Break: &f}} {
 		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err != nil {
 			t.Errorf("options %+v: %v", o, err)

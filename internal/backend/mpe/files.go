@@ -8,67 +8,19 @@ import (
 	"strings"
 
 	"github.com/nebuloss/pipelette/internal/cli"
+	"github.com/nebuloss/pipelette/internal/mpe"
 	"github.com/nebuloss/pipelette/internal/vfs"
 )
 
-// MPE file names over the session's files: the home group (PUB) is the
-// root directory, every other group a top-level directory, and a file
-// is FILE.GROUP.ACCOUNT. A name becomes an MPE name by keeping the
-// letters and digits before its first ".", in upper case, eight at most
-// ("lines.txt" is LINES); names that give no valid MPE name, or one
-// already taken in the group, are not shown.
-
-// mpeName is the MPE name of a file or directory name, "" if none.
-func mpeName(n string) string {
-	stem, _, _ := strings.Cut(n, ".")
-	var b strings.Builder
-	for i := 0; i < len(stem); i++ {
-		c := stem[i]
-		if isAlpha(c) || (isDigit(c) && b.Len() > 0) {
-			b.WriteByte(c)
-		} else if !isDigit(c) && c != '-' && c != '_' {
-			return "" // not a plain name (spaces, quotes, non-ASCII)
-		}
-	}
-	s := strings.ToUpper(b.String())
-	if len(s) > 8 {
-		s = s[:8]
-	}
-	return s
-}
+// MPE file names over the session's files (mpe.Groups): the user's home
+// group is the root directory, every other group a top-level directory,
+// and a file is FILE.GROUP.ACCOUNT. A name becomes an MPE name by
+// keeping the letters and digits before its first ".", in upper case,
+// eight at most ("lines.txt" is LINES, mpe.FileName); names that give no
+// valid MPE name, or one already taken in the group, are not shown.
 
 // group is an MPE group and its directory.
-type group struct{ name, dir string }
-
-// groups lists the account's groups: the home group, then the
-// top-level directories, by name.
-func groups(fs *vfs.FS, o Options) []group {
-	out := []group{{o.Group, "/"}}
-	seen := map[string]bool{o.Group: true}
-	list, _ := fs.List("/")
-	var more []group
-	for _, e := range list {
-		if !e.IsDir() {
-			continue
-		}
-		if n := mpeName(e.Name()); n != "" && !seen[n] {
-			seen[n] = true
-			more = append(more, group{n, "/" + e.Name()})
-		}
-	}
-	sort.Slice(more, func(i, j int) bool { return more[i].name < more[j].name })
-	return append(out, more...)
-}
-
-// groupDir is the directory of group g.
-func groupDir(fs *vfs.FS, o Options, g string) (string, bool) {
-	for _, gr := range groups(fs, o) {
-		if gr.name == strings.ToUpper(g) {
-			return gr.dir, true
-		}
-	}
-	return "", false
-}
+type group = mpe.Group
 
 // file is an MPE file of a group.
 type file struct {
@@ -89,7 +41,7 @@ func files(fs *vfs.FS, dir string) []file {
 		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		n := mpeName(e.Name())
+		n := mpe.FileName(e.Name())
 		if n == "" || seen[n] {
 			continue
 		}
@@ -165,14 +117,14 @@ func (c *ci) parseFileset(s string, wild bool) (fileset, error) {
 // match lists the files of a fileset, by group.
 func (c *ci) match(fs fileset) map[group][]file {
 	out := map[group][]file{}
-	if !wildcard(fs.account, c.b.o.Account) {
+	if !wildcard(fs.account, c.id.Account) {
 		return out
 	}
-	for _, g := range groups(c.s.Files(), c.b.o) {
-		if !wildcard(fs.group, g.name) {
+	for _, g := range mpe.Groups(c.s.Files(), c.id.Home) {
+		if !wildcard(fs.group, g.Name) {
 			continue
 		}
-		for _, f := range files(c.s.Files(), g.dir) {
+		for _, f := range files(c.s.Files(), g.Dir) {
 			if wildcard(fs.file, f.name) {
 				out[g] = append(out[g], f)
 			}
@@ -224,13 +176,13 @@ func (c *ci) listf(args string) error {
 	for g := range found {
 		gs = append(gs, g)
 	}
-	sort.Slice(gs, func(i, j int) bool { return gs[i].name < gs[j].name })
+	sort.Slice(gs, func(i, j int) bool { return gs[i].Name < gs[j].Name })
 	for _, g := range gs {
 		if level > 0 || len(gs) > 1 {
 			if err := c.line(""); err != nil {
 				return err
 			}
-			if err := c.line(msg("listf.header", "account", c.b.o.Account, "group", g.name)); err != nil {
+			if err := c.line(msg("listf.header", "account", c.id.Account, "group", g.Name)); err != nil {
 				return err
 			}
 		}

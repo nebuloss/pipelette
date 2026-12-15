@@ -21,6 +21,12 @@
 // form terminal, form/hpblock) put the client's driver in block mode:
 // the client's terminal sends the whole screen, ended by RS.
 //
+// The host's accounts follow MPE's accounting structure (internal/mpe):
+// an account is an MPE user of an MPE account, named USER.ACCOUNT, with
+// a home group and an optional account password (res/account.json). The
+// logon is the host's too: "MPE XL:", HELLO and the password prompts,
+// whatever the emulation the session lands in.
+//
 // The wire format is package vtwire, which the admin web terminal's
 // NS/VT client shares.
 package hpvt
@@ -35,7 +41,7 @@ import (
 
 	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/ldisc"
-	"github.com/nebuloss/pipelette/internal/login"
+	"github.com/nebuloss/pipelette/internal/mpe"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/hpvt/vtwire"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -43,10 +49,10 @@ import (
 
 // Options are the listener's "options".
 type Options struct {
-	// Login asks for a name and password (default true).
+	// Login runs MPE's logon, HELLO user.account (default true).
 	Login *bool `json:"login,omitempty"`
-	// User is the name sessions run as when Login is false (default
-	// DefaultUser); no account is needed.
+	// User is who sessions run as when Login is false, USER.ACCOUNT
+	// (default DefaultUser); no account is needed.
 	User string `json:"user,omitempty"`
 	// Echo is "server" (default: the client's local echo is off, the
 	// server echoes) or "client" (the client echoes each key itself).
@@ -58,6 +64,9 @@ type Options struct {
 //go:embed res/options.json
 var optionsJSON []byte
 
+//go:embed res/account.json
+var accountJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "hpvt",
@@ -66,6 +75,9 @@ func init() {
 		Maturity:  plugin.Experimental,
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
+		// MPE's accounting structure: USER.ACCOUNT, a home group, an
+		// account password.
+		Account: plugin.MustAccountSpec(accountJSON, mpe.CheckAccount),
 		// Record reads and writes go through the client's own driver
 		// (records.go), and so do the block reads of an HP form
 		// terminal (form/hpblock): block driver mode.
@@ -75,8 +87,8 @@ func init() {
 	}, New)
 }
 
-// DefaultUser is the session name when there is no login.
-const DefaultUser = "guest"
+// DefaultUser is who sessions run as when there is no login.
+const DefaultUser = "GUEST." + mpe.DefaultAccount
 
 type handler struct {
 	o   Options
@@ -93,6 +105,11 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 		if o.User == "" {
 			o.User = DefaultUser
 		}
+		user, account, err := mpe.ParseName(o.User)
+		if err != nil {
+			return nil, fmt.Errorf("user: %w", err)
+		}
+		o.User = user + "." + account
 	} else if o.User != "" {
 		return nil, errors.New(`"user" is only used with "login": false`)
 	}
@@ -145,7 +162,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 
 	var u auth.User
 	if h.o.Login == nil || *h.o.Login {
-		u, err = h.env.Logon(ctx, s, login.Options{})
+		u, err = h.logon(ctx, s)
 		if err != nil {
 			// Wrong passwords, or the login timeout: VT 32 names both
 			// ("the logon timed out"). A host stopping: a control request.
@@ -161,6 +178,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		// lands where the server says (its backend, else the default).
 		u = auth.User{Name: h.o.User}
 		s.SetUser(u.Name)
+		mpe.ForName(u.Name).Record(s)
 	}
 	err = h.env.RunBackend(ctx, s, u)
 	switch {
@@ -174,4 +192,18 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		c.terminate(vtwire.TerminateNormal)
 	}
 	return err
+}
+
+// logon signs the user in: MPE's logon dialog (internal/mpe), read with
+// the terminal's own line editing, the passwords with its echo off. The
+// admin terminal, already signed in as an account, gets no dialog.
+func (h *handler) logon(ctx context.Context, s *session.Session) (auth.User, error) {
+	if name, ok := auth.SignedIn(s.Remote()); ok {
+		if u, ok := h.env.Users.Lookup(name); ok {
+			mpe.SignIn(s, h.env.Users, u)
+			s.Log().Info("User signed in", "user", u.Name, "method", "admin")
+			return u, nil
+		}
+	}
+	return mpe.Logon(ctx, s, h.env.Users)
 }

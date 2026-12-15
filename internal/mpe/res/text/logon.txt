@@ -1,0 +1,35 @@
+# MPE's logon: the prompt, the password prompts and the errors HELLO
+# gives.
+#
+# The password prompts name what they protect, as MPE XL does since
+# release 3.0: "all password prompts will contain the account, user, or
+# group name [...] ENTER USER (MANAGER) PASSWORD:" (Communicator 3000/XL,
+# Release 3.0, "Enhanced Logon Password Prompting"); the account prompt
+# is the User's Guide's "ENTER ACCOUNT PASSWORD:" (Using Your System,
+# "To use passwords") with the name, the same way.
+logon.prompt: MPE XL:
+logon.account-password: ENTER ACCOUNT ({account}) PASSWORD:
+logon.user-password: ENTER USER ({user}) PASSWORD:
+# CIERR 1408, which the manual prints without its number.
+logon.disconnected: TOO MANY FAILED ATTEMPTS, THIS DEVICE IS NOW DISCONNECTED.
+
+# CI errors and warnings of the logon, from HP's MPE/iX Error Messages
+# Manual Volume I (32650-90066), "CI Error Messages". The number is added
+# by the format.
+err.format: {text} (CIERR {n})
+warn.format: {text} (CIWARN {n})
+
+cierr.1402: EXPECTED HELLO, :JOB, :DATA, OR (CMD) AS LOGON.
+cierr.1424: EXPECTED [SESSION NAME,] USER.ACCT [,GROUP]
+cierr.1425: EXPECTED USER PASSWORD.
+cierr.1426: EXPECTED ACCOUNT NAME.
+cierr.1427: EXPECTED ACCOUNT PASSWORD.
+cierr.1429: EXPECTED GROUP NAME.
+cierr.1430: EXPECTED GROUP PASSWORD.
+cierr.1434: FIRST CHARACTER IN NAME NOT ALPHABETIC.
+cierr.1435: NAME GREATER THAN 8 CHARACTERS LONG.
+cierr.1436: ACCT/USER EXIST, GROUP NAME DOESN'T.
+cierr.1437: NON-EXISTENT ACCOUNT.
+cierr.1438: ACCT EXISTS, USER NAME DOESN'T.
+cierr.1441: INCORRECT PASSWORD.
+ciwarn.1452: UNKNOWN KEYWORD. EXPECTED ONE OF TERM, PRI, TIME, INPRI, HIPRI, OUTCLASS, RESTART.

@@ -193,10 +193,19 @@ func startListener(t *testing.T, l model.Listener) *browser {
 	return open(t, func(remote net.Addr) (net.Conn, error) { return srv.Connect(l.Name, remote) }, proto)
 }
 
-// signIn answers the protocol's login (SSH's in the terminal, the
-// others' getty prompt).
+// signIn answers the protocol's login (SSH's in the terminal, NS/VT's
+// MPE logon, the others' getty prompt).
 func signIn(b *browser, proto string) {
 	b.t.Helper()
+	if proto == "hpvt" {
+		// The host's logon, whatever the emulation: the line edited by
+		// the terminal, the password read with its echo off.
+		b.expect("MPE XL:")
+		b.send("HELLO TEST.PIPELINE\r")
+		b.expect("ENTER USER (TEST) PASSWORD:")
+		b.send(plugintest.Password + "\r")
+		return
+	}
 	if proto == "ssh" {
 		b.expect("login as: ")
 		b.send("test\r")
@@ -209,6 +218,9 @@ func signIn(b *browser, proto string) {
 	b.expect("Password: ")
 	b.send(plugintest.Password + "\r")
 }
+
+// user is the test account's name on proto: USER.ACCOUNT on NS/VT.
+func user(proto string) string { return plugintest.AccountName(proto, plugintest.User) }
 
 // ending is what the terminal shows when the host ends the session.
 func ending(b *browser, proto string) {
@@ -225,7 +237,7 @@ func ending(b *browser, proto string) {
 var scripts = map[string]func(t *testing.T, b *browser, proto string){
 	"shell": func(t *testing.T, b *browser, proto string) {
 		signIn(b, proto)
-		b.expect("test@pipelette:/$ ")
+		b.expect(user(proto) + "@pipelette:/$ ")
 		// Backspace is DEL from xterm.js.
 		b.send("echo hellx\x7fo\r")
 		b.expect("\r\nhello\r\n")
@@ -268,14 +280,9 @@ var scripts = map[string]func(t *testing.T, b *browser, proto string){
 		b.leave()
 	},
 	"mpe": func(t *testing.T, b *browser, proto string) {
-		if proto != "ssh" {
-			b.expect("MPE XL:")
-			b.send("HELLO TEST.PIPELINE\r")
-			b.expect("ENTER USER PASSWORD:")
-			b.send(plugintest.Password + "\r")
-		} else {
-			signIn(b, proto)
-		}
+		// On NS/VT, HELLO; elsewhere the protocol's own sign-in, the
+		// identity made from the account's name.
+		signIn(b, proto)
 		b.expect("HP3000 Release:")
 		b.expect("\n:")
 		// The line edited (on NS/VT by the terminal), DEL erasing.
@@ -288,9 +295,10 @@ var scripts = map[string]func(t *testing.T, b *browser, proto string){
 		ending(b, proto)
 	},
 	"forms": func(t *testing.T, b *browser, proto string) {
-		if proto != "ssh" {
+		if proto != "ssh" && proto != "hpvt" {
 			// The sign-on panel is the logon: in character mode on an
-			// xterm, the fields edited on the server.
+			// xterm, the fields edited on the server. (NS/VT logs on
+			// with HELLO: the forms start signed on.)
 			b.expect("SIGN-ON")
 			b.expect("User ID")
 			b.send("test\t" + plugintest.Password + "\r")
@@ -309,12 +317,11 @@ var scripts = map[string]func(t *testing.T, b *browser, proto string){
 // (with the HP profile the server forces).
 func TestHPVTBlockModeRefused(t *testing.T) {
 	b := startListener(t, model.Listener{Name: "hpvt", Proto: "hpvt", Addr: "127.0.0.1:0", Backend: "forms", Term: "hp2392", TermForce: true})
+	signIn(b, "hpvt")
 	b.expect("\x1b*s^") // the terminal ID request, unanswered: its read times out
-	b.expect("HP2392 SIGN-ON")
+	b.expect("HP2392 FORMS MENU")
 	b.expect("\x1bX\x1b&k0B") // block refused: format and block mode off
-	b.expect("HP2392 SIGN-ON")
-	b.send("test\t" + plugintest.Password + "\r")
-	b.expect("FORMS MENU")
+	b.expect("HP2392 FORMS MENU")
 	b.send("x\r")
 	b.expect("NS/VT session ended: normal exit (VT 48)")
 	b.ended()
@@ -324,10 +331,7 @@ func TestHPVTBlockModeRefused(t *testing.T) {
 // terminal as freevt3k's driver edits them.
 func TestHPVTRecordReads(t *testing.T) {
 	b := start(t, "hpvt", "mpe")
-	b.expect("MPE XL:")
-	b.send("HELLO TEST.PIPELINE\r")
-	b.expect("ENTER USER PASSWORD:")
-	b.send(plugintest.Password + "\r")
+	signIn(b, "hpvt")
 	b.expect("\n:")
 	// Line delete: ^X, echoed as the AM negotiation says.
 	b.send("SHOWJOX\x18SHOWME\r")

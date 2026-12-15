@@ -81,6 +81,10 @@ type Info struct {
 	// same Name share their accounts: every SSH server knows the SSH
 	// accounts.
 	Auth []AuthMethod `json:"auth,omitempty"`
+	// Account, for a protocol with accounts, is what its accounts are
+	// beyond pipelette's own: how their names read and the attributes
+	// it keeps for each (account.go). None: any name, no attributes.
+	Account *AccountSpec `json:"account,omitempty"`
 	// Native, for a protocol, lists the devices it carries natively
 	// beyond the stream (landing.go): "record" for a terminal that edits
 	// lines itself. A backend on another device runs on the stream, the
@@ -126,6 +130,14 @@ func (i Info) Validate() error {
 		case AuthPassword, AuthPublicKey:
 		default:
 			return fmt.Errorf("%s: unknown auth method %q", i.Name, m)
+		}
+	}
+	if i.Account != nil {
+		if len(i.Auth) == 0 {
+			return fmt.Errorf("%s: account attributes without accounts", i.Name)
+		}
+		if err := i.Account.validate(); err != nil {
+			return fmt.Errorf("%s: %w", i.Name, err)
 		}
 	}
 	switch i.Maturity {

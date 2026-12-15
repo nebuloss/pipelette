@@ -376,33 +376,55 @@ func (c *Control) Session(id uint64) *session.Session { return c.srv.Session(id)
 
 // ---- accounts
 
-// AccountView is an account as the admin UI sees it: never the hash.
+// AccountView is an account as the admin UI sees it: never a hash, its
+// password's or a secret attribute's.
 type AccountView struct {
 	model.Account
 	HasPassword bool `json:"has_password"`
 	CanLogIn    bool `json:"can_log_in"`
+	// Attrs are its protocol's attributes (plugin.AccountSpec) but the
+	// secrets; SecretsSet names the secret ones that are set.
+	Attrs      json.RawMessage `json:"attrs,omitempty"`
+	SecretsSet []string        `json:"secrets_set,omitempty"`
 }
 
-func accountView(a model.Account) AccountView {
-	return AccountView{Account: a, HasPassword: a.Password != "", CanLogIn: a.CanLogIn()}
+func accountView(a model.Account, proto string) AccountView {
+	v := AccountView{Account: a, HasPassword: a.Password != "", CanLogIn: a.CanLogIn()}
+	v.Attrs, v.SecretsSet = accountSpec(proto).PublicAttrs(a.Attrs)
+	return v
+}
+
+// accountSpec is the account attributes of a protocol; nil for none.
+func accountSpec(proto string) *plugin.AccountSpec {
+	info, _ := plugin.Protocols.Info(proto)
+	return info.Account
 }
 
 // Accounts returns every account.
 func (c *Control) Accounts(ctx context.Context) ([]AccountView, error) {
+	ls, err := c.st.Listeners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	proto := map[int64]string{}
+	for _, l := range ls {
+		proto[l.ID] = l.Proto
+	}
 	as, err := c.st.Accounts(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]AccountView, len(as))
 	for i, a := range as {
-		out[i] = accountView(a)
+		out[i] = accountView(a, proto[a.Listener])
 	}
 	return out, nil
 }
 
 // AccountsOf returns one server's accounts.
 func (c *Control) AccountsOf(ctx context.Context, listener int64) ([]AccountView, error) {
-	if _, err := c.st.Listener(ctx, listener); err != nil {
+	l, err := c.st.Listener(ctx, listener)
+	if err != nil {
 		return nil, err
 	}
 	as, err := c.st.AccountsOf(ctx, listener)
@@ -411,7 +433,7 @@ func (c *Control) AccountsOf(ctx context.Context, listener int64) ([]AccountView
 	}
 	out := make([]AccountView, len(as))
 	for i, a := range as {
-		out[i] = accountView(a)
+		out[i] = accountView(a, l.Proto)
 	}
 	return out, nil
 }
@@ -419,7 +441,14 @@ func (c *Control) AccountsOf(ctx context.Context, listener int64) ([]AccountView
 // Account returns one account.
 func (c *Control) Account(ctx context.Context, id int64) (AccountView, error) {
 	a, err := c.st.Account(ctx, id)
-	return accountView(a), err
+	if err != nil {
+		return AccountView{}, err
+	}
+	l, err := c.st.Listener(ctx, a.Listener)
+	if err != nil {
+		return AccountView{}, err
+	}
+	return accountView(a, l.Proto), nil
 }
 
 // NewAccount is what the admin UI sends to create an account: the
@@ -432,6 +461,9 @@ type NewAccount struct {
 	Backend        string          `json:"backend"`
 	BackendOptions json.RawMessage `json:"backend_options"`
 	Term           string          `json:"term"`
+	// Attrs are its protocol's attributes (plugin.AccountSpec), secret
+	// ones in clear, hashed here.
+	Attrs json.RawMessage `json:"attrs"`
 }
 
 // CreateAccount validates, stores and activates an account.
@@ -452,13 +484,17 @@ func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccoun
 		}
 		a.Password = h
 	}
-	a.Normalize()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	l, err := c.st.Listener(ctx, listener)
 	if err != nil {
 		return AccountView{}, err
 	}
+	if a.Attrs, err = accountSpec(l.Proto).MergeAttrs(nil, n.Attrs, secret.Hash); err != nil {
+		return AccountView{}, invalid(err)
+	}
+	a.Normalize()
+	c.srv.NormalizeAccount(l.Proto, &a)
 	if err := invalid(c.srv.CheckAccount(l.Proto, a)); err != nil {
 		return AccountView{}, err
 	}
@@ -467,7 +503,7 @@ func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccoun
 		return AccountView{}, err
 	}
 	c.log.Info("Added an account", "account", a.Name, "listener", l.Name)
-	return accountView(a), c.reloadAccounts(ctx, listener)
+	return accountView(a, l.Proto), c.reloadAccounts(ctx, listener)
 }
 
 // AccountChange is what the admin UI sends to change an account's
@@ -479,12 +515,24 @@ type AccountChange struct {
 	Backend        *string          `json:"backend"`
 	BackendOptions *json.RawMessage `json:"backend_options"`
 	Term           *string          `json:"term"`
+	// Attrs change its protocol's attributes: the plain ones given
+	// replace the stored ones (one left out goes back to its default); a
+	// secret left out is kept, null or "" clears it, a string (in clear)
+	// sets it (plugin.AccountSpec.MergeAttrs).
+	Attrs *json.RawMessage `json:"attrs"`
 }
 
-// UpdateAccount changes an account's name, guest flag and backend.
-// Making an account a guest removes its password.
+// UpdateAccount changes an account's name, guest flag, backend and
+// attributes. Making an account a guest removes its password.
 func (c *Control) UpdateAccount(ctx context.Context, id int64, ch AccountChange) (AccountView, error) {
-	return c.changeAccount(ctx, id, func(a *model.Account) error {
+	return c.changeAccount(ctx, id, func(a *model.Account, proto string) error {
+		if ch.Attrs != nil {
+			attrs, err := accountSpec(proto).MergeAttrs(a.Attrs, *ch.Attrs, secret.Hash)
+			if err != nil {
+				return err
+			}
+			a.Attrs = attrs
+		}
 		if ch.Term != nil {
 			a.Term = strings.TrimSpace(*ch.Term)
 		}
@@ -524,7 +572,7 @@ func (c *Control) SetPassword(ctx context.Context, id int64, password string) (A
 			return AccountView{}, err
 		}
 	}
-	return c.changeAccount(ctx, id, func(a *model.Account) error {
+	return c.changeAccount(ctx, id, func(a *model.Account, _ string) error {
 		if a.Guest && h != "" {
 			return errors.New("a guest has no password")
 		}
@@ -536,7 +584,7 @@ func (c *Control) SetPassword(ctx context.Context, id int64, password string) (A
 // AddKey adds an SSH public key (authorized_keys format) to an account.
 func (c *Control) AddKey(ctx context.Context, id int64, line string) (AccountView, error) {
 	line = strings.TrimSpace(line)
-	return c.changeAccount(ctx, id, func(a *model.Account) error {
+	return c.changeAccount(ctx, id, func(a *model.Account, _ string) error {
 		if line == "" {
 			return errors.New("empty key")
 		}
@@ -582,21 +630,22 @@ func (c *Control) DeleteAccount(ctx context.Context, id int64) error {
 
 // changeAccount loads an account, applies edit, validates the result,
 // stores it with write and reloads the account table.
-func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.Account) error, write func(model.Account) error) (AccountView, error) {
+func (c *Control) changeAccount(ctx context.Context, id int64, edit func(a *model.Account, proto string) error, write func(model.Account) error) (AccountView, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, err := c.st.Account(ctx, id)
 	if err != nil {
 		return AccountView{}, err
 	}
-	if err := edit(&a); err != nil {
-		return AccountView{}, invalid(err)
-	}
-	a.Normalize()
 	l, err := c.st.Listener(ctx, a.Listener)
 	if err != nil {
 		return AccountView{}, err
 	}
+	if err := edit(&a, l.Proto); err != nil {
+		return AccountView{}, invalid(err)
+	}
+	a.Normalize()
+	c.srv.NormalizeAccount(l.Proto, &a)
 	if err := invalid(c.srv.CheckAccount(l.Proto, a)); err != nil {
 		return AccountView{}, err
 	}

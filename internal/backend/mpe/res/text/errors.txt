@@ -2,7 +2,9 @@
 # (32650-90066), "CI Error Messages". The number is added by the format.
 # HP's "!" (the inserted parameter) is {name}. The texts of 1428, 1501,
 # 8121, 8124, 8136 and 8139 were not checked against the manual: the
-# numbers and wording follow the neighbouring messages' style.
+# numbers and wording follow the neighbouring messages' style. The
+# logon's errors are the host's: internal/mpe's catalog (HELP CIERR n
+# shows them too).
 
 err.format: {text} (CIERR {n})
 warn.format: {text} (CIWARN {n})
@@ -17,19 +19,8 @@ cierr.975: UNKNOWN COMMAND NAME.
 cierr.986: COMMAND NOT ALLOWED IN BREAK.
 cierr.989: PROGRAM ABORTED PER USER REQUEST.
 cierr.991: NO PARAMETERS ARE ALLOWED WITH "ABORT".
-cierr.1402: EXPECTED HELLO, :JOB, :DATA, OR (CMD) AS LOGON.
 cierr.1403: LOGON DEVICE WON'T ALLOW THIS COMMAND.
-cierr.1424: EXPECTED [SESSION NAME,] USER.ACCT [,GROUP]
-cierr.1426: EXPECTED ACCOUNT NAME.
 cierr.1428: EXPECTED FILE NAME.
-cierr.1429: EXPECTED GROUP NAME.
-cierr.1434: FIRST CHARACTER IN NAME NOT ALPHABETIC.
-cierr.1435: NAME GREATER THAN 8 CHARACTERS LONG.
-cierr.1436: ACCT/USER EXIST, GROUP NAME DOESN'T.
-cierr.1437: NON-EXISTENT ACCOUNT.
-cierr.1438: ACCT EXISTS, USER NAME DOESN'T.
-cierr.1441: INCORRECT PASSWORD.
-ciwarn.1452: UNKNOWN KEYWORD. EXPECTED ONE OF TERM, PRI, TIME, INPRI, HIPRI, OUTCLASS, RESTART.
 cierr.1501: UNKNOWN PARAMETER TO SHOWJOB.
 ciwarn.1670: THIS COMMAND HAS NO PARAMETERS.
 cierr.1686: COMMAND ONLY ALLOWED IN BREAK.

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import type { Account, SignInMethod, SshKey } from '../../domain/account'
+import { accountName, attrsChange, type Account, type SignInMethod, type SshKey } from '../../domain/account'
 import { openAccessPhrase } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
 import { useAction } from '../../hooks'
@@ -30,6 +30,7 @@ import {
   useConfirm,
 } from '../../primitives'
 import { EmulationModal, EmulationSummary } from '../emulation'
+import { OptionsForm } from '../options'
 import { SignInChip, SignInChoice, accountPlace, accountTermNote } from './account-parts'
 import { NewAccount } from './new-account'
 
@@ -178,6 +179,7 @@ export function AccountPage({
   error: string
   onChanged: () => void
 }) {
+  const catalog = useCatalog()
   const a = accounts?.find((x) => x.is(id))
   useEffect(() => {
     if (a !== undefined) nameItem('accounts', id, a.name)
@@ -201,9 +203,10 @@ export function AccountPage({
     }
     onChanged()
   }
+  const name = accountName(catalog.accountSpec(s.view.proto))
   return (
     <Card
-      heading={<EditableTitle value={a.name} label="Account name" onSave={rename} size="card" />}
+      heading={<EditableTitle value={a.name} label={name.label === 'Name' ? 'Account name' : name.label} onSave={rename} size="card" />}
       aside={<SignInChip account={a} proto={s.view.proto} />}
     >
       <AccountEditor account={a} server={s} onChanged={onChanged} />
@@ -224,6 +227,7 @@ function AccountEditor({ account: a, server: s, onChanged }: { account: Account;
       )}
       {/* The choice carries its own label, "Signs in with". */}
       <SignInPart account={a} server={s} onChanged={onChanged} />
+      <AttrsPart account={a} server={s} onChanged={onChanged} />
       <Section title="Emulation">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
@@ -480,6 +484,45 @@ function KeysPart({
         </Stack>
       </form>
     </Stack>
+  )
+}
+
+/**
+ * Its protocol's attributes, for a protocol that has some (NS/VT: an MPE
+ * user's home group and account password), edited with the options form
+ * and saved together; a secret is only set or cleared, never shown.
+ */
+function AttrsPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
+  const spec = useCatalog().accountSpec(s.view.proto)
+  const saved = a.attrsModel(spec)
+  const [model, setModel] = useState(saved)
+  const { pending, error, run } = useAction()
+  // Read again after a save: start from what the server keeps.
+  useEffect(() => setModel(a.attrsModel(spec)), [a, spec])
+  if (saved.empty) return null
+  const name = accountName(spec)
+  const changed = JSON.stringify(attrsChange(model)) !== JSON.stringify(attrsChange(saved))
+  const save = async () => {
+    const problems = [...model.errors().values()]
+    if (problems.length > 0) return
+    if (await run('save', () => api.accounts.update(a.uid, attrsChange(model)))) onChanged()
+  }
+  return (
+    <Section title={spec?.title ?? 'Account'}>
+      <Stack gap={3}>
+        {name.help !== '' && <Muted size="xs">{name.help}</Muted>}
+        <OptionsForm model={model} onChange={setModel} />
+        <ErrorBanner error={error} />
+        <Actions end>
+          <Button variant="outlined" onClick={() => setModel(saved)} disabled={!changed || pending}>
+            Undo
+          </Button>
+          <Button onClick={() => void save()} busy={pending} disabled={!changed || model.errors().size > 0}>
+            Save
+          </Button>
+        </Actions>
+      </Stack>
+    </Section>
   )
 }
 

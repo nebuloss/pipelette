@@ -17,18 +17,22 @@ Tests: `mpe_test.go` runs on telnet (termio.Stream, the server edits
 lines); `internal/proto/hpvt/records_test.go` runs on NS/VT (the client
 edits lines).
 
-## Logon
+## Logon and identity
+
+The logon is the host's, not this backend's: on NS/VT the protocol runs
+MPE's logon (`internal/mpe`, see `internal/proto/hpvt/CONFORMANCE.md`)
+whatever the emulation, and the session starts logged on. This backend
+reads who it is from the session (the facts `mpe.user`, `mpe.account`,
+`mpe.group`, `mpe.home`, `mpe.session`, `mpe.term`).
 
 | Item | Source | Status | Test |
 |---|---|---|---|
-| `MPE XL:` prompt, written with carriage control %320 | Commands Reference, HELLO | done (a plugin.Greeter: it replaces the getty login on telnet, raw and hpvt) | `TestLogonErrors`, `TestMPERecordReads` |
-| `HELLO [sessionname,]user[/userpass].acct[/acctpass][,group[/grouppass]][;TERM=n][;keywords]` | HELLO | done: pipelette accounts are users of one account (option `account`); the group is the home group or a top-level directory; account and group passwords are ignored | `TestLogonErrors`, `TestGuestAndOptions` |
-| `ENTER USER PASSWORD:` with echo off, three tries | Getting Started; HELLO | done | `TestLogonErrors`, `mpeLogon` |
-| errors 1402, 1424, 1426, 1429, 1434-1438, 1441; CIWARN 1452 for an unknown keyword | Error Messages | done | `TestLogonErrors` |
-| three failed logons: `TOO MANY FAILED ATTEMPTS, THIS DEVICE IS NOW DISCONNECTED.` (CIERR 1408 shows no number) | Error Messages | done: the connection ends (NS/VT terminate reason 6) | `TestLogonErrors` |
-| BYE before a session: nothing shown | BYE | done | `TestLogonErrors` |
+| the identity of an NS/VT logon: USER.ACCOUNT, logon group, home group, session name | HELLO | done (from the session) | `TestHelloForms` (hpvt) |
+| on telnet, raw and SSH: the protocol's own sign-in (getty login, SSH auth); the identity is the account's name when it reads USER.ACCOUNT, else a user named from it (letters and digits, upper case, eight at most) of the account PIPELINE; home and logon group PUB | (pipelette) | done | `TestIdentityOnTelnet`, `TestCommands` |
+| NS/VT without logon (`login: false`): the server's `user`, USER.ACCOUNT | (pipelette) | done | `TestMPEWithoutLogon` (hpvt) |
 | the banner: `HP3000 Release: ... User Version: ... date`, then a line naming the system | HELLO example | done: the second line says the system is pipelette's | `TestCommands` |
-| HELLO in a session: BYE's line, then a new logon | HELLO | done when the session was logged on by this backend; else CIERR 1403 (no accounts to check against) | `TestLogonErrors`, `TestMPEWithoutLogon` |
+| HELLO in a session: BYE's line, then a new logon | HELLO | done when the session was logged on by MPE's logon (NS/VT); else CIERR 1403 (no accounts to check against) | `TestHelloForms` (hpvt), `TestIdentityOnTelnet`, `TestMPEWithoutLogon` |
+| HELP CIERR of a logon error (1402, 1424-1441, CIWARN 1452) | Error Messages | done (texts of `internal/mpe`) | `TestIdentityOnTelnet` |
 
 ## Commands
 
@@ -94,9 +98,12 @@ byte count, how it ended, the time, a hex dump and the printable text:
   an MPE name (letters and digits before the first ".", upper case,
   eight at most); names that give none, or one already taken, are not
   shown.
-- One account, all pipelette accounts as its users; no capabilities, no
-  account or group passwords, no UDCs, no command files, no expressions
-  in SETVAR, no `:JOB`.
+- No options: the account and group the backend once took as options
+  come from the logon (NS/VT) or the account's name (other protocols).
+  On telnet and raw the sign-in is the getty login, not HELLO: the
+  backend is no longer a Greeter.
+- No capabilities, no group passwords, no UDCs, no command files, no
+  expressions in SETVAR, no `:JOB`.
 - On stream transports the first record read puts the line discipline
   in raw input for the rest of the session, so keys typed between reads
   reach the next read as typed. The interrupt character typed while no

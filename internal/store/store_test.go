@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io/fs"
 	"path/filepath"
+	"sort"
 	"testing"
 
 	"github.com/nebuloss/pipelette/internal/model"
@@ -211,5 +213,89 @@ func TestMigrateAccountsPerServer(t *testing.T) {
 	s.db.QueryRow(`SELECT count(*) FROM account_keys`).Scan(&n)
 	if len(names(10)) != 0 || n != 0 {
 		t.Errorf("ssh's accounts or keys left: %d keys", n)
+	}
+}
+
+// A database of migration 009: the accounts of an NS/VT server become
+// MPE users, USER.ACCOUNT, of the account its mpe emulation named
+// (PIPELINE by default), with its home group; the mpe emulation loses
+// its account and group options; an NS/VT server's user without logon
+// is USER.ACCOUNT too.
+func TestMigrateMPEAccounts(t *testing.T) {
+	ctx := context.Background()
+	file := filepath.Join(t.TempDir(), "v9.db")
+	db, err := sql.Open("sqlite", "file:"+file+"?_pragma=foreign_keys(ON)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, _ := fs.Glob(migrations, "res/migrations/*.sql")
+	sort.Strings(names)
+	var qs []string
+	for _, f := range names[:9] {
+		b, err := migrations.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		qs = append(qs, string(b))
+	}
+	qs = append(qs, `PRAGMA user_version = 9`,
+		`INSERT INTO listeners (id, uid, name, enabled, proto, transport, addr, backend, backend_options, term, max_conns, options) VALUES
+			(1, 'u1', 'vt', 1, 'hpvt', 'tcp', ':1570', '', '', 'hp2392', 32, ''),
+			(2, 'u2', 'vt-mpe', 1, 'hpvt', 'tcp', ':1571', 'mpe', '{"account":"dev","group":"work"}', 'hp2392', 32, '{"login":false,"user":"ops"}'),
+			(3, 'u3', 'tn', 1, 'telnet', 'tcp', ':23', 'mpe', '{"account":"dev"}', 'vt100', 32, ''),
+			(4, 'u4', 'vt-bad', 1, 'hpvt', 'tcp', ':1572', '', '', 'hp2392', 32, '{"login":false,"user":"no body"}')`,
+		`INSERT INTO accounts (id, uid, listener_id, name, password, guest, backend, backend_options) VALUES
+			(1, 'a1', 1, 'test', 'h', 0, '', ''),
+			(2, 'a2', 1, 'TEST', 'h', 0, '', ''),
+			(3, 'a3', 1, 'manager.sys', 'h', 0, '', ''),
+			(4, 'a4', 1, 'jean-pierre', '', 1, 'mpe', '{"account":"x1","group":"g1"}'),
+			(5, 'a5', 2, 'ann', 'h', 0, '', ''),
+			(6, 'a6', 3, 'bob', 'h', 0, 'mpe', '{"group":"work"}')`)
+	for _, q := range qs {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	db.Close()
+
+	s, _, err := Open(ctx, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	want := map[int64][2]string{
+		1: {"TEST.PIPELINE", ""},
+		2: {"U2.PIPELINE", ""}, // TEST again once in upper case
+		3: {"MANAGER.SYS", ""},
+		// Its own mpe options apply: the server forces no emulation.
+		4: {"U4.X1", `{"home_group":"G1"}`},
+		5: {"ANN.DEV", `{"home_group":"WORK"}`},
+		6: {"bob", ""}, // telnet: unchanged
+	}
+	for id, w := range want {
+		a, err := s.Account(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Name != w[0] || string(a.Attrs) != w[1] {
+			t.Errorf("account %d: %q %s, want %q %s", id, a.Name, a.Attrs, w[0], w[1])
+		}
+		if a.Backend == "mpe" && a.BackendOptions != nil {
+			t.Errorf("account %d keeps mpe options %s", id, a.BackendOptions)
+		}
+	}
+	for id, w := range map[int64][2]string{
+		1: {``, ``},
+		2: {`{"login":false,"user":"OPS.DEV"}`, ``},
+		3: {``, ``},
+		4: {`{"login":false}`, ``},
+	} {
+		l, err := s.Listener(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(l.Options) != w[0] || (w[1] == "" && l.BackendOptions != nil) {
+			t.Errorf("listener %d: options %s, backend options %s", id, l.Options, l.BackendOptions)
+		}
 	}
 }

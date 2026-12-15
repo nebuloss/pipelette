@@ -81,7 +81,8 @@ func StartIn(t testing.TB, stateDir string, listeners ...model.Listener) map[str
 }
 
 // SetUsers installs accounts on one of srv's listeners (by name; proto
-// its protocol). Keys are dropped where the protocol takes none.
+// its protocol). Keys are dropped where the protocol takes none; names
+// are written as the protocol has them (AccountName).
 func SetUsers(t testing.TB, srv *server.Server, listener, proto string, accounts []model.Account) {
 	t.Helper()
 	_, info, err := plugin.Protocols.Lookup(proto)
@@ -96,11 +97,36 @@ func SetUsers(t testing.TB, srv *server.Server, listener, proto string, accounts
 		if !info.HasAuth(plugin.AuthPublicKey) {
 			a.Keys = nil
 		}
+		a.Name = AccountName(proto, a.Name)
 		out = append(out, a)
 	}
 	if err := srv.SetAccounts(listener, proto, out); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// AccountName is the name a test account has on a protocol whose
+// account names have a form of their own (plugin.AccountSpec.Name): a
+// name it refuses is written as its example's, upper case, with the
+// example's qualifier (from its first "."). On NS/VT, whose example is
+// MANAGER.PIPELINE, test is TEST.PIPELINE. Other names stay.
+func AccountName(proto, name string) string {
+	info, ok := plugin.Protocols.Info(proto)
+	if !ok || info.Account == nil || info.Account.Name == nil {
+		return name
+	}
+	if n, _, err := info.CheckAccount(name, nil); err == nil {
+		return n
+	}
+	_, qual, ok := strings.Cut(info.Account.Name.Example, ".")
+	if !ok {
+		return name
+	}
+	canon := strings.ToUpper(name) + "." + qual
+	if n, _, err := info.CheckAccount(canon, nil); err == nil {
+		return n
+	}
+	return name
 }
 
 // NewServer returns a server with no listener (give one its accounts

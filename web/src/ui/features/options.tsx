@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { OFF_HINT, type Catalog, type Extension } from '../domain/catalog'
 import type { DraftValue, OptionField, OptionsModel } from '../domain/options'
 import { useCatalog } from '../catalog'
-import { Checkbox, Chip, Field, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
+import { Button, Checkbox, Chip, Field, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
 
 /**
  * The form of an extension's options, drawn from its fields (OptionsModel):
@@ -26,17 +26,27 @@ export function OptionsForm({
   const [open, setOpen] = useState(false)
   if (model.empty) return empty === undefined ? null : <Muted>{empty}</Muted>
   const errors = model.errors()
-  const input = (f: OptionField) => (
-    <OptionInput
-      key={f.name}
-      field={f}
-      value={model.get(f.name)}
-      error={errors.get(f.name)}
-      catalog={catalog}
-      accounts={accounts}
-      onChange={(v) => onChange(model.set(f.name, v))}
-    />
-  )
+  const input = (f: OptionField) =>
+    f.secret ? (
+      <SecretInput
+        key={f.name}
+        field={f}
+        value={model.get(f.name)}
+        state={model.secretState(f.name)}
+        onChange={(v) => onChange(model.set(f.name, v))}
+        onKeep={() => onChange(model.reset(f.name))}
+      />
+    ) : (
+      <OptionInput
+        key={f.name}
+        field={f}
+        value={model.get(f.name)}
+        error={errors.get(f.name)}
+        catalog={catalog}
+        accounts={accounts}
+        onChange={(v) => onChange(model.set(f.name, v))}
+      />
+    )
   const advanced = model.advanced
   const changedAdvanced = advanced.filter((f) => model.isSet(f.name)).length
   return (
@@ -85,6 +95,61 @@ function Under({ field, error }: { field: OptionField; error?: string }) {
     <p className={`m-0 mt-1 px-4 text-xs leading-relaxed ${error !== undefined ? 'text-error' : 'text-on-surface-variant'}`}>
       {error ?? parts.join(' ')}
     </p>
+  )
+}
+
+const SECRET_STATE = {
+  set: 'Set. Type a new one to replace it.',
+  new: 'Replaced when saved.',
+  cleared: 'Cleared when saved.',
+  unset: 'Not set.',
+} as const
+
+/**
+ * A secret (an account password kept hashed): its value never comes back, so
+ * the field is empty; it says whether one is set, takes a new one, and clears
+ * it.
+ */
+function SecretInput({
+  field: f,
+  value,
+  state,
+  onChange,
+  onKeep,
+}: {
+  field: OptionField
+  value: DraftValue
+  state: keyof typeof SECRET_STATE
+  onChange: (v: DraftValue) => void
+  onKeep: () => void
+}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Field
+          label={f.label}
+          value={typeof value === 'string' ? value : ''}
+          onChange={onChange}
+          type="password"
+          autoComplete="new-password"
+          grow
+        />
+        {state === 'set' && (
+          <Button variant="text" size="sm" tone="error" onClick={() => onChange(false)}>
+            Clear
+          </Button>
+        )}
+        {(state === 'cleared' || state === 'new') && (
+          <Button variant="text" size="sm" onClick={onKeep}>
+            Undo
+          </Button>
+        )}
+      </div>
+      <p className="m-0 mt-1 px-4 text-xs leading-relaxed text-on-surface-variant">
+        {SECRET_STATE[state]}
+        {f.help !== '' ? ` ${f.help}` : ''}
+      </p>
+    </div>
   )
 }
 

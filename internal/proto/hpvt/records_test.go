@@ -34,8 +34,8 @@ func (c *client) expire() {
 	c.complete(compTimeout, c.line)
 }
 
-// mpeLogon logs on to the MPE interpreter with HELLO and the password
-// prompt.
+// mpeLogon logs on with HELLO and the user password prompt (the host's
+// logon), then waits for the MPE interpreter's prompt.
 func mpeLogon(t *testing.T, c *client) {
 	t.Helper()
 	c.Expect("MPE XL:")
@@ -48,7 +48,7 @@ func mpeLogon(t *testing.T, c *client) {
 	_, n := c.lastRead()
 	c.Type("HELLO TEST.PIPELINE\r")
 	// The client echoed the line and its CR LF.
-	c.Expect("HELLO TEST.PIPELINE\r\nENTER USER PASSWORD:")
+	c.Expect("HELLO TEST.PIPELINE\r\nENTER USER (TEST) PASSWORD:")
 	if r := parseRead(c.waitRead(n)); r.flags != 0xa000 || r.count != 80 {
 		t.Errorf("password read %+v", r)
 	}
@@ -236,14 +236,13 @@ func TestMPEBreakAndStaleRead(t *testing.T) {
 // the configured user; HELLO cannot log on again.
 func TestMPEWithoutLogon(t *testing.T) {
 	f := false
-	c := dial(t, start(t, hpvt.Options{Login: &f, User: "test"}, "mpe"))
+	c := dial(t, start(t, hpvt.Options{Login: &f, User: "mgr.sys"}, "mpe"))
 	c.Expect("HP3000 Release:")
 	c.Expect("\r\n:")
-	if r := parseRead(c.waitRead(0)); r.flags != 0x8000 {
-		t.Errorf("first read %+v", r)
-	}
+	c.Type("ECHO !HPUSER.!HPACCOUNT,!HPGROUP\r")
+	c.Expect("MGR.SYS,PUB\r\n:")
 	c.Type("HELLO TEST.PIPELINE\r")
-	// No Greeter logon: the CI has no accounts to log on again.
+	// No logon ran: the CI has no accounts to log on again.
 	c.Expect("LOGON DEVICE WON'T ALLOW THIS COMMAND. (CIERR 1403)")
 	c.checkClean()
 }

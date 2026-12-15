@@ -217,7 +217,12 @@ func TestTerminalSignedIn(t *testing.T) {
 		c.do("POST", "/api/listeners", map[string]any{"name": "a-" + proto, "enabled": true, "proto": proto, "addr": freeAddr(t), "options": opts}, &v)
 		servers[proto] = v.ID
 		var a accountView
-		if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": "zoe", "password": "secret"}, &a); st != 201 {
+		name := "zoe"
+		if proto == "hpvt" {
+			// An MPE user: USER.ACCOUNT, stored upper case.
+			name = "zoe.pipeline"
+		}
+		if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": name, "password": "secret"}, &a); st != 201 {
 			t.Fatalf("%s account: %d", proto, st)
 		}
 		accounts[proto] = a.ID
@@ -227,12 +232,16 @@ func TestTerminalSignedIn(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", proto, err)
 		}
-		tm.expect("zoe@pipelette:/$ ")
-		if strings.Contains(tm.seen, "assword") || strings.Contains(tm.seen, "login") {
+		user := "zoe"
+		if proto == "hpvt" {
+			user = "ZOE.PIPELINE"
+		}
+		tm.expect(user + "@pipelette:/$ ")
+		if strings.Contains(tm.seen, "assword") || strings.Contains(tm.seen, "login") || strings.Contains(tm.seen, "MPE XL:") {
 			t.Errorf("%s asked: %q", proto, tm.seen)
 		}
 		tm.send("whoami\r")
-		tm.expect("zoe")
+		tm.expect(user)
 	}
 	if _, err := c.terminalAs(servers["raw"], accounts["ssh"]); err == nil {
 		t.Error("another server's account accepted")

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/cli"
+	"github.com/nebuloss/pipelette/internal/mpe"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/termio"
 	"github.com/nebuloss/pipelette/internal/version"
@@ -19,7 +20,7 @@ type ci struct {
 	b     *Backend
 	s     *session.Session
 	out   writer
-	id    identity
+	id    mpe.Identity
 	vars  *vars
 	hist  cli.History
 	logon time.Time
@@ -39,7 +40,7 @@ var errAborted = errors.New("mpe: program aborted")
 // errBroken ends a command the user broke.
 var errBroken = errors.New("mpe: break")
 
-func newCI(ctx context.Context, b *Backend, s *session.Session, id identity) *ci {
+func newCI(ctx context.Context, b *Backend, s *session.Session, id mpe.Identity) *ci {
 	c := &ci{ctx: ctx, b: b, s: s, out: writer{s}, id: id, logon: time.Now(), ldev: 20 + int(s.ID()%1000)}
 	c.vars = newVars(c)
 	return c

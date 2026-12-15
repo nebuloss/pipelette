@@ -1,12 +1,6 @@
 # The interpreter's texts. Layouts follow the MPE/iX Commands Reference
 # Manual (32650-90003): HELLO, BYE, SHOWME, SHOWJOB, LISTF, RESUME.
 
-# Logon (HELLO; the password prompt as the Getting Started manual shows
-# it; CIERR 1408 has no number).
-logon.prompt: MPE XL:
-logon.password: ENTER USER PASSWORD:
-logon.disconnected: TOO MANY FAILED ATTEMPTS, THIS DEVICE IS NOW DISCONNECTED.
-
 # The banner after HELLO: HP's layout; the system is pipelette's.
 banner: HP3000 Release: {release} User Version: {version} {date}
   MPE/iX HP31900 {release} emulated by pipelette. Not an HP system.

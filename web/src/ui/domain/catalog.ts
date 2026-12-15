@@ -1,4 +1,5 @@
 import type {
+  AccountSpecInfo,
   AuthMethod,
   CatalogKind,
   Device,
@@ -234,6 +235,14 @@ export class Catalog {
   accountType(proto: string): Extension | undefined {
     const p = this.extension(KIND.protocol, proto)
     return p?.hasAccounts === true ? p : undefined
+  }
+
+  /**
+   * The form of the accounts of a server of that type, when they are more
+   * than a name and a password (NS/VT's: MPE users, USER.ACCOUNT).
+   */
+  accountSpec(proto: string): AccountSpecInfo | undefined {
+    return this.accountType(proto)?.info.account ?? undefined
   }
 
   /** Whether the accounts of a server of that type can have SSH keys. */

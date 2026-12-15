@@ -31,8 +31,11 @@ type User struct {
 	BackendOptions json.RawMessage
 	// Term is the TERM a session gets when the client sends none.
 	Term string
-	hash string
-	keys [][]byte // wire form of Keys, for comparison
+	// Attrs are the protocol's attributes of the account
+	// (plugin.AccountSpec), secrets as hashes: the protocol's to read.
+	Attrs json.RawMessage
+	hash  string
+	keys  [][]byte // wire form of Keys, for comparison
 }
 
 // HasPassword reports whether the user can log in with a password.
@@ -90,6 +93,7 @@ func build(a model.Account) (User, error) {
 		Backend:        a.Backend,
 		BackendOptions: a.BackendOptions,
 		Term:           a.Term,
+		Attrs:          a.Attrs,
 		hash:           a.Password,
 	}
 	for i, k := range a.Keys {

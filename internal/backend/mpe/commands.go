@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/cli"
+	"github.com/nebuloss/pipelette/internal/mpe"
 	"github.com/nebuloss/pipelette/internal/version"
 )
 
@@ -19,9 +20,9 @@ func (c *ci) bye(args string) error {
 
 // HELLO in a session ends it and logs on again.
 func (c *ci) helloCmd(args string) error {
-	if _, ok := greeted.Load(c.s); !ok {
-		// The session was signed in by another dialog: no accounts to
-		// check a new logon against.
+	if !mpe.CanLogonAgain(c.s) {
+		// The session was signed in by its protocol's own logon (telnet,
+		// SSH) or runs without one: no host accounts to log on to.
 		return ciErr(1403)
 	}
 	c.bye("")
@@ -181,11 +182,17 @@ func (c *ci) help(args string) error {
 	topic := strings.ToUpper(params[0].Value)
 	if (topic == "CIERR" || topic == "CIWARN") && len(params) > 1 {
 		n, err := strconv.Atoi(params[1].Value)
-		e := &ciError{n: n, warn: topic == "CIWARN"}
-		if err != nil || !text.Has(e.key()) {
-			return c.line(msg("help.none", "topic", strings.ToUpper(args)))
+		warn := topic == "CIWARN"
+		e := &ciError{n: n, warn: warn}
+		switch {
+		case err != nil:
+		case text.Has(e.key()):
+			return c.line(e.Error())
+		case mpe.Known(n, warn):
+			// The logon's errors are the host's (internal/mpe).
+			return c.line((&mpe.Error{N: n, Warn: warn}).Error())
 		}
-		return c.line(e.Error())
+		return c.line(msg("help.none", "topic", strings.ToUpper(args)))
 	}
 	name, _, err := commands.Lookup(topic)
 	if err != nil {

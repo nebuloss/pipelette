@@ -64,7 +64,7 @@ var predefined = map[string]predef{
 	"HPCPUSECS":     {k: kInt, get: func(c *ci) value { return intVal(c.cpu()) }},
 	"HPDATEF":       {get: func(c *ci) value { return strVal(strings.ToUpper(time.Now().Format("Mon, Jan 2, 2006"))) }},
 	"HPGROUP":       {get: func(c *ci) value { return strVal(c.id.Group) }},
-	"HPHGROUP":      {get: func(c *ci) value { return strVal(c.b.o.Group) }},
+	"HPHGROUP":      {get: func(c *ci) value { return strVal(c.id.Home) }},
 	"HPINBREAK":     {k: kBool, get: func(c *ci) value { return boolVal(c.inBreak) }},
 	"HPINTERACTIVE": {k: kBool, get: func(c *ci) value { return boolVal(true) }},
 	"HPJOBNAME":     {get: func(c *ci) value { return strVal(c.id.Session) }},
