@@ -37,6 +37,13 @@ open, with the reason. Newest first.
   login-off server's `user` becomes an account of that name on that
   server, found or made without a password (`guest`, `GUEST` on NS/VT,
   for a name no account could have). The `guest` column is dropped.
+- **The account screens show one way in at a time** (owner: "switching
+  between open, password and key was better"): "Signs in with" Password,
+  SSH key (where the protocol takes keys) or Open, as before 59258f0.
+  Open is no password and no keys; saving a password removes the keys,
+  adding a key removes the password, after the new way is saved; Open is
+  confirmed with what it removes. The model is unchanged: an account with
+  both reads as Password ("password or SSH key").
 
 ## MPE accounts (2026-12-15)
 
