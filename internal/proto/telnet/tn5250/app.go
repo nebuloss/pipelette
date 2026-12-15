@@ -2,9 +2,10 @@
 // telnet: RFC 1205 (terminal type IBM-5555-C01, IBM-3477-FC..., BINARY
 // and EOR, records with a GDS header), with the RFC 2877 and RFC 4777
 // environment (DEVNAME, KBDTYPE, CODEPAGE... through NEW-ENVIRON) shown.
-// What it shows is a 5250 application: RFC 4777's automatic sign-on, or a
-// sign-on display, checked against the listener's accounts, then a menu
-// of test displays.
+// A display gets RFC 4777's automatic sign-on, then is a form terminal
+// (form.Terminal) running the forms application (backend/forms: the
+// sign-on display when automatic sign-on did not sign the user on, test
+// displays).
 //
 // The 5250 data stream is IBM SA21-9247; text is EBCDIC code page 037.
 package tn5250
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -50,7 +52,9 @@ func match(c *telnet.Conn) bool {
 	return termRE.MatchString(s.RequestedTerm()) || isPrinter(s.RequestedTerm(), s.Env())
 }
 
-const maxTries = 3
+// formsApp is the application a 5250 display runs (backend/forms,
+// registered with form.RegisterApp).
+const formsApp = "forms"
 
 type app struct {
 	c          *telnet.Conn
@@ -59,11 +63,9 @@ type app struct {
 	log        *slog.Logger
 	ttype      string
 	rows, cols int
-	device     string // from the query reply
-	user       string
-	fields     []field
-	lastF3     bool
-	keys       []string
+	device     string  // from the query reply
+	user       string  // signed on before the application (automatic sign-on)
+	fields     []field // the input fields of the screen shown
 }
 
 func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOptions) error {
@@ -107,12 +109,9 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 		return err
 	}
 	a.query(ctx)
-	if a.user == "" && ask {
-		if err := a.signOn(ctx, message); err != nil {
-			return err
-		}
-	}
-	return a.menu(ctx)
+	// RFC 4777: USER from NEW-ENVIRON fills the sign-on display's field.
+	return form.Run(ctx, formsApp, a, form.Session{S: a.s, Users: a.env.Users, User: a.user, SignOn: ask,
+		UserHint: strings.ToUpper(a.s.Env()["USER"]), Message: message, Log: a.log})
 }
 
 func (a *app) send(op byte, data []byte) error { return a.c.WriteRecord(Record(op, 0, data)) }
@@ -171,31 +170,56 @@ func (a *app) ibmEnv() []string {
 	return out
 }
 
-func (a *app) show(name string, vars map[string]string) error {
-	if vars == nil {
-		vars = map[string]string{}
+// The form terminal (form.Terminal): the forms application's screens
+// as Put/Get records, keys and fields read back.
+
+// aidKeys are the AIDs as form keys.
+var aidKeys = func() map[byte]form.Key {
+	m := map[byte]form.Key{AIDEnter: form.Enter, 0xBD: form.Clear, 0xF3: form.Help, 0xF4: form.RollDown,
+		0xF5: form.RollUp, 0xF6: form.Print, 0xF8: form.RecordBackspace}
+	for i := 0; i < 12; i++ {
+		m[0x31+byte(i)] = form.PF(i + 1)
+		m[0xB1+byte(i)] = form.PF(i + 13)
 	}
-	vars["USER"] = a.user
-	d, fields, err := render(set.Panels[name], a.rows, a.cols, vars)
-	if err != nil {
-		return err
+	return m
+}()
+
+// labels name the keys as a 5250 keyboard does: F3, Enter, Roll Up.
+var labels = func() map[form.Key]string {
+	m := map[form.Key]string{form.Attn: msg("attention"), form.SysReq: msg("sysreq")}
+	for aid, k := range aidKeys {
+		m[k] = AIDName(aid)
 	}
+	return m
+}()
+
+// Caps implements form.Terminal.
+func (a *app) Caps() form.Caps {
+	return form.Caps{Family: "5250", Name: "5250", Rows: a.rows, Cols: a.cols, Color: true, Highlight: true, Labels: labels}
+}
+
+// Show implements form.Terminal.
+func (a *app) Show(s *form.Screen) error {
+	d, fields := render(s, a.rows, a.cols)
 	a.fields = fields
 	return a.send(OpPutGet, d)
 }
 
-// key reads the next key: an AID, or Attention / System Request (header
-// flags with no data).
-func (a *app) key(ctx context.Context) (Header, Input, map[string]string, []byte, error) {
+// Read implements form.Terminal: an AID, or Attention / System Request
+// (header flags with no data).
+func (a *app) Read(ctx context.Context) (form.Reply, error) {
 	for {
 		h, d, err := a.read(ctx)
 		if err != nil {
-			return h, Input{}, nil, nil, err
+			return form.Reply{}, err
 		}
-		if h.Flags&(FlagATN|FlagSRQ) != 0 {
-			return h, Input{Row: -1, Col: -1}, nil, d, nil
-		}
-		if len(d) == 0 {
+		flags := map[string]string{"FLAGS": fmt.Sprintf("%02X", h.Flags)}
+		switch {
+		case h.Flags&FlagATN != 0:
+			return form.Reply{Key: form.Attn, Cursor: form.NoPos, Raw: labels[form.Attn], Data: d, Extra: flags}, nil
+		case h.Flags&FlagSRQ != 0:
+			return form.Reply{Key: form.SysReq, Cursor: form.NoPos, Raw: labels[form.SysReq], Data: d, Extra: flags}, nil
+		case len(d) == 0:
 			continue
 		}
 		in, err := ParseInput(d)
@@ -205,17 +229,13 @@ func (a *app) key(ctx context.Context) (Header, Input, map[string]string, []byte
 		if in.AID == AIDQuery {
 			continue
 		}
-		return h, in, values(in, a.fields), d, nil
-	}
-}
-
-func (a *app) vars() map[string]string {
-	env := a.s.Env()
-	return map[string]string{
-		"TTYPE":   a.ttype,
-		"SIZE":    fmt.Sprintf("%d x %d", a.rows, a.cols),
-		"DEVNAME": orNone(env["DEVNAME"]),
-		"USER":    "",
+		k, ok := aidKeys[in.AID]
+		if !ok {
+			k = form.Other
+		}
+		flags["AIDHEX"] = fmt.Sprintf("%02X", in.AID)
+		return form.Reply{Key: k, Cursor: form.Pos{Row: in.Row, Col: in.Col}, Fields: values(in, a.fields),
+			Raw: AIDName(in.AID), Data: d, Extra: flags}, nil
 	}
 }
 
@@ -226,199 +246,6 @@ func orNone(s string) string {
 	return s
 }
 
-// signOn shows the sign-on display, with message (an automatic sign-on
-// that failed) if any.
-func (a *app) signOn(ctx context.Context, message string) error {
-	v := a.vars()
-	// RFC 4777: USER from NEW-ENVIRON fills the field.
-	v["USERID"] = strings.ToUpper(a.s.Env()["USER"])
-	if message != "" {
-		v["MSG"] = message
-	}
-	for tries := 0; ; {
-		if err := a.show("signon", v); err != nil {
-			return err
-		}
-		h, in, f, _, err := a.key(ctx)
-		if err != nil {
-			return err
-		}
-		if h.Flags != 0 {
-			continue
-		}
-		switch in.AID {
-		case AIDF3:
-			a.log.Info("The 5250 user left the sign-on display")
-			return nil
-		case AIDEnter:
-		default:
-			continue
-		}
-		name, pass := strings.TrimSpace(f["USERID"]), strings.TrimSpace(f["PASSWORD"])
-		if name == "" {
-			name = strings.TrimSpace(v["USERID"])
-		}
-		if name == "" {
-			v["MSG"] = msg("signon-empty")
-			continue
-		}
-		v["USERID"] = name
-		if a.env.Users != nil {
-			// IBM i names are upper case; the accounts here need not be.
-			for _, n := range []string{name, strings.ToLower(name)} {
-				if u, ok := a.env.Users.Password(n, pass); ok {
-					a.user = u.Name
-					a.s.SetUser(u.Name)
-					return nil
-				}
-			}
-		}
-		tries++
-		a.log.Warn("Refused a 5250 sign-on", "user", name)
-		if tries >= maxTries {
-			v["MSG"] = msg("signon-locked")
-			a.show("signon", v)
-			return fmt.Errorf("tn5250: %d wrong sign-ons", tries)
-		}
-		v["MSG"] = msg("signon-refused")
-	}
-}
-
-func (a *app) menu(ctx context.Context) error {
-	if a.user == "" {
-		return nil
-	}
-	v := map[string]string{}
-	for {
-		if err := a.show("menu", v); err != nil {
-			return err
-		}
-		v = map[string]string{}
-		h, in, f, _, err := a.key(ctx)
-		if err != nil {
-			return err
-		}
-		if h.Flags != 0 {
-			continue
-		}
-		switch in.AID {
-		case AIDF3:
-			a.log.Info("The 5250 user signed off")
-			return nil
-		case AIDEnter:
-		default:
-			continue
-		}
-		opt := strings.TrimSpace(f["OPT"])
-		var err2 error
-		switch opt {
-		case "":
-		case "1":
-			err2 = a.fieldsPanel(ctx)
-		case "2":
-			err2 = a.loop(ctx, "colours", map[string]string{"NOTE": msg("colours-note")}, nil)
-		case "3":
-			err2 = a.keysPanel(ctx)
-		case "4":
-			err2 = a.terminalPanel(ctx)
-		case "5":
-			err2 = a.screenPanel(ctx)
-		case "90":
-			a.log.Info("The 5250 user signed off")
-			return nil
-		default:
-			v["MSG"] = msg("option-unknown", "opt", opt)
-		}
-		if err2 != nil {
-			return err2
-		}
-	}
-}
-
-// loop shows a panel until F3 or F12.
-func (a *app) loop(ctx context.Context, name string, vars map[string]string, on func(Input, map[string]string)) error {
-	for {
-		if err := a.show(name, vars); err != nil {
-			return err
-		}
-		h, in, f, _, err := a.key(ctx)
-		if err != nil {
-			return err
-		}
-		if h.Flags == 0 && (in.AID == AIDF3 || in.AID == AIDF12) {
-			return nil
-		}
-		if on != nil && h.Flags == 0 {
-			on(in, f)
-		}
-	}
-}
-
-func cursorText(row, col int) string {
-	if row < 0 {
-		return msg("none")
-	}
-	return fmt.Sprintf("row %d, column %d", row+1, col+1)
-}
-
-func (a *app) fieldsPanel(ctx context.Context) error {
-	v := map[string]string{}
-	return a.loop(ctx, "fields", v, func(in Input, f map[string]string) {
-		for k := range v {
-			delete(v, k)
-		}
-		v["AID"], v["CURSOR"] = AIDName(in.AID), cursorText(in.Row, in.Col)
-		i := 1
-		for _, fl := range a.fields {
-			if t, ok := f[fl.Name]; ok && i <= 6 {
-				v["R"+strconv.Itoa(i)] = msg("received-field", "name", fl.Name, "text", t)
-				i++
-			}
-		}
-		if i == 1 {
-			v["R1"] = msg("received-none")
-		}
-	})
-}
-
-func (a *app) keysPanel(ctx context.Context) error {
-	v := map[string]string{}
-	a.lastF3, a.keys = false, nil
-	for {
-		if err := a.show("keys", v); err != nil {
-			return err
-		}
-		h, in, f, d, err := a.key(ctx)
-		if err != nil {
-			return err
-		}
-		name := AIDName(in.AID)
-		switch {
-		case h.Flags&FlagATN != 0:
-			name = "Attention"
-		case h.Flags&FlagSRQ != 0:
-			name = "System Request"
-		case in.AID == AIDF3 && a.lastF3:
-			return nil
-		}
-		a.lastF3 = h.Flags == 0 && in.AID == AIDF3
-		a.keys = append(a.keys, name)
-		if len(a.keys) > 8 {
-			a.keys = a.keys[len(a.keys)-8:]
-		}
-		hex := fmt.Sprintf("% X", d)
-		v = map[string]string{
-			"AID": name, "AIDHEX": fmt.Sprintf("%02X", in.AID), "CURSOR": cursorText(in.Row, in.Col),
-			"COUNT": strconv.Itoa(len(in.Fields)), "FLAGS": fmt.Sprintf("%02X", h.Flags), "COUNTS": strings.Join(a.keys, " "),
-			"K1": f["K1"], "K2": f["K2"],
-		}
-		if h.Flags != 0 {
-			v["AIDHEX"] = msg("none")
-		}
-		v["HEX1"], v["HEX2"] = cut(hex, 60), cut(strings.TrimPrefix(hex, cut(hex, 60)), 60)
-	}
-}
-
 func cut(s string, n int) string {
 	if len(s) > n {
 		return s[:n]
@@ -426,57 +253,29 @@ func cut(s string, n int) string {
 	return s
 }
 
-func (a *app) terminalPanel(ctx context.Context) error {
-	v := a.vars()
+// Facts implements form.Terminal: what the 5250 displays show (their
+// own lines, so no labels).
+func (a *app) Facts() []form.Fact {
 	env := a.s.Env()
-	v["QUERY"] = a.device
-	if a.device == "" {
-		v["QUERY"] = msg("unknown")
+	query := a.device
+	if query == "" {
+		query = msg("unknown")
+	}
+	f := []form.Fact{
+		{Var: "TTYPE", Value: a.ttype},
+		{Var: "SIZE", Value: msg("size", "rows", strconv.Itoa(a.rows), "cols", strconv.Itoa(a.cols))},
+		{Var: "DEVNAME", Value: orNone(env["DEVNAME"])},
+		{Var: "QUERY", Value: query},
 	}
 	for _, k := range []string{"KBDTYPE", "CODEPAGE", "CHARSET"} {
-		v[k] = orNone(env[k])
+		f = append(f, form.Fact{Var: k, Value: orNone(env[k])})
 	}
-	v["REMOTE"] = a.s.Remote().String()
 	all := a.ibmEnv()
 	if len(all) == 0 {
 		all = []string{msg("none")}
 	}
 	for i := 0; i < 6 && i < len(all); i++ {
-		v["E"+strconv.Itoa(i+1)] = cut(all[i], 70)
+		f = append(f, form.Fact{Var: "E" + strconv.Itoa(i+1), Value: cut(all[i], 70)})
 	}
-	return a.loop(ctx, "terminal", v, nil)
-}
-
-// screenPanel fills the whole screen: row numbers down both sides, a
-// column ruler on top, the size in the middle.
-func (a *app) screenPanel(ctx context.Context) error {
-	for {
-		rows, cols := a.rows, a.cols
-		s := (&Stream{}).Clear(cols > 80).Write(0x00, 0x00, rows)
-		ruler := make([]byte, 0, cols)
-		for c := 1; c < cols; c++ {
-			ch := byte('0' + c%10)
-			if c%10 == 0 {
-				ch = byte('0' + (c/10)%10)
-			}
-			ruler = append(ruler, ch)
-		}
-		s.At(0, 0).Attr(AttrWhite).Text(string(ruler))
-		for r := 1; r < rows-1; r++ {
-			s.At(r, 0).Attr(AttrGreen).Text(fmt.Sprintf("%02d", r+1))
-			s.At(r, cols-3).Text(fmt.Sprintf("%02d", r+1))
-		}
-		mid := fmt.Sprintf("%d rows x %d columns", rows, cols)
-		s.At(rows/2, (cols-len(mid))/2).Text(mid)
-		s.At(rows-1, 0).Attr(AttrWhite).Text(fmt.Sprintf("%02d F3=Exit", rows))
-		s.RepeatTo(rows-1, cols-2, '-').Text("+")
-		a.fields = nil
-		if err := a.send(OpPutGet, s.ReadMDT().Bytes()); err != nil {
-			return err
-		}
-		h, in, _, _, err := a.key(ctx)
-		if err != nil || (h.Flags == 0 && (in.AID == AIDF3 || in.AID == AIDF12)) {
-			return err
-		}
-	}
+	return f
 }

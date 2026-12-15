@@ -3,17 +3,18 @@ package tn3270
 import (
 	"embed"
 
-	"github.com/nebuloss/pipelette/internal/proto/telnet/blockpanel"
+	"github.com/nebuloss/pipelette/internal/catalog"
+	"github.com/nebuloss/pipelette/internal/form"
 )
 
-// The 3270 panels and messages (blockpanel's format).
+// The 3270 terminal's messages; the panels are the forms application's.
 //
-//go:embed res/panels
-var panelFS embed.FS
+//go:embed res/text
+var textFS embed.FS
 
-var set = blockpanel.MustLoad(panelFS, "res/panels")
+var cat = catalog.MustLoad(textFS, "res/text/*.txt")
 
-func msg(key string, args ...string) string { return set.Msg(key, args...) }
+func msg(key string, args ...string) string { return cat.Msg(key, args...) }
 
 // field is an input field as rendered: where its data starts, its
 // length and name.
@@ -33,7 +34,7 @@ type Screen struct {
 var highlights = map[string]byte{"blink": HiBlink, "reverse": HiReverse, "underline": HiUnderline}
 
 // basic is the 3270 field attribute of a panel attribute.
-func basic(a *blockpanel.Attr) byte {
+func basic(a *form.Attr) byte {
 	var b byte
 	switch {
 	case a.Hidden:
@@ -53,12 +54,8 @@ func basic(a *blockpanel.Attr) byte {
 	return b
 }
 
-// render lays a panel out in the 3270 data stream.
-func render(p *blockpanel.Panel, sc Screen, vars map[string]string) ([]byte, []field, error) {
-	pieces, err := p.Layout(sc.Rows, sc.Cols, vars)
-	if err != nil {
-		return nil, nil, err
-	}
+// render writes a laid out screen in the 3270 data stream.
+func render(p *form.Screen, sc Screen) ([]byte, []field) {
 	cmd := CmdEraseWrite
 	if sc.Alt {
 		cmd = CmdEraseWriteAlt
@@ -66,7 +63,7 @@ func render(p *blockpanel.Panel, sc Screen, vars map[string]string) ([]byte, []f
 	s := NewStream(cmd, WCCReset|WCCRestore|WCCResetMDT, sc.Cols)
 	var fields []field
 	cursorAt := -1
-	for _, x := range pieces {
+	for _, x := range p.Pieces {
 		s.At(x.Row, x.Col)
 		if a := x.Attr; a != nil {
 			if sc.Ext && (a.Color != "" || a.Highlight != "") {
@@ -93,10 +90,13 @@ func render(p *blockpanel.Panel, sc Screen, vars map[string]string) ([]byte, []f
 			s.Text(x.Text)
 		}
 	}
+	if cursorAt < 0 && len(fields) > 0 {
+		cursorAt = fields[0].Addr
+	}
 	if cursorAt >= 0 {
 		s.At(cursorAt/sc.Cols, cursorAt%sc.Cols).Cursor()
 	}
-	return s.Bytes(), fields, nil
+	return s.Bytes(), fields
 }
 
 // values maps what was read back to the field names.

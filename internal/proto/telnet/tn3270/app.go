@@ -1,9 +1,10 @@
 // Package tn3270 serves IBM 3270 terminals and printers over telnet:
 // TN3270 (RFC 1576: terminal type IBM-327x, BINARY and EOR) and TN3270E
-// (RFC 2355: device type, LU name, functions, headed records). What it
-// shows is a 3270 application: a sign-on panel checked against the
-// listener's accounts, then a menu of test panels (fields, colours, keys,
-// terminal, whole screen). A 3287 printer session gets a test page.
+// (RFC 2355: device type, LU name, functions, headed records). A display
+// is a form terminal (form.Terminal) running the forms application
+// (backend/forms: a sign-on panel checked against the listener's
+// accounts, test panels), IND$FILE added to its command line. A 3287
+// printer session gets a test page.
 //
 // The 3270 data stream is IBM GA23-0059; text is EBCDIC code page 037.
 package tn3270
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -51,26 +53,23 @@ func match(c *telnet.Conn) bool {
 // modelSize is the screen of a 3278/3279 model.
 var modelSize = map[byte][2]int{'2': {24, 80}, '3': {32, 80}, '4': {43, 80}, '5': {27, 132}}
 
-// maxTries is how many wrong sign-ons end the connection.
-const maxTries = 3
+// formsApp is the application a 3270 display runs (backend/forms,
+// registered with form.RegisterApp).
+const formsApp = "forms"
 
 type app struct {
-	c      *telnet.Conn
-	s      *session.Session
-	env    plugin.Env
-	log    *slog.Logger
-	e      *e3270 // nil: classic TN3270
-	device string
-	lu     string
-	caps   Caps
-	query  bool // the terminal answered a query
-	sc     Screen
-	seq    uint16
-	user   string
-	fields []field
-	// The keys panel's history.
-	lastPF3 bool
-	keys    []string
+	c       *telnet.Conn
+	s       *session.Session
+	env     plugin.Env
+	log     *slog.Logger
+	e       *e3270 // nil: classic TN3270
+	device  string
+	lu      string
+	qr      Caps // what the query replies said
+	queried bool // the terminal answered a query
+	sc      Screen
+	seq     uint16
+	fields  []field // the input fields of the screen shown
 	files   *vfs.FS // IND$FILE's, made on first use
 	ftMode  string  // IND$FILE: auto, dft or cut
 }
@@ -106,19 +105,21 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 	a.s.SetFact("tn3270.screen", fmt.Sprintf("%dx%d", a.sc.Rows, a.sc.Cols))
 	a.s.SetSize(session.Size{Cols: a.sc.Cols, Rows: a.sc.Rows})
 
+	sess := form.Session{S: a.s, Users: env.Users, Log: a.log,
+		Hooks: form.Hooks{Command: a.command, Vars: map[string]string{"INDFILE": msg("indfile-usage")}}}
 	switch {
 	case !login:
-		a.user = user
+		sess.User = user
 		a.s.SetUser(user)
 	default:
 		if name, ok := auth.SignedIn(a.s.Remote()); ok {
-			a.user = name
+			sess.User = name
 			a.s.SetUser(name)
-		} else if err := a.signOn(ctx); err != nil {
-			return err
+		} else {
+			sess.SignOn = true
 		}
 	}
-	return a.menu(ctx)
+	return form.Run(ctx, formsApp, a, sess)
 }
 
 func (a *app) sizeFromDevice() {
@@ -150,16 +151,16 @@ func (a *app) askQuery(ctx context.Context) {
 		if err != nil {
 			a.log.Info("Received malformed 3270 query replies", "err", err)
 		}
-		a.caps, a.query = CapsOf(in.Replies), true
-		a.log.Info("Received the 3270 query replies", "replies", a.caps.String())
-		a.s.SetFact("tn3270.query-replies", a.caps.String())
-		if a.caps.Color || a.caps.Highlight {
+		a.qr, a.queried = CapsOf(in.Replies), true
+		a.log.Info("Received the 3270 query replies", "replies", a.qr.String())
+		a.s.SetFact("tn3270.query-replies", a.qr.String())
+		if a.qr.Color || a.qr.Highlight {
 			a.sc.Ext = true
 		}
-		if a.caps.AltRows > 0 && a.caps.AltCols > 0 {
-			a.sc.Rows, a.sc.Cols = a.caps.AltRows, a.caps.AltCols
-		} else if a.caps.Rows > 0 && a.caps.Cols > 0 {
-			a.sc.Rows, a.sc.Cols = a.caps.Rows, a.caps.Cols
+		if a.qr.AltRows > 0 && a.qr.AltCols > 0 {
+			a.sc.Rows, a.sc.Cols = a.qr.AltRows, a.qr.AltCols
+		} else if a.qr.Rows > 0 && a.qr.Cols > 0 {
+			a.sc.Rows, a.sc.Cols = a.qr.Rows, a.qr.Cols
 		}
 		return
 	}
@@ -225,27 +226,40 @@ func (a *app) unhead(rec []byte) ([]byte, bool) {
 	return nil, false
 }
 
-// show renders a panel and remembers its fields.
-func (a *app) show(name string, vars map[string]string) error {
-	if vars == nil {
-		vars = map[string]string{}
+// The form terminal (form.Terminal): the forms application's screens
+// in the 3270 data stream, keys and fields read back.
+
+// aidKeys are the AIDs as form keys.
+var aidKeys = func() map[byte]form.Key {
+	m := map[byte]form.Key{AIDEnter: form.Enter, AIDClear: form.Clear, AIDPA1: form.PA1, AIDPA2: form.PA2, AIDPA3: form.PA3, 0xF0: form.SysReq}
+	pf := []byte{0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0x7A, 0x7B, 0x7C,
+		0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0x4A, 0x4B, 0x4C}
+	for i, b := range pf {
+		m[b] = form.PF(i + 1)
 	}
-	vars["USER"] = a.user
-	vars["INDFILE"] = msg("indfile-usage")
-	rec, fields, err := render(set.Panels[name], a.sc, vars)
-	if err != nil {
-		return err
-	}
+	return m
+}()
+
+// Caps implements form.Terminal. The keys are labelled with their
+// names (PF3, ENTER, CLEAR), as on a 3270 keyboard.
+func (a *app) Caps() form.Caps {
+	return form.Caps{Family: "3270", Name: "3270", Rows: a.sc.Rows, Cols: a.sc.Cols, Color: a.sc.Ext, Highlight: a.sc.Ext}
+}
+
+// Show implements form.Terminal: an Erase/Write (Alternate) of the
+// screen; its fields are remembered to name what comes back.
+func (a *app) Show(s *form.Screen) error {
+	rec, fields := render(s, a.sc)
 	a.fields = fields
 	return a.send(rec)
 }
 
-// key reads the next key.
-func (a *app) key(ctx context.Context) (Input, map[string]string, error) {
+// Read implements form.Terminal: the next AID, query replies skipped.
+func (a *app) Read(ctx context.Context) (form.Reply, error) {
 	for {
 		rec, err := a.read(ctx)
 		if err != nil {
-			return Input{}, nil, err
+			return form.Reply{}, err
 		}
 		in, err := ParseInput(rec)
 		if err != nil {
@@ -255,216 +269,22 @@ func (a *app) key(ctx context.Context) (Input, map[string]string, error) {
 			continue
 		}
 		a.log.Debug("Received a 3270 key", "key", AIDName(in.AID), "cursor", in.Cursor, "fields", len(in.Fields))
-		return in, values(in, a.fields), nil
-	}
-}
-
-func (a *app) vars() map[string]string {
-	return map[string]string{
-		"DEVICE": a.device,
-		"LU":     orDash(a.lu),
-		"SIZE":   fmt.Sprintf("%d x %d", a.sc.Rows, a.sc.Cols),
+		k, ok := aidKeys[in.AID]
+		if !ok {
+			k = form.Other
+		}
+		r := form.Reply{Key: k, Cursor: form.NoPos, Fields: values(in, a.fields), Raw: AIDName(in.AID), Data: rec,
+			Extra: map[string]string{"AIDHEX": fmt.Sprintf("%02X", in.AID)}}
+		if in.Cursor >= 0 {
+			r.Cursor = form.Pos{Row: in.Cursor / a.sc.Cols, Col: in.Cursor % a.sc.Cols}
+		}
+		return r, nil
 	}
 }
 
 func orDash(s string) string {
 	if s == "" {
 		return msg("none")
-	}
-	return s
-}
-
-func (a *app) signOn(ctx context.Context) error {
-	v := a.vars()
-	for tries := 0; ; {
-		if err := a.show("signon", v); err != nil {
-			return err
-		}
-		in, f, err := a.key(ctx)
-		if err != nil {
-			return err
-		}
-		switch in.AID {
-		case AIDPF3:
-			a.log.Info("The 3270 user left the sign-on panel")
-			return nil
-		case AIDEnter:
-		default:
-			continue
-		}
-		name, pass := strings.TrimSpace(f["USERID"]), strings.TrimSpace(f["PASSWORD"])
-		if name == "" {
-			v["MSG"] = msg("signon-empty")
-			continue
-		}
-		v["USERID"] = name
-		if a.env.Users != nil {
-			if u, ok := a.env.Users.Password(name, pass); ok {
-				a.user = u.Name
-				a.s.SetUser(u.Name)
-				return nil
-			}
-		}
-		tries++
-		a.log.Warn("Refused a 3270 sign-on", "user", name)
-		if tries >= maxTries {
-			v["MSG"] = msg("signon-locked")
-			a.show("signon", v)
-			return fmt.Errorf("tn3270: %d wrong sign-ons", tries)
-		}
-		v["MSG"] = msg("signon-refused")
-	}
-}
-
-func (a *app) menu(ctx context.Context) error {
-	if a.user == "" {
-		return nil
-	}
-	v := map[string]string{}
-	for {
-		if err := a.show("menu", v); err != nil {
-			return err
-		}
-		v = map[string]string{}
-		in, f, err := a.key(ctx)
-		if err != nil {
-			return err
-		}
-		switch in.AID {
-		case AIDPF3:
-			a.log.Info("The 3270 user signed off")
-			return nil
-		case AIDEnter:
-		default:
-			continue
-		}
-		opt := strings.ToUpper(strings.TrimSpace(f["OPT"]))
-		if t, ok, err := parseIndFile(f["OPT"]); ok {
-			if err != nil {
-				v["MSG"] = err.Error()
-			} else {
-				v["MSG"] = a.indFile(ctx, t)
-			}
-			continue
-		}
-		var err2 error
-		switch opt {
-		case "":
-		case "1":
-			err2 = a.fieldsPanel(ctx)
-		case "2":
-			err2 = a.coloursPanel(ctx)
-		case "3":
-			err2 = a.keysPanel(ctx)
-		case "4":
-			err2 = a.terminalPanel(ctx)
-		case "5":
-			err2 = a.screenPanel(ctx)
-		case "X":
-			a.log.Info("The 3270 user signed off")
-			return nil
-		default:
-			v["MSG"] = msg("option-unknown", "opt", opt)
-		}
-		if err2 != nil {
-			return err2
-		}
-	}
-}
-
-// loop shows a panel until PF3; each other key goes to on, which may
-// change vars.
-func (a *app) loop(ctx context.Context, name string, vars map[string]string, on func(Input, map[string]string)) error {
-	for {
-		if err := a.show(name, vars); err != nil {
-			return err
-		}
-		in, f, err := a.key(ctx)
-		if err != nil {
-			return err
-		}
-		if in.AID == AIDPF3 {
-			return nil
-		}
-		if on != nil {
-			on(in, f)
-		}
-	}
-}
-
-func (a *app) cursorText(addr int) string {
-	if addr < 0 {
-		return msg("none")
-	}
-	return fmt.Sprintf("row %d, column %d (address %d)", addr/a.sc.Cols+1, addr%a.sc.Cols+1, addr)
-}
-
-func (a *app) fieldsPanel(ctx context.Context) error {
-	v := map[string]string{}
-	return a.loop(ctx, "fields", v, func(in Input, f map[string]string) {
-		for k := range v {
-			delete(v, k)
-		}
-		v["AID"], v["CURSOR"] = AIDName(in.AID), a.cursorText(in.Cursor)
-		i := 1
-		for _, fl := range a.fields {
-			if t, ok := f[fl.Name]; ok && i <= 6 {
-				v["R"+strconv.Itoa(i)] = msg("received-field", "name", fl.Name, "text", t)
-				i++
-			}
-		}
-		if i == 1 {
-			v["R1"] = msg("received-none")
-		}
-	})
-}
-
-func (a *app) coloursPanel(ctx context.Context) error {
-	note := msg("colours-basic")
-	if a.sc.Ext {
-		note = msg("colours-ext")
-	}
-	return a.loop(ctx, "colours", map[string]string{"NOTE": note}, nil)
-}
-
-func (a *app) keysPanel(ctx context.Context) error {
-	v := map[string]string{}
-	a.lastPF3, a.keys = false, nil
-	for {
-		if err := a.show("keys", v); err != nil {
-			return err
-		}
-		rec, err := a.read(ctx)
-		if err != nil {
-			return err
-		}
-		in, _ := ParseInput(rec)
-		if in.AID == AIDQuery {
-			continue
-		}
-		if in.AID == AIDPF3 && a.lastPF3 {
-			return nil
-		}
-		a.lastPF3 = in.AID == AIDPF3
-		name := AIDName(in.AID)
-		a.keys = append(a.keys, name)
-		if len(a.keys) > 8 {
-			a.keys = a.keys[len(a.keys)-8:]
-		}
-		hex := fmt.Sprintf("% X", rec)
-		v = map[string]string{
-			"AID": name, "AIDHEX": fmt.Sprintf("%02X", in.AID), "CURSOR": a.cursorText(in.Cursor),
-			"COUNT": strconv.Itoa(len(in.Fields)), "COUNTS": strings.Join(a.keys, " "),
-		}
-		v["HEX1"], v["HEX2"] = cut(hex, 60), cut(strings.TrimPrefix(hex, cut(hex, 60)), 60)
-		f := values(in, a.fields)
-		v["K1"], v["K2"] = f["K1"], f["K2"]
-	}
-}
-
-func cut(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
 	}
 	return s
 }
@@ -479,34 +299,45 @@ func yesNo(b bool, known bool) string {
 	return msg("no")
 }
 
-func (a *app) terminalPanel(ctx context.Context) error {
-	v := a.vars()
-	v["MODE"] = msg("classic")
-	v["FUNCS"] = msg("none")
+func size(rows, cols int) string {
+	return msg("size", "rows", strconv.Itoa(rows), "cols", strconv.Itoa(cols))
+}
+
+// Facts implements form.Terminal: what the 3270 panels show (their own
+// lines, so no labels).
+func (a *app) Facts() []form.Fact {
+	mode, funcs := msg("classic"), msg("none")
 	if a.e != nil {
-		v["MODE"] = msg("enhanced")
+		mode = msg("enhanced")
 		a.c.Lock()
-		v["FUNCS"] = orDash(a.e.FunctionNames())
+		funcs = orDash(a.e.FunctionNames())
 		a.c.Unlock()
 	}
-	v["TTYPE"] = orDash(strings.ToUpper(a.s.RequestedTerm()))
-	v["DSIZE"] = "24 x 80"
-	v["ASIZE"] = fmt.Sprintf("%d x %d", a.sc.Rows, a.sc.Cols)
-	if a.caps.Rows > 0 {
-		v["DSIZE"] = fmt.Sprintf("%d x %d", a.caps.Rows, a.caps.Cols)
+	dsize := size(24, 80)
+	if a.qr.Rows > 0 {
+		dsize = size(a.qr.Rows, a.qr.Cols)
 	}
-	v["COLOR"] = yesNo(a.caps.Color, a.query)
-	v["HILITE"] = yesNo(a.caps.Highlight, a.query)
-	q := a.caps.Replies
-	if !a.query {
+	q := a.qr.Replies
+	if !a.queried {
 		q = []string{msg("unknown")}
+	}
+	f := []form.Fact{
+		{Var: "MODE", Value: mode},
+		{Var: "FUNCS", Value: funcs},
+		{Var: "TTYPE", Value: orDash(strings.ToUpper(a.s.RequestedTerm()))},
+		{Var: "DEVICE", Value: a.device},
+		{Var: "LU", Value: orDash(a.lu)},
+		{Var: "SIZE", Value: size(a.sc.Rows, a.sc.Cols)},
+		{Var: "DSIZE", Value: dsize},
+		{Var: "ASIZE", Value: size(a.sc.Rows, a.sc.Cols)},
+		{Var: "COLOR", Value: yesNo(a.qr.Color, a.queried)},
+		{Var: "HILITE", Value: yesNo(a.qr.Highlight, a.queried)},
 	}
 	lines := wrap(strings.Join(q, ", "), 55)
 	for i := 0; i < 3 && i < len(lines); i++ {
-		v["Q"+strconv.Itoa(i+1)] = lines[i]
+		f = append(f, form.Fact{Var: "Q" + strconv.Itoa(i+1), Value: lines[i]})
 	}
-	v["REMOTE"] = a.s.Remote().String()
-	return a.loop(ctx, "terminal", v, nil)
+	return f
 }
 
 func wrap(s string, n int) []string {
@@ -522,40 +353,16 @@ func wrap(s string, n int) []string {
 	return append(out, s)
 }
 
-// screenPanel fills the whole screen: a frame, the row numbers down the
-// left, a column ruler at the top, the size in the middle. Drawn here,
-// not from a file: its size is the terminal's.
-func (a *app) screenPanel(ctx context.Context) error {
-	for {
-		rows, cols := a.sc.Rows, a.sc.Cols
-		s := NewStream(CmdEraseWriteAlt, WCCReset|WCCRestore|WCCResetMDT, cols)
-		ruler := make([]byte, 0, cols)
-		for c := 1; c < cols; c++ {
-			ch := byte('0' + c%10)
-			if c%10 == 0 {
-				ch = byte('0' + (c/10)%10)
-			}
-			ruler = append(ruler, ch)
-		}
-		s.At(0, 0).Field(FAProtected | FAIntense).Text(string(ruler))
-		for r := 1; r < rows-1; r++ {
-			s.At(r, 0).Field(FAProtected).Text(fmt.Sprintf("%02d", r+1))
-			s.At(r, cols-3).Text(fmt.Sprintf("%02d", r+1))
-		}
-		mid := fmt.Sprintf("%d rows x %d columns", rows, cols)
-		s.At(rows/2, (cols-len(mid))/2).Text(mid)
-		last := fmt.Sprintf("%02d PF3 back", rows)
-		s.At(rows-1, 0).Field(FAProtected | FAIntense).Text(last)
-		s.RepeatTo(rows-1, cols-1, '-').Text("+")
-		if err := a.send(s.Bytes()); err != nil {
-			return err
-		}
-		a.fields = nil
-		in, _, err := a.key(ctx)
-		if err != nil || in.AID == AIDPF3 {
-			return err
-		}
+// command is the menu's command line hook: IND$FILE.
+func (a *app) command(ctx context.Context, cmd string) (string, bool) {
+	t, ok, err := parseIndFile(cmd)
+	switch {
+	case !ok:
+		return "", false
+	case err != nil:
+		return err.Error(), true
 	}
+	return a.indFile(ctx, t), true
 }
 
 // printer sends a 3287 a test page, then stays connected as printer

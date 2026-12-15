@@ -1,0 +1,26 @@
+cursor OPT
+---
+%  PIPELETTE &TERMNAME FORMS MENU                             &USER
++
++  1  Fields      protected, intensified, hidden, numeric and preset fields
++  2  Colours     the seven colours and the highlights
++  3  Keys        which key was pressed, where the cursor was, what came back
++  4  Terminal    terminal type, profile, screen size, keys
++  5  Screen      the whole screen, edge to edge, numbered
++
++  X  Sign off
++
++
++  Option ===>_OPT                                                         +
++
+~  &MSG
++
++
++
++
++
++
++
++
++
++  &ENTER select    &PF3 sign off    &CLEAR redraw

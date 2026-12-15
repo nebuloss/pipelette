@@ -492,13 +492,13 @@ func (a *app) useCut() bool {
 	case "dft":
 		return false
 	}
-	return a.caps.DFTBuffer == 0
+	return a.qr.DFTBuffer == 0
 }
 
 // cutScreenOK: CUT frames need a 24x80 default screen (Erase/Write).
 func (a *app) cutScreenOK() error {
-	if a.caps.Rows > 0 && (a.caps.Rows != 24 || a.caps.Cols != 80) {
-		return fmt.Errorf("CUT mode needs a 24x80 screen, not %dx%d", a.caps.Rows, a.caps.Cols)
+	if a.qr.Rows > 0 && (a.qr.Rows != 24 || a.qr.Cols != 80) {
+		return fmt.Errorf("CUT mode needs a 24x80 screen, not %dx%d", a.qr.Rows, a.qr.Cols)
 	}
 	return nil
 }

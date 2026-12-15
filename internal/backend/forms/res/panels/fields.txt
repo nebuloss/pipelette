@@ -1,7 +1,8 @@
+# Shared by every terminal: the key labels (&ENTER, &PF3) are the terminal's.
 cursor F1
 ---
 %  FIELDS                                                    &USER
-+  Type in the fields, then ENTER: what came back is shown below.
++  Type in the fields, then &ENTER: what came back is shown below.
 +
 +  Unprotected       ===>_F1                      +
 +  Intensified       ===>@F2                      +
@@ -23,4 +24,4 @@ cursor F1
 +
 +
 +
-+  ENTER send    PF3 back    CLEAR redraw
++  &ENTER send    &PF3 back    &CLEAR redraw

@@ -1,0 +1,26 @@
+cursor K1
+---
+%  KEYS                                                      &USER
++  Press any key: &ENTER, function keys, &CLEAR, &PA1, &PA2, &PA3.
++  &PF3 is shown too; &PF3 twice in a row goes back.
++
++  Key       &AID
++  Sequence  &AIDHEX
++  Cursor    &CURSOR
++  Fields    &COUNT
++  Bytes     &HEX1
++            &HEX2
++
++  Type here ===>_K1                                       +
++  And here  ===>_K2                                       +
++
++  Keys so far: &COUNTS
++
++
++
++
++
++
++
++
++  &PF3 twice back

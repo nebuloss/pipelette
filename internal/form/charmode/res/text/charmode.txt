@@ -1,0 +1,19 @@
+# The character-mode form terminal: the "Terminal" panel's lines.
+fact-term: Terminal type
+fact-profile: Profile
+fact-size: Screen
+fact-color: Colour
+fact-highlight: Highlighting
+fact-protocol: Protocol
+fact-pf: Function keys
+fact-other: Other keys
+fact-edit: Editing
+size: {rows} x {cols}
+profile-exact: {name} (exact match)
+profile-fallback: {name} (closest match)
+profile-unknown: {name} (no match: the fallback)
+yes: yes
+no: no
+keys-pf: F1..F12, or Esc then 1..9 0 - =; Ctrl-F then 01..24
+keys-other: Ctrl-P then 1 2 3 (PA), A S H P; Ctrl-L CLEAR
+keys-edit: Tab, Backtab, arrows; Insert, Delete, Ctrl-K erase to end
