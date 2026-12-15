@@ -106,20 +106,24 @@ export function Modal({
         className={
           sheet
             ? 'animate-sheet-in relative flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-l-md3-xl bg-surface-high p-6 shadow-xl outline-none'
-            : `relative my-auto w-full ${
+            : `relative my-auto w-full min-w-0 ${
                 size === 'xl' ? 'max-w-4xl' : size === 'lg' ? 'max-w-xl' : 'max-w-md'
               } rounded-md3-xl bg-surface-high p-6 shadow-xl outline-none`
         }
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-xl leading-7 font-normal text-on-surface">
+          <h2 id={titleId} className="min-w-0 text-xl leading-7 font-normal break-words text-on-surface">
             {title}
           </h2>
           <IconButton label="Close" onClick={onClose}>
             <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
           </IconButton>
         </div>
-        {children}
+        {/* Nothing a dialog holds can be wider than the dialog: every
+            element is capped at its container's width and long words wrap,
+            so a fixed-width field or an unbroken string cannot stick out
+            of the panel, whichever dialog it is in. */}
+        <div className="min-w-0 [overflow-wrap:anywhere] [&_*]:max-w-full">{children}</div>
       </div>
     </div>,
     document.body,

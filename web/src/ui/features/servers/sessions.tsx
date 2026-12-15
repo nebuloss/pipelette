@@ -249,7 +249,7 @@ function NewSession({
   })()
 
   return (
-    <Modal title={`New session on ${server.name}`} onClose={onClose}>
+    <Modal title={`New session on ${server.name}`} onClose={onClose} size="lg">
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
