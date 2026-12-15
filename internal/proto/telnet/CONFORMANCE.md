@@ -71,7 +71,7 @@ Tests are in `telnet_test.go` (end to end, byte level, through
 | RFC 860 TIMING-MARK | DO answered WILL at the appropriate place; DONT notifies an ignored WILL | done (every DO answered) | `TestTimingMark` |
 | RFC 727 LOGOUT | DO LOGOUT answered WILL LOGOUT, then logout, even if the client closes at once | done | `TestLogout` |
 | RFC 727 LOGOUT | server auto-logout warning (WILL LOGOUT) | n/a: no idle logout | |
-| RFC 885 EOR | each direction separately; IAC EOR treated as NOP when off | done (off unless offered; sent when the program waits for input) | `TestGoAheadAndEndOfRecord`, `TestParser` |
+| RFC 885 EOR | each direction separately; IAC EOR treated as NOP when off | done (off unless offered; sent when the program waits for input). In record mode (a block-mode terminal: `tn3270/`), IAC EOR ends each record both ways | `TestGoAheadAndEndOfRecord`, `TestParser`, `tn3270.TestClassic` |
 | RFC 1091 TTYPE | only the server sends SEND, only in response the client sends IS | done | `TestInitialNegotiation` |
 | RFC 1091 TTYPE | the list ends when the same name comes twice; servers MUST not loop on old clients | done (also ends when the first name comes back, and after 16 names) | `TestTerminalTypeEnds` |
 | RFC 1091 TTYPE | names are case-insensitive, at most 40 characters | done (TERM lower-cased; longer names truncated, logged) | `TestTerminalTypeEnds`, `TestNvtName` |

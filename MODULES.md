@@ -239,8 +239,10 @@ change, done in its own commit with every existing extension updated.
   would use `AF_PACKET`, which requires `CAP_NET_RAW`; that works inside
   the unprivileged CT's own network namespace.
 - **Session is not byte-only**: block-mode terminals (TN3270, 5250) don't
-  stream characters. `Session` carries typed events, so a future
-  block-mode protocol adds event types without touching stream ones.
+  stream characters. The telnet core has a record mode and block modes
+  (`proto/telnet/records.go`): a block mode takes the connection over
+  after negotiation and exchanges whole records; the session stays for
+  the user, facts and the admin's list, without a backend.
 - **Line discipline is a component**: `linespeed` (baud, parity, latency)
   and a future X.3 PAD parameter set sit between protocol and session and
   can be enabled on any listener.

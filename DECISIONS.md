@@ -574,3 +574,25 @@ Connections and API calls were already stored.
   opened to the network.
 - `auth: none` by default: a proxy setting is tested first without
   credentials. Credentials sent anyway are logged, not checked.
+
+## TN3270 lives inside telnet (2026-12-15)
+
+- **`proto/telnet/tn3270`, not `proto/tn3270`**: TN3270 is telnet (RFC
+  1576 is a way of negotiating it), so it is a block mode of the telnet
+  listener, chosen after negotiation by the terminal type or the TN3270E
+  option. One telnet server serves NVT clients and 3270s alike, as a real
+  host's port 23 does. The core gained a record mode (records ended by
+  IAC EOR, input always binary) and a block-mode registry.
+- **TN3270E is in the default offer**: TTerm and x3270 only use TN3270E
+  when the server asks (DO TN3270E). NVT clients refuse it; the cost is
+  three bytes.
+- **The 3270 application is panels, not the shell**: a block-mode screen
+  has no line discipline. Panels are files (`panels/*.txt`) in the manner
+  of ISPF, attribute characters standing on the cells the 3270 attribute
+  bytes take; the whole-screen panel is drawn in Go since its size is the
+  terminal's. EBCDIC is code page 037, read from `cp037.txt`.
+- **Functions**: RESPONSES and SYSREQ are taken, SCS-CTL-CODES for
+  printers; BIND-IMAGE and DATA-STREAM-CTL are declined by
+  counter-proposal (RFC 2355 7.2): there is no SNA host to bind.
+- **Tested with s3270 4.3** (Debian package, unpacked on dev-build, not
+  installed) in TN3270E and classic modes.

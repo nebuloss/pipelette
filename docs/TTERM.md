@@ -32,7 +32,7 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | Telnet through an SSH tunnel | yes: port 23 forwards to telnet by default | |
 | Telnet over TLS | yes: `transport: tls` (TLS 1.0 to 1.3, old suites included; SSL 3.0 refused, Go has none) | |
 | SOCKS4/4A/5, HTTP CONNECT | yes: `socks`, `httpconnect`, to pipelette's own servers by port | |
-| TN3270, TN3270E (RFC 1576, 2355) | no | `proto/tn3270` |
+| TN3270, TN3270E (RFC 1576, 2355) | yes: the telnet listener (sign-on, test panels, 3287 test page); tested with s3270 | |
 | TN5250 (RFC 1205, 2877, 4777) | no | `proto/tn5250` |
 | SEND-LOCATION (RFC 779) | no | telnet option `sndloc` |
 | CHARSET (RFC 2066) | no | telnet option `charset`, once TTerm is seen to offer it |
