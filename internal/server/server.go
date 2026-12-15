@@ -355,14 +355,23 @@ func (s *Server) Open(lc model.Listener) (net.Addr, error) {
 		return nil, err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.closed {
+		s.mu.Unlock()
 		return nil, ErrClosed
 	}
 	old := s.running[l.cfg.Name]
+	delete(s.running, l.cfg.Name)
+	s.mu.Unlock()
+	// Stopped without the lock: stop waits for its connections, and one
+	// may call into the server as it ends (a proxy's tunnel, Reach). Opens
+	// of one name are serialized by the caller (package control).
 	if old != nil {
-		delete(s.running, l.cfg.Name)
 		old.stop()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, ErrClosed
 	}
 	if err := s.start(l); err != nil {
 		if old != nil {
