@@ -3,6 +3,23 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-15: TTerm for Linux is a target too
+
+- **What pipelette serves is now planned against TTerm** as well as
+  PuTTY: ZeeOS ships TTerm (`ttermlinux`). Its modules, read from the
+  2.1.2-12767 RPM, and the coverage are in docs/TTERM.md; the plan is
+  PLAN.md, "TTerm coverage", milestone 6.
+- **TN3270E and TN5250 move from "later" into the plan**: they are among
+  the main uses of TTerm, and PLAN.md had them as later extensions. Their
+  screens are block mode, so their profiles are written in Go (the
+  `term.Profile` interface allows it), not terminfo data.
+- **Telnet over TLS will accept TLS 1.0**, because TTerm offers SSL3 and
+  TLS 1.0 by default and TLS 1.1/1.2 only when ticked. Go no longer has
+  SSL3, so that case is shown as a refused handshake.
+- **Not planned:** HP NS/VT (no public specification), SSH GSSAPI (needs
+  a Kerberos KDC), terminal types with neither a terminfo entry nor a
+  public manual.
+
 ## 2026-12-14: a guest is asked no password, on any protocol
 
 - **The login prompt skips the password for a guest account**, whether

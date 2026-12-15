@@ -12,7 +12,8 @@ the protocol is emulated: no shell, no host account, no disk access.
   protocol, backend, shell command, telnet option, terminal type or test
   screen. **`docs/CONFIGURATION.md`** documents every option (keep it in
   step with the option structs); **`docs/TESTING.md`** is the manual test
-  checklist for emulators.
+  checklist for emulators; **`docs/TTERM.md`** lists what TTerm for Linux
+  speaks and what pipelette serves of it.
 
 ## Rules that are not negotiable
 

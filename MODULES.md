@@ -634,6 +634,14 @@ in an isolated container, not pipelette code.
 5. `transport/tls` (telnets), `rlogin`, `linespeed` + RFC 2217, `socks`,
    `httpconnect`.
 6. `supdup` + the `supdup` profile, `vt52` profile, `websocket`, `rsh`.
-7. Then, one extension at a time: more terminal profiles (vt320/420,
-   Wyse, ADM-3A, ...) and old protocols (X.29 PAD over XOT, LAT, TN3270),
-   each through the contract above.
+7. TTerm (PLAN.md, "TTerm coverage"; docs/TTERM.md): `proto/tn3270`
+   (RFC 1576, RFC 2355) with a Go `ibm3270` profile, `proto/tn5250`
+   (RFC 1205, RFC 2877, RFC 4777) with a Go `ibm5250` profile; terminfo
+   profiles wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955,
+   adm11, d210, d211, scoansi, at386, qnx, pt250, t653x, addsvp60; telnet
+   options `sndloc` (RFC 779) and `charset` (RFC 2066); then Kermit and
+   IND$FILE as in-band transfers on `vfs`, and `proto/ftp` (RFC 959,
+   RFC 2428).
+8. Then, one extension at a time: more terminal profiles (vt320/420,
+   ...) and old protocols (X.29 PAD over XOT, LAT), each through the
+   contract above.

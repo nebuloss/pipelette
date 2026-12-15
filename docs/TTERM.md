@@ -1,0 +1,49 @@
+# TTerm for Linux against pipelette
+
+TTerm (Turbosoft) is the second emulator pipelette has to test, after
+PuTTY: ZeeOS ships it as the `ttermlinux` package. This is what it can
+speak, read from the 2.1.2-12767 CentOS 8 RPM (the module table built into
+`/usr/bin/ttermlinux` and the settings files in
+`/etc/tterm/resources/props/`), and how much of it pipelette serves.
+The plan that follows from it is in PLAN.md, "TTerm coverage".
+
+## What TTerm speaks
+
+| Kind | TTerm modules |
+|---|---|
+| Connections | `telnet`, `ssh`, `hpvt` (HP NS/VT), `serial` (a local COM port) |
+| Telnet modes | NVT, IBM-3270 (TN3270 and TN3270E: LU name, associate, Express Logon Feature), IBM-5250 (TN5250, with the `IBMCURLIB`, `IBMIMENU`, `IBMPROGRAM`, `KBDTYPE`, `CODEPAGE`, `CHARSET`, `MSGQLIB`... environment variables) |
+| Telnet options and settings | BINARY, LINEMODE, NAWS, TTYPE, NEW-ENVIRON, SEND-LOCATION (string, hex IP or decimal IP), break as IP, BRK, AO or SYNCH; CR as CR NUL, CR or CR LF; keepalive |
+| Telnet security | "SSL" (TLS from the first byte; defaults SSL3 and TLS 1.0 on, TLS 1.1 and 1.2 off; client certificates PEM, DER, P12) or "SSH Tunnel" (telnet through an SSH local forward) |
+| Proxies (telnet and SSH) | HTTP tunnel (CONNECT), SOCKS4, SOCKS4A, SOCKS5 |
+| SSH | password, public key, keyboard-interactive, no authentication, forwarded credentials (Kerberos), FIPS 140-2 mode, keepalive, banner |
+| File transfer | `ftp`, `sftp`/`scp`, `ind$file` (3270), `kermit` |
+| Terminal types | ADDS Viewpoint, ADM11, ANSI, AT386, Data General, Liberty Freedom One, HP, IBM 3151, IBM 3164, IBM 3270, IBM 3287 printer, IBM 5250, ICL 7561, Linux, McDonnell Douglas P12, Prime PT25 and PT250S, QNX, SCO ANSI, Siemens 97801, Tandem T653X, Televideo 955, Unisys T27, Stratus V102, V103 and V105, DEC VT, ICL VT220 Plus, Bull VIP7800, Wang 2110, Wyse |
+
+No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
+
+## Coverage
+
+| TTerm feature | pipelette today | Planned |
+|---|---|---|
+| Telnet NVT, BINARY, LINEMODE, NAWS, TTYPE, NEW-ENVIRON | yes | |
+| SSH: password, key, keyboard-interactive, none | yes | |
+| SFTP, SCP | yes | |
+| Telnet through an SSH tunnel | yes, with `forward_ports: {"23": "telnet"}` on the SSH server (the default only reaches the small services) | port 23 to telnet by default |
+| Telnet over TLS | no | `transport/tls`, accepting TLS 1.0 as TTerm offers by default |
+| SOCKS4/4A/5, HTTP CONNECT | no | `proto/socks`, `proto/httpconnect` |
+| TN3270, TN3270E (RFC 1576, 2355) | no | `proto/tn3270` |
+| TN5250 (RFC 1205, 2877, 4777) | no | `proto/tn5250` |
+| SEND-LOCATION (RFC 779) | no | telnet option `sndloc` |
+| CHARSET (RFC 2066) | no | telnet option `charset`, once TTerm is seen to offer it |
+| Kermit | no | in-band transfer on `vfs` |
+| IND$FILE | no | with TN3270 |
+| FTP (RFC 959) | no | `proto/ftp` on `vfs` |
+| Serial | no (local port) | RFC 2217 with a virtual COM driver, already planned |
+| HP NS/VT | no | not planned: HP's own protocol, no public specification |
+| SSH GSSAPI (Kerberos) | no | not planned: needs a KDC |
+| Terminal types | ansi, vt52, vt100, vt102, vt220, xterm, putty, linux | terminfo entries for wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955, adm11, d210, d211, scoansi, at386, qnx, pt250, t653x, addsvp60; 3270 and 5250 in Go with their protocols |
+
+Terminal types without a terminfo entry (Unisys T27, Bull VIP7800,
+Siemens 97801, ICL 7561, Wang 2110, McDonnell Douglas P12, Liberty Freedom
+One, Stratus V10x) are not planned: few manuals are public.

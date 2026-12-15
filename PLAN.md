@@ -130,8 +130,42 @@ listeners that relay only to pipelette itself (to test clients' proxy
 settings).
 
 Out of scope: mosh (UDP SSP with AES-OCB, use the real `mosh-server` if
-ever needed). Not now but planned as later extensions: TN3270/TN5250
-(block mode), X.29 PAD over XOT, DEC LAT, more terminal types.
+ever needed). Not now but planned as later extensions: X.29 PAD over
+XOT, DEC LAT. TN3270/TN5250 and more terminal types moved into the plan
+with TTerm (below).
+
+### TTerm coverage
+
+TTerm for Linux (Turbosoft, the ZeeOS `ttermlinux` package) is the second
+emulator to test. What it speaks and what pipelette serves of it:
+[docs/TTERM.md](docs/TTERM.md). Its connections are telnet (NVT, TN3270E,
+TN5250, over TLS or through an SSH tunnel), SSH and a local serial port,
+through SOCKS4/4A/5 or an HTTP proxy; its transfers FTP, SFTP/SCP,
+IND$FILE and Kermit; 32 terminal types.
+
+Already served: telnet NVT and its options, SSH (password, key,
+keyboard-interactive, none), SFTP, SCP, telnet through an SSH forward
+(`forward_ports`). Missing, in order:
+
+| # | What | Spec | Notes |
+|---|---|---|---|
+| 1 | Telnet over TLS | RFC 8446, `crypto/tls` | already milestone 4; TTerm's defaults are SSL3 and TLS 1.0, so the listener must be able to accept TLS 1.0 (SSL3 is gone from Go: shown as refused) |
+| 1 | SOCKS4/4A/5, HTTP CONNECT | SOCKS4 spec, RFC 1928, RFC 1929, RFC 9110 | already milestone 4; TTerm uses them for telnet and SSH |
+| 1 | SSH forward of port 23 to telnet by default | RFC 4254 | TTerm's "SSH Tunnel" for telnet works without configuring the server |
+| 2 | TN3270 / TN3270E | RFC 1576, RFC 2355, 3270 Data Stream (GA23-0059) | telnet in 3270 mode: TTYPE IBM-3278-n, EOR, BINARY, TN3270E device type, LU name, functions; a 3270 screen (fields, EBCDIC, AID keys) as a profile written in Go; the menu as 3270 panels |
+| 2 | TN5250 | RFC 1205, RFC 2877, RFC 4777, 5250 Functions Reference (SA21-9247) | telnet in 5250 mode: TTYPE IBM-5555-xxx, NEW-ENVIRON IBM variables (shown), 5250 records; a 5250 screen profile |
+| 3 | Terminal types from terminfo | ncurses entries | wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955, adm11, d210, d211, scoansi, at386, qnx, pt250, t653x, addsvp60: data only |
+| 3 | Telnet SEND-LOCATION, CHARSET | RFC 779, RFC 2066 | SEND-LOCATION shown in `info`; CHARSET once TTerm is seen to offer it |
+| 4 | Kermit | Kermit Protocol Manual, 6th ed. | in-band transfer in the shell, on `vfs` |
+| 4 | IND$FILE | IBM 3270 file transfer (SC31-8913) | on TN3270, on `vfs` |
+| 4 | FTP | RFC 959, RFC 2428, RFC 4217 (FTPS later) | a protocol on `vfs`, passive mode only |
+
+Not planned: HP NS/VT (HP's own protocol, no public specification), SSH
+GSSAPI (needs a Kerberos KDC), and the terminal types with no terminfo
+entry and no public manual (Unisys T27, Bull VIP7800, Siemens 97801, ICL
+7561, Wang 2110, McDonnell Douglas P12, Liberty Freedom One, Stratus
+V10x). TTerm's serial port is tested through RFC 2217 and a virtual COM
+driver, as PuTTY's.
 
 ### Built-in "menu" backend
 
@@ -220,10 +254,12 @@ and the VPN. No ozone or public publishing.
 3. Create CT 316, deploy, reserve IP, test with PuTTY from the VPN.
 4. Telnets, rlogin, RFC 2217 with baud simulation, SOCKS and HTTP CONNECT.
 5. SUPDUP, WebSocket, rsh/rexec.
+6. TTerm: TN3270E, TN5250, the terminfo terminal types above,
+   SEND-LOCATION, then Kermit, IND$FILE and FTP (see "TTerm coverage").
+7. Docs: inventory row 316, operations change log, pipelette README.
 
 The detailed order per package is at the end of
 [MODULES.md](MODULES.md).
-6. Docs: inventory row 316, operations change log, pipelette README.
 
 ## Rollback
 
