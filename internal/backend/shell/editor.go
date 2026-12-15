@@ -59,6 +59,14 @@ func (e *editor) out(s string) { io.WriteString(e.sh.S, s) }
 
 func (e *editor) run() (string, error) {
 	e.out(e.prompt)
+	// What came after the previous line's Enter is typed ahead: it is
+	// this line's start, and what is left after this one's is kept.
+	e.in, e.sh.ahead = e.sh.ahead, nil
+	defer func() {
+		if len(e.in) > 0 {
+			e.sh.ahead = append([]byte(nil), e.in...)
+		}
+	}()
 	buf := make([]byte, 256)
 	for {
 		for len(e.in) > 0 {

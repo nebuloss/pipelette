@@ -17,5 +17,6 @@
   "rm": { "summary": "remove files or empty directories", "usage": "path..." },
   "mv": { "summary": "rename or move", "usage": "from to" },
   "chargen": { "summary": "RFC 864 character pattern; endless until ^C without a count", "usage": "[lines]" },
-  "keys": { "summary": "show the bytes each key sends; 'q' alone quits", "usage": "" }
+  "keys": { "summary": "show the bytes each key sends; 'q' alone quits", "usage": "" },
+  "kermit": { "summary": "Kermit file transfer with your terminal's Kermit", "usage": "-s file... [-a name] | -r | -h" }
 }

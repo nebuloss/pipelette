@@ -1,0 +1,11 @@
+{
+  "usage": "Usage: kermit [-i] -s file... [-a name]   send files to your Kermit\n       kermit [-i] -r                     receive files into the current directory\n       kermit -h                          this help\nBinary mode always (-i is accepted). Ctrl-C twice cancels a transfer.\n",
+  "send_ready": "Return to your local Kermit and give a RECEIVE command.\n\nKERMIT READY TO SEND...\n",
+  "receive_ready": "Return to your local Kermit and give a SEND command.\n\nKERMIT READY TO RECEIVE...\n",
+  "sent": "kermit: sent {files} ({bytes} bytes)\n",
+  "received": "kermit: received {files} ({bytes} bytes)\n",
+  "failed": "kermit: {err}; {files} transferred ({bytes} bytes)\n",
+  "skipped": "kermit: {name}: {err}\n",
+  "file": "file",
+  "files": "files"
+}

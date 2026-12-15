@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -406,5 +407,37 @@ func TestRawInput(t *testing.T) {
 	l.Input([]byte("b\r"))
 	if s, _ := read(t, l); s != "b\n" {
 		t.Errorf("canonical again: %q", s)
+	}
+}
+
+// A read deadline ends a waiting Read; queued input is still returned
+// first; the zero time waits again.
+func TestReadDeadline(t *testing.T) {
+	l, _, _ := newSane(t)
+	m := MakeRaw(l.Modes())
+	l.SetModes(m)
+	start := time.Now()
+	l.SetReadDeadline(time.Now().Add(30 * time.Millisecond))
+	if _, err := read(t, l); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("read past the deadline: %v", err)
+	}
+	if d := time.Since(start); d < 25*time.Millisecond {
+		t.Errorf("returned after %v", d)
+	}
+	l.Input([]byte("x"))
+	if got, err := read(t, l); got != "x" || err != nil {
+		t.Errorf("queued input past the deadline: %q %v", got, err)
+	}
+	l.SetReadDeadline(time.Time{})
+	done := make(chan string)
+	go func() { s, _ := read(t, l); done <- s }()
+	select {
+	case s := <-done:
+		t.Fatalf("read returned %q without a deadline", s)
+	case <-time.After(50 * time.Millisecond):
+	}
+	l.Input([]byte("y"))
+	if s := <-done; s != "y" {
+		t.Errorf("got %q", s)
 	}
 }
