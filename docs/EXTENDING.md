@@ -47,17 +47,14 @@ existing extension updated, and an entry in `DECISIONS.md`.
    the admin UI offers its accounts only those methods. No `Auth`: the
    protocol's servers have no accounts.
 
-   **Account attributes:** a protocol whose accounts are more than a name
-   and a password (NS/VT's are MPE users: `USER.ACCOUNT`, a home group,
-   an account password) describes them in a `res/account.json`: a title,
-   the name's form (label, help, example), its own logon dialog's name,
-   and the attributes as `plugin.Field`s; a `secret` field is stored
-   hashed (package `secret`) and never returned by the admin API. Pass it
-   as `Account: plugin.MustAccountSpec(accountJSON, check)`, where
-   `check(name, attrs)` decodes the attributes strictly, validates the
-   name and returns both as they are stored (canonical). The attributes
-   reach the protocol as `auth.User.Attrs`; the admin UI edits them with
-   the options form on the account's page and in the new-account dialog.
+   **Account names:** a protocol whose account names have a form of
+   their own (NS/VT's are MPE users of the account PIPELINE: `MANAGER`)
+   describes it in a `res/account.json` (label, help, example, the name
+   of its own logon dialog) and passes it as
+   `AccountName: plugin.MustAccountName(accountJSON, check)`, where
+   `check(name)` validates a name and returns it as it is stored (upper
+   case, say). The admin API stores names that way and refuses others;
+   the admin UI shows the label and help where an account is named.
 
 3. **Options are yours.** The core passes the listener's `options`
    (`transport_options`, `backend_options`) untouched. Decode them with
@@ -100,9 +97,9 @@ existing extension updated, and an entry in `DECISIONS.md`.
 8. **Test with the kit** (`internal/plugintest`):
    - `plugintest.Start(t, config.Listener{...})` runs a real server on
      loopback with the accounts `test`/`secret`, `guest`, and `echo`
-     (whose backend is echo), named as the protocol's example writes
-     names when it has a form of its own (`plugintest.AccountName`:
-     `TEST.PIPELINE` on NS/VT);
+     (whose backend is echo), named as the protocol stores names when
+     they have a form of their own (`plugintest.AccountName`: `TEST` on
+     NS/VT);
    - `plugintest.Dial` gives a scripted client (`Send`, `Expect`,
      `ExpectClosed`);
    - `plugintest.Prepare` checks option validation;

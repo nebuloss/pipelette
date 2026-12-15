@@ -1,6 +1,6 @@
 // Package mpe is what an HP 3000 host knows of its users, as MPE/iX
-// has it: the accounting structure (a user of an account, a home group,
-// passwords), the logon dialog ("MPE XL:", HELLO and the password
+// has it: the accounting structure (one account, PIPELINE, whose users
+// are pipelette's accounts, group PUB), the logon dialog ("MPE XL:", HELLO and the password
 // prompts) and the session's identity once logged on.
 //
 // It is a helper library (docs/ARCHITECTURE.md): the NS/VT host runs
@@ -9,9 +9,8 @@
 //
 // Sources: HP's MPE/iX Commands Reference Manual (32650-90003, HELLO),
 // Error Messages Manual Volume I (32650-90066, CI errors), Using Your
-// System (the password prompts), the Manager's Guide to MPE/iX Security
-// (32650-90473: account, user and group passwords) and Communicator
-// 3000/XL Release 3.0 (the prompts naming the account or user).
+// System (the password prompts) and Communicator 3000/XL Release 3.0
+// (the prompt naming the user).
 package mpe
 
 import (

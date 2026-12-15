@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"sort"
@@ -216,29 +217,77 @@ func TestMigrateAccountsPerServer(t *testing.T) {
 	}
 }
 
-// A database of migration 009: the accounts of an NS/VT server become
-// MPE users, USER.ACCOUNT, of the account its mpe emulation named
-// (PIPELINE by default), with its home group; the mpe emulation loses
-// its account and group options; an NS/VT server's user without logon
-// is USER.ACCOUNT too.
-func TestMigrateMPEAccounts(t *testing.T) {
+// openAt makes a database at schema version v with what qs insert,
+// then opens it: the later migrations run.
+func openAt(t *testing.T, v int, qs ...string) *Store {
+	t.Helper()
 	ctx := context.Background()
-	file := filepath.Join(t.TempDir(), "v9.db")
+	file := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open("sqlite", "file:"+file+"?_pragma=foreign_keys(ON)")
 	if err != nil {
 		t.Fatal(err)
 	}
 	names, _ := fs.Glob(migrations, "res/migrations/*.sql")
 	sort.Strings(names)
-	var qs []string
-	for _, f := range names[:9] {
+	var all []string
+	for _, f := range names[:v] {
 		b, err := migrations.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		qs = append(qs, string(b))
+		all = append(all, string(b))
 	}
-	qs = append(qs, `PRAGMA user_version = 9`,
+	all = append(all, fmt.Sprintf(`PRAGMA user_version = %d`, v))
+	for _, q := range append(all, qs...) {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	db.Close()
+	s, _, err := Open(ctx, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+// checkMigrated compares account names and listeners' options with
+// what the migrations should make of them.
+func checkMigrated(t *testing.T, s *Store, accounts map[int64]string, options map[int64]string) {
+	t.Helper()
+	ctx := context.Background()
+	for id, w := range accounts {
+		a, err := s.Account(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Name != w {
+			t.Errorf("account %d: %q, want %q", id, a.Name, w)
+		}
+		if a.Backend == "mpe" && a.BackendOptions != nil {
+			t.Errorf("account %d keeps mpe options %s", id, a.BackendOptions)
+		}
+	}
+	for id, w := range options {
+		l, err := s.Listener(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(l.Options) != w {
+			t.Errorf("listener %d: options %s, want %s", id, l.Options, w)
+		}
+		if l.Backend == "mpe" && l.BackendOptions != nil {
+			t.Errorf("listener %d keeps mpe options %s", id, l.BackendOptions)
+		}
+	}
+}
+
+// A database of migration 009: the accounts of an NS/VT server become
+// MPE users, USER.ACCOUNT (010), then the user alone (011); the mpe
+// emulation loses its account and group options.
+func TestMigrateMPEAccounts(t *testing.T) {
+	s := openAt(t, 9,
 		`INSERT INTO listeners (id, uid, name, enabled, proto, transport, addr, backend, backend_options, term, max_conns, options) VALUES
 			(1, 'u1', 'vt', 1, 'hpvt', 'tcp', ':1570', '', '', 'hp2392', 32, ''),
 			(2, 'u2', 'vt-mpe', 1, 'hpvt', 'tcp', ':1571', 'mpe', '{"account":"dev","group":"work"}', 'hp2392', 32, '{"login":false,"user":"ops"}'),
@@ -251,51 +300,61 @@ func TestMigrateMPEAccounts(t *testing.T) {
 			(4, 'a4', 1, 'jean-pierre', '', 1, 'mpe', '{"account":"x1","group":"g1"}'),
 			(5, 'a5', 2, 'ann', 'h', 0, '', ''),
 			(6, 'a6', 3, 'bob', 'h', 0, 'mpe', '{"group":"work"}')`)
-	for _, q := range qs {
-		if _, err := db.ExecContext(ctx, q); err != nil {
-			t.Fatal(q, err)
-		}
-	}
-	db.Close()
+	checkMigrated(t, s, map[int64]string{
+		1: "TEST",
+		2: "U2", // TEST again once in upper case
+		3: "MANAGER",
+		4: "U4",
+		5: "ANN",
+		6: "bob", // telnet: unchanged
+	}, map[int64]string{
+		1: ``,
+		2: `{"login":false,"user":"OPS"}`,
+		3: ``,
+		4: `{"login":false}`,
+	})
+}
 
-	s, _, err := Open(ctx, file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	want := map[int64][2]string{
-		1: {"TEST.PIPELINE", ""},
-		2: {"U2.PIPELINE", ""}, // TEST again once in upper case
-		3: {"MANAGER.SYS", ""},
-		// Its own mpe options apply: the server forces no emulation.
-		4: {"U4.X1", `{"home_group":"G1"}`},
-		5: {"ANN.DEV", `{"home_group":"WORK"}`},
-		6: {"bob", ""}, // telnet: unchanged
-	}
-	for id, w := range want {
-		a, err := s.Account(ctx, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if a.Name != w[0] || string(a.Attrs) != w[1] {
-			t.Errorf("account %d: %q %s, want %q %s", id, a.Name, a.Attrs, w[0], w[1])
-		}
-		if a.Backend == "mpe" && a.BackendOptions != nil {
-			t.Errorf("account %d keeps mpe options %s", id, a.BackendOptions)
-		}
-	}
-	for id, w := range map[int64][2]string{
-		1: {``, ``},
-		2: {`{"login":false,"user":"OPS.DEV"}`, ``},
-		3: {``, ``},
-		4: {`{"login":false}`, ``},
-	} {
-		l, err := s.Listener(ctx, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(l.Options) != w[0] || (w[1] == "" && l.BackendOptions != nil) {
-			t.Errorf("listener %d: options %s, backend options %s", id, l.Options, l.BackendOptions)
-		}
+// A database of migration 010 (NS/VT accounts USER.ACCOUNT with
+// attributes): the accounts become the user alone, a user taken twice
+// Un; the attributes go; the "user" option is the user alone. The dev
+// container's servers 8, 10 and 11, each with a guest USER.PIPELINE,
+// get a USER.
+func TestMigrateMPEOneAccount(t *testing.T) {
+	s := openAt(t, 10,
+		`INSERT INTO listeners (id, uid, name, enabled, proto, transport, addr, backend, backend_options, term, max_conns, options) VALUES
+			(1, 'u1', 'vt', 1, 'hpvt', 'tcp', ':1570', '', '', 'hp2392', 32, '{"echo":"client"}'),
+			(4, 'u4', 'vt-guest', 1, 'hpvt', 'tcp', ':1573', 'mpe', '', 'hp2392', 32, '{"login":false,"user":"OPS.DEV","echo":"server"}'),
+			(5, 'u5', 'tn', 1, 'telnet', 'tcp', ':23', '', '', 'vt100', 32, ''),
+			(8, 'u8', 'vt8', 1, 'hpvt', 'tcp', ':1574', '', '', 'hp2392', 32, ''),
+			(10, 'u10', 'vt10', 1, 'hpvt', 'tcp', ':1575', 'mpe', '', 'hp2392', 32, ''),
+			(11, 'u11', 'vt11', 1, 'hpvt', 'tcp', ':1576', 'forms', '', 'hp2392', 32, '')`,
+		`INSERT INTO accounts (id, uid, listener_id, name, password, guest, backend, backend_options, attrs) VALUES
+			(1, 'a1', 1, 'MANAGER.SYS', 'h', 0, '', '', '{"account_password":"x","home_group":"BIG"}'),
+			(2, 'a2', 1, 'MANAGER.PIPELINE', 'h', 0, '', '', ''),
+			(3, 'a3', 1, 'TEST.PIPELINE', 'h', 0, '', '', ''),
+			(4, 'a4', 1, 'U2.PIPELINE', 'h', 0, '', '', ''),
+			(5, 'a5', 5, 'bob.x', 'h', 0, '', '', ''),
+			(13, 'a13', 8, 'USER.PIPELINE', '', 1, '', '', ''),
+			(14, 'a14', 10, 'USER.PIPELINE', '', 1, '', '', ''),
+			(15, 'a15', 11, 'USER.PIPELINE', '', 1, '', '', '')`)
+	checkMigrated(t, s, map[int64]string{
+		1:  "MANAGER",
+		2:  "U2", // MANAGER again
+		3:  "TEST",
+		4:  "U4", // U2, taken on the way
+		5:  "bob.x",
+		13: "USER", 14: "USER", 15: "USER",
+	}, map[int64]string{
+		1:  `{"echo":"client"}`,
+		4:  `{"login":false,"user":"OPS","echo":"server"}`,
+		5:  ``,
+		8:  ``,
+		10: ``,
+		11: ``,
+	})
+	var n int
+	if err := s.db.QueryRow(`SELECT count(*) FROM pragma_table_info('accounts') WHERE name = 'attrs'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("attrs column left: %d %v", n, err)
 	}
 }

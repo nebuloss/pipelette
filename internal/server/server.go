@@ -191,8 +191,8 @@ func (s *Server) CheckAccount(proto string, a model.Account) error {
 		if len(a.Keys) > 0 && !info.HasAuth(plugin.AuthPublicKey) {
 			errs = append(errs, fmt.Errorf("%s servers do not take keys", proto))
 		}
-		// The protocol's own rules: the name's form, the attributes.
-		if name, _, err := info.CheckAccount(a.Name, a.Attrs); err != nil {
+		// The protocol's own rule for the name's form.
+		if name, err := info.CheckAccountName(a.Name); err != nil {
 			errs = append(errs, err)
 		} else if name != a.Name {
 			errs = append(errs, fmt.Errorf("name %q: %s accounts write it %q", a.Name, proto, name))
@@ -206,16 +206,16 @@ func (s *Server) CheckAccount(proto string, a model.Account) error {
 	return errors.Join(errs...)
 }
 
-// NormalizeAccount puts an account's name and attributes in the form its
-// protocol stores them (plugin.Info.CheckAccount: upper case MPE names,
+// NormalizeAccount writes an account's name in the form its protocol
+// stores it (plugin.Info.CheckAccountName: an upper case MPE user name,
 // say). Errors are CheckAccount's to report.
 func (s *Server) NormalizeAccount(proto string, a *model.Account) {
 	info, ok := plugin.Protocols.Info(proto)
 	if !ok {
 		return
 	}
-	if name, attrs, err := info.CheckAccount(a.Name, a.Attrs); err == nil {
-		a.Name, a.Attrs = name, attrs
+	if name, err := info.CheckAccountName(a.Name); err == nil {
+		a.Name = name
 	}
 }
 

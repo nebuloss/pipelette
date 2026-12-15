@@ -1838,18 +1838,6 @@
       "description": "The backend's options.",
       "additionalProperties": true
      },
-     "attrs": {
-      "type": "object",
-      "description": "Its protocol's account attributes (the catalog's account.fields), secrets left out; absent: none or all default.",
-      "additionalProperties": true
-     },
-     "secrets_set": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      },
-      "description": "The secret attributes that are set (their values never leave the server)."
-     },
      "has_password": {
       "type": "boolean"
      },
@@ -1892,11 +1880,6 @@
       "description": "",
       "additionalProperties": true
      },
-     "attrs": {
-      "type": "object",
-      "description": "Its protocol's account attributes (the catalog's account.fields); a secret in clear, stored hashed.",
-      "additionalProperties": true
-     },
      "term": {
       "type": "string",
       "description": "The TERM its sessions get when the client sends none; empty: the server's."
@@ -1923,11 +1906,6 @@
      "backend_options": {
       "type": "object",
       "description": "",
-      "additionalProperties": true
-     },
-     "attrs": {
-      "type": "object",
-      "description": "Replaces the plain attributes (one left out: its default); a secret left out is kept, null or empty clears it, a string sets it (in clear, stored hashed).",
       "additionalProperties": true
      },
      "term": {
@@ -2064,7 +2042,7 @@
            },
            "type": {
             "type": "string",
-            "description": "string, text, int, bool, choice, strings, account, terminal, json, secret (account attributes only: stored hashed, never returned)"
+            "description": "string, text, int, bool, choice, strings, account, terminal, json"
            },
            "help": {
             "type": "string"
@@ -2090,41 +2068,24 @@
          },
          "description": "A protocol's ways for its accounts to sign in; absent: no accounts."
         },
-        "account": {
+        "account_name": {
          "type": "object",
-         "description": "A protocol whose accounts are more than a name and a password: the form of their names, its logon, their attributes. Absent: plain accounts.",
+         "description": "A protocol whose account names have a form of their own (NS/VT: an MPE user of PIPELINE, stored upper case). Absent: any name.",
          "properties": {
-          "title": {
+          "label": {
            "type": "string",
-           "description": "What an account is: \"MPE user\"."
+           "description": "\"MPE user\"."
           },
-          "name": {
-           "type": "object",
-           "description": "The form of its accounts' names.",
-           "properties": {
-            "label": {
-             "type": "string",
-             "description": "\"User.Account\"."
-            },
-            "help": {
-             "type": "string"
-            },
-            "example": {
-             "type": "string",
-             "description": "\"MANAGER.PIPELINE\"."
-            }
-           }
+          "help": {
+           "type": "string"
+          },
+          "example": {
+           "type": "string",
+           "description": "\"MANAGER\"."
           },
           "logon": {
            "type": "string",
-           "description": "Its own sign-in dialog: \"MPE HELLO user.account\"."
-          },
-          "fields": {
-           "type": "array",
-           "description": "The attributes, described as options are.",
-           "items": {
-            "type": "object"
-           }
+           "description": "Its own sign-in dialog: \"MPE HELLO user.PIPELINE\"."
           }
          }
         },

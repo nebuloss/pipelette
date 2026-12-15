@@ -21,11 +21,11 @@
 // form terminal, form/hpblock) put the client's driver in block mode:
 // the client's terminal sends the whole screen, ended by RS.
 //
-// The host's accounts follow MPE's accounting structure (internal/mpe):
-// an account is an MPE user of an MPE account, named USER.ACCOUNT, with
-// a home group and an optional account password (res/account.json). The
-// logon is the host's too: "MPE XL:", HELLO and the password prompts,
-// whatever the emulation the session lands in.
+// The host's accounting structure is MPE's at its simplest
+// (internal/mpe): one account, PIPELINE, whose users are the server's
+// accounts, named after the user (res/account.json), group PUB. The
+// logon is the host's too: "MPE XL:", HELLO user.PIPELINE and the
+// password prompt, whatever the emulation the session lands in.
 //
 // The wire format is package vtwire, which the admin web terminal's
 // NS/VT client shares.
@@ -51,8 +51,8 @@ import (
 type Options struct {
 	// Login runs MPE's logon, HELLO user.account (default true).
 	Login *bool `json:"login,omitempty"`
-	// User is who sessions run as when Login is false, USER.ACCOUNT
-	// (default DefaultUser); no account is needed.
+	// User is the MPE user sessions run as when Login is false (default
+	// DefaultUser), of the account PIPELINE; no account is needed.
 	User string `json:"user,omitempty"`
 	// Echo is "server" (default: the client's local echo is off, the
 	// server echoes) or "client" (the client echoes each key itself).
@@ -75,9 +75,8 @@ func init() {
 		Maturity:  plugin.Experimental,
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
-		// MPE's accounting structure: USER.ACCOUNT, a home group, an
-		// account password.
-		Account: plugin.MustAccountSpec(accountJSON, mpe.CheckAccount),
+		// The accounts are MPE users of PIPELINE: their names are MPE's.
+		AccountName: plugin.MustAccountName(accountJSON, mpe.CheckUser),
 		// Record reads and writes go through the client's own driver
 		// (records.go), and so do the block reads of an HP form
 		// terminal (form/hpblock): block driver mode.
@@ -88,7 +87,7 @@ func init() {
 }
 
 // DefaultUser is who sessions run as when there is no login.
-const DefaultUser = "GUEST." + mpe.DefaultAccount
+const DefaultUser = "GUEST"
 
 type handler struct {
 	o   Options
@@ -105,11 +104,11 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 		if o.User == "" {
 			o.User = DefaultUser
 		}
-		user, account, err := mpe.ParseName(o.User)
+		user, err := mpe.CheckUser(o.User)
 		if err != nil {
 			return nil, fmt.Errorf("user: %w", err)
 		}
-		o.User = user + "." + account
+		o.User = user
 	} else if o.User != "" {
 		return nil, errors.New(`"user" is only used with "login": false`)
 	}
@@ -180,6 +179,12 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		s.SetUser(u.Name)
 		mpe.ForName(u.Name).Record(s)
 	}
+	// Keys typed from now on are type-ahead, kept as a tty keeps them:
+	// a character read is pending while the backend starts and writes
+	// (a client without type-ahead, freevt3k without -t, drops keys
+	// typed while no read is). A backend reading records replaces it;
+	// what was typed in it starts the record.
+	c.armChar()
 	err = h.env.RunBackend(ctx, s, u)
 	switch {
 	case ctx.Err() != nil:

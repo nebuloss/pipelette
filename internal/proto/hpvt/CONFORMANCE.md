@@ -104,14 +104,13 @@ The logs name both: "Ended the NS/VT session" with `reason="logon failed
 
 ## Accounts and logon
 
-The host's accounts follow MPE's accounting structure (*MPE/iX
-Commands Reference Manual*, HELLO; *Manager's Guide to MPE/iX
-Security*): a pipelette account of an NS/VT server is an MPE user of an
-MPE account, named `USER.ACCOUNT` (each 1-8 letters and digits, a letter
-first, stored upper case), so MANAGER.SYS and MANAGER.PIPELINE are two
-users. Its password is the user password; its attributes
-(`res/account.json`) are the home group (default PUB) and an account
-password (stored hashed, optional). The dialog is `internal/mpe`'s,
+The host's accounting structure is MPE's at its simplest (*MPE/iX
+Commands Reference Manual*, HELLO): one account, PIPELINE, without a
+password, whose users are the NS/VT server's accounts, each with the
+home group PUB. A pipelette account is a name and a password: the name
+is the MPE user (1-8 letters and digits, a letter first, stored upper
+case, `res/account.json`), the password the user password. The dialog
+is `internal/mpe`'s,
 read with record reads (the terminal edits the line; passwords with its
 echo off), whatever the emulation the session lands in (`login: true`,
 the default).
@@ -119,16 +118,16 @@ the default).
 | Item | Source | Status | Test |
 |---|---|---|---|
 | `MPE XL:` prompt, carriage control %320 | Commands Reference, HELLO | done | `TestNegotiation`, `TestHelloForms` |
-| `HELLO [sessionname,]user[/userpass].acct[/acctpass][,group[/grouppass]][;TERM=nn][;keywords]`, also `:HELLO`, any case | HELLO | done: the group is the home group (the root directory) or a top-level directory; `;TERM=` kept as the fact `mpe.term`; other known keywords ignored | `TestHelloForms`, `TestHelloGuestAndFacts` |
-| the account password asked first when the account has one, then the user password; neither when given in the command | *Using Your System* (BA170790007): ACCOUNT, USER, GROUP order; Security Guide: an account password is required of all its users | done | `TestHelloPasswordPrompts` |
-| the prompts name what they ask for: `ENTER ACCOUNT (SYS) PASSWORD:`, `ENTER USER (MANAGER) PASSWORD:` | *Communicator 3000/XL* Release 3.0 (B3021690056), "Enhanced Logon Password Prompting" | done | `TestHelloPasswordPrompts` |
-| three tries per password, echo off; then CIERR 1441 | HELLO; Error Messages | done | `TestHelloPasswordPrompts`, `TestHelloErrors` |
-| a group password: not asked for the home group | HELLO ("not needed to log on to your home group"); Security Guide | done: groups have no passwords; one given is ignored, an empty one is CIERR 1430 | `TestHelloErrors` |
+| `HELLO [sessionname,]user[/userpass].acct[/acctpass][,group[/grouppass]][;TERM=nn][;keywords]`, also `:HELLO`, any case | HELLO | done: acct must be PIPELINE (another is CIERR 1437, NON-EXISTENT ACCOUNT); the user is matched in any case; the group is the home group PUB (the root directory) or a top-level directory; `;TERM=` kept as the fact `mpe.term`; other known keywords ignored | `TestHelloForms`, `TestHelloErrors`, `TestHelloGuestAndFacts` |
+| the user password asked, unless given in the command | *Using Your System* (BA170790007), "To log on" | done | `TestHelloForms` |
+| the prompt names the user: `ENTER USER (MANAGER) PASSWORD:` | *Communicator 3000/XL* Release 3.0 (B3021690056), "Enhanced Logon Password Prompting" | done | `TestHelloForms` |
+| three tries, echo off; then CIERR 1441 | HELLO; Error Messages | done | `TestHelloForms`, `TestHelloErrors` |
+| account and group passwords | HELLO; *Manager's Guide to MPE/iX Security* | not modelled: PIPELINE and its groups have none; one given is ignored, an empty one is CIERR 1427 or 1430 | `TestHelloForms`, `TestHelloErrors` |
 | CIERR 1402, 1424, 1425, 1426, 1427, 1429, 1430, 1434-1438, 1441; CIWARN 1452 | *MPE/iX Error Messages Manual* Vol. I | done | `TestHelloErrors` |
 | three failed HELLOs: CIERR 1408's text (shown without its number), then Terminate reason 6 | Error Messages | done | `TestLogonFailedTerminates`, `TestHelloErrors` |
 | BYE before a session: nothing | BYE | done | `TestHelloErrors` |
 | an open (guest) account: no user password asked | (pipelette) | done | `TestHelloGuestAndFacts` |
-| `login: false`: no dialog, sessions run as the server's `user` (USER.ACCOUNT, default GUEST.PIPELINE) | (pipelette) | done | `TestMPEWithoutLogon`, `TestOptionErrors` |
+| `login: false`: no dialog, sessions run as the server's `user` (an MPE user name, default GUEST, of PIPELINE) | (pipelette) | done | `TestMPEWithoutLogon`, `TestOptionErrors` |
 | the admin web terminal, signed in already: no dialog | (pipelette) | done | `TestTerminalSignedIn` (admin) |
 
 The forms backend's own sign-on panel is not shown on NS/VT: the forms
@@ -198,8 +197,9 @@ again with its own driver request.
 - **Passwords are case-sensitive** and have no MPE format check (MPE
   folds them to upper case, eight characters at most): an account's
   password is pipelette's, set in the admin UI.
-- **The account password is an attribute of each user**, not of the
-  account: give the users of one account the same one.
+- **One account, PIPELINE**: HELLO names it; the server's accounts are
+  its users. There are no other accounts, no account or group
+  passwords and no home group other than PUB.
 - **TERM is the server's** `term` setting: NS/VT sends none. The admin
   web terminal is the exception: its TERM (xterm-256color unless
   another is chosen) comes as the connection's hint and is taken as the
@@ -268,13 +268,19 @@ and raw TCP) and `TestHPVTRecordReads` in `internal/admin/termclient`.
   local terminal before each read (its `-tt 10` default, the HP read
   trigger). On a VT-style terminal that is invisible. Without `-t` it
   drops keys typed while no read is pending. The host re-arms the read
-  at once, so only very fast typing could lose a key.
+  at once, and arms one as soon as the logon ends (before the backend
+  writes), so only very fast typing could lose a key: a burst typed
+  within a few tens of milliseconds of the first prompt after HELLO
+  (keys 2 and 3 of "echo hello" at 20 ms each) is dropped by freevt3k
+  itself, which reads it in one go while its count-1 read completes.
+  Keys typed while a command prints are type-ahead, kept by the line
+  discipline (`info` then `exit` typed at once logs out).
 - **freevt3k and MPE accounts** (same build): a wrong password in
   HELLO gives CIERR 1441 and `MPE XL:` again; `HELLO TEST.PIPELINE`
   asks `ENTER USER (TEST) PASSWORD:`; HELLO in the session as
-  MANAGER.SYS (account password and home group BIG set) asks `ENTER
-  ACCOUNT (SYS) PASSWORD:` then `ENTER USER (MANAGER) PASSWORD:`, neither
-  echoed, and SHOWME shows `MANAGER.SYS,BIG`.
+  MANAGER.PIPELINE asks `ENTER USER (MANAGER) PASSWORD:`, not echoed,
+  and SHOWME shows `MANAGER.PIPELINE,PUB`; `HELLO MANAGER.SYS` gives
+  CIERR 1437.
 - **freevt3k in record mode** (the `mpe` backend, same build): HELLO
   with the password read echo off, SHOWME, LISTF, an unknown command,
   `RUN TESTCC` and every `RUN TESTREAD` read work: the terminator read

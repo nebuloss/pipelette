@@ -1,14 +1,12 @@
 # MPE's logon: the prompt, the password prompts and the errors HELLO
 # gives.
 #
-# The password prompts name what they protect, as MPE XL does since
+# The password prompt names what it protects, as MPE XL does since
 # release 3.0: "all password prompts will contain the account, user, or
 # group name [...] ENTER USER (MANAGER) PASSWORD:" (Communicator 3000/XL,
-# Release 3.0, "Enhanced Logon Password Prompting"); the account prompt
-# is the User's Guide's "ENTER ACCOUNT PASSWORD:" (Using Your System,
-# "To use passwords") with the name, the same way.
+# Release 3.0, "Enhanced Logon Password Prompting"). The host's account
+# and groups have no password: the user's is the only one asked.
 logon.prompt: MPE XL:
-logon.account-password: ENTER ACCOUNT ({account}) PASSWORD:
 logon.user-password: ENTER USER ({user}) PASSWORD:
 # CIERR 1408, which the manual prints without its number.
 logon.disconnected: TOO MANY FAILED ATTEMPTS, THIS DEVICE IS NOW DISCONNECTED.

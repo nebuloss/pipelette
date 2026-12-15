@@ -189,9 +189,9 @@ func TestCarriageControlOnTelnet(t *testing.T) {
 }
 
 // On telnet the identity is made from the account's name: test is
-// TEST of the account PIPELINE, home group PUB; a name that is
-// USER.ACCOUNT is that user. HELLO cannot log on again: telnet's
-// accounts are not the host's.
+// TEST of the account PIPELINE, group PUB, as on NS/VT; a name that is no
+// MPE user name gives the user its letters make. HELLO cannot log on
+// again: telnet's accounts are not the host's.
 func TestIdentityOnTelnet(t *testing.T) {
 	addr := plugintest.StartWith(t, func(as []model.Account) []model.Account {
 		mgr := as[0]
@@ -200,8 +200,8 @@ func TestIdentityOnTelnet(t *testing.T) {
 	}, model.Listener{Proto: "telnet", Backend: "mpe",
 		Options: plugintest.Options(t, telnet.Config{Offer: []string{"echo", "sga"}})})["telnet"]
 	c := signIn(t, addr, "manager.sys")
-	run(t, c, "ECHO !HPUSER.!HPACCOUNT,!HPGROUP,!HPHGROUP", "MANAGER.SYS,PUB,PUB")
-	run(t, c, "LISTF L@,1", "ACCOUNT=  SYS      GROUP=  PUB")
+	run(t, c, "ECHO !HPUSER.!HPACCOUNT,!HPGROUP,!HPHGROUP", "MANAGERS.PIPELINE,PUB,PUB")
+	run(t, c, "LISTF L@,1", "ACCOUNT=  PIPELINE")
 	run(t, c, "HELLO TEST.PIPELINE", "LOGON DEVICE WON'T ALLOW THIS COMMAND. (CIERR 1403)")
 	run(t, c, "HELP CIERR 1441", "INCORRECT PASSWORD. (CIERR 1441)")
 }

@@ -1,7 +1,6 @@
 package mpe
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -72,20 +71,10 @@ func TestNames(t *testing.T) {
 			t.Errorf("FileName(%q) = %q, want %q", in, got, want)
 		}
 	}
-	for in, want := range map[string][2]string{"manager.sys": {"MANAGER", "SYS"}, " Mgr.Pipeline ": {"MGR", "PIPELINE"}} {
-		u, a, err := ParseName(in)
-		if err != nil || u != want[0] || a != want[1] {
-			t.Errorf("ParseName(%q) = %q %q %v", in, u, a, err)
-		}
-	}
-	for _, bad := range []string{"manager", "a.b.c", ".SYS", "MGR.", "1A.SYS", "MGR.TOOLONGNAME", "M-R.SYS"} {
-		if _, _, err := ParseName(bad); err == nil {
-			t.Errorf("ParseName(%q) accepted", bad)
-		}
-	}
 	for in, want := range map[string]Identity{
 		"test":        {User: "TEST", Account: "PIPELINE", Group: "PUB", Home: "PUB"},
-		"Mgr.Sys":     {User: "MGR", Account: "SYS", Group: "PUB", Home: "PUB"},
+		"Mgr":         {User: "MGR", Account: "PIPELINE", Group: "PUB", Home: "PUB"},
+		"mgr.sys":     {User: "MGRSYS", Account: "PIPELINE", Group: "PUB", Home: "PUB"},
 		"2nd-person!": {User: "NDPERSON", Account: "PIPELINE", Group: "PUB", Home: "PUB"},
 		"***":         {User: "USER", Account: "PIPELINE", Group: "PUB", Home: "PUB"},
 	} {
@@ -95,24 +84,16 @@ func TestNames(t *testing.T) {
 	}
 }
 
-// A host account: USER.ACCOUNT and its attributes, as stored.
-func TestCheckAccount(t *testing.T) {
-	for _, tc := range []struct {
-		name, attrs, wantName, wantAttrs string
-	}{
-		{"test.pipeline", ``, "TEST.PIPELINE", ``},
-		{"MGR.SYS", `{"home_group":"pub"}`, "MGR.SYS", ``},
-		{"MGR.SYS", `{"home_group":"big"}`, "MGR.SYS", `{"home_group":"BIG"}`},
-		{"MGR.SYS", `{"account_password":"h"}`, "MGR.SYS", `{"account_password":"h"}`},
-	} {
-		n, a, err := CheckAccount(tc.name, json.RawMessage(tc.attrs))
-		if err != nil || n != tc.wantName || string(a) != tc.wantAttrs {
-			t.Errorf("CheckAccount(%q, %s) = %q %s %v", tc.name, tc.attrs, n, a, err)
+// A host account's name: an MPE user, of PIPELINE, stored upper case.
+func TestCheckUser(t *testing.T) {
+	for in, want := range map[string]string{"test": "TEST", " Mgr ": "MGR", "A1": "A1"} {
+		if got, err := CheckUser(in); err != nil || got != want {
+			t.Errorf("CheckUser(%q) = %q %v", in, got, err)
 		}
 	}
-	for _, tc := range [][2]string{{"test", ``}, {"MGR.SYS", `{"home_group":"1X"}`}, {"MGR.SYS", `{"other":1}`}, {"MGR.SYS", `{"home_group":3}`}} {
-		if _, _, err := CheckAccount(tc[0], json.RawMessage(tc[1])); err == nil {
-			t.Errorf("CheckAccount(%q, %s) accepted", tc[0], tc[1])
+	for _, bad := range []string{"", "MGR.SYS", "1A", "TOOLONGNAME", "M-R"} {
+		if _, err := CheckUser(bad); err == nil {
+			t.Errorf("CheckUser(%q) accepted", bad)
 		}
 	}
 }

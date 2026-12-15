@@ -58,12 +58,12 @@ export class ProtocolMenu {
 
 /**
  * How a protocol's accounts sign in, in plain words: "Password or SSH key;
- * open accounts too", "MPE HELLO user.account; open accounts too", "No
+ * open accounts too", "MPE HELLO user.PIPELINE; open accounts too", "No
  * accounts".
  */
 export function signInLine(p: Extension): string {
   if (!p.hasAccounts) return 'No accounts: anyone connects'
-  const logon = p.info.account?.logon ?? ''
+  const logon = p.info.account_name?.logon ?? ''
   if (logon !== '') return `${logon}; open accounts too`
   const ways = p.auth.map((m) => AUTH[m] ?? m)
   const first = ways.join(' or ')

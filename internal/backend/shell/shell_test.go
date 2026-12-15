@@ -247,6 +247,52 @@ func TestLineEditor(t *testing.T) {
 	}
 }
 
+// A key typed while a command still runs is type-ahead, kept as a tty
+// keeps it: "e" typed during the command, "xit" and Enter at the next
+// prompt make "exit" (a terminal sending one key at a time: NS/VT,
+// telnet in character mode).
+func TestTypeAheadDuringCommand(t *testing.T) {
+	out := &syncBuf{}
+	s := session.New(session.Params{Protocol: "test", Output: out, Files: vfs.New(0), Term: "xterm"})
+	s.SetUser("test")
+	b := &Backend{o: Options{Hostname: "h"}}
+	done := make(chan error, 1)
+	go func() { done <- b.Run(context.Background(), s) }()
+	t.Cleanup(func() { s.Close("end") })
+	var all strings.Builder
+	wait := func(want string, n int) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for strings.Count(all.String(), want) < n {
+			if time.Now().After(deadline) {
+				t.Fatalf("no %q (%d) in %q", want, n, all.String())
+			}
+			time.Sleep(time.Millisecond)
+			all.WriteString(out.take())
+		}
+	}
+	wait("$ ", 1)
+	s.Input([]byte("sleep 1\r"))
+	wait("sleep 1\r\n", 1)
+	s.Input([]byte("e")) // echoed by the line discipline, the command running
+	wait("sleep 1\r\ne", 1)
+	wait("$ ", 2)
+	s.Input([]byte("xit\r"))
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		all.WriteString(out.take())
+		t.Fatalf("exit lost its e: %q", all.String())
+	}
+	all.WriteString(out.take())
+	if strings.Contains(all.String(), "not found") {
+		t.Errorf("type-ahead lost: %q", all.String())
+	}
+}
+
 // A line longer than a canonical terminal's is cut there, with a bell.
 func TestLineEditorMaxLine(t *testing.T) {
 	out := &syncBuf{}

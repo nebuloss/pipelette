@@ -191,10 +191,19 @@ func (l *Discipline) echoing() bool { return l.serverEcho && l.modes.Has(ECHO) }
 // a program that edits its own line (the shell, as readline does) reads
 // raw while stty and the protocol go on changing the modes it will run
 // in afterwards.
+//
+// A partial line typed before (type-ahead while a command ran, already
+// echoed) becomes readable, as when canonical mode is turned off
+// (SetModes): the program gets it first, nothing typed is lost.
 func (l *Discipline) SetRawInput(on bool) {
 	l.mu.Lock()
+	defer l.mu.Unlock()
+	if on && !l.rawInput && len(l.line) > 0 {
+		l.enqueue(l.line, false)
+		l.line = nil
+		l.cond.Broadcast()
+	}
 	l.rawInput = on
-	l.mu.Unlock()
 }
 
 // input handles one byte with l.mu held, appending what must be echoed.

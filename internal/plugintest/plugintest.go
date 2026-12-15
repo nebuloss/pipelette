@@ -106,24 +106,15 @@ func SetUsers(t testing.TB, srv *server.Server, listener, proto string, accounts
 }
 
 // AccountName is the name a test account has on a protocol whose
-// account names have a form of their own (plugin.AccountSpec.Name): a
-// name it refuses is written as its example's, upper case, with the
-// example's qualifier (from its first "."). On NS/VT, whose example is
-// MANAGER.PIPELINE, test is TEST.PIPELINE. Other names stay.
+// account names have a form of their own (plugin.Info.AccountName): as
+// the protocol stores it. On NS/VT, whose accounts are MPE users, test is
+// TEST. Other names stay.
 func AccountName(proto, name string) string {
 	info, ok := plugin.Protocols.Info(proto)
-	if !ok || info.Account == nil || info.Account.Name == nil {
-		return name
-	}
-	if n, _, err := info.CheckAccount(name, nil); err == nil {
-		return n
-	}
-	_, qual, ok := strings.Cut(info.Account.Name.Example, ".")
 	if !ok {
 		return name
 	}
-	canon := strings.ToUpper(name) + "." + qual
-	if n, _, err := info.CheckAccount(canon, nil); err == nil {
+	if n, err := info.CheckAccountName(name); err == nil {
 		return n
 	}
 	return name

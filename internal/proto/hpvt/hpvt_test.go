@@ -461,7 +461,7 @@ func (c *client) checkClean() {
 	}
 }
 
-// hello logs on as the test account, TEST.PIPELINE, with HELLO and the
+// hello logs on as the test account, TEST of PIPELINE, with HELLO and the
 // user password prompt.
 func (c *client) hello() {
 	c.t.Helper()
@@ -479,7 +479,7 @@ func (c *client) signIn() {
 }
 
 // shellPrompt is the shell's prompt for the test account.
-const shellPrompt = "TEST.PIPELINE@pipelette:/$ "
+const shellPrompt = "TEST@pipelette:/$ "
 
 func start(t *testing.T, o hpvt.Options, backend string) string {
 	t.Helper()
@@ -644,18 +644,19 @@ func TestOptionErrors(t *testing.T) {
 	f := false
 	for _, o := range []any{
 		map[string]any{"bogus": 1},
-		hpvt.Options{User: "NOBODY.PIPELINE"},
+		hpvt.Options{User: "NOBODY"},
 		hpvt.Options{Echo: "both"},
-		// Without logon the user is USER.ACCOUNT too.
-		hpvt.Options{Login: &f, User: "nobody"},
-		hpvt.Options{Login: &f, User: "1A.PIPELINE"},
+		// Without logon the user is an MPE user name, of PIPELINE.
+		hpvt.Options{Login: &f, User: "nobody.pipeline"},
+		hpvt.Options{Login: &f, User: "1A"},
+		map[string]any{"account": "SYS"},
 	} {
 		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err == nil {
 			t.Errorf("options %+v accepted", o)
 		}
 	}
-	for _, o := range []hpvt.Options{{Login: &f}, {Login: &f, User: "manager.sys"}, {Echo: "client", Break: &f}} {
+	for _, o := range []hpvt.Options{{Login: &f}, {Login: &f, User: "manager"}, {Echo: "client", Break: &f}} {
 		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err != nil {
 			t.Errorf("options %+v: %v", o, err)

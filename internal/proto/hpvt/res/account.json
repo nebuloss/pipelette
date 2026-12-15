@@ -1,13 +1,6 @@
 {
-  "title": "MPE user",
-  "name": {
-    "label": "User.Account",
-    "help": "An MPE user of an MPE account: USER.ACCOUNT, each name one to eight letters and digits, a letter first (stored in upper case). MANAGER.SYS and MANAGER.PIPELINE are two users. The password is the user password.",
-    "example": "MANAGER.PIPELINE"
-  },
-  "logon": "MPE HELLO user.account",
-  "fields": [
-    { "name": "home_group", "label": "Home group", "type": "string", "default": "PUB", "help": "The logon group when HELLO names none, and the session's root directory; the other groups are its top-level directories. One to eight letters and digits, a letter first." },
-    { "name": "account_password", "label": "Account password", "type": "secret", "help": "Asked at logon before the user password (ENTER ACCOUNT (name) PASSWORD:), or given in HELLO as user.account/password. On MPE it is the account's: give the account's users the same one." }
-  ]
+  "label": "MPE user",
+  "help": "The user of the MPE account PIPELINE this account is: one to eight letters and digits, a letter first, stored in upper case. It logs on with HELLO user.PIPELINE and this account's password.",
+  "example": "MANAGER",
+  "logon": "MPE HELLO user.PIPELINE"
 }

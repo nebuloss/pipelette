@@ -34,10 +34,10 @@
   `{"enabled":false}`; DELETE /api/listeners/{id}
 - Accounts of a server: GET|POST /api/listeners/{id}/accounts
   `{"name","password"}`; PUT /api/accounts/{id}; PUT /api/accounts/{id}/password.
-  A protocol whose accounts have a form of their own has an `account`
-  in the catalog: the name's form (NS/VT: `USER.ACCOUNT`), its logon and
-  the attributes (`attrs`, described like options). A `secret` attribute
-  is sent in clear, stored hashed, and only named in `secrets_set`.
+  A protocol whose account names have a form of their own has an
+  `account_name` in the catalog (label, help, example, its logon): NS/VT's
+  accounts are MPE users of the account PIPELINE, `MANAGER`, stored upper
+  case, logging on with `HELLO MANAGER.PIPELINE`.
 - Who is connected: GET /api/listeners/{id}/sessions; watch one (WebSocket,
   read only): GET /api/sessions/{sid}/watch; disconnect: DELETE /api/sessions/{sid}
 - Try a server as a client: POST /api/listeners/{id}/terminals

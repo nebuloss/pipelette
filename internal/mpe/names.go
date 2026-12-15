@@ -1,18 +1,18 @@
 package mpe
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 
 	"github.com/nebuloss/pipelette/internal/vfs"
 )
 
-// Defaults: the account a name without one belongs to, and the home
-// group of a user that names none (every MPE account has a PUB group).
+// The host's accounting structure: one MPE account, PIPELINE, whose
+// users are pipelette's accounts, each with the home group PUB (every
+// MPE account has a PUB group).
 const (
-	DefaultAccount = "PIPELINE"
-	DefaultGroup   = "PUB"
+	Account  = "PIPELINE"
+	PubGroup = "PUB"
 )
 
 // CheckName checks an MPE name (user, account, group, session, password
@@ -35,16 +35,6 @@ func CheckName(n string) error {
 
 func isAlpha(c byte) bool { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') }
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
-
-// ParseName reads a logon identity USER.ACCOUNT, in any case, and
-// returns its two names in upper case.
-func ParseName(name string) (user, account string, err error) {
-	u, a, ok := strings.Cut(strings.ToUpper(strings.TrimSpace(name)), ".")
-	if !ok || CheckName(u) != nil || CheckName(a) != nil {
-		return "", "", fmt.Errorf("%q is not USER.ACCOUNT: a user name and an account name, each one to eight letters and digits, a letter first", name)
-	}
-	return u, a, nil
-}
 
 // UserName makes an MPE user name of any name: its letters and digits,
 // upper case, eight at most, a letter first; USER when none is left.

@@ -27,9 +27,9 @@ reads who it is from the session (the facts `mpe.user`, `mpe.account`,
 
 | Item | Source | Status | Test |
 |---|---|---|---|
-| the identity of an NS/VT logon: USER.ACCOUNT, logon group, home group, session name | HELLO | done (from the session) | `TestHelloForms` (hpvt) |
-| on telnet, raw and SSH: the protocol's own sign-in (getty login, SSH auth); the identity is the account's name when it reads USER.ACCOUNT, else a user named from it (letters and digits, upper case, eight at most) of the account PIPELINE; home and logon group PUB | (pipelette) | done | `TestIdentityOnTelnet`, `TestCommands` |
-| NS/VT without logon (`login: false`): the server's `user`, USER.ACCOUNT | (pipelette) | done | `TestMPEWithoutLogon` (hpvt) |
+| the identity of an NS/VT logon: USER.PIPELINE, logon group, home group PUB, session name | HELLO | done (from the session) | `TestHelloForms` (hpvt) |
+| on telnet, raw and SSH: the protocol's own sign-in (getty login, SSH auth); the identity is the account's name upper case when it is an MPE user name, else a user named from it (letters and digits, upper case, eight at most), of the account PIPELINE, as on NS/VT; home and logon group PUB | (pipelette) | done | `TestIdentityOnTelnet`, `TestCommands` |
+| NS/VT without logon (`login: false`): the server's `user`, of PIPELINE | (pipelette) | done | `TestMPEWithoutLogon` (hpvt) |
 | the banner: `HP3000 Release: ... User Version: ... date`, then a line naming the system | HELLO example | done: the second line says the system is pipelette's | `TestCommands` |
 | HELLO in a session: BYE's line, then a new logon | HELLO | done when the session was logged on by MPE's logon (NS/VT); else CIERR 1403 (no accounts to check against) | `TestHelloForms` (hpvt), `TestIdentityOnTelnet`, `TestMPEWithoutLogon` |
 | HELP CIERR of a logon error (1402, 1424-1441, CIWARN 1452) | Error Messages | done (texts of `internal/mpe`) | `TestIdentityOnTelnet` |

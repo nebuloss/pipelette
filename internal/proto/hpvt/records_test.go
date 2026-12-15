@@ -236,11 +236,11 @@ func TestMPEBreakAndStaleRead(t *testing.T) {
 // the configured user; HELLO cannot log on again.
 func TestMPEWithoutLogon(t *testing.T) {
 	f := false
-	c := dial(t, start(t, hpvt.Options{Login: &f, User: "mgr.sys"}, "mpe"))
+	c := dial(t, start(t, hpvt.Options{Login: &f, User: "mgr"}, "mpe"))
 	c.Expect("HP3000 Release:")
 	c.Expect("\r\n:")
 	c.Type("ECHO !HPUSER.!HPACCOUNT,!HPGROUP\r")
-	c.Expect("MGR.SYS,PUB\r\n:")
+	c.Expect("MGR.PIPELINE,PUB\r\n:")
 	c.Type("HELLO TEST.PIPELINE\r")
 	// No logon ran: the CI has no accounts to log on again.
 	c.Expect("LOGON DEVICE WON'T ALLOW THIS COMMAND. (CIERR 1403)")

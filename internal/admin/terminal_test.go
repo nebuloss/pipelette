@@ -217,13 +217,18 @@ func TestTerminalSignedIn(t *testing.T) {
 		c.do("POST", "/api/listeners", map[string]any{"name": "a-" + proto, "enabled": true, "proto": proto, "addr": freeAddr(t), "options": opts}, &v)
 		servers[proto] = v.ID
 		var a accountView
-		name := "zoe"
 		if proto == "hpvt" {
-			// An MPE user: USER.ACCOUNT, stored upper case.
-			name = "zoe.pipeline"
+			// An MPE user of PIPELINE: the user alone.
+			var e struct{ Error struct{ Message string } }
+			if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": "zoe.sys", "password": "secret"}, &e); st != 400 {
+				t.Errorf("zoe.sys on hpvt: %d %+v", st, e)
+			}
 		}
-		if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": name, "password": "secret"}, &a); st != 201 {
+		if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": "zoe", "password": "secret"}, &a); st != 201 {
 			t.Fatalf("%s account: %d", proto, st)
+		}
+		if proto == "hpvt" && a.Name != "ZOE" {
+			t.Errorf("hpvt account stored as %q, want ZOE", a.Name)
 		}
 		accounts[proto] = a.ID
 	}
@@ -234,7 +239,7 @@ func TestTerminalSignedIn(t *testing.T) {
 		}
 		user := "zoe"
 		if proto == "hpvt" {
-			user = "ZOE.PIPELINE"
+			user = "ZOE"
 		}
 		tm.expect(user + "@pipelette:/$ ")
 		if strings.Contains(tm.seen, "assword") || strings.Contains(tm.seen, "login") || strings.Contains(tm.seen, "MPE XL:") {

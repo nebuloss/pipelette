@@ -48,7 +48,10 @@ the terminal in raw mode for its own line editing (bash's readline) and
 back afterwards, without touching the stored modes, so `stty` and the
 protocol's changes made meanwhile hold. Bytes reach `Read` untouched; a
 telnet EC, EL or IP (`Special`) arrives as the erase, kill or interrupt
-character.
+character. A partial line typed before, in canonical mode (keys typed
+while a command still ran, echoed already), becomes readable first, as
+when ICANON is turned off (`SetModes`): type-ahead is never lost. Tests:
+`TestRawInput`, `TestRawInputKeepsTypeAhead`.
 
 ## Read deadline
 

@@ -9,13 +9,13 @@ import (
 	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/cli"
 	"github.com/nebuloss/pipelette/internal/login"
-	"github.com/nebuloss/pipelette/internal/secret"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/termio"
 )
 
-// The host's users are pipelette accounts named USER.ACCOUNT (an
-// auth.Users table), their Attrs MPE's (Attrs).
+// The host's users are pipelette accounts (an auth.Users table), each
+// an MPE user of the account PIPELINE: HELLO NAME.PIPELINE logs on with
+// the account's password.
 
 // MaxFailures is how many failed HELLOs end the connection (CIERR 1408).
 const MaxFailures = 3
@@ -67,7 +67,7 @@ func Logon(ctx context.Context, s *session.Session, users *auth.Users) (auth.Use
 // again.
 func SignIn(s *session.Session, users *auth.Users, u auth.User) Identity {
 	s.SetUser(u.Name)
-	id := ForUser(u)
+	id := ForName(u.Name)
 	id.Record(s)
 	remember(s, users)
 	return id
@@ -197,6 +197,8 @@ func hello(ctx context.Context, s *session.Session, users *auth.Users, rest stri
 	case aslash && apass == "":
 		return auth.User{}, id, Err(1427)
 	}
+	// The account has no password here, nor its groups: one given is
+	// not asked for, so it is not checked either.
 	id.User, id.Account = strings.ToUpper(user), strings.ToUpper(acct)
 	group := ""
 	if len(pos) == 2 {
@@ -207,8 +209,6 @@ func hello(ctx context.Context, s *session.Session, users *auth.Users, rest stri
 		if gslash && gpass == "" {
 			return auth.User{}, id, Err(1430)
 		}
-		// Groups have no password here: a group password given is not
-		// asked for, so it is not checked either.
 		group = strings.ToUpper(g)
 	}
 	for _, n := range []string{id.User, id.Account, group} {
@@ -219,31 +219,20 @@ func hello(ctx context.Context, s *session.Session, users *auth.Users, rest stri
 			return auth.User{}, id, err
 		}
 	}
-	if !hasAccount(users, id.Account) {
+	// The host has one account.
+	if id.Account != Account {
 		return auth.User{}, id, Err(1437)
 	}
-	u, ok := users.Lookup(id.User + "." + id.Account)
+	u, ok := lookup(users, id.User)
 	if !ok {
 		return auth.User{}, id, Err(1438)
 	}
-	attrs, err := DecodeAttrs(u.Attrs)
-	if err != nil {
-		return auth.User{}, id, err
-	}
-	id.Home, id.Group = attrs.HomeGroup, attrs.HomeGroup
+	id.Home, id.Group = PubGroup, PubGroup
 	if group != "" {
 		id.Group = group
 	}
 	if _, ok := GroupDir(s.Files(), id.Home, id.Group); !ok {
 		return auth.User{}, id, Err(1436)
-	}
-	// The account's password, then the user's (Using Your System: "To
-	// log on").
-	if attrs.AccountPassword != "" {
-		check := func(p string) bool { return secret.Verify(attrs.AccountPassword, p) }
-		if err := password(ctx, s, apass, msg("logon.account-password", "account", id.Account), check); err != nil {
-			return auth.User{}, id, err
-		}
 	}
 	if u.Guest {
 		return u, id, nil
@@ -287,17 +276,21 @@ func password(ctx context.Context, s *session.Session, given, ask string, check 
 	return Err(1441)
 }
 
-// hasAccount reports whether some user belongs to account a.
-func hasAccount(users *auth.Users, a string) bool {
+// lookup finds the account of MPE user user (upper case): names are
+// matched whatever their case, as MPE's are.
+func lookup(users *auth.Users, user string) (auth.User, bool) {
 	if users == nil {
-		return false
+		return auth.User{}, false
+	}
+	if u, ok := users.Lookup(user); ok {
+		return u, true
 	}
 	for _, n := range users.Names() {
-		if strings.HasSuffix(n, "."+a) {
-			return true
+		if strings.EqualFold(n, user) {
+			return users.Lookup(n)
 		}
 	}
-	return false
+	return auth.User{}, false
 }
 
 // redact leaves the passwords out of a HELLO's parameters, for the log.

@@ -1,4 +1,4 @@
-import type { AccountChangeBody, AccountSpecInfo, AccountView, KeyView, NewAccountBody } from '../../api/client'
+import type { AccountChangeBody, AccountView, KeyView, NewAccountBody } from '../../api/client'
 import type { Tone } from '../styles/tone'
 import { DEFAULT_BACKEND, KIND, openAccessPhrase, type Catalog } from './catalog'
 import { OptionsModel } from './options'
@@ -120,14 +120,6 @@ export class Account {
     return this.view.can_log_in
   }
 
-  /**
-   * Its protocol's attributes (NS/VT: home group, account password), as
-   * they are now, for editing; empty for a protocol without.
-   */
-  attrsModel(spec: AccountSpecInfo | undefined): OptionsModel {
-    return OptionsModel.from(spec?.fields ?? undefined, this.view.attrs, this.view.secrets_set)
-  }
-
   /** Its emulation, as it is now, for editing. */
   landingDraft(catalog: Catalog): LandingDraft {
     return LandingDraft.of(this.backend, this.view.backend_options, catalog, this.view.term ?? '')
@@ -201,20 +193,7 @@ export class LandingDraft {
   }
 }
 
-/**
- * An account's PUT body for its attributes: the plain ones all (one left
- * out goes back to its default), a secret only when set or cleared.
- */
-export function attrsChange(m: OptionsModel): AccountChangeBody {
-  return { attrs: m.toWire() ?? {} }
-}
-
-/** How a protocol writes its accounts' names: the label, the help, an example. */
-export function accountName(spec: AccountSpecInfo | undefined): { label: string; help: string; example: string } {
-  const n = spec?.name
-  return { label: n?.label ?? 'Name', help: n?.help ?? '', example: n?.example ?? '' }
-}
-
+/** The fields of a new account that `with` changes. */
 /** How an account signs in: one way at a time, chosen from a list. */
 export type SignInMethod = 'password' | 'key' | 'open'
 
@@ -236,29 +215,22 @@ export class NewAccountDraft {
     readonly keys: boolean,
     readonly plain: NewPlain,
     readonly landing: LandingDraft,
-    /** Its protocol's attributes; no fields for most protocols. */
-    readonly attrs: OptionsModel,
   ) {}
 
-  static blank(keys: boolean, catalog: Catalog, spec?: AccountSpecInfo): NewAccountDraft {
+  static blank(keys: boolean, catalog: Catalog): NewAccountDraft {
     return new NewAccountDraft(
       keys,
       { name: '', method: 'password', password: '', repeat: '', key: '' },
       LandingDraft.of('', undefined, catalog),
-      OptionsModel.from(spec?.fields ?? undefined),
     )
   }
 
   with(patch: Partial<NewPlain>): NewAccountDraft {
-    return new NewAccountDraft(this.keys, { ...this.plain, ...patch }, this.landing, this.attrs)
+    return new NewAccountDraft(this.keys, { ...this.plain, ...patch }, this.landing)
   }
 
   withLanding(landing: LandingDraft): NewAccountDraft {
-    return new NewAccountDraft(this.keys, this.plain, landing, this.attrs)
-  }
-
-  withAttrs(attrs: OptionsModel): NewAccountDraft {
-    return new NewAccountDraft(this.keys, this.plain, this.landing, attrs)
+    return new NewAccountDraft(this.keys, this.plain, landing)
   }
 
   get key(): string {
@@ -274,7 +246,6 @@ export class NewAccountDraft {
       else if (this.plain.password !== this.plain.repeat) out.push('The two passwords do not match.')
     }
     if (this.plain.method === 'key' && this.key === '') out.push('Paste a public key: one line of authorized_keys.')
-    out.push(...this.attrs.errors().values())
     out.push(...this.landing.errors())
     return out
   }
@@ -291,7 +262,6 @@ export class NewAccountDraft {
       backend: b === '' ? undefined : b,
       backend_options: b === '' ? undefined : this.landing.options.toWire(),
       term: this.landing.term === '' ? undefined : this.landing.term,
-      attrs: this.attrs.toWire(),
     }
   }
 }

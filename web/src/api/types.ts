@@ -64,8 +64,6 @@ export type FieldType =
   | 'account'
   | 'terminal'
   | 'json'
-  /** An account attribute stored hashed, never shown: set, kept or cleared. */
-  | 'secret'
 
 /** One option of an extension (plugin.Field). */
 export interface FieldSpec {
@@ -104,13 +102,13 @@ export interface ExtensionInfo {
    * Native). A backend on another device runs with the server emulating it.
    */
   native?: Device[] | null
+  /**
+   * A protocol whose account names have a form of their own (plugin
+   * AccountName): NS/VT's are MPE users of the account PIPELINE.
+   */
+  account_name?: AccountNameInfo | null
   /** A protocol's servers, as a new one is offered (plugin.ServerMeta). */
   server?: ServerMetaInfo | null
-  /**
-   * A protocol whose accounts are more than a name and a password
-   * (plugin.AccountSpec): their names' form, its logon, their attributes.
-   */
-  account?: AccountSpecInfo | null
   /** A backend's landing: its emulation (plugin.Landing). */
   landing?: LandingInfo | null
   /** A terminal type's family: one of the terminal kind's families. */
@@ -144,16 +142,16 @@ export interface LandingInfo {
   terms?: string[] | null
 }
 
-/** A protocol's accounts (plugin.AccountSpec): NS/VT's are MPE users. */
-export interface AccountSpecInfo {
-  /** What an account is: "MPE user". */
-  title?: string
-  /** The form of the names: label "User.Account", example "MANAGER.PIPELINE". */
-  name?: { label: string; help?: string; example?: string } | null
-  /** Its own logon dialog: "MPE HELLO user.account". */
+/** How a protocol's account names read (plugin.AccountName). */
+export interface AccountNameInfo {
+  /** Replaces "Name": "MPE user". */
+  label: string
+  /** What is allowed, and how the account logs on. */
+  help?: string
+  /** A name as it should be written: "MANAGER". */
+  example?: string
+  /** Its own logon dialog: "MPE HELLO user.PIPELINE". */
   logon?: string
-  /** The attributes, described as options are. */
-  fields?: FieldSpec[] | null
 }
 
 /** How a protocol's servers are offered (plugin.ServerMeta). */
@@ -288,10 +286,6 @@ export interface AccountView {
   backend_options?: Options
   has_password: boolean
   can_log_in: boolean
-  /** Its protocol's attributes but the secrets; absent: none, or all default. */
-  attrs?: Options
-  /** The secret attributes that are set (their values never leave the server). */
-  secrets_set?: string[] | null
 }
 
 /**
@@ -306,8 +300,6 @@ export interface NewAccountBody {
   keys?: string[]
   backend?: string
   backend_options?: Options
-  /** Its protocol's attributes; a secret in clear (stored hashed). */
-  attrs?: Options
 }
 
 /**
@@ -322,11 +314,6 @@ export interface AccountChangeBody {
   guest?: boolean
   backend?: string
   backend_options?: Options
-  /**
-   * Replaces the plain attributes; a secret left out is kept, null clears
-   * it, a string sets it.
-   */
-  attrs?: Record<string, unknown>
 }
 
 /** GET /api/interfaces: one of the machine's network interfaces. */

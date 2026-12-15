@@ -219,7 +219,7 @@ func signIn(b *browser, proto string) {
 	b.send(plugintest.Password + "\r")
 }
 
-// user is the test account's name on proto: USER.ACCOUNT on NS/VT.
+// user is the test account's name on proto: upper case on NS/VT.
 func user(proto string) string { return plugintest.AccountName(proto, plugintest.User) }
 
 // ending is what the terminal shows when the host ends the session.

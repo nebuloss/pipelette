@@ -1,7 +1,6 @@
 package mpe
 
 import (
-	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/session"
 )
 
@@ -49,25 +48,10 @@ func FromSession(s *session.Session) (Identity, bool) {
 		Group: s.Fact(factGroup), Home: s.Fact(factHome), Term: s.Fact(factTerm)}, true
 }
 
-// ForName is the identity of a session signed in under a name that did
-// not come from HELLO: on a protocol with a logon of its own (SSH,
-// telnet's login prompt) or without logon. A name that is USER.ACCOUNT
-// is that user; any other is the user its letters make (UserName) of
-// DefaultAccount. The groups are DefaultGroup.
+// ForName is the identity of a session signed in as name: the user its
+// letters make (an MPE user name upper case, UserName otherwise) of the
+// account PIPELINE, group PUB. The same on every protocol: NS/VT's
+// HELLO, SSH's or telnet's sign-in, the admin terminal.
 func ForName(name string) Identity {
-	user, account, err := ParseName(name)
-	if err != nil {
-		user, account = UserName(name), DefaultAccount
-	}
-	return Identity{User: user, Account: account, Group: DefaultGroup, Home: DefaultGroup}
-}
-
-// ForUser is the identity of a host account signed in without HELLO
-// (the admin terminal, already signed in): ForName, with its home group.
-func ForUser(u auth.User) Identity {
-	id := ForName(u.Name)
-	if a, err := DecodeAttrs(u.Attrs); err == nil {
-		id.Group, id.Home = a.HomeGroup, a.HomeGroup
-	}
-	return id
+	return Identity{User: UserName(name), Account: Account, Group: PubGroup, Home: PubGroup}
 }

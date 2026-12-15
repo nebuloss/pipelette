@@ -1,5 +1,5 @@
 import type {
-  AccountSpecInfo,
+  AccountNameInfo,
   AuthMethod,
   CatalogKind,
   Device,
@@ -238,11 +238,11 @@ export class Catalog {
   }
 
   /**
-   * The form of the accounts of a server of that type, when they are more
-   * than a name and a password (NS/VT's: MPE users, USER.ACCOUNT).
+   * How the accounts of a server of that type are named, when their names
+   * have a form of their own (NS/VT's: MPE users).
    */
-  accountSpec(proto: string): AccountSpecInfo | undefined {
-    return this.accountType(proto)?.info.account ?? undefined
+  accountName(proto: string): AccountNameInfo | undefined {
+    return this.accountType(proto)?.info.account_name ?? undefined
   }
 
   /** Whether the accounts of a server of that type can have SSH keys. */

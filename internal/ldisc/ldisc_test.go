@@ -410,6 +410,34 @@ func TestRawInput(t *testing.T) {
 	}
 }
 
+// Keys typed while a command runs (canonical mode, echoed) are not lost
+// when a program then reads raw: the partial line comes first, then
+// what follows (a line editor started after the output, type-ahead
+// kept as a real tty keeps it).
+func TestRawInputKeepsTypeAhead(t *testing.T) {
+	l, out, _ := newSane(t)
+	l.Input([]byte("e"))
+	if e := out.take(); e != "e" {
+		t.Errorf("echo %q", e)
+	}
+	l.SetRawInput(true)
+	l.Input([]byte("xit\r"))
+	var got string
+	for len(got) < 5 {
+		s, err := read(t, l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got += s
+	}
+	if got != "exit\r" {
+		t.Errorf("read %q, want the e typed ahead first", got)
+	}
+	if e := out.take(); e != "" {
+		t.Errorf("echoed in raw input %q", e)
+	}
+}
+
 // A read deadline ends a waiting Read; queued input is still returned
 // first; the zero time waits again.
 func TestReadDeadline(t *testing.T) {
