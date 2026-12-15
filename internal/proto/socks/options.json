@@ -1,0 +1,4 @@
+[
+  { "name": "auth", "label": "Sign in", "type": "choice", "choices": ["none", "password"], "default": "none",
+    "help": "none: any client is let through (a SOCKS5 user name and password, if sent, are logged, not checked). password: SOCKS5 with a user name and password (RFC 1929) checked against this server's accounts; SOCKS4 is then refused, it has no password." }
+]

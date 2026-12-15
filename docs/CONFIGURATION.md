@@ -130,6 +130,18 @@ The forms in the UI are drawn from each extension's `options.json`
 | `echo` | false | the server echoes (raw clients usually echo themselves) |
 | `banner` | | text sent first |
 
+### `socks`, `httpconnect`
+
+Proxies to pipelette's own servers (TTerm's and PuTTY's proxy settings):
+SOCKS4, SOCKS4A and SOCKS5 on one port, or HTTP `CONNECT`. The port asked
+for picks the running server listening on it; the host is logged and
+otherwise ignored. Nothing else is reachable: no open proxy, no outgoing
+connection. A proxy cannot reach itself.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `auth` | `none` | `none`: anyone through (credentials sent are logged, not checked); `password`: SOCKS5 user name and password (RFC 1929) or HTTP Basic `Proxy-Authorization`, checked against this server's accounts. SOCKS4 has no password and is then refused |
+
 ### `echo`, `discard`, `chargen`, `daytime`, `time`
 
 No options. RFC 862, 863, 864, 867 and 868 over TCP.

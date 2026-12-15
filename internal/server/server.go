@@ -280,6 +280,9 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 	}
 	env.SignedIn = l.signedIn
 	env.OnSession = l.addSession
+	env.Reach = func(port int, remote net.Addr) (net.Conn, string, error) {
+		return s.Reach(port, remote, l)
+	}
 	h, err := proto(lc.Options, env)
 	if err != nil {
 		return nil, fmt.Errorf("protocol %s: %w", lc.Proto, err)
@@ -699,6 +702,40 @@ func (s *Server) Connect(name string, remote net.Addr) (net.Conn, error) {
 	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr()}, nil
 }
 
+// ErrNoServer: no running server listens on the port a proxy asked for.
+var ErrNoServer = errors.New("no pipelette server on that port")
+
+// Reach opens a connection inside the process to the running listener
+// bound on port, for a proxy (SOCKS, HTTP CONNECT) on listener from: the
+// tunnel ends at pipelette's own servers, never further. The connection
+// counts as the target's, with the client's address, not as an admin one.
+func (s *Server) Reach(port int, remote net.Addr, from *listener) (net.Conn, string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var l *listener
+	for _, r := range s.running {
+		if a, ok := r.nl.Addr().(*net.TCPAddr); ok && a.Port == port && r != from && r.ctx.Err() == nil {
+			l = r
+			break
+		}
+	}
+	if l == nil {
+		return nil, "", ErrNoServer
+	}
+	client, srv, err := socketPair()
+	if err != nil {
+		return nil, "", err
+	}
+	sc := &addrConn{Conn: srv, local: l.nl.Addr(), remote: remote, proxied: true}
+	if !l.take(sc) {
+		client.Close()
+		srv.Close()
+		return nil, "", ErrFull
+	}
+	go l.serve(l.ctx, sc)
+	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr(), proxied: true}, l.Name(), nil
+}
+
 // socketPair returns the two ends of an AF_UNIX stream socket pair: a
 // connection inside the process, buffered by the kernel both ways (a
 // net.Pipe is not, and two ends writing at once, as telnet negotiation
@@ -731,6 +768,7 @@ func socketPair() (net.Conn, net.Conn, error) {
 type addrConn struct {
 	net.Conn
 	local, remote net.Addr
+	proxied       bool // Reach's: a proxy's tunnel, not the admin terminal
 }
 
 func (c *addrConn) LocalAddr() net.Addr  { return c.local }
@@ -738,6 +776,6 @@ func (c *addrConn) RemoteAddr() net.Addr { return c.remote }
 
 // isAdminConn: a connection server.Connect made inside the process.
 func isAdminConn(c net.Conn) bool {
-	_, ok := c.(*addrConn)
-	return ok
+	a, ok := c.(*addrConn)
+	return ok && !a.proxied
 }

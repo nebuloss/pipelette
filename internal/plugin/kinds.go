@@ -64,6 +64,11 @@ type Env struct {
 	// OnSession, if set, is told of every session NewSession makes: the
 	// server lists the live ones, to be watched from the admin UI.
 	OnSession func(s *session.Session)
+	// Reach, if set, opens a connection inside the process to the running
+	// server listening on port (pipelette's own, never anything further):
+	// a proxy protocol's tunnel. remote is the client it is for; name is
+	// the server reached. Not this listener itself.
+	Reach func(port int, remote net.Addr) (c net.Conn, name string, err error)
 }
 
 // NewSession creates a session with the listener's defaults filled in.

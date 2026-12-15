@@ -560,3 +560,17 @@ Connections and API calls were already stored.
   out of reach.
 - **The transport is chosen when a server is created** (New server
   dialog), not changed afterwards: its options are on Settings.
+
+## Proxies: the port picks the server (2026-12-15)
+
+- `socks` and `httpconnect` reach a running pipelette server by the port
+  asked for, whatever the host: a client configured with its real target
+  (`mainframe:23`) through the proxy lands on the server listening on 23.
+  The host name is logged. MODULES.md said "the target is checked against
+  the configuration"; the port is that check.
+- The tunnel is made inside the process (`server.Reach`, an AF_UNIX pair,
+  as the admin terminal's), so the target server counts the connection
+  with the client's address, applies max_conns and logs it. No socket is
+  opened to the network.
+- `auth: none` by default: a proxy setting is tested first without
+  credentials. Credentials sent anyway are logged, not checked.
