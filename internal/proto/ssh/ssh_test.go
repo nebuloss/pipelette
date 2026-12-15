@@ -387,3 +387,81 @@ func waitFor(t *testing.T, b *syncBuf, want string) string {
 	}
 	return b.String()
 }
+
+// gatedConn stops reading from the server while gate is closed.
+type gatedConn struct {
+	net.Conn
+	mu   sync.Mutex
+	gate chan struct{} // nil: reads pass
+}
+
+func (g *gatedConn) Read(p []byte) (int, error) {
+	g.mu.Lock()
+	gate := g.gate
+	g.mu.Unlock()
+	if gate != nil {
+		<-gate
+	}
+	return g.Conn.Read(p)
+}
+
+// A client that goes on sending channel requests after its command
+// ended, without reading the server's close, must not freeze the
+// connection: the library blocks its reader when a channel's requests
+// are not taken.
+func TestRequestsAfterExit(t *testing.T) {
+	addr := startSSH(t, nil)
+	nc, err := net.DialTimeout("tcp", addr, 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &gatedConn{Conn: nc}
+	cfg := password()
+	cfg.HostKeyCallback = xssh.InsecureIgnoreHostKey()
+	sc, chans, reqs, err := xssh.NewClientConn(g, addr, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := xssh.NewClient(sc, chans, reqs)
+	defer c.Close()
+	ch, creqs, err := c.OpenChannel("session", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go xssh.DiscardRequests(creqs)
+	g.mu.Lock()
+	g.gate = make(chan struct{})
+	g.mu.Unlock()
+	if _, err := ch.SendRequest("exec", false, xssh.Marshal(struct{ Cmd string }{"true"})); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond) // the command ends, its close is not read
+	for range 40 {
+		if _, err := ch.SendRequest("env", false, xssh.Marshal(struct{ Name, Value string }{"A", "b"})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.mu.Lock()
+	close(g.gate)
+	g.gate = nil
+	g.mu.Unlock()
+	done := make(chan string, 1)
+	go func() {
+		s, err := c.NewSession()
+		if err != nil {
+			done <- err.Error()
+			return
+		}
+		defer s.Close()
+		out, _ := s.Output("echo alive")
+		done <- string(out)
+	}()
+	select {
+	case out := <-done:
+		if out != "alive\n" {
+			t.Errorf("after the requests: %q", out)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the connection froze")
+	}
+}

@@ -78,6 +78,11 @@ func (c *conn) session(nch xssh.NewChannel) {
 		select {
 		case r = <-reqs:
 		case <-done:
+			// The library hands requests over on a small buffered
+			// channel and blocks the connection's reader when it is
+			// full: requests the client sends until its close are
+			// refused, not left unread.
+			go xssh.DiscardRequests(reqs)
 			return
 		}
 		if r == nil {
