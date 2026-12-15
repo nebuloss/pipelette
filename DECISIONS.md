@@ -827,3 +827,15 @@ extra `XACSL` marks terminals whose line-drawing set ends at the end of
 the line and at each attribute change (HP): the writer sends SO again.
 Full-screen backends send `smkx` on entry and `rmkx` on exit, as curses'
 keypad() does; the 2392A sends no cursor or editing key without it.
+
+## Landing metadata in plugin.Info (2026-12-15)
+
+The admin UI used to know the titles of three backends; every new
+emulation needed a UI change. Backends now describe their landing
+(`plugin.Landing`: title, phrase, group, what is emulated, device, own
+logon, suited terminal types) and protocols the devices they carry
+natively; one grouped picker serves the server and account editors.
+These are short metadata next to `Summary`, not resources. Groups are a
+fixed, validated set so the UI can order and head them; the Backends
+registry's own check (`Registry.Check`) refuses a backend without a
+landing, keeping `Info.Validate` generic.

@@ -144,6 +144,18 @@ copied and never imported sideways from one emulation into another:
 A helper has no knowledge of who uses it: no protocol, backend or
 listener types in its API.
 
+## Landings
+
+Every backend registers a `plugin.Landing`: its title and phrase for the
+admin UI, its group (`shell`, `full-screen`, `forms`, `diagnostic`, in
+that display order), what it emulates, its device (`stream`, `record`,
+`form`), its own logon if it implements `Greeter`, and the terminal
+types it suits. The Backends registry refuses a backend without one, so
+a new emulation appears in the admin UI with no UI change. A protocol
+lists in `Info.Native` the devices it carries natively beyond the
+stream; any other device the server emulates on the stream
+(`termio.Stream`, `form/charmode`), and the admin UI says which.
+
 ## Logon
 
 A protocol without authentication of its own asks for a logon. The
