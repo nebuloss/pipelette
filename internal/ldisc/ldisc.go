@@ -164,7 +164,12 @@ func (l *Discipline) InputClosed() bool {
 }
 
 // Input processes bytes received from the client.
+//
+// The echo goes out before a reader can see the input, as a tty's does:
+// the output lock is taken first, so a program that reads the line and
+// writes (a prompt) writes after the line's echo.
 func (l *Discipline) Input(p []byte) {
+	l.outMu.Lock()
 	l.mu.Lock()
 	var echo []byte
 	var sigs []Signal
@@ -175,8 +180,9 @@ func (l *Discipline) Input(p []byte) {
 	l.cond.Broadcast()
 	l.mu.Unlock()
 	if len(echo) > 0 {
-		_ = l.emit(m, echo)
+		_ = l.emitLocked(m, echo)
 	}
+	l.outMu.Unlock()
 	if l.onSignal != nil {
 		for _, s := range sigs {
 			l.onSignal(s)
@@ -564,6 +570,11 @@ func (l *Discipline) Write(p []byte) (int, error) {
 func (l *Discipline) emit(m Modes, p []byte) error {
 	l.outMu.Lock()
 	defer l.outMu.Unlock()
+	return l.emitLocked(m, p)
+}
+
+// emitLocked is emit with outMu held. Lock order: outMu before mu.
+func (l *Discipline) emitLocked(m Modes, p []byte) error {
 	if !m.Has(OPOST) {
 		_, err := l.out.Write(p)
 		return err

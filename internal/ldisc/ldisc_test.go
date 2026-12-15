@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -467,5 +468,36 @@ func TestReadDeadline(t *testing.T) {
 	l.Input([]byte("y"))
 	if s := <-done; s != "y" {
 		t.Errorf("got %q", s)
+	}
+}
+
+// A program that reads the line and answers writes after the line's
+// echo, as on a tty (the login's "Password: " after "test\r\n"); the
+// same for a function carried as a command (telnet IP: "^C").
+func TestEchoBeforeReader(t *testing.T) {
+	// The window is between Input's unlock and its write: many tries.
+	for i := range 4000 {
+		special := i%2 == 1
+		out := &buf{}
+		l := New(out, Sane(), nil)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			l.Read(make([]byte, 16)) // a line, or ErrInterrupted
+			l.Write([]byte("P"))
+		}()
+		for !l.Waiting() {
+			runtime.Gosched()
+		}
+		if special {
+			l.Special(VINTR)
+		} else {
+			l.Input([]byte("ab\r"))
+		}
+		<-done
+		got := out.take()
+		if len(got) < 2 || got[len(got)-1] != 'P' || (!special && got != "ab\r\nP") {
+			t.Fatalf("try %d: output %q: the echo first, then P", i, got)
+		}
 	}
 }

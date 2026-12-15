@@ -22,6 +22,8 @@ func (l *Discipline) Special(f CC) {
 	if f < 0 || f >= NCC {
 		return
 	}
+	// The echo before a reader sees the input, as in Input.
+	l.outMu.Lock()
 	l.mu.Lock()
 	m := l.modes
 	c := m.CC[f]
@@ -38,6 +40,7 @@ func (l *Discipline) Special(f CC) {
 		}
 		l.cond.Broadcast()
 		l.mu.Unlock()
+		l.outMu.Unlock()
 		return
 	}
 	switch {
@@ -75,8 +78,9 @@ func (l *Discipline) Special(f CC) {
 	l.cond.Broadcast()
 	l.mu.Unlock()
 	if len(echo) > 0 {
-		_ = l.emit(m, echo)
+		_ = l.emitLocked(m, echo)
 	}
+	l.outMu.Unlock()
 	if l.onSignal != nil {
 		for _, s := range sigs {
 			l.onSignal(s)
