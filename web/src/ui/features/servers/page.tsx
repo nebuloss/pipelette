@@ -5,8 +5,8 @@ import { Account } from '../../domain/account'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
 import { describeItem, nameItem } from '../../names'
-import { serverHref, type ServerPageId } from '../../route'
-import { Banner, Empty, ErrorBanner, Figures, InlineLink, Loading, Page } from '../../primitives'
+import { pathOf, serverHref, type ServerPageId } from '../../route'
+import { Banner, Empty, ErrorBanner, ErrorState, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
 import { AccountPage, AccountsCard } from './accounts'
 import { LogsCard } from '../logs'
@@ -31,8 +31,8 @@ function namesOf(accounts: Account[] | null): string[] {
 }
 
 /**
- * /servers/<uid> with its pages: Overview, Accounts,
- * Terminal, Settings (route.ts, SERVER_PAGES). The rail lists them; this
+ * /servers/<uid> with its pages: Overview, Accounts, Connections,
+ * Sessions, Logs, Settings (route.ts, SERVER_PAGES). The rail lists them; this
  * reads the server and its accounts once for all of them, so moving between
  * them neither waits nor polls twice, and an unsaved edit in Settings is still
  * there after a look at another page.
@@ -48,7 +48,7 @@ export default function ServerPage({
   page: ServerPageId
   /** On Accounts: one account's page, by the id in the path. */
   account?: string | null
-  /** On Terminal: one session's page, by its id. */
+  /** On Sessions: one session's page, by its id. */
   session?: string | null
 }) {
   return <ExistingServer id={id} page={page} account={account} session={session} />
@@ -94,10 +94,17 @@ function ExistingServer({
 
   if (loading && data === null) return <Loading />
   if (data === null) {
+    // Not found is an answer; anything else (pipelette restarting, the
+    // network) is worth another try, not a claim that the server is gone.
     return (
       <Page>
-        <ErrorBanner error={error} />
-        <Empty>No such server: it may have been removed.</Empty>
+        {error === '' || /^not found/i.test(error) ? (
+          <Empty>
+            No such server: it may have been removed. <InlineLink href={pathOf('servers')}>All servers</InlineLink>
+          </Empty>
+        ) : (
+          <ErrorState message={error} onRetry={() => void reload()} />
+        )}
       </Page>
     )
   }

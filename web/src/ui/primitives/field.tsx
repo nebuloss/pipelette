@@ -71,6 +71,8 @@ export function Field({
           type={secret && shown ? 'text' : type}
           value={value}
           autoFocus={autoFocus}
+          // In a Modal, which focuses its panel once open: this field instead.
+          data-autofocus={autoFocus === true ? '' : undefined}
           placeholder=" "
           spellCheck={false}
           autoComplete={autoComplete}

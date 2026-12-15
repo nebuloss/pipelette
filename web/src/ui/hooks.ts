@@ -181,16 +181,21 @@ export function useLoader<T>(
  *
  * `key` names which of a panel's actions is running, so one row can show a
  * spinner while the others are merely disabled; a panel with one action
- * passes any name and reads `pending`.
- *
+ * passes any name and reads `pending`. One write at a time: a run asked
+ * for while another is in flight is not started, and answers false.
  */
 export function useAction<K extends string = string>() {
   const session = useSession()
   const [busy, setBusy] = useState<K | ''>('')
   const [error, setError] = useState('')
+  // Held outside state: a second click, or Enter, landing before the render
+  // that disables the button would otherwise send the write twice.
+  const inFlight = useRef(false)
 
   const run = useCallback(
     async (key: K, fn: () => Promise<unknown>): Promise<boolean> => {
+      if (inFlight.current) return false
+      inFlight.current = true
       setBusy(key)
       setError('')
       try {
@@ -201,6 +206,7 @@ export function useAction<K extends string = string>() {
         setError(messageOf(err))
         return false
       } finally {
+        inFlight.current = false
         setBusy('')
       }
     },

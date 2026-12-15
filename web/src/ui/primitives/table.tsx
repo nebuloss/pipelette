@@ -76,8 +76,19 @@ export function Tr({
   return (
     <tr
       onClick={onClick !== undefined ? rowClick(onClick) : undefined}
+      // The keyboard's way to the same: a tab stop, Enter or Space.
+      tabIndex={onClick !== undefined ? 0 : undefined}
+      onKeyDown={
+        onClick !== undefined
+          ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+              e.preventDefault()
+              onClick()
+            }
+          : undefined
+      }
       className={`border-b border-outline-variant/50 transition-colors last:border-0 hover:bg-surface-low ${
-        onClick !== undefined ? 'state-layer cursor-pointer' : ''
+        onClick !== undefined ? 'state-layer cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary' : ''
       } ${selected ? 'bg-primary-container/25 hover:bg-primary-container/35' : ''}`}
     >
       {children}
