@@ -768,3 +768,18 @@ deprecates 0002). The seed is asked in a second NEW-ENVIRON SEND once
 the terminal is known to be a 5250 (RFC 1572 allows a SEND at any
 time); its bytes 0-3 are redrawn since the seed travels unescaped. The
 password variable is hidden from the session environment.
+
+## TN5250 printer sessions (2026-12-15)
+
+RFC 2877 section 6 and RFC 4777 printer sessions are served: start-up
+response record (the display side's code, reused), one test job in SCS
+from `tn5250/print/job.txt`, the end-of-job record, then an idle session
+as a host keeps it. Checked with tn5250's lp5250d. Chosen by us where the
+RFCs are silent: no host print transform (IBMTRANSFORM=1 gets I901 and
+SCS); a DEVNAME in use gets 8902 and no retry with another name; invalid
+values get 8925, a printer variable on a display type 8903; a printer
+without DEVNAME is PRTnnnn, unique in the process; print-complete records
+are accepted whatever their flow bytes (lp5250d sends 0x0012). The SCS
+writer and decoder are a package of their own (`telnet/scs`), for the
+3270 printer too later. `print_repeat_s` repeats the job, to test
+successive jobs without reconnecting.

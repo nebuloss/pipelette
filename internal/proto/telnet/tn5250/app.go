@@ -28,9 +28,10 @@ import (
 func init() {
 	telnet.RegisterBlockMode(plugin.Info{
 		Name:    "tn5250",
-		Summary: "IBM 5250 terminals (IBM-5555, 3477, 3180... types): sign-on and test panels",
+		Summary: "IBM 5250 displays (IBM-5555, 3477, 3180... types): sign-on, automatic sign-on, test panels; 5250 printers (IBM-3812-1, 5553-B01): a test job in SCS",
 		Specs: []plugin.Spec{
 			{ID: "RFC 1205", Title: "5250 Telnet Interface"},
+			{ID: "RFC 2877", Title: "5250 Telnet Enhancements"},
 			{ID: "RFC 4777", Title: "IBM's iSeries Telnet Enhancements"},
 			{ID: "SC30-3533", Title: "IBM 5250 Functions Reference"},
 		},

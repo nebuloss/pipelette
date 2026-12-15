@@ -103,6 +103,19 @@ backend draws and takes arrow keys; `exit` makes TTerm disconnect
 cleanly; three bad passwords give "Logon Failed". With `echo: client`,
 TTerm echoes locally. Turn stream mode off to check the 1537 server.
 
+## 5250 printer
+
+Connect the emulator as a 5250 printer session (terminal type
+IBM-3812-1; for tn5250, `lp5250d outputcommand="scs2ascii > out.txt"
+host:port`), optionally with a DEVNAME. Expect the session to start
+(I902, or I901 if host print transform is asked), then one test job: a
+title naming the device, text, a two-line column ruler (marks at 1, 11,
+21, 41, 61, 80), code page 037 from 40 to FE, an accents line, single and
+double spacing, "Line 50" at line 50, a form feed, then "PAGE 2". The
+session then stays open, idle. A second printer with the same DEVNAME is
+refused with 8902. With `print_repeat_s` set, each job starts a new spool
+file.
+
 ## File transfer in the session
 
 - **Kermit** (any shell server): `kermit -s /README.txt /big/1MiB.bin`

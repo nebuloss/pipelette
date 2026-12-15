@@ -119,6 +119,7 @@ The forms in the UI are drawn from each extension's `options.json`
 | `banner` | | text sent before the login prompt |
 | `offer` | echo, sga, send-location, terminal-type, naws, terminal-speed, x-display-location, new-environ, tn3270e | options proposed at connection (names or aliases: `pipelette list`); `[]` proposes nothing. Options not offered are still accepted when the client asks, if the option allows it |
 | `ind_file` | `auto` | IND$FILE transfers for 3270 terminals: `auto` uses DFT (structured fields) when the terminal's query reply has a DDM reply, else CUT (frames through the 24x80 screen); `dft` or `cut` force that mode whatever the terminal says |
+| `print_repeat_s` | 0 | a 5250 printer session (IBM-3812-1, IBM-5553-B01) gets a test job when it starts; this sends it again every so many seconds (0: once, at most 86400), to test how an emulator handles successive jobs (lp5250d opens a new spool file per job) |
 | `linemode` | false | also offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, for clients' local line editing |
 | `negotiation_timeout_ms` | 1000 | how long to wait for answers before the login prompt, so TERM and USER are known; 0 does not wait |
 

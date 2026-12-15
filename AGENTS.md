@@ -116,7 +116,7 @@ deployment").
 | `internal/proto/raw`, `internal/proto/smallsvc` | raw TCP; echo, discard, chargen, daytime, time |
 | `internal/proto/telnet`, `.../telnet/opts` | telnet core (RFC 854/855, Q method RFC 1143) and one file per option, option registry; record mode and block modes |
 | `.../telnet/tn3270`, `.../telnet/tn5250` | 3270 (TN3270, TN3270E) and 5250 block modes: data streams, sign-on, test panels |
-| `.../telnet/blockpanel`, `.../telnet/ebcdic` | panels as ISPF-style files, shared by both; EBCDIC code page 037 |
+| `.../telnet/blockpanel`, `.../telnet/ebcdic`, `.../telnet/scs` | panels as ISPF-style files, shared by both; EBCDIC code page 037; SCS printer data stream (write and decode) |
 | `internal/proto/ssh` | SSH-2 policy and connection layer on x/crypto/ssh: profiles, host keys, auth, pty, exec, forwarding, agent |
 | `internal/proto/hpvt` | HP NS/VT host (HP 3000 virtual terminal), character at a time |
 | `internal/proto/ftp` | FTP server, passive only, on vfs |
