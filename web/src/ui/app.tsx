@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from '../api/client'
 import Settings from './features/settings'
 import Traffic from './features/traffic'
@@ -6,7 +6,6 @@ import Overview from './features/overview'
 import Servers from './features/servers'
 import ServerPage from './features/servers/page'
 import SignIn from './features/sign-in'
-import TerminalPopout from './features/servers/popout'
 import ThemeToggle from './features/theme-toggle'
 import { CatalogProvider, useCatalog } from './catalog'
 import type { Catalog } from './domain/catalog'
@@ -29,6 +28,10 @@ import {
   reloadOnNextNavigation,
 } from './route'
 import { AppTitle, Breadcrumbs, Button, ConfirmProvider, IconLink, NavRail, Spinner, VersionTag } from './primitives'
+
+// The pop-out is a terminal and nothing else: xterm.js comes with it, not
+// with the app (as the Sessions pages load it, servers/page.tsx).
+const TerminalPopout = lazy(() => import('./features/servers/popout'))
 
 type State = { phase: 'probing' } | { phase: 'out'; version: string } | { phase: 'in'; version: string }
 
@@ -115,7 +118,9 @@ export default function App() {
     return (
       <SessionProvider onExpired={expired}>
         <CatalogProvider>
-          <TerminalPopout id={path[2] ?? ''} />
+          <Suspense fallback={<Spinner className="m-6 size-6" />}>
+            <TerminalPopout id={path[2] ?? ''} />
+          </Suspense>
         </CatalogProvider>
       </SessionProvider>
     )
