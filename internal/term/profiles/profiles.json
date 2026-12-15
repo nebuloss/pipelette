@@ -2,74 +2,378 @@
   "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names).",
   "ansi": {
     "specs": [
-      { "id": "ECMA-48", "title": "Control Functions for Coded Character Sets, 5th edition (1991)" },
-      { "id": "ANSI X3.64-1979", "title": "Additional Controls for Use with ASCII" }
+      {
+        "id": "ECMA-48",
+        "title": "Control Functions for Coded Character Sets, 5th edition (1991)"
+      },
+      {
+        "id": "ANSI X3.64-1979",
+        "title": "Additional Controls for Use with ASCII"
+      }
     ],
     "maturity": "experimental"
   },
   "vt52": {
-    "specs": [{ "id": "DEC EK-VT5X-OP-001", "title": "DECscope (VT52) User's Manual" }],
+    "specs": [
+      {
+        "id": "DEC EK-VT5X-OP-001",
+        "title": "DECscope (VT52) User's Manual"
+      }
+    ],
     "maturity": "experimental",
-    "identity": { "query": "\\EZ", "reply": "^\\x1b/[A-Z]$" }
+    "identity": {
+      "query": "\\EZ",
+      "reply": "^\\x1b/[A-Z]$"
+    }
   },
   "vt100": {
-    "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "VT100 User Guide" }],
+    "specs": [
+      {
+        "id": "DEC EK-VT100-UG-003",
+        "title": "VT100 User Guide"
+      }
+    ],
     "maturity": "experimental",
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?1;[0-7]c$" },
-    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?1;[0-7]c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B"
+    }
   },
   "vt102": {
-    "specs": [{ "id": "DEC EK-VT102-UG-003", "title": "VT102 User Guide" }],
+    "specs": [
+      {
+        "id": "DEC EK-VT102-UG-003",
+        "title": "VT102 User Guide"
+      }
+    ],
     "maturity": "experimental",
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
-    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?6c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B"
+    }
   },
   "vt220": {
     "specs": [
-      { "id": "DEC EK-VT220-RM-002", "title": "VT220 Programmer Reference Manual" },
-      { "id": "DEC STD 070", "title": "Video Systems Reference Manual" }
+      {
+        "id": "DEC EK-VT220-RM-002",
+        "title": "VT220 Programmer Reference Manual"
+      },
+      {
+        "id": "DEC STD 070",
+        "title": "Video Systems Reference Manual"
+      }
     ],
     "maturity": "experimental",
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?62(;[0-9]+)*c$" },
-    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?62(;[0-9]+)*c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B",
+      "XDA2": "\\E[>c"
+    }
   },
   "xterm": {
-    "specs": [{ "id": "xterm ctlseqs", "title": "XTerm Control Sequences (Thomas E. Dickey)", "url": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html" }],
+    "specs": [
+      {
+        "id": "xterm ctlseqs",
+        "title": "XTerm Control Sequences (Thomas E. Dickey)",
+        "url": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html"
+      }
+    ],
     "maturity": "experimental",
     "utf8": true,
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6[0-9](;[0-9]+)*c$" },
-    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
-               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?6[0-9](;[0-9]+)*c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B",
+      "XDA2": "\\E[>c",
+      "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm",
+      "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm"
+    }
   },
   "xterm-256color": {
-    "specs": [{ "id": "xterm ctlseqs", "title": "XTerm Control Sequences (Thomas E. Dickey)", "url": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html" }],
+    "specs": [
+      {
+        "id": "xterm ctlseqs",
+        "title": "XTerm Control Sequences (Thomas E. Dickey)",
+        "url": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html"
+      }
+    ],
     "maturity": "experimental",
     "utf8": true,
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6[0-9](;[0-9]+)*c$" },
-    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
-               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?6[0-9](;[0-9]+)*c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B",
+      "XDA2": "\\E[>c",
+      "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm",
+      "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm"
+    }
   },
   "putty": {
-    "specs": [{ "id": "PuTTY manual", "title": "PuTTY User Manual, chapter 4.4 (Terminal)", "url": "https://the.earth.li/~sgtatham/putty/0.83/htmldoc/Chapter4.html" }],
+    "specs": [
+      {
+        "id": "PuTTY manual",
+        "title": "PuTTY User Manual, chapter 4.4 (Terminal)",
+        "url": "https://the.earth.li/~sgtatham/putty/0.83/htmldoc/Chapter4.html"
+      }
+    ],
     "maturity": "experimental",
     "utf8": true,
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
-    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
-               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?6c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B",
+      "XDA2": "\\E[>c",
+      "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm",
+      "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm"
+    }
   },
   "putty-256color": {
-    "specs": [{ "id": "PuTTY manual", "title": "PuTTY User Manual, chapter 4.4 (Terminal)", "url": "https://the.earth.li/~sgtatham/putty/0.83/htmldoc/Chapter4.html" }],
+    "specs": [
+      {
+        "id": "PuTTY manual",
+        "title": "PuTTY User Manual, chapter 4.4 (Terminal)",
+        "url": "https://the.earth.li/~sgtatham/putty/0.83/htmldoc/Chapter4.html"
+      }
+    ],
     "maturity": "experimental",
     "utf8": true,
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
-    "extra": { "XDHLT": "\\E#3", "XDHLB": "\\E#4", "XDWL": "\\E#6", "XSWL": "\\E#5", "XALN": "\\E#8", "XG0UK": "\\E(A", "XG0US": "\\E(B", "XDA2": "\\E[>c",
-               "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm", "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?6c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B",
+      "XDA2": "\\E[>c",
+      "setrgbf": "\\E[38;2;%p1%d;%p2%d;%p3%dm",
+      "setrgbb": "\\E[48;2;%p1%d;%p2%d;%p3%dm"
+    }
   },
   "linux": {
-    "specs": [{ "id": "console_codes(4)", "title": "Linux console escape and control sequences" }],
+    "specs": [
+      {
+        "id": "console_codes(4)",
+        "title": "Linux console escape and control sequences"
+      }
+    ],
     "maturity": "experimental",
     "utf8": true,
-    "identity": { "query": "\\E[c", "reply": "^\\x1b\\[\\?6c$" },
-    "extra": { "XG0UK": "\\E(A", "XG0US": "\\E(B" }
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?6c$"
+    },
+    "extra": {
+      "XG0UK": "\\E(A",
+      "XG0US": "\\E(B"
+    }
+  },
+  "wy50": {
+    "specs": [
+      {
+        "id": "ncurses wy50",
+        "title": "Wyse 50 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "wy60": {
+    "specs": [
+      {
+        "id": "ncurses wy60",
+        "title": "Wyse 60 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "wy160": {
+    "specs": [
+      {
+        "id": "ncurses wy160",
+        "title": "Wyse 160 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "wyse-vp": {
+    "specs": [
+      {
+        "id": "ncurses wyse-vp",
+        "title": "Wyse 50 in ADDS Viewpoint emulation mode with \"enhance\" on (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "hp2392": {
+    "specs": [
+      {
+        "id": "ncurses hp2392",
+        "title": "239x series (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "ibm3151": {
+    "specs": [
+      {
+        "id": "ncurses ibm3151",
+        "title": "IBM 3151 display (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "ibm3164": {
+    "specs": [
+      {
+        "id": "ncurses ibm3164",
+        "title": "IBM 3164 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "tvi955": {
+    "specs": [
+      {
+        "id": "ncurses tvi955",
+        "title": "TeleVideo 955 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "adm11": {
+    "specs": [
+      {
+        "id": "ncurses adm11",
+        "title": "LSI ADM-11 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "d210": {
+    "specs": [
+      {
+        "id": "ncurses d210",
+        "title": "Data General DASHER D210 series (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "d211": {
+    "specs": [
+      {
+        "id": "ncurses d211",
+        "title": "Data General DASHER D211 series (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "att6386": {
+    "specs": [
+      {
+        "id": "ncurses att6386",
+        "title": "AT&T WGS 6386 console (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "scoansi": {
+    "specs": [
+      {
+        "id": "ncurses scoansi",
+        "title": "SCO Extended ANSI standard crt (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "qnx": {
+    "specs": [
+      {
+        "id": "ncurses qnx",
+        "title": "QNX console (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "pt250": {
+    "specs": [
+      {
+        "id": "ncurses pt250",
+        "title": "Prime PT250 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "tandem653": {
+    "specs": [
+      {
+        "id": "ncurses tandem653",
+        "title": "Tandem 653x multipage terminal (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
+  },
+  "vp60": {
+    "specs": [
+      {
+        "id": "ncurses vp60",
+        "title": "ADDS Viewpoint60 (the ncurses terminfo entry: no public manual was at hand)"
+      }
+    ],
+    "maturity": "experimental"
   }
 }

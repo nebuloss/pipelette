@@ -42,7 +42,7 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | Serial | no (local port) | RFC 2217 with a virtual COM driver, already planned |
 | HP NS/VT | no | not planned: HP's own protocol, no public specification |
 | SSH GSSAPI (Kerberos) | no | not planned: needs a KDC |
-| Terminal types | ansi, vt52, vt100, vt102, vt220, xterm, putty, linux | terminfo entries for wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955, adm11, d210, d211, scoansi, at386, qnx, pt250, t653x, addsvp60; 3270 and 5250 in Go with their protocols |
+| Terminal types | ansi, vt52, vt100, vt102, vt220, xterm, putty, linux, and from ncurses: wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955, adm11, d210, d211, att6386 (at386), scoansi, qnx, pt250, tandem653 (t653x), vp60 (addsvp60); 3270 and 5250 in their block modes | |
 
 Terminal types without a terminfo entry (Unisys T27, Bull VIP7800,
 Siemens 97801, ICL 7561, Wang 2110, McDonnell Douglas P12, Liberty Freedom

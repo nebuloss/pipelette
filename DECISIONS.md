@@ -610,3 +610,13 @@ Connections and API calls were already stored.
   display; the password is asked.
 - **Tested with a scripted client only**: Debian 13 dropped tn5250, and
   tn5250j needs Java. TTerm will be the first real client.
+
+## TTerm's terminal types from ncurses (2026-12-15)
+
+- The 17 entries are exported unchanged from ncurses 6.5.20250216
+  (`ncurses-term`, unpacked on dev-build, not installed), like the first
+  ones. ncurses' primary names are kept (`att6386`, `tandem653`, `vp60`);
+  TTerm's names (`at386`, `t653x`, `addsvp60`) are their aliases.
+- Their specs cite the ncurses entry: the manuals' form numbers were not
+  at hand, and none is invented. No identification query is declared:
+  these terminals' answerback is not standard.

@@ -103,7 +103,7 @@ func TestMenuOnVT100(t *testing.T) {
 }
 
 func TestUnknownTermFallsBack(t *testing.T) {
-	h := start(t, "wyse60")
+	h := start(t, "nosuchterm-9000")
 	h.expect("profile vt100, " + txt.Unknown)
 }
 

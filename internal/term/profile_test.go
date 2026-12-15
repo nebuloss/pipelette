@@ -19,8 +19,19 @@ func mustLookup(t *testing.T, name string) Profile {
 	return p
 }
 
+// The names TTerm lists are found through the ncurses aliases.
+func TestTTermAliases(t *testing.T) {
+	for alias, name := range map[string]string{"at386": "att6386", "t653x": "tandem653", "addsvp60": "vp60", "wyse60": "wy60", "i3164": "ibm3164"} {
+		if p, exact := Lookup(alias); p == nil || !exact || p.Info().Name != name {
+			t.Errorf("%s: %v exact=%v, want %s", alias, p, exact, name)
+		}
+	}
+}
+
 func TestEmbeddedProfiles(t *testing.T) {
-	want := []string{"ansi", "linux", "putty", "putty-256color", "vt100", "vt102", "vt220", "vt52", "xterm", "xterm-256color"}
+	want := []string{"adm11", "ansi", "att6386", "d210", "d211", "hp2392", "ibm3151", "ibm3164", "linux", "pt250",
+		"putty", "putty-256color", "qnx", "scoansi", "tandem653", "tvi955", "vp60", "vt100", "vt102", "vt220", "vt52",
+		"wy160", "wy50", "wy60", "wyse-vp", "xterm", "xterm-256color"}
 	if got := strings.Join(Profiles.Names(), " "); got != strings.Join(want, " ") {
 		t.Errorf("profiles: %s", got)
 	}
