@@ -103,13 +103,13 @@ export function EmulationSections({
           />
           {place.forceable === true && (
             <ChoiceCards
-              label="When it applies"
+              label="If the client says which terminal it is"
               value={draft.force ? 'force' : 'offer'}
               onChange={(v) => onChange(draft.withForce(v === 'force'))}
               disabled={disabled}
               options={[
-                { id: 'offer', title: 'When the client sends none', description: 'A client that sends its own type keeps it.' },
-                { id: 'force', title: 'For every session', description: 'Whatever the client sends; what it sent shows in Sessions.' },
+                { id: 'offer', title: "Use the client's", description: 'This type is only for clients that do not say (PuTTY says xterm, for example).' },
+                { id: 'force', title: 'Use this one anyway', description: 'Every session gets this type; what the client said still shows in Sessions.' },
               ]}
             />
           )}
@@ -265,7 +265,7 @@ function termLine(
   draft: LandingDraft,
 ): { name: string; set: boolean; summary: string; when: string } {
   if (draft.term === '') return { name: place.termNone?.label ?? '', set: false, summary: '', when: '' }
-  const when = draft.force ? 'forced for every session' : 'when the client sends none'
+  const when = draft.force ? 'always, whatever the client says' : 'unless the client says it is another'
   const t = new TerminalMenu(catalog, draft.term, place.termNone).chosen
   return { name: draft.term, set: true, summary: t?.summary ?? '', when }
 }

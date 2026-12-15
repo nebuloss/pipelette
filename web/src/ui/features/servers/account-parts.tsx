@@ -90,7 +90,7 @@ export function accountPlace(server: Server, catalog: Catalog): EmulationPlace {
     },
     termNone: {
       label: `The server's (${server.view.term})`,
-      hint: 'the type the server gives when the client sends none',
+      hint: 'the server\'s, unless the client says it is another',
       value: server.view.term,
     },
   }
@@ -100,5 +100,5 @@ export function accountPlace(server: Server, catalog: Catalog): EmulationPlace {
 export function accountTermNote(server: Server): string {
   return server.view.term_force === true
     ? `This server forces ${server.view.term} for every session.`
-    : 'Used when the client sends none.'
+    : 'Used unless the client says it is another terminal.'
 }
