@@ -224,10 +224,14 @@ export class TerminalsApi extends Resource {
     return this.http.get<TerminalView>(path`/api/terminals/${id}`, signal)
   }
 
-  /** account: its UID, to be signed in as already; none to be asked at login. 409 when the server is off or full. */
+  /**
+   * account: its UID, to be signed in as already; none to be asked at login.
+   * term: the TERM it announces (xterm-256color when left out). 409 when the
+   * server is off or full.
+   */
   open(
     serverId: ItemId,
-    body: { account?: string; backend?: string; backend_options?: Record<string, unknown>; cols?: number; rows?: number },
+    body: { account?: string; backend?: string; backend_options?: Record<string, unknown>; term?: string; cols?: number; rows?: number },
   ): Promise<TerminalView> {
     return this.http.post<TerminalView>(path`/api/listeners/${serverId}/terminals`, body)
   }
