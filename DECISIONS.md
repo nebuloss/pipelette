@@ -679,3 +679,31 @@ asks. `gssapi-keyex` has the same need. Serving it would mean running a
 Kerberos realm, or writing a Kerberos acceptor, which the no-home-made-
 cryptography rule forbids. Not served; clients skip it cleanly as it is
 not offered.
+
+## TTerm's terminal types without a terminfo entry (2026-12-15)
+
+- Nine entries (`t27`, `vip7800`, `97801`, `v103`, `v105`, `mcdp12`,
+  `freedom100`, `icl7561`, `wang2110`) are terminfo sources written for
+  pipelette from the control sequences and key bytes recovered from TTerm
+  for Linux 2.1.2's emulation tables, cross-checked with ncurses (vip,
+  p12-m, f100, tvi955), the 97801 entry from terms.de and the manuals in
+  their specs. Where sources disagree (attribute codes on T27, VIP7800,
+  P12, Freedom One) TTerm is the reference; each file's header says so.
+- The TERM names TTerm sends are the entries' aliases. TTerm's V105
+  announces `vt220` and gets the vt220 profile; `v105` exists for the
+  Stratus keys.
+- Attributes that take a cell are `xmc`: the writer sends one `sgr` per
+  change and no reset when nothing is set. `sgr` is used whenever several
+  attributes are set at once, since separate capabilities need not combine.
+- The key decoder matches multi-byte keys that start with any control
+  character, not only ESC (TeleVideo `^A @ CR`): wy50 and tvi955 function
+  keys decode too now.
+- `XEOM` (profiles.json `extra`) is sent after each block of output: ICL
+  7561 and T27 send ETX, which unlocks their keyboard.
+- P12 uses `CSI H` addressing rather than its native VT/DLE form, which
+  stops at column 79 and puts NUL, DC1 and DC3 on the wire.
+- Block and forms modes (T27 forms, ICL 7561 fields and SEND, VIP7800
+  form mode) are out of scope; ICL 7561 and Wang 2110 are marked partial.
+- A terminfo field ending in `@` cancels only as `name@`: strings such as
+  `ich1=\E[@` had been dropped from several ncurses entries (linux, ansi,
+  xterm-256color...).

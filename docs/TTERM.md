@@ -42,8 +42,10 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | Serial | no (local port) | RFC 2217 with a virtual COM driver, already planned |
 | HP NS/VT | no | not planned: HP's own protocol, no public specification |
 | SSH GSSAPI (Kerberos) | no | not served: needs a Kerberos realm (DECISIONS.md) |
-| Terminal types | ansi, vt52, vt100, vt102, vt220, xterm, putty, linux, and from ncurses: wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955, adm11, d210, d211, att6386 (at386), scoansi, qnx, pt250, tandem653 (t653x), vp60 (addsvp60); 3270 and 5250 in their block modes | |
+| Terminal types | ansi, vt52, vt100, vt102, vt220, xterm, putty, linux, and from ncurses: wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955, adm11, d210, d211, att6386 (at386), scoansi, qnx, pt250, tandem653 (t653x), vp60 (addsvp60); written from TTerm's tables: t27 (UNISYS-T27), vip7800, 97801, v103 (STRATUS-V103), v105, mcdp12 (MCDONNELL-DOUGLAS-P12), freedom100, icl7561 and wang2110 (both partial); 3270 and 5250 in their block modes | character mode only: T27, ICL 7561 and VIP7800 forms modes are not served |
 
-Terminal types without a terminfo entry (Unisys T27, Bull VIP7800,
+The terminal types without a terminfo entry (Unisys T27, Bull VIP7800,
 Siemens 97801, ICL 7561, Wang 2110, McDonnell Douglas P12, Liberty Freedom
-One, Stratus V10x) are not planned: few manuals are public.
+One, Stratus V10x) have entries written for pipelette from the control
+sequences and keys recovered from TTerm's emulation tables, cross-checked
+with the public manuals and ncurses entries where they exist (DECISIONS.md).
