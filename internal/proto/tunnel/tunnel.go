@@ -11,7 +11,8 @@ import (
 )
 
 // Pipe copies client to target and back until either side ends or ctx
-// is done, then closes target. early are bytes the client sent after its
+// is done, then closes target. The client's half-close is passed on to
+// target, whose answer still comes back. early are bytes the client sent after its
 // request, already read; they go to target first.
 func Pipe(ctx context.Context, client net.Conn, early []byte, target net.Conn) {
 	defer target.Close()
@@ -35,7 +36,13 @@ func Pipe(ctx context.Context, client net.Conn, early []byte, target net.Conn) {
 				return
 			}
 		}
-		io.Copy(target, client)
+		if _, err := io.Copy(target, client); err == nil {
+			// The client half-closed: pass its end on and let the
+			// answer come back (nc -N, a request then shutdown).
+			if cw, ok := target.(interface{ CloseWrite() error }); ok && cw.CloseWrite() == nil {
+				return
+			}
+		}
 		end()
 	}()
 	io.Copy(client, target)
