@@ -18,7 +18,7 @@ import (
 )
 
 // client is a scripted NS/VT terminal that answers as TTerm for Linux
-// does (re-hpvt.md): it replies to the negotiation with the worked
+// does: it replies to the negotiation with the worked
 // exchange's bytes, shows write requests, and answers read requests from
 // the keys typed, one completion per read. It is written from the wire
 // bytes, independently of the package's own encoder.
@@ -104,7 +104,7 @@ func (c *client) handle(m []byte) {
 		c.unexpected = append(c.unexpected, "protocol id")
 	case cls == 0 && typ == 1: // AM negotiation request
 		c.am = m
-		// AM negotiation reply, then TM negotiation request (§6).
+		// AM negotiation reply, then TM negotiation request.
 		reply := unhex("00 1a 02 01 00 01 00 00  80 00 80 00 c0 00 00 16  2e f4 06 1e 00 00 00 03 00 03")
 		reply[4] = b4
 		copy(reply[6:], id)

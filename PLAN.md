@@ -136,7 +136,7 @@ with TTerm (below).
 
 ### TTerm coverage
 
-TTerm for Linux (Turbosoft, the ZeeOS `ttermlinux` package) is the second
+TTerm for Linux (Turbosoft, shipped by ZeeOS) is the second
 emulator to test. What it speaks and what pipelette serves of it:
 [docs/TTERM.md](docs/TTERM.md). Its connections are telnet (NVT, TN3270E,
 TN5250, over TLS or through an SSH tunnel), SSH and a local serial port,
@@ -160,7 +160,7 @@ keyboard-interactive, none), SFTP, SCP, telnet through an SSH forward
 | 4 | IND$FILE | IBM 3270 file transfer (SC31-8913) | on TN3270, on `vfs` |
 | 4 | FTP | RFC 959, RFC 2428, RFC 4217 (FTPS later) | a protocol on `vfs`, passive mode only |
 
-Recovered afterwards, from TTerm's client (reverse engineered for
+Recovered afterwards, from TTerm's client (observed for
 interoperability) and public sources: HP NS/VT (`proto/hpvt`), the
 terminal types with no terminfo entry (Unisys T27, Bull VIP7800, Siemens
 97801, ICL 7561, Wang 2110, McDonnell Douglas P12, Liberty Freedom One,

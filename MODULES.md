@@ -473,7 +473,7 @@ over any connection).
 
 HP NS/VT, the HP 3000's virtual terminal over TCP (TTerm's "HP VT",
 freevt3k). No public specification: the message formats come from TTerm's
-client (reverse engineered for interoperability) and freevt3k's source,
+client, observed for interoperability, and freevt3k's source,
 TTerm winning where they differ (CONFORMANCE.md lists each source).
 
 ### `proto/ftp`

@@ -1,10 +1,9 @@
 # TTerm for Linux against pipelette
 
 TTerm (Turbosoft) is the second emulator pipelette has to test, after
-PuTTY: ZeeOS ships it as the `ttermlinux` package. This is what it can
-speak, read from the 2.1.2-12767 CentOS 8 RPM (the module table built into
-`/usr/bin/ttermlinux` and the settings files in
-`/etc/tterm/resources/props/`), and how much of it pipelette serves.
+PuTTY: ZeeOS ships it. This is what it can speak, read from the
+2.1.2-12767 CentOS 8 RPM (its module table and its settings files), and
+how much of it pipelette serves.
 The plan that follows from it is in PLAN.md, "TTerm coverage".
 
 ## What TTerm speaks

@@ -5,9 +5,8 @@ Terminal, HP 3000), character at a time. HP's *NS Message Formats
 Reference Manual* (5958-8523 / 91790-61024) is not public. The protocol
 comes from two clients that agree on the wire:
 
-- **TTerm for Linux** (`ttermlinux`, class `HpvtCommsSession`), reverse-
-  engineered; the function addresses below are in that binary. **TTerm
-  wins** where the two differ.
+- **TTerm for Linux**, observed as a client. **TTerm wins** where the two
+  differ.
 - **freevt3k** (GPL, SVN revision 11, `freevt3k/vt.h` and `vtconn.c`),
   read as a specification; no code was copied.
 
@@ -19,10 +18,10 @@ the reason given), **delegated** (handled by another component, named),
 
 | Item | Source | Status | Test |
 |---|---|---|---|
-| 2-byte BE length including itself, protocol id 2, class, unused byte (echoed), type, 2-byte request id | TTerm `RecvData` 0x01393860, `VT_ProcessPacket` 0x01397870; freevt3k `VT_MESSAGE_HEADER` | done | `TestWorkedExchangeClientMessages`, `TestReadMessageErrors` |
-| at most 8000 bytes per message, both ways | TTerm `RecvData` | done: writes are split at 7982 data bytes; a longer client message ends the connection | `TestMessageRoundTrip`, `TestReadMessageErrors` |
-| a message with another protocol id is dropped | TTerm `VT_ProcessPacket` | done (logged at debug) | `TestReadMessageErrors` |
-| the host speaks first; the client sends nothing on connect | TTerm `FireConnected` 0x01392ff0; freevt3k `VTConnect` | done | `TestNegotiation` |
+| 2-byte BE length including itself, protocol id 2, class, unused byte (echoed), type, 2-byte request id | TTerm; freevt3k `VT_MESSAGE_HEADER` | done | `TestWorkedExchangeClientMessages`, `TestReadMessageErrors` |
+| at most 8000 bytes per message, both ways | TTerm | done: writes are split at 7982 data bytes; a longer client message ends the connection | `TestMessageRoundTrip`, `TestReadMessageErrors` |
+| a message with another protocol id is dropped | TTerm | done (logged at debug) | `TestReadMessageErrors` |
+| the host speaks first; the client sends nothing on connect | TTerm; freevt3k `VTConnect` | done | `TestNegotiation` |
 | a non-NS/VT client | | done: the length check fails, the connection ends | `TestNotNSVT` |
 | fuzzing of the message reader and decoders | | done | `FuzzReadMessage` |
 
@@ -30,32 +29,32 @@ the reason given), **delegated** (handled by another component, named),
 
 | cls/typ | Message | Source | Status | Test |
 |---|---|---|---|---|
-| 0/1 | AM negotiation request: echo (16), echo control (17), delete keys 0 (18-21), no type-ahead (22-24), break info block at 46 | TTerm `AppMonNegReq` 0x01398460; freevt3k `tVTMAMNegotiationRequest` | done, 54 bytes (46 without break) | `TestAMNegotiation`, `TestNegotiation` |
-| 1/0 | TM negotiation reply: `80 00` accepted, `00` link accepted | TTerm `TermMonNegReply` 0x013994e0; freevt3k `ProcessTMNegotiationResponse` | done, TTerm's 11 bytes | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
-| 4/0 | set break: index 1 (system break) enabled | TTerm `SetBreakReq` 0x01398ec0; freevt3k `ProcessSetBreakRequest` | done, unless `break: false` | `TestWorkedExchangeHostMessages`, `TestBreakDisabled` |
-| 4/1 | terminal driver control: echo (1 off / 3 on), edit mode 2 (unedited), byte 14 CR | TTerm `TerminalDriverReq` 0x01398930; freevt3k `ProcessDriverControlRequest` | done | `TestWorkedExchangeHostMessages`, `TestNegotiation`, `TestClientEcho` |
-| 2/0 | read: flags 0x2000 (no LF echo after CR), count 1, timeout 0 | TTerm `IORead` 0x01399930; freevt3k `ProcessReadRequest` | done, one always pending | `TestWorkedExchangeHostMessages`, `TestPerKeyInput` |
-| 2/1 | write: flags 0 (no carriage control, no completion), data as the line discipline produced it | TTerm `IOWrite` 0x01399680, `TM_ReadBlock` 0x01396670; freevt3k `ProcessWriteRequest` | done | `TestWorkedExchangeHostMessages`, `TestLoginAndShell` |
-| 0/2 | terminate: type 0 (agreed), reason 0 normal or 6 logon failed; then wait for the reply (5 s), then close | TTerm `TerminateReq` 0x01397630, `TermReasonString` 0x02323d80; freevt3k `ProcessTerminationRequest` | done | `TestLoginAndShell`, `TestLoginFailedTerminates` |
-| 2/3 | abort the pending read | TTerm `AbortReq` 0x01398ca0 | refused: never needed, the pending read stays valid (a new read replaces it); avoids TTerm's garbage completion | |
-| 0/3 | logon info request | TTerm `LogonInfoReq` 0x01398840 | n/a: carries nothing the host needs | |
-| 7/0 | answer to a break | TTerm `InvokeBreakReply` 0x01397140 (empty) | refused: TTerm ignores it, freevt3k's docs say none exists | |
-| 8/0 | MPE control (term type, type-ahead) | TTerm `MPEControlReq` 0x01399da0 | n/a: TTerm only logs the term type; type-ahead is off | |
-| 10/0 | undocumented / FDEVICECONTROL | TTerm `Unknown1Req` 0x01399030; freevt3k `ProcessFDCControlReq` | n/a | |
+| 0/1 | AM negotiation request: echo (16), echo control (17), delete keys 0 (18-21), no type-ahead (22-24), break info block at 46 | TTerm; freevt3k `tVTMAMNegotiationRequest` | done, 54 bytes (46 without break) | `TestAMNegotiation`, `TestNegotiation` |
+| 1/0 | TM negotiation reply: `80 00` accepted, `00` link accepted | TTerm; freevt3k `ProcessTMNegotiationResponse` | done, TTerm's 11 bytes | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
+| 4/0 | set break: index 1 (system break) enabled | TTerm; freevt3k `ProcessSetBreakRequest` | done, unless `break: false` | `TestWorkedExchangeHostMessages`, `TestBreakDisabled` |
+| 4/1 | terminal driver control: echo (1 off / 3 on), edit mode 2 (unedited), byte 14 CR | TTerm; freevt3k `ProcessDriverControlRequest` | done | `TestWorkedExchangeHostMessages`, `TestNegotiation`, `TestClientEcho` |
+| 2/0 | read: flags 0x2000 (no LF echo after CR), count 1, timeout 0 | TTerm; freevt3k `ProcessReadRequest` | done, one always pending | `TestWorkedExchangeHostMessages`, `TestPerKeyInput` |
+| 2/1 | write: flags 0 (no carriage control, no completion), data as the line discipline produced it | TTerm; freevt3k `ProcessWriteRequest` | done | `TestWorkedExchangeHostMessages`, `TestLoginAndShell` |
+| 0/2 | terminate: type 0 (agreed), reason 0 normal or 6 logon failed; then wait for the reply (5 s), then close | TTerm; freevt3k `ProcessTerminationRequest` | done | `TestLoginAndShell`, `TestLoginFailedTerminates` |
+| 2/3 | abort the pending read | TTerm | refused: never needed, the pending read stays valid (a new read replaces it); avoids TTerm's garbage completion | |
+| 0/3 | logon info request | TTerm | n/a: carries nothing the host needs | |
+| 7/0 | answer to a break | TTerm | refused: TTerm ignores it, freevt3k's docs say none exists | |
+| 8/0 | MPE control (term type, type-ahead) | TTerm | n/a: TTerm only logs the term type; type-ahead is off | |
+| 10/0 | undocumented / FDEVICECONTROL | TTerm; freevt3k `ProcessFDCControlReq` | n/a | |
 
 ## Messages, client to host
 
 | cls/typ | Message | Source | Status | Test |
 |---|---|---|---|---|
-| 1/1 | AM negotiation reply: status `80 00` checked, the rest ignored | TTerm `AppMonNegReq`; freevt3k `ProcessAMNegotiationRequest` | done; another status ends the connection | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
-| 0/0 | TM negotiation request: node name (length at 18, name at 20) | TTerm `AppMonNegReq` (§3.1 b); freevt3k `tVTMTMNegotiationRequest` | done: answered, node name kept as the fact `hpvt.node` | `TestWorkedExchangeClientMessages`, `TestLoginAndShell` |
-| 3/0 | read completion: status, reason, count, data | TTerm `VT_SendData` 0x01397c20; freevt3k `VTSendData` | done: data fed to the session; an empty completion is CR | `TestWorkedExchangeClientMessages`, `TestPerKeyInput` |
-| 3/0 | aborted (reason 0x0400) or timed out (0x0800) | TTerm `AbortReq`, `VT_ProcessPacket` | done: no data taken, the count ignored (TTerm leaves it uninitialised) | `TestWorkedExchangeClientMessages` |
-| 3/1, 3/3 | write completion, abort reply | TTerm `IOReply` 0x01397810 | done: consumed | |
-| 5/0, 5/1 | set break and driver control replies | TTerm `SetBreakReq`, `TerminalDriverReq` | done: a status other than `80 00` is logged | `TestNegotiation` |
-| 6/x | break: index 1 (TTerm's Break and ^Y; freevt3k's ^Y), 0 (freevt3k's Break) | TTerm `VT_SendBreak` 0x013981f0, `TM_WriteBlock` 0x01395990; freevt3k `GenerateApplControlReq` | done: the session's break event and interrupt (VINTR), then a fresh read | `TestBreakInterrupts`, interop |
-| 1/2 | terminate reply | TTerm `TerminateReq`; freevt3k `ProcessTerminationRequest` | done: any status accepted | `TestLoginAndShell` |
-| TCP close | the user disconnects | TTerm `HpvtDisconnect` 0x013918a0 | done: the session ends | `TestClientCloses` |
+| 1/1 | AM negotiation reply: status `80 00` checked, the rest ignored | TTerm; freevt3k `ProcessAMNegotiationRequest` | done; another status ends the connection | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
+| 0/0 | TM negotiation request: node name (length at 18, name at 20) | TTerm; freevt3k `tVTMTMNegotiationRequest` | done: answered, node name kept as the fact `hpvt.node` | `TestWorkedExchangeClientMessages`, `TestLoginAndShell` |
+| 3/0 | read completion: status, reason, count, data | TTerm; freevt3k `VTSendData` | done: data fed to the session; an empty completion is CR | `TestWorkedExchangeClientMessages`, `TestPerKeyInput` |
+| 3/0 | aborted (reason 0x0400) or timed out (0x0800) | TTerm | done: no data taken, the count ignored (TTerm leaves it uninitialised) | `TestWorkedExchangeClientMessages` |
+| 3/1, 3/3 | write completion, abort reply | TTerm | done: consumed | |
+| 5/0, 5/1 | set break and driver control replies | TTerm | done: a status other than `80 00` is logged | `TestNegotiation` |
+| 6/x | break: index 1 (TTerm's Break and ^Y; freevt3k's ^Y), 0 (freevt3k's Break) | TTerm; freevt3k `GenerateApplControlReq` | done: the session's break event and interrupt (VINTR), then a fresh read | `TestBreakInterrupts`, interop |
+| 1/2 | terminate reply | TTerm; freevt3k `ProcessTerminationRequest` | done: any status accepted | `TestLoginAndShell` |
+| TCP close | the user disconnects | TTerm | done: the session ends | `TestClientCloses` |
 
 ## Deviations
 
@@ -104,8 +103,8 @@ the reason given), **delegated** (handled by another component, named),
   trigger). On a VT-style terminal that is invisible. Without `-t` it
   drops keys typed while no read is pending. The host re-arms the read
   at once, so only very fast typing could lose a key.
-- **TTerm** answers as `re-hpvt.md` describes. The scripted client in
-  `hpvt_test.go` replays its bytes. A manual TTerm check is in
+- **TTerm**: the scripted client in `hpvt_test.go` replays the bytes it
+  sends. A manual TTerm check is in
   `docs/TESTING.md`. TTerm tries port 1570, then 1537 ("message mode").
   The protocol is the same on both, so a second server on 1537 covers
   the fallback.

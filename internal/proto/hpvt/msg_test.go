@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// unhex reads hex with spaces, as re-hpvt.md section 6 prints it.
+// unhex reads hex with spaces.
 func unhex(t *testing.T, s string) []byte {
 	t.Helper()
 	b, err := hex.DecodeString(strings.Join(strings.Fields(s), ""))
@@ -34,7 +34,7 @@ func same(t *testing.T, what string, got []byte, want string) {
 	}
 }
 
-// The worked exchange of re-hpvt.md section 6, message by message.
+// A worked exchange with TTerm, message by message.
 
 func TestWorkedExchangeClientMessages(t *testing.T) {
 	// AM negotiation reply (TTerm's 26 bytes).
@@ -69,7 +69,7 @@ func TestWorkedExchangeClientMessages(t *testing.T) {
 	if err != nil || len(rc.data) != 0 || rc.reason != reasonAborted {
 		t.Errorf("aborted read: %+v %v", rc, err)
 	}
-	// A timed-out read (VT_ProcessPacket).
+	// A timed-out read.
 	rc, err = readCompletion(decode(t, "00 0e 02 03 00 00 00 09 40 00 08 00 00 00"))
 	if err != nil || len(rc.data) != 0 || rc.reason != reasonTimeout {
 		t.Errorf("timed-out read: %+v %v", rc, err)

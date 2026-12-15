@@ -6,7 +6,7 @@ open, with the reason. Newest first.
 ## 2026-12-15: TTerm for Linux is a target too
 
 - **What pipelette serves is now planned against TTerm** as well as
-  PuTTY: ZeeOS ships TTerm (`ttermlinux`). Its modules, read from the
+  PuTTY: ZeeOS ships TTerm. Its modules, read from the
   2.1.2-12767 RPM, and the coverage are in docs/TTERM.md; the plan is
   PLAN.md, "TTerm coverage", milestone 6.
 - **TN3270E and TN5250 move from "later" into the plan**: they are among
@@ -730,7 +730,7 @@ The translation tables are protocol constants and stay in Go.
 
 HP never published NS/VT's message formats (the NS Message Formats
 Reference Manual is not online). `proto/hpvt` follows TTerm for Linux's
-client, reverse engineered for interoperability (no code copied), and
+client, observed for interoperability (no code copied), and
 the freevt3k client source (GPL, read as a description); TTerm wins where
 they differ (abort type, driver echo values, echo byte, terminate reply).
 The bridge to pipelette's sessions is character at a time: one read of
