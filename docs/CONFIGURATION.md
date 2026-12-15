@@ -160,10 +160,20 @@ if wanted. TERM is not negotiated: set the server's `term` (the new
 server dialog picks hp2392). Input is one key per read, echoed by the
 server.
 
+Its accounts are MPE users named `USER.ACCOUNT` (1-8 letters and digits
+each, a letter first, stored upper case: `MANAGER.SYS` and
+`MANAGER.PIPELINE` are two accounts). The account's password is the user
+password; its attributes (`attrs`):
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `home_group` | `PUB` | the group HELLO logs on to when it names none: the session's root directory |
+| `account_password` | none | asked before the user password when set; a secret: stored hashed, never returned (`secrets_set` names it when set) |
+
 | Option | Default | Meaning |
 |---|---|---|
-| `login` | true | ask for a name and password (this server's accounts); the prompt is session text, NS/VT has no sign-in |
-| `user` | guest | with `login: false`: the name sessions run as; no account needed |
+| `login` | true | MPE's logon, whatever the emulation: `MPE XL:`, `HELLO user.account`, the account password if set, then the user password (echo off); three failed HELLOs end the session (Terminate reason 6) |
+| `user` | `GUEST.PIPELINE` | with `login: false`: the USER.ACCOUNT sessions run as; no account needed |
 | `echo` | server | `server`: the terminal's local echo is off and pipelette echoes; `client`: the terminal echoes each key itself (the shell's editor still redraws its line) |
 | `break` | true | enable the terminal's Break (and ^Y on TTerm): an interrupt, like ^C; off: the terminal sends nothing for Break |
 
@@ -215,19 +225,19 @@ No options. RFC 862, 863, 864, 867 and 868 over TCP.
 
 ### `mpe`
 
-An HP 3000 MPE/iX command interpreter. On a protocol without its own
-authentication it runs the logon itself (`MPE XL:`, `HELLO
-USER.ACCOUNT`, password read with echo off); then the `:` prompt,
+An HP 3000 MPE/iX command interpreter, with no options. On NS/VT the
+protocol runs MPE's logon and the session starts logged on as
+USER.ACCOUNT,GROUP; elsewhere the protocol's own sign-in applies, and the
+identity is the account's name if it reads USER.ACCOUNT, otherwise a user
+of the account PIPELINE, groups PUB. Then the `:` prompt,
 SHOWME, SHOWJOB, LISTF, PRINT, SETVAR/SHOWVAR/DELETEVAR, ECHO, HELP, BYE,
 errors as `(CIERR nnn)`, Break with RESUME/ABORT, and the test programs
 `RUN TESTCC` (carriage control) and `RUN TESTREAD` (timed, echo-off,
 binary, terminator and count reads). On NS/VT the reads are the
 terminal's own (record mode); elsewhere the server emulates them.
 
-| Option | Default | Meaning |
-|---|---|---|
-| `account` | `PIPELINE` | the MPE account every user of this server belongs to (`HELLO USER.PIPELINE`); 1-8 letters and digits, a letter first |
-| `group` | `PUB` | the home group, the session's root directory; the other groups are the top-level directories; files are named FILE.GROUP.ACCOUNT |
+The home group is the session's root directory; the other groups are
+the top-level directories; files are named FILE.GROUP.ACCOUNT.
 
 ### `forms`
 

@@ -530,6 +530,7 @@ func TestLogonAndShell(t *testing.T) {
 	c.Expect("TERM               hp2392\r\n")
 	c.Expect("hpvt.node")
 	c.Expect(nodeName)
+	c.Expect(shellPrompt)
 	c.Type("exit\r")
 	if r := c.ExpectTerminated(); r != 0 {
 		t.Errorf("terminate reason %d", r)

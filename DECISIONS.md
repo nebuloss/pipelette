@@ -934,3 +934,19 @@ TTYPE. The admin terminal opens only on telnet, ssh, raw and hpvt;
 other protocols get 400 and the UI does not offer them. A matrix test
 runs every one of those protocols with every emulation through the
 admin terminal's client.
+
+## MPE accounts (2026-12-15)
+
+On an HP 3000 the accounting structure and the logon belong to the host,
+not to the command interpreter: NS/VT servers now own them. A protocol
+may describe its accounts' name and attributes (`res/account.json`,
+`plugin.Field`s, a `secret` type hashed with `internal/secret` and never
+returned); NS/VT accounts are `USER.ACCOUNT` with a home group and an
+account password. The logon (`internal/mpe`) runs on NS/VT whatever the
+emulation, with the release 3.0+ password prompts ("ENTER ACCOUNT (SYS)
+PASSWORD:"). The mpe backend lost its `account` and `group` options and
+its own logon; on other protocols its identity comes from the account
+name. Group passwords are not modelled (HELLO's entry: not needed for
+the home group). The account password is kept per user, not shared by
+an account's users. Migration 010 turns existing hpvt accounts into
+USER.ACCOUNT (`test` → `TEST.PIPELINE`).

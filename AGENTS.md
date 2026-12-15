@@ -132,7 +132,8 @@ deployment").
 | `internal/kermit` | Kermit file transfer (send and receive), used by the shell's `kermit` command |
 | `internal/termio` | record reads and writes (MPE FREAD/FWRITE/FCONTROL semantics): the Driver a protocol may provide, Stream over the line discipline |
 | `internal/cli` | command-interpreter skeleton: table with abbreviations, splitting, help from a catalog, history |
-| `internal/backend/mpe` | MPE/iX command interpreter: HELLO logon, commands, CIERR errors, carriage-control and read tests |
+| `internal/mpe` | MPE logon (HELLO, password prompts, CIERR texts), names, session identity; shared by hpvt and the mpe backend |
+| `internal/backend/mpe` | MPE/iX command interpreter: commands, CIERR errors, carriage-control and read tests |
 | `internal/backend/shell`, `internal/backend/echo` | emulated shell and its command registry; echo / hex dump |
 | `internal/pattern` | shared test patterns (RFC 864 chargen) |
 | `internal/plugintest` | the test kit: a real server on loopback, a scripted client |
