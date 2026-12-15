@@ -5,6 +5,7 @@ package plugins
 import (
 	// Transports.
 	_ "github.com/nebuloss/pipelette/internal/transport/tcp"
+	_ "github.com/nebuloss/pipelette/internal/transport/tls"
 
 	// Protocols.
 	_ "github.com/nebuloss/pipelette/internal/proto/raw"

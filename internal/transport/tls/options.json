@@ -1,0 +1,12 @@
+[
+  { "name": "min_version", "label": "Oldest TLS version", "type": "choice", "choices": ["1.0", "1.1", "1.2", "1.3"], "default": "1.0",
+    "help": "The oldest version a client may use. 1.0 by default: TTerm offers SSL 3.0 and TLS 1.0 unless told otherwise. SSL 3.0 is not served at all (Go dropped it): such a client is refused, and the log says why." },
+  { "name": "max_version", "label": "Newest TLS version", "type": "choice", "choices": ["1.0", "1.1", "1.2", "1.3"], "default": "1.3", "advanced": true,
+    "help": "The newest version offered, to see how a client copes when it cannot have its favourite." },
+  { "name": "ciphers", "label": "Cipher suites", "type": "choice", "choices": ["legacy", "modern"], "default": "legacy",
+    "help": "legacy: Go's suites plus the old ones an older client may need (RSA key exchange, CBC, 3DES). modern: Go's defaults only." },
+  { "name": "cert_set", "label": "Certificate set", "type": "string", "default": "default", "advanced": true,
+    "help": "Which self-signed certificate to serve, kept in the state directory (tls/<set>/): servers sharing a set share a certificate, another name makes a new one." },
+  { "name": "keepalive", "label": "TCP keep-alive (s)", "type": "int", "default": 0, "advanced": true,
+    "help": "Keep-alive period in seconds. 0 keeps Go's default (15 s), a negative value turns keep-alives off." }
+]

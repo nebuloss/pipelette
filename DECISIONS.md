@@ -543,3 +543,20 @@ in the ring at start, numbered on from the last run's. A goroutine writes
 them in batches (every second, or 500 at a time); logging never waits on
 the disk, and drops records rather than block when it falls 4096 behind.
 Connections and API calls were already stored.
+
+## TLS transport (2026-12-15)
+
+- **Old versions and suites by default.** `transport/tls` accepts TLS 1.0
+  and offers every suite Go has, `InsecureCipherSuites()` included:
+  TTerm's defaults are SSL 3.0 and TLS 1.0, and a test server has to talk
+  to the client as it comes and log what was chosen. `min_version` and
+  `ciphers: modern` tighten it. MODULES.md had "the stdlib's default
+  cipher suites".
+- **An RSA certificate**, not ECDSA as MODULES.md said: TLS 1.0 clients
+  and RSA key exchange suites need one. Still `crypto/rsa` and
+  `crypto/x509`, made once per `cert_set` in the state directory.
+- **No configured certificate path**: the files in `tls/<set>/` can be
+  replaced instead, which keeps host files outside the state directory
+  out of reach.
+- **The transport is chosen when a server is created** (New server
+  dialog), not changed afterwards: its options are on Settings.

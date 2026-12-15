@@ -112,7 +112,7 @@ deployment").
 | `internal/login` | getty/login-style prompts for protocols without their own authentication |
 | `internal/auth`, `internal/secret` | accounts from the config; PBKDF2 password hashes |
 | `internal/vfs` | in-memory file system, seeded test tree, per-session clones |
-| `internal/transport/tcp` | TCP transport |
+| `internal/transport/tcp`, `internal/transport/tls` | TCP transport; TLS on it (telnets) |
 | `internal/proto/raw`, `internal/proto/smallsvc` | raw TCP; echo, discard, chargen, daytime, time |
 | `internal/proto/telnet`, `.../telnet/opts` | telnet core (RFC 854/855, Q method RFC 1143) and one file per option, option registry |
 | `internal/proto/ssh` | SSH-2 policy and connection layer on x/crypto/ssh: profiles, host keys, auth, pty, exec, forwarding, agent |

@@ -37,6 +37,9 @@ export function NewServer({ onClose }: { onClose: () => void }) {
   const p = draft.plain
 
   const protocols: SelectOption[] = catalog.on(KIND.protocol).map((e) => ({ value: e.name, label: e.name, hint: e.specLine }))
+  // How connections are accepted: plain TCP, or TLS first (telnet over
+  // TLS). Chosen here only: a server keeps it.
+  const transports: SelectOption[] = catalog.on(KIND.transport).map((e) => ({ value: e.name, label: e.name.toUpperCase(), hint: e.info.summary }))
   const pickProto = (name: string) => {
     let d = draft.withProto(name, catalog)
     // A port still at the last protocol's usual one follows the new one.
@@ -60,6 +63,14 @@ export function NewServer({ onClose }: { onClose: () => void }) {
       <form onSubmit={(e) => void submit(e)}>
         <Stack>
           <Select label="Protocol" value={draft.proto} options={protocols} onChange={pickProto} />
+          {transports.length > 1 && (
+            <Select
+              label="Transport"
+              value={draft.transport}
+              options={transports}
+              onChange={(name) => setDraft(draft.withTransport(name, catalog))}
+            />
+          )}
           <div className="flex flex-wrap gap-4">
             <div className="w-full sm:w-36">
               <Field label="Port" type="number" value={p.port} onChange={(port) => setDraft(draft.with({ port }))} autoFocus />

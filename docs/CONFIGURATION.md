@@ -86,7 +86,7 @@ reason, and retried when it is saved again or at the next start.
 | Terminal type | `term` | TERM when the client sends none (raw TCP, SSH exec, a telnet client without TTYPE), unless the account sets its own; default `vt100` |
 | Force it | `term_force` | every session gets `term`, whatever the client asks for; what it asked for shows as `requested_term` in the sessions list; default off |
 | Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
-| Transport | `transport`, `transport_options` | `tcp` (default) |
+| Transport | `transport`, `transport_options` | `tcp` (default), `tls` |
 
 The forms in the UI are drawn from each extension's `options.json`
 (`internal/**/options.json`); the tables below say the same.
@@ -162,6 +162,20 @@ No options. RFC 862, 863, 864, 867 and 868 over TCP.
 | Option | Default | Meaning |
 |---|---|---|
 | `keepalive` | 0 | TCP keep-alive period in seconds; 0 keeps Go's default (15 s), negative turns keep-alives off |
+
+### `tls` transport
+
+TCP, then a TLS handshake, then the protocol: telnet over TLS (`telnets`,
+TTerm's "SSL" security) is `"proto": "telnet", "transport": "tls"`. Chosen
+when the server is created.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `min_version` | `1.0` | oldest TLS version accepted: `1.0`, `1.1`, `1.2`, `1.3` (TTerm offers SSL 3.0 and TLS 1.0 by default; SSL 3.0 is not served, Go dropped it) |
+| `max_version` | `1.3` | newest TLS version offered |
+| `ciphers` | `legacy` | `legacy`: every suite Go has, the insecure ones old clients need included (RSA key exchange, CBC, 3DES); `modern`: Go's defaults |
+| `cert_set` | `default` | the self-signed RSA certificate kept in `<state_dir>/tls/<set>/` (`cert.pem`, `key.pem`), made at first use; replace the files to serve another |
+| `keepalive` | 0 | as `tcp`'s |
 
 ## Admin API
 
