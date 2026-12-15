@@ -87,9 +87,13 @@ type Env struct {
 	OnSession func(s *session.Session)
 	// Reach, if set, opens a connection inside the process to the running
 	// server listening on port (pipelette's own, never anything further):
-	// a proxy protocol's tunnel. remote is the client it is for; name is
-	// the server reached. Not this listener itself.
-	Reach func(port int, remote net.Addr) (c net.Conn, name string, err error)
+	// a proxy protocol's tunnel. local is the address the client reached
+	// the proxy at, remote the client it is for: the server reached sees
+	// them as its connection's (local with the server's port), so an FTP
+	// server announces an address the client can reach, not the
+	// listener's 0.0.0.0. name is the server reached. Not this listener
+	// itself.
+	Reach func(port int, local, remote net.Addr) (c net.Conn, name string, err error)
 }
 
 // Logon signs a user in on a protocol without authentication of its

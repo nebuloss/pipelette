@@ -3,6 +3,19 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-15: secure cookie, proxied connections' local address
+
+- **`admin.secure_cookie`** marks the sign-in cookie Secure; off by
+  default, since the example serves the UI over plain HTTP on 127.0.0.1;
+  on behind an HTTPS reverse proxy.
+- **A connection reached through SOCKS or HTTP CONNECT has the address
+  the client reached the proxy at as its local address** (with the
+  server's port), not the listener's bind address: an FTP server bound
+  to 0.0.0.0 announced `227 (0,0,0,0,...)` and listened for the data
+  connection on every interface. It now announces and listens on the
+  proxy's address. The data connection itself is not tunnelled: Reach
+  reaches listeners only, so a client must open it directly.
+
 ## 2026-12-15: what uses an extension turned off stays editable
 
 An account may name a backend that is off (its sessions fail until it is

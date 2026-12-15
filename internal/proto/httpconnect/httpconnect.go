@@ -137,7 +137,7 @@ func (h *handler) Serve(ctx context.Context, conn net.Conn) error {
 			answer(http.StatusBadGateway, "Connection: close\r\n")
 			return nil
 		}
-		target, name, err := h.env.Reach(port, remote)
+		target, name, err := h.env.Reach(port, conn.LocalAddr(), remote)
 		if err != nil {
 			log.Info("Refused a CONNECT", "target", req.RequestURI, "err", err)
 			answer(http.StatusBadGateway, "Connection: close\r\n")

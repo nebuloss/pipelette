@@ -120,7 +120,7 @@ func (h *handler) reach(conn net.Conn, version, host string, port int) (net.Conn
 	if h.env.Reach == nil {
 		return nil, errors.New("no server to reach")
 	}
-	t, name, err := h.env.Reach(port, conn.RemoteAddr())
+	t, name, err := h.env.Reach(port, conn.LocalAddr(), conn.RemoteAddr())
 	if err != nil {
 		h.log().Info("Refused a "+version+" connect", "remote", conn.RemoteAddr().String(), "target", dest, "err", err)
 		return nil, err

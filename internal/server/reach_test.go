@@ -25,7 +25,7 @@ func init() {
 			return plugin.HandlerFunc(func(ctx context.Context, c net.Conn) error {
 				lateServing <- struct{}{}
 				<-ctx.Done()
-				if t, _, err := env.Reach(1, c.RemoteAddr()); err == nil {
+				if t, _, err := env.Reach(1, c.LocalAddr(), c.RemoteAddr()); err == nil {
 					t.Close()
 				}
 				return nil

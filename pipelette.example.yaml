@@ -23,6 +23,9 @@ admin:
   password: "pbkdf2-sha256$600000$RxF1UVoDiLm3t95hcwYlWQ$SIkRZIhhH1TnQ21TUw5DWMv49DSr9YgE2e3LXnUFncs"
   # A sign-in lasts this long without use.
   session_hours: 8
+  # Mark the sign-in cookie Secure (sent over HTTPS only): turn on when
+  # the UI is reached through an HTTPS reverse proxy.
+  secure_cookie: false
 
 files:
   # What one session may upload to its in-memory file tree (64 MiB).

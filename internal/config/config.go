@@ -50,6 +50,9 @@ type Admin struct {
 	Password string `yaml:"password"`
 	// SessionHours is how long a sign-in lasts without use; 0 means 8.
 	SessionHours int `yaml:"session_hours"`
+	// SecureCookie marks the sign-in cookie Secure: browsers send it over
+	// HTTPS only. On when the UI is reached through an HTTPS proxy.
+	SecureCookie bool `yaml:"secure_cookie"`
 }
 
 // Files configures the in-memory file system every session gets.

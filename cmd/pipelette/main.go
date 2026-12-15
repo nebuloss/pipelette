@@ -165,6 +165,7 @@ func run(args []string) error {
 		h := admin.New(ctl, log.With("component", "admin"), admin.Options{
 			PasswordHash: cfg.Admin.Password,
 			SessionIdle:  time.Duration(cfg.Admin.SessionHours) * time.Hour,
+			Secure:       cfg.Admin.SecureCookie,
 			Logs:         logs,
 			StateDir:     cfg.StateDir,
 		})

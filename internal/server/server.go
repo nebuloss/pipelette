@@ -312,8 +312,8 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 	}
 	env.SignedIn = l.signedIn
 	env.OnSession = l.addSession
-	env.Reach = func(port int, remote net.Addr) (net.Conn, string, error) {
-		return s.Reach(port, remote, l)
+	env.Reach = func(port int, local, remote net.Addr) (net.Conn, string, error) {
+		return s.Reach(port, local, remote, l)
 	}
 	h, err := proto(lc.Options, env)
 	if err != nil {
@@ -750,7 +750,7 @@ var ErrNoServer = errors.New("no pipelette server on that port")
 // bound on port, for a proxy (SOCKS, HTTP CONNECT) on listener from: the
 // tunnel ends at pipelette's own servers, never further. The connection
 // counts as the target's, with the client's address, not as an admin one.
-func (s *Server) Reach(port int, remote net.Addr, from *listener) (net.Conn, string, error) {
+func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Conn, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var l *listener
@@ -767,7 +767,7 @@ func (s *Server) Reach(port int, remote net.Addr, from *listener) (net.Conn, str
 	if err != nil {
 		return nil, "", err
 	}
-	sc := &addrConn{Conn: srv, local: l.nl.Addr(), remote: remote, proxied: true}
+	sc := &addrConn{Conn: srv, local: reachedAt(local, l.nl.Addr()), remote: remote, proxied: true}
 	if !l.take(sc) {
 		client.Close()
 		srv.Close()
@@ -781,6 +781,20 @@ func (s *Server) Reach(port int, remote net.Addr, from *listener) (net.Conn, str
 	}
 	go l.serve(l.ctx, served)
 	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr(), proxied: true}, l.Name(), nil
+}
+
+// reachedAt is the local address a tunnelled connection gets: the
+// address the client reached the proxy at, with the server's port, so a
+// server that announces its own address (FTP PASV, EPSV) gives one the
+// client can reach rather than the listener's 0.0.0.0 or [::]. The
+// listener's own when the proxy's is not a known IP.
+func reachedAt(proxy, server net.Addr) net.Addr {
+	p, ok1 := proxy.(*net.TCPAddr)
+	s, ok2 := server.(*net.TCPAddr)
+	if !ok1 || !ok2 || p.IP == nil || p.IP.IsUnspecified() {
+		return server
+	}
+	return &net.TCPAddr{IP: p.IP, Port: s.Port, Zone: p.Zone}
 }
 
 // socketPair returns the two ends of an AF_UNIX stream socket pair: a

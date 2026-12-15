@@ -699,3 +699,40 @@ func TestCatalogServerMeta(t *testing.T) {
 		t.Error("no protocol kind in the catalog")
 	}
 }
+
+// admin.secure_cookie: the sign-in cookie is Secure when asked, and only then.
+func TestSecureCookie(t *testing.T) {
+	for _, secure := range []bool{false, true} {
+		ctx := context.Background()
+		dir := t.TempDir()
+		st, _, err := store.Open(ctx, filepath.Join(dir, "p.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer st.Close()
+		log := slog.New(slog.DiscardHandler)
+		srv := server.New(log, server.Options{StateDir: dir})
+		defer srv.Shutdown()
+		ctl := control.New(st, srv, log)
+		h, err := secret.HashIterations("admin-pw", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ts := httptest.NewServer(admin.New(ctl, log, admin.Options{PasswordHash: h, Secure: secure}))
+		defer ts.Close()
+		resp, err := http.Post(ts.URL+"/api/login", "application/json", strings.NewReader(`{"password":"admin-pw"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		cookies := resp.Cookies()
+		if resp.StatusCode != 200 || len(cookies) == 0 {
+			t.Fatalf("login: %d, cookies %v", resp.StatusCode, cookies)
+		}
+		for _, c := range cookies {
+			if c.Secure != secure {
+				t.Errorf("secure_cookie %v: cookie %s Secure=%v", secure, c.Name, c.Secure)
+			}
+		}
+	}
+}
