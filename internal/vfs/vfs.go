@@ -58,11 +58,26 @@ func (n *node) clone() *node {
 
 // FS is one file tree.
 type FS struct {
-	mu    sync.RWMutex
-	root  *node
-	quota int64
-	used  int64
-	now   func() time.Time
+	mu      sync.RWMutex
+	root    *node
+	quota   int64
+	used    int64
+	created int // names created through this tree (WriteFile, Mkdir)
+	now     func() time.Time
+}
+
+// MaxCreated bounds the files and directories a tree with a quota
+// creates: the quota counts bytes, and empty files or directories cost
+// none.
+const MaxCreated = 16384
+
+// create counts one more name created (f.mu held).
+func (f *FS) create() error {
+	if f.quota > 0 && f.created >= MaxCreated {
+		return ErrQuota
+	}
+	f.created++
+	return nil
 }
 
 // New returns an empty tree with a writable root. quota bounds the bytes
@@ -298,6 +313,8 @@ func (f *FS) WriteFile(p string, data []byte, perm fs.FileMode) error {
 		if old.mode.Perm()&0o200 == 0 {
 			return pathErr("write", Clean(p), fs.ErrPermission)
 		}
+	} else if err := f.create(); err != nil {
+		return pathErr("write", Clean(p), err)
 	}
 	if err := f.charge(int64(len(data))); err != nil {
 		return pathErr("write", Clean(p), err)
@@ -334,7 +351,16 @@ func (f *FS) WriteAt(p string, b []byte, off int64) (int, error) {
 	// The gap a write past the end fills with zeros is allocated too:
 	// it is charged, so sparse writes to many files cannot get round
 	// the quota.
-	if err := f.charge(max(int64(len(b)), end-n.size)); err != nil {
+	cost := max(int64(len(b)), end-n.size)
+	if !n.owned || n.gen != nil {
+		// The copy made below is this tree's memory too (a generated
+		// file made writable with Chmod is as large as it says).
+		if n.size > f.maxSize() {
+			return 0, pathErr("write", Clean(p), ErrQuota)
+		}
+		cost += n.size
+	}
+	if err := f.charge(cost); err != nil {
 		return 0, pathErr("write", Clean(p), err)
 	}
 	if !n.owned || n.gen != nil {
@@ -369,7 +395,12 @@ func (f *FS) Truncate(p string, size int64) error {
 	if size > f.maxSize() {
 		return pathErr("truncate", Clean(p), ErrQuota)
 	}
-	if err := f.charge(size - n.size); err != nil {
+	cost := size - n.size
+	if !n.owned || n.gen != nil {
+		// Not this tree's yet: the new contents are all allocated here.
+		cost = size
+	}
+	if err := f.charge(cost); err != nil {
 		return pathErr("truncate", Clean(p), err)
 	}
 	data := make([]byte, size)
@@ -390,6 +421,9 @@ func (f *FS) Mkdir(p string, perm fs.FileMode) error {
 	}
 	if _, ok := d.children[name]; ok {
 		return pathErr("mkdir", Clean(p), fs.ErrExist)
+	}
+	if err := f.create(); err != nil {
+		return pathErr("mkdir", Clean(p), err)
 	}
 	d.children[name] = &node{name: name, mode: fs.ModeDir | perm.Perm(), mod: f.now(), children: map[string]*node{}}
 	d.mod = f.now()

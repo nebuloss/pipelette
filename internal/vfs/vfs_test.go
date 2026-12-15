@@ -3,6 +3,7 @@ package vfs
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"strings"
@@ -86,6 +87,45 @@ func TestQuotaSparseWrite(t *testing.T) {
 	}
 	if f.Used() != 1<<20 {
 		t.Errorf("used %d", f.Used())
+	}
+}
+
+// A generated file made writable is charged for the copy a write makes
+// of it; truncating it, for what it allocates.
+func TestQuotaGeneratedCopy(t *testing.T) {
+	base := New(0)
+	base.AddGenerated("/gen", 1<<20, func(int64, []byte) {})
+	f := base.Clone(1 << 19)
+	if err := f.Chmod("/gen", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteAt("/gen", []byte("x"), 0); !errors.Is(err, ErrQuota) {
+		t.Errorf("write into a 1 MiB generated file with a 512 KiB quota: %v", err)
+	}
+	if err := f.Truncate("/gen", 1<<19+1); !errors.Is(err, ErrQuota) {
+		t.Errorf("truncate past the quota: %v", err)
+	}
+	if err := f.Truncate("/gen", 1000); err != nil || f.Used() != 1000 {
+		t.Errorf("truncate to 1000: %v, used %d", err, f.Used())
+	}
+}
+
+// Empty files and directories are bounded too.
+func TestMaxCreated(t *testing.T) {
+	f := New(1 << 20)
+	for i := range MaxCreated {
+		if err := f.Mkdir(fmt.Sprintf("/d%d", i), 0o755); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	if err := f.Mkdir("/more", 0o755); !errors.Is(err, ErrQuota) {
+		t.Errorf("mkdir past the limit: %v", err)
+	}
+	if err := f.WriteFile("/more", nil, 0o644); !errors.Is(err, ErrQuota) {
+		t.Errorf("new file past the limit: %v", err)
+	}
+	if err := New(0).Mkdir("/x", 0o755); err != nil {
+		t.Error(err)
 	}
 }
 
