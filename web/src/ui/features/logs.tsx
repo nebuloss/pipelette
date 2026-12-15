@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { api, type LogQuery } from '../../api/client'
 import type { LogRecord } from '../../api/types'
 import type { Server } from '../domain/server'
-import { sameDayStamp } from '../format/time'
+import { fullStamp } from '../format/time'
 import { useLoader } from '../hooks'
 import { Card, Chip, CopyButton, ErrorState, Freshness, KeyValue, Loading, Modal, Muted, Overline, SearchField, Segmented, Stack, Table, Td, Tr } from '../primitives'
 
@@ -133,7 +133,7 @@ export function LogsCard({ server }: { server?: Server }) {
             {data.map((r) => (
               <Tr key={r.seq} onClick={() => setOpen(r)} selected={open?.seq === r.seq}>
                 <Td muted nowrap mono>
-                  {sameDayStamp(r.time)}
+                  {fullStamp(r.time)}
                 </Td>
                 <Td nowrap>
                   <Chip tone={toneOf(r.level)}>{r.level.toLowerCase()}</Chip>

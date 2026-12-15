@@ -22,6 +22,14 @@ export function dateTime(iso: string | undefined): string {
   return d === null ? iso : d.toLocaleString()
 }
 
+/** "2026-12-15 14:03:27", local time: a log's column, every row alike. */
+export function fullStamp(iso: string): string {
+  const d = parse(iso)
+  if (d === null) return iso
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
 /**
  * The time to the second, with the date in front only when it is not
  * today's: a log's column, read down the page. The full instant is the
