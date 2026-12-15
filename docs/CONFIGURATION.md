@@ -211,6 +211,22 @@ No options. RFC 862, 863, 864, 867 and 868 over TCP.
 | `identify_timeout_ms` | 1500 | how long to wait for the terminal's identification reply |
 | `esc_timeout_ms` | 50 | how long a lone ESC waits for the rest of a sequence |
 
+### `mpe`
+
+An HP 3000 MPE/iX command interpreter. On a protocol without its own
+authentication it runs the logon itself (`MPE XL:`, `HELLO
+USER.ACCOUNT`, password read with echo off); then the `:` prompt,
+SHOWME, SHOWJOB, LISTF, PRINT, SETVAR/SHOWVAR/DELETEVAR, ECHO, HELP, BYE,
+errors as `(CIERR nnn)`, Break with RESUME/ABORT, and the test programs
+`RUN TESTCC` (carriage control) and `RUN TESTREAD` (timed, echo-off,
+binary, terminator and count reads). On NS/VT the reads are the
+terminal's own (record mode); elsewhere the server emulates them.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `account` | `PIPELINE` | the MPE account every user of this server belongs to (`HELLO USER.PIPELINE`); 1-8 letters and digits, a letter first |
+| `group` | `PUB` | the home group, the session's root directory; the other groups are the top-level directories; files are named FILE.GROUP.ACCOUNT |
+
 ### `forms`
 
 The forms test application (sign-on panel, menu, fields, colours, keys,

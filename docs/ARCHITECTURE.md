@@ -54,6 +54,7 @@ type ReadOpts struct {
 	Edited     bool          // a line edited by the terminal; false: bytes as typed
 	Terminator byte          // 0: CR ends an edited line
 	Timeout    time.Duration // 0: none
+	Binary     bool          // no special character at all (FCONTROL 27)
 	Block      bool          // a block-mode read (whole screen, DC1/DC2 handshake)
 }
 
@@ -178,8 +179,18 @@ type Greeter interface {
 ```
 
 it runs the dialog (`MPE XL:` and `HELLO user.account` for the MPE
-interpreter, a sign-on panel for forms); otherwise `login.Prompt`
-(getty and login(1)) does.
+interpreter); otherwise `login.Prompt` (getty and login(1)) does. The
+one path is `plugin.Env.Logon`, which every protocol without
+authentication calls. The identity reaches the backend's Run as session
+facts, since Run gets a fresh backend instance.
+
+On NS/VT, the host keeps at most one read open and never aborts one: a
+new request replaces it, and a late completion's keys become type-ahead,
+used once. Character mode (a count-1 read, for POSIX backends) is sent
+only while a stream reader waits; a record read sends exactly the
+requested read. On streams, `termio.Stream` keeps raw input after the
+first record read, so keys typed between reads are not edited twice;
+the interrupt key typed during output then acts at the next read.
 
 ## Source and resource tree
 

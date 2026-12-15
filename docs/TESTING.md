@@ -103,6 +103,13 @@ backend draws and takes arrow keys; `exit` makes TTerm disconnect
 cleanly; three bad passwords give "Logon Failed". With `echo: client`,
 TTerm echoes locally. Turn stream mode off to check the 1537 server.
 
+MPE interpreter over NS/VT (record mode): a server `hpvt` landing in
+`mpe`. `MPE XL:` appears; `HELLO user.PIPELINE` asks for the password
+without echo; `RUN TESTCC` (each line says what should happen); `RUN
+TESTREAD` and its six reads, each showing what came back and how the
+read ended; ^Y or Break during a read, then SHOWME (IN BREAK) and RESUME
+(READ PENDING); `BYE` ends the session cleanly.
+
 HP terminal features (any protocol, TERM `hp2392`): menu → Identify sends
 `ESC * s ^` DC1 and expects `2392A` (or `70092`/`70094`); the
 soft-labels screen shows SOFTKEY / LABEL n on the eight labels; the

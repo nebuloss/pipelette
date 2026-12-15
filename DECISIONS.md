@@ -852,3 +852,22 @@ behaviour: PF3 and PF12 leave a panel on every terminal, X or 90 signs
 off, an untouched user field keeps the name shown, and the user name is
 also tried in lower case. A protocol runs an application by name
 (`form.Run`), so protocols still never import backends.
+
+## Record I/O, Greeter and the MPE interpreter (2026-12-15)
+
+- hpvt serves records natively and keeps character mode as the default;
+  a read is never aborted: a new request replaces it and late
+  completions become type-ahead, used once. `termio.Stream` emulates
+  records on the line discipline and keeps raw input after the first
+  record read, so type-ahead survives between reads; the cost is that
+  the interrupt key typed during output acts at the next read.
+- `plugin.Env.Logon` is the one logon path for protocols without
+  authentication: the backend's Greeter if it has one, else
+  login.Prompt.
+- The `mpe` backend imitates MPE/iX from HP's manuals (Commands
+  32650-90003, Intrinsics 32650-90028, Error Messages); a few CIERR
+  texts not found in the manuals are marked in its errors.txt.
+- `internal/cli` is the interpreter skeleton the shell and MPE share;
+  the shell's command texts became a catalog.
+- Known difference: freevt3k echoes CR LF after a read ended by its count
+  or terminator, where MPE does not; noted in hpvt CONFORMANCE.md.
