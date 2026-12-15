@@ -8,6 +8,7 @@ import { nameItem } from '../../names'
 import { accountHref, navigate, serverHref } from '../../route'
 import {
   Actions,
+  AddButton,
   Button,
   Card,
   Chip,
@@ -71,7 +72,7 @@ export function AccountsCard({
   return (
     <Card
       title="Accounts"
-      aside={accounts !== null && <Chip>{`${list.length} account${list.length === 1 ? '' : 's'}`}</Chip>}
+      aside={<AddButton onClick={() => setAdding(true)}>New account</AddButton>}
       info={
         <>
           <p>Who signs in on this server. They are its own: removing the server removes them.</p>
@@ -115,7 +116,7 @@ export function AccountsCard({
         {accounts === null ? (
           error === '' && <Loading />
         ) : list.length === 0 ? (
-          <Muted>No accounts yet: nobody can sign in.</Muted>
+          <Muted>No accounts yet: nobody can sign in until one is added (New account).</Muted>
         ) : (
           <Stack gap={2} as="ul">
             {list.map((a) => (
@@ -123,11 +124,6 @@ export function AccountsCard({
             ))}
           </Stack>
         )}
-        <Actions>
-          <Button variant="tonal" icon="add" onClick={() => setAdding(true)}>
-            Add account
-          </Button>
-        </Actions>
       </Stack>
     </Card>
   )
@@ -207,11 +203,12 @@ export function AccountPage({
     onChanged()
   }
   return (
-    <Card
-      heading={<EditableTitle value={a.name} label={form.name.label} onSave={rename} size="card" />}
-      aside={<SignInChip account={a} />}
-    >
-      <AccountEditor account={a} server={s} form={form} onChanged={onChanged} />
+    // How it signs in is the first thing in the card, as the choice: no
+    // chip beside the name saying it again.
+    <Card heading={<EditableTitle value={a.name} label={form.name.label} onSave={rename} size="card" />}>
+      {/* Keyed: what was typed for one account (a password, a key) does not
+          stay on screen for the next one opened. */}
+      <AccountEditor key={a.uid} account={a} server={s} form={form} onChanged={onChanged} />
     </Card>
   )
 }
@@ -235,7 +232,7 @@ function AccountEditor({
       <Section title="Emulation">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
-      <RemovePart account={a} server={s} onChanged={onChanged} />
+      <RemovePart account={a} server={s} form={form} onChanged={onChanged} />
     </Stack>
   )
 }
@@ -258,7 +255,6 @@ function whatOpenRemoves(a: Account, form: AccountFormInfo): string {
  */
 function SignInPart({ account: a, form, onChanged }: { account: Account; form: AccountFormInfo; onChanged: () => void }) {
   const confirm = useConfirm()
-  const { busy, error } = useAction()
   const [method, setMethod] = useState<SignInMethod>(a.method)
   useEffect(() => setMethod(a.method), [a.method])
 
@@ -283,17 +279,20 @@ function SignInPart({ account: a, form, onChanged }: { account: Account; form: A
       confirmLabel: 'Make it open',
       tone: removed !== '' ? 'danger' : undefined,
       action: async () => {
-        if (a.hasPassword) await api.accounts.setPassword(a.uid, '')
-        await dropKeys()
-        onChanged()
+        try {
+          if (a.hasPassword) await api.accounts.setPassword(a.uid, '')
+          await dropKeys()
+        } finally {
+          // Also after a failure part way: the page says what is stored.
+          onChanged()
+        }
       },
     })
 
   const keysGo = a.keys.length === 1 ? 'its SSH key is removed' : `its ${a.keys.length} SSH keys are removed`
   return (
     <Stack gap={4}>
-      <SignInChoice form={form} value={method} onChange={setMethod} disabled={busy !== ''} />
-      <ErrorBanner error={error} />
+      <SignInChoice form={form} value={method} onChange={setMethod} />
       {method === 'password' && (
         <PasswordForm account={a} form={form} onChanged={onChanged} after={dropKeys} />
       )}
@@ -321,7 +320,7 @@ function SignInPart({ account: a, form, onChanged }: { account: Account; form: A
           <Muted>{form.password.none}</Muted>
         ) : (
           <Actions>
-            <Button variant="tonal" onClick={makeOpen} busy={busy !== ''}>
+            <Button variant="tonal" onClick={makeOpen}>
               Make it open
             </Button>
             <Muted>Until then it signs in as before.</Muted>
@@ -366,8 +365,10 @@ function PasswordForm({
       setPassword('')
       setRepeat('')
       setEditing(false)
-      onChanged()
     }
+    // Read again either way: the password may be set and a key's removal
+    // the part that failed, and the page should say what is stored.
+    onChanged()
   }
   const remove = () =>
     void confirm({
@@ -452,10 +453,10 @@ function KeysPart({
       await api.accounts.addKey(a.uid, line.trim())
       await after()
     })
-    if (ok) {
-      setLine('')
-      onChanged()
-    }
+    if (ok) setLine('')
+    // Read again either way: the key may be added and the password's
+    // removal the part that failed.
+    onChanged()
   }
   const remove = (k: SshKey) =>
     void confirm({
@@ -557,14 +558,27 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
   )
 }
 
-function RemovePart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
+function RemovePart({
+  account: a,
+  server: s,
+  form,
+  onChanged,
+}: {
+  account: Account
+  server: Server
+  form: AccountFormInfo
+  onChanged: () => void
+}) {
   const confirm = useConfirm()
+  const gone = whatOpenRemoves(a, form)
   const remove = () =>
     void confirm({
       title: `Remove ${a.name}?`,
       body: (
         <p>
-          It can no longer sign in to {s.name}; its password and keys are forgotten. Sessions already open go on.
+          It can no longer sign in to {s.name}
+          {gone !== '' ? `, and ${gone} ${(a.hasPassword ? 1 : 0) + a.keys.length > 1 ? 'are' : 'is'} forgotten` : ''}. Sessions
+          already open go on.
         </p>
       ),
       confirmLabel: 'Remove account',
