@@ -48,6 +48,8 @@
 - Try a server as a client: POST /api/listeners/{id}/terminals
   `{"account":"<account uid>"}` then the WebSocket /api/terminals/{tid}/attach
   (send `{"t":"d","d":"ls\r"}`; output comes as binary frames)
+- Both WebSockets need an `Origin` header naming the admin host (as a
+  browser sends), token or not: without it, 403 `cross_site`.
 - Debug: GET /api/listeners/{id}/logs?level=debug&q=..., GET /api/logs,
   GET /api/connections, GET /api/requests (this API's own log)
 

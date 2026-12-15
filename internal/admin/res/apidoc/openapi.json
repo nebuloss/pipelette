@@ -1008,7 +1008,7 @@
   },
   "/api/sessions/{sid}/watch": {
    "get": {
-    "summary": "WebSocket, read only: what the session showed its client lately (64 KiB), then what it shows, as binary frames; one text frame {\"t\":\"x\",\"reason\"} at the end.",
+    "summary": "WebSocket, read only: what the session showed its client lately (64 KiB), then what it shows, as binary frames; one text frame {\"t\":\"x\",\"reason\"} at the end. The handshake must send an Origin header naming this host (403 cross_site otherwise, with a token too).",
     "tags": [
      "sessions"
     ],
@@ -1234,7 +1234,7 @@
   },
   "/api/terminals/{tid}/attach": {
    "get": {
-    "summary": "WebSocket, read-write: its recent output then its output (binary frames); send text frames {\"t\":\"d\",\"d\":\"typed\"} and {\"t\":\"r\",\"cols\":N,\"rows\":N}.",
+    "summary": "WebSocket, read-write: its recent output then its output (binary frames); send text frames {\"t\":\"d\",\"d\":\"typed\"} and {\"t\":\"r\",\"cols\":N,\"rows\":N}. The handshake must send an Origin header naming this host (403 cross_site otherwise, with a token too); a read token is refused (403).",
     "tags": [
      "terminals"
     ],
