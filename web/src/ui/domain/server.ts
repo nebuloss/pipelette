@@ -88,6 +88,18 @@ export class Server {
   }
 
   /**
+   * Where it is served: the address bound while it runs (the port the
+   * system chose for port 0, the interface as bound), else the one
+   * configured; and its transport.
+   */
+  get endpoint(): { address: Address; live: boolean; transport: string } {
+    const live = this.view.state === 'running' && (this.view.bound ?? '') !== ''
+    const address = live ? Address.parse(this.view.bound ?? '') : this.address
+    const t = this.view.transport
+    return { address, live, transport: t === 'tls' ? 'TLS' : t === 'tcp' || t === '' ? 'TCP' : t.toUpperCase() }
+  }
+
+  /**
    * Where it can be reached: the bound address once running, else what is
    * configured, the wildcards said (see listeningLabel).
    */

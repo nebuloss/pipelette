@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { ApiError, api, type ListenerView } from '../../../api/client'
 import { useCatalog } from '../../catalog'
+import { typeLabel } from '../../domain/catalog'
 import { Account } from '../../domain/account'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
@@ -132,7 +133,7 @@ function ExistingServer({
               void reload()
             },
           }}
-          subtitle={`${data.proto} · ${server.address.toString()}`}
+          subtitle={`${typeLabel(data.proto)} server`}
           aside={
             <Figures>
               <StateChip server={server} />

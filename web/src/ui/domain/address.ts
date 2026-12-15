@@ -50,6 +50,24 @@ export class Address {
     return `${h}:${this.port.trim()}`
   }
 
+  /** Bound to the loopback interface only: reachable from this machine alone. */
+  get loopback(): boolean {
+    const h = this.host.toLowerCase()
+    return h === 'localhost' || h === '::1' || /^127\./.test(h)
+  }
+
+  /**
+   * The interface, as a person reads it: "All interfaces" (IPv4 and IPv6),
+   * "All IPv4 interfaces", "Loopback only", or the address itself; with a
+   * line saying what it means.
+   */
+  get interfaceLabel(): { title: string; hint: string } {
+    if (this.host === '' || this.host === '::') return { title: 'All interfaces', hint: 'IPv4 and IPv6' }
+    if (this.host === '0.0.0.0') return { title: 'All IPv4 interfaces', hint: 'not IPv6' }
+    if (this.loopback) return { title: 'Loopback only', hint: `${this.host}: this machine alone` }
+    return { title: this.host, hint: 'this address only' }
+  }
+
   /** How the screens print it: "all interfaces, port 23". */
   describe(): string {
     return this.allInterfaces ? `port ${this.port}` : this.toString()
