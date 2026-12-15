@@ -668,3 +668,14 @@ so neither the admin's catalog nor `pipelette list` showed them. They are
 now a registry of their own, kind "telnet block mode", with summaries and
 specifications; Settings can turn one off, and a turned-off mode is not
 taken (the terminal then gets the ordinary line-mode session).
+
+## SSH GSSAPI stays out (2026-12-15)
+
+TTerm offers GSSAPI (Kerberos) authentication over SSH. A login with it
+needs the client to hold real credentials for `host@server` from a KDC it
+trusts (RFC 4462 3, 7.1); SPNEGO is excluded (7.3), and OpenSSH checks
+each mechanism locally before offering it, so without a ticket it never
+asks. `gssapi-keyex` has the same need. Serving it would mean running a
+Kerberos realm, or writing a Kerberos acceptor, which the no-home-made-
+cryptography rule forbids. Not served; clients skip it cleanly as it is
+not offered.

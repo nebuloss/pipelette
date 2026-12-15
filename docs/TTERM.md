@@ -41,7 +41,7 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | FTP (RFC 959) | yes: passive only, on the session's files | checked with curl and ftplib |
 | Serial | no (local port) | RFC 2217 with a virtual COM driver, already planned |
 | HP NS/VT | no | not planned: HP's own protocol, no public specification |
-| SSH GSSAPI (Kerberos) | no | not planned: needs a KDC |
+| SSH GSSAPI (Kerberos) | no | not served: needs a Kerberos realm (DECISIONS.md) |
 | Terminal types | ansi, vt52, vt100, vt102, vt220, xterm, putty, linux, and from ncurses: wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955, adm11, d210, d211, att6386 (at386), scoansi, qnx, pt250, tandem653 (t653x), vp60 (addsvp60); 3270 and 5250 in their block modes | |
 
 Terminal types without a terminfo entry (Unisys T27, Bull VIP7800,
