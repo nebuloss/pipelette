@@ -1,5 +1,22 @@
 import type { Account } from './account'
 
+/**
+ * The protocols whose servers an admin terminal opens a session on: those
+ * that carry a terminal session (termclient.Protocols on the server, which
+ * refuses the others). Proxies, small services and FTP carry none.
+ */
+export const TERMINAL_PROTOCOLS: readonly string[] = ['telnet', 'ssh', 'raw', 'hpvt']
+
+/** Whether an admin terminal can open a session on a server of this protocol. */
+export const opensTerminal = (proto: string) => TERMINAL_PROTOCOLS.includes(proto)
+
+/** What the keys of an admin terminal do on a protocol, when it is worth saying; '' otherwise. */
+export function terminalKeyHint(proto: string): string {
+  if (proto === 'hpvt')
+    return 'NS/VT: Ctrl-Y sends the break (MPE\'s BREAK, the shell\'s interrupt); Backspace sends BS, as an HP terminal. NS/VT carries no window size: the session is 80×24.'
+  return ''
+}
+
 /** The choice that signs in nobody: the protocol asks, in the terminal. */
 export const ASK = 'ask'
 

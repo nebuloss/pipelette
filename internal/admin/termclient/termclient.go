@@ -2,7 +2,10 @@
 // speaks a listener's protocol over a connection from server.Connect and
 // relays a terminal, the browser's, to it. Telnet gets a small client
 // (RFC 854 with ECHO, SGA, TTYPE, NAWS), SSH the x/crypto/ssh client
-// with a pty; any other protocol is a plain byte stream.
+// with a pty, HP NS/VT a terminal monitor that edits the host's reads
+// (hpvt.go); raw TCP is a plain byte stream. Other protocols (proxies,
+// small services, FTP) carry no terminal session: Supports says which
+// do.
 //
 // It never opens a connection itself: the connection is given, and it is
 // pipelette's own.
@@ -13,6 +16,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"sync"
 )
 
@@ -28,6 +32,7 @@ type Term struct {
 	Size Size
 	// User, when set, is the account the connection is signed in as
 	// already (auth.SignedInAddr): SSH logs in as it without a prompt.
+	// Resize and Size mean nothing to NS/VT, which has no window size.
 	User string
 	// TermType is the TERM announced; empty: TermType (xterm-256color).
 	TermType string
@@ -63,10 +68,20 @@ func Run(ctx context.Context, proto string, conn net.Conn, t Term) error {
 		return runTelnet(ctx, conn, t)
 	case "ssh":
 		return runSSH(ctx, conn, t)
+	case "hpvt":
+		return runHPVT(ctx, conn, t)
 	default:
 		return runRaw(ctx, conn, t)
 	}
 }
+
+// Protocols are the protocols whose servers the terminal drives: those
+// that carry a terminal session.
+var Protocols = []string{"telnet", "ssh", "raw", "hpvt"}
+
+// Supports reports whether the terminal can open a session on a server
+// of protocol proto.
+func Supports(proto string) bool { return slices.Contains(Protocols, proto) }
 
 // runRaw copies bytes both ways.
 func runRaw(ctx context.Context, conn net.Conn, t Term) error {

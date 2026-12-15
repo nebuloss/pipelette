@@ -8,7 +8,7 @@ import { TerminalSocket, type TerminalHandlers } from '../../../api/terminal'
 import { useCatalog } from '../../catalog'
 import { LandingDraft, type Account } from '../../domain/account'
 import type { Server } from '../../domain/server'
-import { ASK, TerminalLogin } from '../../domain/terminal'
+import { ASK, TerminalLogin, opensTerminal, terminalKeyHint } from '../../domain/terminal'
 import { ago } from '../../format/time'
 import { useAction, useLoader } from '../../hooks'
 import { nameItem } from '../../names'
@@ -91,11 +91,12 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
   })
   const [adding, setAdding] = useState(false)
   const running = server.view.state === 'running'
+  const terminal = opensTerminal(server.view.proto)
   return (
     <Stack gap={4}>
       <ListToolbar
         action={
-          <AddButton onClick={() => setAdding(true)} disabled={!running}>
+          <AddButton onClick={() => setAdding(true)} disabled={!running || !terminal}>
             New session
           </AddButton>
         }
@@ -119,6 +120,12 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
           </>
         }
       >
+        {!terminal && (
+          <Muted>
+            A {server.view.proto} server carries no terminal session: an admin terminal opens on telnet, SSH, raw TCP and
+            NS/VT servers.
+          </Muted>
+        )}
         {!running && <Muted>The server is not running: it has no sessions.</Muted>}
         {running &&
           (loading && data === null ? (
@@ -345,7 +352,7 @@ export function useSessionTarget(id: string) {
       const t = data as TerminalView
       target = {
         title: sessionTitle({ account: t.account, terminal: t.id }),
-        status: `${t.server} · ${t.account ? `signed in as ${t.account}` : 'asked at login'} · xterm-256color${t.viewers > 1 ? ` · ${t.viewers} tabs` : ''}`,
+        status: `${t.server} · ${t.account ? `signed in as ${t.account}` : 'asked at login'} · ${t.term ?? 'xterm-256color'}${t.viewers > 1 ? ` · ${t.viewers} tabs` : ''}`,
         connect: (on) => TerminalSocket.attach(id, on),
         readOnly: false,
         close: () => api.terminals.close(id),
@@ -416,6 +423,9 @@ export function SessionPage({ server, id }: { server: Server; id: string }) {
             Close session
           </Button>
         </div>
+        {!target.readOnly && terminalKeyHint(server.view.proto) !== '' && (
+          <Muted size="xs">{terminalKeyHint(server.view.proto)}</Muted>
+        )}
         <SessionTerminal
           key={`${id}-${round}`}
           target={target}

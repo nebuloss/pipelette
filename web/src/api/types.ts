@@ -297,6 +297,8 @@ export interface TerminalView {
   started: string
   ended?: string
   reason?: string
+  /** The TERM it announces, and gives the protocols that negotiate none. */
+  term?: string
   /** Tabs attached now. */
   viewers: number
   cols: number

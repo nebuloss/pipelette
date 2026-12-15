@@ -125,6 +125,22 @@ enhancements screen shows HP's 15 combinations A–O. The menu turns on
 keypad transmit mode (`ESC & s 1 A`), so the key inspector sees the
 cursor and editing keys.
 
+## The admin web terminal on every protocol
+
+On a telnet, SSH, raw TCP and NS/VT server, for each emulation (shell,
+menu, echo, mpe, forms): Sessions, New session (the dialog's terminal
+type left at xterm-256color), sign in when asked. `info` (or the menu's
+status line) shows TERM xterm-256color on every protocol, including raw
+and NS/VT, which negotiate none; with the server's term forced, the
+server's. The screen shows no stray bytes. On NS/VT the page says that
+Ctrl-Y is the break: it stops `sleep 30` in the shell and gives MPE's
+BREAK during a `RUN TESTREAD`; Backspace erases; `exit` (or `BYE`) shows
+"NS/VT session ended: normal exit (VT 48)". The forms on an NS/VT
+server whose term is forced to hp2392 fall back to character mode (the
+web terminal refuses block mode). A proxy, small service or FTP server
+offers no New session. Automated: `TestMatrix` in
+`internal/admin/termclient`.
+
 ## 5250 printer
 
 Connect the emulator as a 5250 printer session (terminal type

@@ -114,6 +114,7 @@ func (c *telnetClient) read(out func([]byte) error) error {
 		data = nil
 		return err
 	}
+	lastCR := false // NVT: CR NUL is a bare CR (RFC 854); the NUL is not shown
 	for {
 		b, err := r.ReadByte()
 		if err != nil {
@@ -121,7 +122,11 @@ func (c *telnetClient) read(out func([]byte) error) error {
 			return err
 		}
 		if b != tIAC {
-			data = append(data, b)
+			cr := lastCR
+			lastCR = b == '\r'
+			if !(cr && b == 0) {
+				data = append(data, b)
+			}
 			if r.Buffered() == 0 {
 				if err := flush(); err != nil {
 					return err

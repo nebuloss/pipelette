@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/proto/hpvt/vtwire"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/termio"
 )
@@ -18,7 +19,7 @@ import (
 type switchClient struct {
 	t    *testing.T
 	nc   net.Conn
-	msgs chan msg
+	msgs chan vtwire.Msg
 }
 
 func newSwitch(t *testing.T) (*conn, *session.Session, *switchClient) {
@@ -28,11 +29,11 @@ func newSwitch(t *testing.T) (*conn, *session.Session, *switchClient) {
 	c.setupReads(false)
 	c.attach(s)
 	go c.read()
-	sc := &switchClient{t: t, nc: client, msgs: make(chan msg, 64)}
+	sc := &switchClient{t: t, nc: client, msgs: make(chan vtwire.Msg, 64)}
 	go func() {
 		r := bufio.NewReader(client)
 		for {
-			m, err := readMessage(r)
+			m, err := vtwire.ReadMessage(r)
 			if err != nil {
 				close(sc.msgs)
 				return
@@ -46,7 +47,7 @@ func newSwitch(t *testing.T) (*conn, *session.Session, *switchClient) {
 
 // next returns the next message of class cls and type typ, collecting
 // the writes passed on the way.
-func (sc *switchClient) next(cls, typ byte, screen *bytes.Buffer) msg {
+func (sc *switchClient) next(cls, typ byte, screen *bytes.Buffer) vtwire.Msg {
 	sc.t.Helper()
 	for {
 		select {
@@ -54,10 +55,10 @@ func (sc *switchClient) next(cls, typ byte, screen *bytes.Buffer) msg {
 			if !ok {
 				sc.t.Fatal("host closed")
 			}
-			if m.cls == clsIOReq && m.typ == typWrite && screen != nil {
-				screen.Write(m.body[10:])
+			if m.Class == vtwire.ClsIOReq && m.Type == vtwire.TypWrite && screen != nil {
+				screen.Write(m.Body[10:])
 			}
-			if m.cls == cls && m.typ == typ {
+			if m.Class == cls && m.Type == typ {
 				return m
 			}
 		case <-time.After(5 * time.Second):
@@ -85,23 +86,23 @@ func TestModeSwitch(t *testing.T) {
 		line <- string(b[:n])
 	}()
 	var screen bytes.Buffer
-	a := sc.next(clsIOReq, typRead, nil)
-	if a.u16(10) != 1 || a.u16(8) != readNoCRLF {
-		t.Fatalf("character read: flags %#x count %d", a.u16(8), a.u16(10))
+	a := sc.next(vtwire.ClsIOReq, vtwire.TypRead, nil)
+	if a.U16(10) != 1 || a.U16(8) != vtwire.ReadNoCRLF {
+		t.Fatalf("character read: flags %#x count %d", a.U16(8), a.U16(10))
 	}
-	sc.complete(a.id, "o")
-	b := sc.next(clsIOReq, typRead, &screen)
-	sc.complete(b.id, "k")
-	c := sc.next(clsIOReq, typRead, &screen)
-	sc.complete(c.id, "") // Return
-	d := sc.next(clsIOReq, typRead, &screen)
+	sc.complete(a.ID, "o")
+	b := sc.next(vtwire.ClsIOReq, vtwire.TypRead, &screen)
+	sc.complete(b.ID, "k")
+	c := sc.next(vtwire.ClsIOReq, vtwire.TypRead, &screen)
+	sc.complete(c.ID, "") // Return
+	d := sc.next(vtwire.ClsIOReq, vtwire.TypRead, &screen)
 	if got := <-line; got != "ok\n" {
 		t.Errorf("stream line %q", got)
 	}
 	// A key typed before the backend turns to records: the line
 	// discipline echoed it; it starts the record.
-	sc.complete(d.id, "z")
-	e := sc.next(clsIOReq, typRead, &screen)
+	sc.complete(d.ID, "z")
+	e := sc.next(vtwire.ClsIOReq, vtwire.TypRead, &screen)
 
 	type result struct {
 		rec termio.Record
@@ -113,19 +114,19 @@ func TestModeSwitch(t *testing.T) {
 		r, err := s.ReadRecord(context.Background(), termio.ReadOpts{Max: 20, Echo: true, Edited: true})
 		got <- result{r, err}
 	}()
-	drv := sc.next(clsTermReq, typDriverCtl, &screen)
-	if drv.body[2] != echoOn || drv.body[3] != editEdited {
-		t.Errorf("driver for the record read: % x", drv.body)
+	drv := sc.next(vtwire.ClsTermReq, vtwire.TypDriverCtl, &screen)
+	if drv.Body[2] != vtwire.EchoOn || drv.Body[3] != vtwire.EditEdited {
+		t.Errorf("driver for the record read: % x", drv.Body)
 	}
-	sc.nc.Write(drv.reply([]byte{0x80, 0, 0x80, 0}).encode())
-	f := sc.next(clsIOReq, typRead, &screen)
-	if f.u16(8) != readTypeAhead || f.u16(10) != 19 {
-		t.Errorf("record read: flags %#x count %d", f.u16(8), f.u16(10))
+	sc.nc.Write(drv.Reply([]byte{0x80, 0, 0x80, 0}).Encode())
+	f := sc.next(vtwire.ClsIOReq, vtwire.TypRead, &screen)
+	if f.U16(8) != vtwire.ReadTypeAhead || f.U16(10) != 19 {
+		t.Errorf("record read: flags %#x count %d", f.U16(8), f.U16(10))
 	}
 	// The character read e completes late, before the client saw f:
 	// typed ahead into the record, once.
-	sc.complete(e.id, "y")
-	sc.complete(f.id, "xw")
+	sc.complete(e.ID, "y")
+	sc.complete(f.ID, "xw")
 	r := <-got
 	if r.err != nil || string(r.rec.Data) != "zyxw" || r.rec.Reason != termio.ReasonCR {
 		t.Errorf("record %q %v %v", r.rec.Data, r.rec.Reason, r.err)
@@ -141,15 +142,15 @@ func TestModeSwitch(t *testing.T) {
 		n, _ := s.Read(b)
 		line <- string(b[:n])
 	}()
-	drv = sc.next(clsTermReq, typDriverCtl, nil)
-	if drv.body[2] != echoOff || drv.body[3] != editUnedited {
-		t.Errorf("driver back to character mode: % x", drv.body)
+	drv = sc.next(vtwire.ClsTermReq, vtwire.TypDriverCtl, nil)
+	if drv.Body[2] != vtwire.EchoOff || drv.Body[3] != vtwire.EditUnedited {
+		t.Errorf("driver back to character mode: % x", drv.Body)
 	}
-	g := sc.next(clsIOReq, typRead, nil)
-	if g.u16(10) != 1 {
-		t.Errorf("character read count %d", g.u16(10))
+	g := sc.next(vtwire.ClsIOReq, vtwire.TypRead, nil)
+	if g.U16(10) != 1 {
+		t.Errorf("character read count %d", g.U16(10))
 	}
-	sc.complete(g.id, "")
+	sc.complete(g.ID, "")
 	if l := <-line; l != "\n" {
 		t.Errorf("line %q", l)
 	}
@@ -163,10 +164,10 @@ func TestBreakEndsRecordRead(t *testing.T) {
 		r, _ := s.ReadRecord(context.Background(), termio.ReadOpts{Max: 20, Echo: true, Edited: true})
 		got <- r
 	}()
-	f := sc.next(clsIOReq, typRead, nil)
+	f := sc.next(vtwire.ClsIOReq, vtwire.TypRead, nil)
 	// A stale completion of nothing pending: ignored as typed ahead.
 	_ = f
-	c.brk(msg{cls: clsApplReq, typ: 0, body: []byte{0, 1}})
+	c.brk(vtwire.Msg{Class: vtwire.ClsApplReq, Type: 0, Body: []byte{0, 1}})
 	select {
 	case r := <-got:
 		if r.Reason != termio.ReasonBreak {
@@ -176,7 +177,7 @@ func TestBreakEndsRecordRead(t *testing.T) {
 		t.Fatal("break did not end the read")
 	}
 	// A late completion of the broken read: typed ahead for the next.
-	sc.complete(f.id, "late")
+	sc.complete(f.ID, "late")
 	time.Sleep(50 * time.Millisecond)
 	r, err := s.ReadRecord(context.Background(), termio.ReadOpts{Max: 20, Echo: true, Edited: true})
 	if err != nil || string(r.Data) != "late" || r.Reason != termio.ReasonCR {

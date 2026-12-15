@@ -55,7 +55,8 @@ type termSession struct {
 	Listener model.Listener
 	// Account is the name it is signed in as, if one was chosen.
 	Account string
-	// Term is the TERM it announces; empty: xterm-256color.
+	// Term is the TERM it announces (xterm-256color unless another was
+	// chosen), and gives the protocols that negotiate none.
 	Term    string
 	Opener  string // the browser's address
 	Started time.Time
@@ -205,6 +206,10 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
+	if !termclient.Supports(l.Proto) {
+		return &badRequest{msg: fmt.Sprintf("a %s server carries no terminal session: the admin terminal opens %s sessions",
+			l.Proto, strings.Join(termclient.Protocols, ", "))}
+	}
 	var remote net.Addr = &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)}
 	if ap, err := net.ResolveTCPAddr("tcp", r.RemoteAddr); err == nil {
 		remote = ap
@@ -225,9 +230,14 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	tid := store.NewUID()
+	termType := strings.TrimSpace(in.Term)
+	if termType == "" {
+		termType = termclient.TermType
+	}
 	// Marked as the admin terminal's, with its id: its session is listed
-	// as this terminal (sessions.go); with a user, signed in already.
-	remote = &auth.SignedInAddr{Addr: remote, User: user, Terminal: tid, Backend: in.Backend, BackendOptions: in.BackendOptions}
+	// as this terminal (sessions.go); with a user, signed in already; its
+	// TERM for the protocols that negotiate none.
+	remote = &auth.SignedInAddr{Addr: remote, User: user, Term: termType, Terminal: tid, Backend: in.Backend, BackendOptions: in.BackendOptions}
 	if len(a.terms.list(0)) >= maxTerminals {
 		writeError(w, http.StatusConflict, "unavailable", "too many terminals open: close some first")
 		return nil
@@ -242,7 +252,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t := &termSession{
-		ID: tid, Listener: l.Listener, Term: strings.TrimSpace(in.Term), Account: user, Opener: r.RemoteAddr, Started: time.Now(),
+		ID: tid, Listener: l.Listener, Term: termType, Account: user, Opener: r.RemoteAddr, Started: time.Now(),
 		input: make(chan []byte, 64), resize: make(chan termclient.Size, 4), cancel: cancel,
 		size: termclient.Size{Cols: clampInt(in.Cols, 80), Rows: clampInt(in.Rows, 24)},
 	}
