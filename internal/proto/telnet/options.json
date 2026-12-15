@@ -4,5 +4,6 @@
   { "name": "banner", "label": "Banner", "type": "text", "help": "Sent before the login prompt." },
   { "name": "linemode", "label": "LINEMODE", "type": "bool", "default": false, "help": "Offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, to test clients' local line editing." },
   { "name": "offer", "label": "Options offered", "type": "strings", "choices_from": "telnet option", "advanced": true, "help": "Options the server proposes at connection. Empty: the usual set. Options not offered are still accepted when the client asks." },
-  { "name": "negotiation_timeout_ms", "label": "Negotiation wait (ms)", "type": "int", "default": 1000, "advanced": true, "help": "How long to wait for answers to the offers before the login prompt, so TERM and USER are known. 0 does not wait." }
+  { "name": "negotiation_timeout_ms", "label": "Negotiation wait (ms)", "type": "int", "default": 1000, "advanced": true, "help": "How long to wait for answers to the offers before the login prompt, so TERM and USER are known. 0 does not wait." },
+  { "name": "ind_file", "label": "3270 file transfer", "type": "choice", "choices": ["auto", "dft", "cut"], "default": "auto", "advanced": true, "help": "How IND$FILE transfers go for 3270 terminals. auto: DFT (structured fields) when the terminal's query reply has a DDM reply, else CUT (frames through the screen). dft or cut: that mode whatever the terminal says." }
 ]

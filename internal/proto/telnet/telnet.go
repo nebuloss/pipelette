@@ -44,7 +44,14 @@ type Config struct {
 	// its offers before the login prompt, so TERM and USER are known
 	// (default 1000; 0 does not wait).
 	NegotiationTimeoutMS *int `json:"negotiation_timeout_ms,omitempty"`
+	// IndFile is how a 3270 terminal's IND$FILE transfers go: "auto"
+	// (default: DFT when the terminal's query reply has a DDM reply,
+	// else CUT), "dft" or "cut".
+	IndFile string `json:"ind_file,omitempty"`
 }
+
+// IndFileModes are the values of ind_file.
+var IndFileModes = []string{"auto", "dft", "cut"}
 
 // DefaultNegotiationTimeout is used when the listener does not set one.
 const DefaultNegotiationTimeout = time.Second
@@ -101,6 +108,13 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 		if *t < 0 || h.timeout > MaxNegotiationTimeout {
 			return nil, fmt.Errorf("negotiation_timeout_ms %d: must be between 0 and %d", *t, MaxNegotiationTimeout.Milliseconds())
 		}
+	}
+	switch cfg.IndFile {
+	case "":
+		cfg.IndFile = "auto"
+	case "auto", "dft", "cut":
+	default:
+		return nil, fmt.Errorf("ind_file %q: must be one of %s", cfg.IndFile, strings.Join(IndFileModes, ", "))
 	}
 	names := cfg.Offer
 	if names == nil {
@@ -161,7 +175,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		c.log.Info("The telnet client is a block-mode terminal", "mode", name, "term", s.RequestedTerm())
 		s.SetFact("telnet.mode", name)
 		login := h.cfg.Login == nil || *h.cfg.Login
-		return m.Serve(ctx, c, h.env, login, h.cfg.User)
+		return m.Serve(ctx, c, h.env, BlockOptions{Login: login, User: h.cfg.User, IndFile: h.cfg.IndFile})
 	}
 
 	var u auth.User
