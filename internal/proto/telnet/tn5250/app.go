@@ -44,7 +44,10 @@ var termRE = regexp.MustCompile(`(?i)^IBM-(5555-[BCG]0[12]|3477-F[CG]|3180-2|317
 // wideRE: the 27x132 ones.
 var wideRE = regexp.MustCompile(`(?i)^IBM-(3477-F[CG]|3180-2)$`)
 
-func match(c *telnet.Conn) bool { return termRE.MatchString(c.Session().RequestedTerm()) }
+func match(c *telnet.Conn) bool {
+	s := c.Session()
+	return termRE.MatchString(s.RequestedTerm()) || isPrinter(s.RequestedTerm(), s.Env())
+}
 
 const maxTries = 3
 
@@ -63,6 +66,9 @@ type app struct {
 }
 
 func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOptions) error {
+	if s := c.Session(); isPrinter(s.RequestedTerm(), s.Env()) {
+		return servePrinter(ctx, c, o) // printer.go
+	}
 	login, user := o.Login, o.User
 	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ttype: strings.ToUpper(c.Session().RequestedTerm()), rows: 24, cols: 80}
 	if wideRE.MatchString(a.ttype) {

@@ -22,7 +22,19 @@ the reason given), **delegated** (handled by another component, named),
 | RFC 4777 5 | "if the password is not valid, the sign-on panel is not bypassed" | done: the sign-on display, its message giving the code | `TestAutoSignOnWrong` |
 | RFC 4777 5.1, 5.2; bis-02 5.3 | DES (8 bytes), SHA-1 (20) and PBKDF2-HMAC-SHA-512 (64) password substitutes | done: computed (crypto/des, crypto/cipher CBC, crypto/sha1, crypto/sha256, crypto/sha512, crypto/pbkdf2), every published vector; told apart by length. Checked only for guest accounts, see Deviations | `TestPasswordSubstitutes`, `TestPasswordForm`, `TestAutoSignOnSubstituteGuest`, `TestAutoSignOnSubstituteHashed` |
 | RFC 4777 5, 10 | IBMSENDCONFREC=YES: Startup Response Record before the first display (I902, I906, 0004) | done | `TestStartupResponse`, `TestAutoSignOn*` |
-| RFC 2877 | printer sessions (IBMIGNORE, IBMFONT...) | todo | |
+| RFC 2877 8, RFC 4777 9 | printer terminal types IBM-3812-1, IBM-5553-B01; BINARY, EOR and TERMINAL-TYPE | done: a printer session; another IBM type with printer USERVARs is a printer refused (8903) | `TestPrinter`, `TestIsPrinter` |
+| RFC 2877 7, RFC 4777 8 | printer USERVARs DEVNAME, IBMIGCFEAT, IBMMSGQNAME, IBMMSGQLIB, IBMFONT, IBMFORMFEED, IBMTRANSFORM, IBMMFRTYPMDL, IBMPPRSRC1/2, IBMENVELOPE, IBMASCII899, IBMWSCSTNAME, IBMWSCSTLIB | done: session facts `tn5250.printer.<name>` (the binary ones in hexadecimal), logged, shown on the test job | `TestPrinter` |
+| RFC 2877 7, RFC 4777 8 | values: names of 10 characters at most, IBMFORMFEED C/U/A, IBMTRANSFORM and IBMASCII899 1/0, IBMIGCFEAT 2424x0, the paper source and envelope tables | done: 8925 (creation of device failed) otherwise | `TestPrinterRefused` |
+| RFC 2877 8 | DBCS with host print transform makes a 3812: IBM-5553-B01 with IBMTRANSFORM=1 | done: 8903 (device not valid for session) | `TestPrinterRefused` |
+| RFC 2877 9, RFC 4777 10 | Startup Response Record: I902 with the device name (DEVNAME, or PRTnnnn generated) and system PIPELETT | done (the record of signon.go) | `TestStartupResponse`, `TestPrinter`, `TestPrinterTransform` |
+| RFC 2877 9.3 | I901 (less function than the source device) | done: host print transform asked (IBMTRANSFORM=1), not done: the job stays SCS | `TestPrinterTransform` |
+| RFC 2877 9.3, 6 | 8902 device not available: a DEVNAME in use by another printer session | done; then the connection is closed (no DEVNAME retry) | `TestPrinterInUse` |
+| RFC 2877 10 | print records: header 12A0, data flow 0101, LL 0A, flags (first of chain), opcode 01 Print, zeros to LL, then the data | done: a test job in SCS, 512 bytes a record | `TestPrintRecord`, `TestPrinter` |
+| RFC 2877 10.2 | each print record waits for the printer's print complete (opcode 01); error and intervention flags | done: an error drops the job, both logged | `TestPrinter` |
+| RFC 2877 10.3 | job end: the null print record (17 bytes, last of chain, one 00 byte), acknowledged | done | `TestPrintRecord`, `TestPrinter` |
+| RFC 2877 10 | Clear Print Buffers (opcode 02) | n/a: no job is cancelled from the host | |
+| RFC 2877 11 | the session stays open between jobs | done: idle until the printer leaves; `print_repeat_s` sends the job again | `TestPrinter`, `TestPrinterRepeat` |
+| GA27-3832 (SCS) | NL, CR, LF, FF, HT, AVPP, AHPP, SIC, SHF, SVF, SLD, SCD, SGEA, transparent | done: written by and read back with internal/proto/telnet/scs | `TestWriter`, `TestDecode`, `TestJobRenders` |
 | SA21-9247 | Clear Unit, Clear Unit Alternate (27x132) | done | `TestWide`, `TestNarrow` |
 | SA21-9247 | Write To Display, SOH, SBA, SF (FFW, attribute, length), IC, RA | done | `TestPanelsRender` |
 | SA21-9247 | display attributes 20 to 3F (colour, reverse, underline, blink, non-display) | done | `TestPanelsRender` |
@@ -61,9 +73,21 @@ the reason given), **delegated** (handled by another component, named),
 - Accounts are matched as typed, then in lower case: IBM i names are
   upper case, pipelette's need not be.
 
+- **Printer sessions.** No host print transform: with IBMTRANSFORM=1 the
+  start-up answer is I901 and the job is SCS all the same. A DEVNAME in
+  use answers 8902 and closes, without RFC 2877 section 6's DEVNAME retry.
+  A printer without DEVNAME gets PRTnnnn. The system name is PIPELETT
+  (eight characters). Print-complete records are taken whatever their
+  data flow bytes: lp5250d sends 0012, not the RFC's 0102.
+
 ## Interoperability notes
 
 - No 5250 client was at hand when this was written (Debian 13 no longer
   ships tn5250): tested with a scripted client written from RFC 1205 and
   lib5250's behaviour. TTerm for Linux 2.1.2 is the first real client to
   try (docs/TTERM.md).
+- Printer sessions: tn5250's lp5250d (github.com/tn5250/tn5250, commit
+  b8448fe) built from source prints the test job through scs2ascii:
+  text, ruler, line 50, the form feed and code page 037 (in ISO-8859-1)
+  as expected; a second lp5250d with the same DEVNAME logs "8902 : Device
+  not available." and exits; print_repeat_s gives it one spool file a job.

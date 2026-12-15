@@ -35,6 +35,9 @@ type BlockOptions struct {
 	User  string
 	// IndFile is the 3270 file transfer mode: "auto", "dft" or "cut".
 	IndFile string
+	// PrintRepeat is how often a 5250 printer gets its test job again;
+	// 0 is once.
+	PrintRepeat time.Duration
 }
 
 // BlockModes is the registry of block modes, listed with the other

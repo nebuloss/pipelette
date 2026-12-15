@@ -1,0 +1,56 @@
+# The test job a 5250 printer session prints, in SCS (SNA Character
+# String), text in EBCDIC code page 037. Header lines, "---", the pages.
+#   width N    characters a line (Set Horizontal Format), 10 an inch
+#   length N   lines a page (Set Vertical Format), 6 an inch
+# Page lines are printed as they are, then a new line (NL); {NAME} is
+# replaced: JOB, DEVICE, TTYPE, SYSTEM, TIME, and the printer variables
+# FONT, FORMFEED, TRANSFORM, MFRTYPMDL, MSGQ. A line starting with "."
+# is a command:
+#   .ruler      a column ruler across the width (two lines)
+#   .charset    code page 037's graphics, 40 to FE, 16 a line
+#   .line N     go to line N of the page (Absolute Vertical Presentation
+#               Position); it must be below the current line
+#   .at N TEXT  TEXT from column N on the current line (Absolute
+#               Horizontal Presentation Position), no new line after
+#   .nl         new line
+#   .ff         form feed: the end of a page
+width 80
+length 66
+---
+PIPELETTE 5250 PRINTER TEST JOB {JOB}
+Printer {DEVICE} ({TTYPE}) on system {SYSTEM}, printed {TIME}.
+Font {FONT}, forms {FORMFEED}, host print transform {TRANSFORM}.
+Type and model {MFRTYPMDL}, message queue {MSGQ}.
+A test server: this job comes from no real system.
+
+1. TEXT
+The quick brown fox jumps over the lazy dog. 0123456789
+THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG. +-*/=<>()[]{}
+
+2. COLUMNS
+.ruler
+.at 1 |1
+.at 11 |11
+.at 21 |21
+.at 41 |41
+.at 61 |61
+.at 80 |
+.nl
+
+3. CODE PAGE 037 (EBCDIC 40 TO FE)
+.charset
+Accents: café, naïve, Ærøskøbing, señor, Grüße.
+
+4. LINE SPACING
+Line 1 of a single-spaced block.
+Line 2 of a single-spaced block.
+
+After one empty line.
+.line 50
+Line 50 of the page (absolute position).
+.line 53
+Line 53, two empty lines above.
+5. FORM FEED: the next line starts page 2.
+.ff
+PAGE 2
+End of test job {JOB}.
