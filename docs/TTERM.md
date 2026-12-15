@@ -29,9 +29,9 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | Telnet NVT, BINARY, LINEMODE, NAWS, TTYPE, NEW-ENVIRON | yes | |
 | SSH: password, key, keyboard-interactive, none | yes | |
 | SFTP, SCP | yes | |
-| Telnet through an SSH tunnel | yes, with `forward_ports: {"23": "telnet"}` on the SSH server (the default only reaches the small services) | port 23 to telnet by default |
-| Telnet over TLS | no | `transport/tls`, accepting TLS 1.0 as TTerm offers by default |
-| SOCKS4/4A/5, HTTP CONNECT | no | `proto/socks`, `proto/httpconnect` |
+| Telnet through an SSH tunnel | yes: port 23 forwards to telnet by default | |
+| Telnet over TLS | yes: `transport: tls` (TLS 1.0 to 1.3, old suites included; SSL 3.0 refused, Go has none) | |
+| SOCKS4/4A/5, HTTP CONNECT | yes: `socks`, `httpconnect`, to pipelette's own servers by port | |
 | TN3270, TN3270E (RFC 1576, 2355) | no | `proto/tn3270` |
 | TN5250 (RFC 1205, 2877, 4777) | no | `proto/tn5250` |
 | SEND-LOCATION (RFC 779) | no | telnet option `sndloc` |
