@@ -105,7 +105,7 @@ The forms in the UI are drawn from each extension's `options.json`
 | `keyboard_interactive` | true | offer keyboard-interactive (asks the password) |
 | `extra_prompt` | | a second keyboard-interactive question, e.g. `"Verification code: "` (any answer) |
 | `forwarding` | true | local and remote forwarding, served inside pipelette |
-| `forward_ports` | `{"7":"echo","9":"discard","13":"daytime","19":"chargen","37":"time"}` | which port a local forward may reach, and the built-in service behind it |
+| `forward_ports` | `{"7":"echo","9":"discard","13":"daytime","19":"chargen","23":"telnet","37":"time"}` | which port a local forward may reach, and the built-in service behind it |
 | `agent` | true | list the keys of a forwarded agent (never asks for a signature) |
 | `sftp`, `scp` | true | file transfer on the in-memory files |
 | `hostname` | `pipelette` | shell prompt name for SSH exec |

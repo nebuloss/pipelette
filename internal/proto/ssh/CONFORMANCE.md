@@ -30,7 +30,7 @@ x/crypto/ssh does it.
 | RFC 4254 6.9 | signal | done: session signal event (the shell's commands stop on INT) | |
 | RFC 4254 6.10 | exit-status | done: status of the command, 0 for a shell | `TestPasswordExec` |
 | RFC 4254 7.1 | tcpip-forward: reply with the port; forwarded-tcpip channels | done in-process: one channel back with a greeting, nothing listens | `TestRemoteForward` |
-| RFC 4254 7.2 | direct-tcpip | done in-process: ports mapped to built-in services, everything else "administratively prohibited" | `TestLocalForwardInProcess` |
+| RFC 4254 7.2 | direct-tcpip | done in-process: ports mapped to built-in services (23 to telnet by default, for "telnet through an SSH tunnel"), everything else "administratively prohibited" | `TestLocalForwardInProcess` |
 | RFC 4254 8 | encoded terminal modes, TTY_OP_END, opcodes 160-255 stop parsing, 255 = disabled character | done | `TestPtyShell`, `TestModes` |
 | RFC 8160 | IUTF8 (opcode 42) | done | `TestModes` |
 | RFC 4335 | break request | done: session break event, logged with its length | |

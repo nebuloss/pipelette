@@ -218,6 +218,17 @@ func TestLocalForwardInProcess(t *testing.T) {
 		t.Errorf("echo through the tunnel: %q %v", buf, err)
 	}
 	conn.Close()
+	// Port 23 is telnet by default: its negotiation (IAC DO/WILL) comes first.
+	tn, err := c.Dial("tcp", "localhost:23")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	b := make([]byte, 3)
+	if _, err := io.ReadFull(tn, b); err != nil || b[0] != 255 || (b[1] != 251 && b[1] != 253) {
+		t.Errorf("telnet through the tunnel: % x %v", b, err)
+	}
+	tn.Close()
 	if _, err := c.Dial("tcp", "10.0.0.1:22"); err == nil {
 		t.Error("forward to a real address accepted")
 	}

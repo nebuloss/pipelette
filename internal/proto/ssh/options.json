@@ -12,7 +12,7 @@
     "help": "A second question asked after the password, to test multi-prompt dialogs." },
   { "name": "forwarding", "label": "Port forwarding", "type": "bool", "default": true, "help": "Accept local and remote forwards, served inside pipelette." },
   { "name": "forward_ports", "label": "Forward ports", "type": "json", "advanced": true, "show_if": { "forwarding": true },
-    "help": "Which built-in service a forwarded port reaches: {\"7\": \"echo\", \"19\": \"chargen\"}. Default: 7 echo, 9 discard, 13 daytime, 19 chargen, 37 time." },
+    "help": "Which built-in service a forwarded port reaches: {\"7\": \"echo\", \"19\": \"chargen\"}. Default: 7 echo, 9 discard, 13 daytime, 19 chargen, 23 telnet (with this server's accounts), 37 time." },
   { "name": "agent", "label": "Agent forwarding", "type": "bool", "default": true, "help": "List the forwarded agent's public keys. No signature is ever asked." },
   { "name": "sftp", "label": "SFTP", "type": "bool", "default": true },
   { "name": "scp", "label": "SCP", "type": "bool", "default": true },
