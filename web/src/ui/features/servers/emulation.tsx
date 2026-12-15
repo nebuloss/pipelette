@@ -20,21 +20,19 @@ export function serverPlace(server: Server, catalog: Catalog): EmulationPlace {
 
 /**
  * A server's Emulation card: what its sessions get, read only, and the
- * "Emulation settings" button opening the dialog that changes it. In full
- * on its Overview; one line (`compact`) on its Settings.
+ * "Emulation settings" button opening the dialog that changes it, on its
+ * Overview.
  */
 export function ServerEmulationCard({
   server,
   accounts,
   onSaved,
-  compact = false,
 }: {
   server: Server
   /** The server's account names, for a setting that names one. */
   accounts: readonly string[]
   /** Read the server again after a save. */
   onSaved: () => void
-  compact?: boolean
 }) {
   const catalog = useCatalog()
   const [open, setOpen] = useState(false)
@@ -45,12 +43,12 @@ export function ServerEmulationCard({
     <Card
       title="Emulation"
       aside={
-        <Button variant={compact ? 'tonal' : 'filled'} icon="advanced" onClick={() => setOpen(true)}>
+        <Button variant="filled" icon="advanced" onClick={() => setOpen(true)}>
           Emulation settings
         </Button>
       }
     >
-      <EmulationSummary catalog={catalog} place={place} draft={draft} compact={compact} />
+      <EmulationSummary catalog={catalog} place={place} draft={draft} />
       {open && (
         <EmulationModal
           catalog={catalog}

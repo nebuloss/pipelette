@@ -6,7 +6,6 @@ import { useAction } from '../../hooks'
 import { navigate, pathOf } from '../../route'
 import { Banner, Button, DangerZone, ErrorBanner, UnsavedBar, useConfirm } from '../../primitives'
 import { ServerEditor } from './editor'
-import { ServerEmulationCard } from './emulation'
 
 /**
  * What is saved and what is being typed over it, held by the server's page
@@ -69,9 +68,8 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
 export type ServerDraftState = ReturnType<typeof useServerDraft>
 
 /**
- * /servers/<uid>/settings: its emulation in one line (changed in its
- * dialog, saved on its own), then its address, its protocol's settings and
- * its connections, with Save and Discard on a bar while anything is
+ * /servers/<uid>/settings: its address, its protocol's settings and its
+ * connections (its emulation is on the Overview), with Save and Discard on a bar while anything is
  * changed, and removing it at the bottom.
  */
 export function ServerSettings({
@@ -133,8 +131,6 @@ export function ServerSettings({
   return (
     <>
       {saved !== null && !dirty && <SavedBanner view={saved} />}
-      {/* Outside the form: its dialog saves on its own. */}
-      <ServerEmulationCard server={server} accounts={accounts} onSaved={onSaved} compact />
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
         <ServerEditor draft={draft} onChange={edit.setDraft} catalog={catalog} accounts={accounts} />
         <ErrorBanner error={error} />
