@@ -8,6 +8,7 @@ import (
 	_ "github.com/nebuloss/pipelette/internal/transport/tls"
 
 	// Protocols.
+	_ "github.com/nebuloss/pipelette/internal/proto/ftp"
 	_ "github.com/nebuloss/pipelette/internal/proto/httpconnect"
 	_ "github.com/nebuloss/pipelette/internal/proto/raw"
 	_ "github.com/nebuloss/pipelette/internal/proto/smallsvc"

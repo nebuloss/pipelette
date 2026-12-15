@@ -458,6 +458,17 @@ check, not as the specification.
 - The test page itself needs xterm.js; it is not bundled (no JavaScript in
   the repo). Clients bring their own.
 
+### `proto/ftp`
+
+FTP for emulators with a built-in FTP client (TTerm), on the session's copy
+of the in-memory files. Passive data connections only: active mode would be
+an outgoing connection.
+
+| Spec | What |
+|---|---|
+| RFC 959, RFC 1123 4.1 | FTP, host requirements (PORT refused) |
+| RFC 2389, RFC 2428, RFC 3659 | FEAT/OPTS, EPSV (EPRT refused), SIZE, MDTM, REST STREAM, MLST/MLSD |
+
 ### `proto/socks` and `proto/httpconnect`
 
 PuTTY and most emulators can connect through a proxy, which is otherwise

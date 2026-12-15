@@ -19,6 +19,7 @@ const USUAL_PORT: Record<string, string> = {
   daytime: '1313',
   time: '3737',
   socks: '1080',
+  ftp: '2121',
   httpconnect: '3128',
 }
 

@@ -147,6 +147,19 @@ shown.
 | `echo` | false | the server echoes (raw clients usually echo themselves) |
 | `banner` | | text sent first |
 
+### `ftp`
+
+FTP (RFC 959, RFC 3659) on the session's own copy of the in-memory files.
+Data connections are passive only (PASV, EPSV); PORT and EPRT are refused.
+Not FTPS.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `anonymous` | false | `USER anonymous` (or `ftp`) signs in with any password as `anonymous`, no account needed; `false`: `anonymous` is an ordinary account name |
+| `passive_ports` | | ports PASV and EPSV listen on, as `first-last` (`40000-40100`) or one port; empty: any free port |
+| `passive_address` | | IPv4 address the PASV reply announces (pipelette behind NAT); empty: the address the client connected to. EPSV sends only a port |
+| `idle_seconds` | 900 | a signed-in client that sends nothing for this long outside a transfer gets 421 and is disconnected; 0: never |
+
 ### `socks`, `httpconnect`
 
 Proxies to pipelette's own servers (TTerm's and PuTTY's proxy settings):

@@ -38,7 +38,7 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | CHARSET (RFC 2066) | yes: answered when the client asks (not offered) | |
 | Kermit | no | in-band transfer on `vfs` |
 | IND$FILE | yes: DFT mode, from the 3270 menu's command line | checked with s3270 |
-| FTP (RFC 959) | no | `proto/ftp` on `vfs` |
+| FTP (RFC 959) | yes: passive only, on the session's files | checked with curl and ftplib |
 | Serial | no (local port) | RFC 2217 with a virtual COM driver, already planned |
 | HP NS/VT | no | not planned: HP's own protocol, no public specification |
 | SSH GSSAPI (Kerberos) | no | not planned: needs a KDC |

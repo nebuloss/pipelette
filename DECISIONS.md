@@ -631,3 +631,16 @@ is the 3270 menu's Option field, so the emulator's usual "type the
 command and press Enter" start works. CUT mode is not served: emulators
 that answer the query with a DDM reply use DFT. The files are the
 session's copy of the emulated file system, like SFTP's.
+
+## FTP: passive only (2026-12-15)
+
+`proto/ftp` serves RFC 959 with RFC 1123 4.1, RFC 2389, RFC 2428 (EPSV)
+and RFC 3659 on the session's copy of the in-memory files. PORT and EPRT
+answer 502, although RFC 1123 lists PORT in the minimum implementation:
+an active data connection is an outgoing connection, which pipelette
+never opens (EPRT gets 502 rather than 522, which would suggest another
+address family works). ACCT gets 502; STRU R, MODE B/C and TYPE E get
+504; no FTPS (AUTH, PBSZ, PROT 502). A data connection from an address
+other than the client's is closed (RFC 2577). TYPE A adds CR only before
+a bare LF, so CRLF files are not doubled; SIZE and REST count bytes on
+the wire. `idle_seconds` is RFC 1123 4.1.3.2's idle timeout.

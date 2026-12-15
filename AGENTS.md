@@ -118,6 +118,8 @@ deployment").
 | `.../telnet/tn3270`, `.../telnet/tn5250` | 3270 (TN3270, TN3270E) and 5250 block modes: data streams, sign-on, test panels |
 | `.../telnet/blockpanel`, `.../telnet/ebcdic` | panels as ISPF-style files, shared by both; EBCDIC code page 037 |
 | `internal/proto/ssh` | SSH-2 policy and connection layer on x/crypto/ssh: profiles, host keys, auth, pty, exec, forwarding, agent |
+| `internal/proto/ftp` | FTP server, passive only, on vfs |
+| `internal/proto/socks`, `internal/proto/httpconnect`, `.../tunnel` | SOCKS4/4A/5 and HTTP CONNECT proxies to pipelette's own listeners |
 | `internal/proto/ssh/sftp`, `.../scp`, `.../kexlog` | SFTP v3 server, scp/rcp server side, reader of the client's clear-text KEXINIT |
 | `internal/term` | terminal types: terminfo entries (`profiles/*.ti`) + `profiles.json`, tparm, key decoder, identification |
 | `internal/term/screen`, `internal/term/vtparse` | the abstract drawing operations; ECMA-48 sequence splitter |
