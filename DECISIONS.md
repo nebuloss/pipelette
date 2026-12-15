@@ -475,9 +475,9 @@ A server's Overview shows its status (live figures only: the header has
 the address and state) and its emulation, read only; the emulation and
 terminal type are changed in the Emulation settings dialog, saved on
 their own (the server restarts, closing its connections). Its Settings
-page has a one-line emulation summary with the same button, then the
-address, the protocol's settings, the connections and removing it,
-edited as one draft saved by one bar.
+page has the address, the protocol's settings, the connections and
+removing it, edited as one draft saved by one bar; the emulation is on
+the Overview only.
 
 ## Health on the overview
 
