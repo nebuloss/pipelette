@@ -43,6 +43,16 @@ func (n *newEnviron) Busy() bool {
 	return n.pending && n.c.Enabled(telnet.Him, telnet.OptNewEnviron)
 }
 
+// Ask sends SEND with a list chosen by a block mode (telnet.EnvAsker).
+func (n *newEnviron) Ask(list []byte) bool {
+	if !n.c.Enabled(telnet.Him, telnet.OptNewEnviron) {
+		return false
+	}
+	n.pending = true
+	n.c.SendSub(telnet.OptNewEnviron, append([]byte{telnet.SubSEND}, list...)...)
+	return true
+}
+
 func (n *newEnviron) Sub(data []byte) {
 	// RFC 1572: only the WILL side sends IS and INFO.
 	if len(data) == 0 || !n.c.Enabled(telnet.Him, telnet.OptNewEnviron) {

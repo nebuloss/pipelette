@@ -1,6 +1,8 @@
 package opts
 
 import (
+	"encoding/hex"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -148,6 +150,23 @@ func envReversed(b []byte) bool {
 	return false
 }
 
+// envShown is the display form of the variables the session environment
+// must not hold as sent (RFC 4777): IBMRSEED is 8 binary bytes, shown in
+// hexadecimal; IBMSUBSPW is a password or its substitute, shown as its
+// length. The value sent is kept on the connection (Conn.EnvRaw).
+func envShown(name, value string) (string, bool) {
+	switch name {
+	case "IBMRSEED":
+		return strings.ToUpper(hex.EncodeToString([]byte(value))), true
+	case "IBMSUBSPW":
+		if value == "" {
+			return "", true
+		}
+		return fmt.Sprintf("<%d bytes, hidden>", len(value)), true
+	}
+	return value, false
+}
+
 // envApply records the defined variables in the session and a fact
 // listing their names; USER pre-fills the login name (see Serve).
 func envApply(c *telnet.Conn, fact string, items []envItem) {
@@ -165,7 +184,12 @@ func envApply(c *telnet.Conn, fact string, items []envItem) {
 			}
 			have++
 		}
-		s.SetEnv(it.Name, it.Value)
+		value := it.Value
+		if shown, hidden := envShown(it.Name, value); hidden {
+			c.SetEnvRaw(it.Name, value)
+			value = shown
+		}
+		s.SetEnv(it.Name, value)
 		names = append(names, it.Name)
 	}
 	all := make([]string, 0, len(s.Env()))

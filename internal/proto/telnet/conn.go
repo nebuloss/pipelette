@@ -37,6 +37,7 @@ type Conn struct {
 	kick     chan struct{}
 	ao       bool
 	rec      records // block mode (records.go)
+	envRaw   map[string]string
 }
 
 func newConn(nc net.Conn, offers []Option) *Conn {
@@ -143,6 +144,24 @@ func (c *Conn) SendSub(code byte, data ...byte) {
 func (c *Conn) SendCommand(cmd byte) {
 	c.log.Debug("Sent telnet data", "command", CommandName(cmd))
 	c.send([]byte{IAC, cmd})
+}
+
+// SetEnvRaw keeps the value a client sent for a variable the session
+// environment shows only in a display form: RFC 4777's binary seed and
+// its password (or password substitute), which must not reach logs or
+// the admin UI. Called with the negotiation lock held.
+func (c *Conn) SetEnvRaw(name, value string) {
+	if c.envRaw == nil {
+		c.envRaw = map[string]string{}
+	}
+	c.envRaw[name] = value
+}
+
+// EnvRaw returns a value kept by SetEnvRaw. Called with the negotiation
+// lock held.
+func (c *Conn) EnvRaw(name string) (string, bool) {
+	v, ok := c.envRaw[name]
+	return v, ok
 }
 
 // SetFact records a negotiated item as "telnet.<key>".

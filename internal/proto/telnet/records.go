@@ -203,6 +203,48 @@ func (c *Conn) RequestRecords(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// EnvAsker is implemented by the NEW-ENVIRON handler: Ask sends SEND
+// with a list of variables (the bytes after SEND, RFC 1572) and reports
+// whether it could (the client agreed to NEW-ENVIRON); Busy is true
+// until the answer (IS) arrives.
+type EnvAsker interface {
+	Ask(list []byte) bool
+	Busy() bool
+}
+
+// AskEnv asks the client for environment variables through NEW-ENVIRON
+// and waits, up to d, for its answer: a block mode asking again with its
+// own list (RFC 4777's server seed travels in one). It reports whether
+// the answer came.
+func (c *Conn) AskEnv(ctx context.Context, list []byte, d time.Duration) bool {
+	c.mu.Lock()
+	a, ok := c.handlers[OptNewEnviron].(EnvAsker)
+	ok = ok && a.Ask(list)
+	c.mu.Unlock()
+	if !ok {
+		return false
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	for {
+		c.mu.Lock()
+		busy := a.Busy()
+		c.mu.Unlock()
+		if !busy {
+			return true
+		}
+		select {
+		case <-c.kick:
+		case <-t.C:
+			return false
+		case <-ctx.Done():
+			return false
+		case <-c.s.Done():
+			return false
+		}
+	}
+}
+
 // Lock takes the negotiation lock, for a block mode calling the option
 // methods (Request, SendSub, Handler) as handlers do.
 func (c *Conn) Lock() { c.mu.Lock() }
