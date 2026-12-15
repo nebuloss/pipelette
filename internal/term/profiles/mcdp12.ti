@@ -1,31 +1,34 @@
-# Written for pipelette; ncurses' p12-m describes the Prism-12 in MDC
-# mode from MDIS documentation, not TTerm's emulation, so this one is our
-# own. Sources: what TTerm for Linux 2.1.2 accepts in its McDonnell
-# Douglas P12 emulation, MCDP (native) mode, its default (parser and key
-# tables, read for pipelette), cross-checked with ncurses p12-m (same
-# home, cursor moves, clears, ETX attribute codes, CSI insert/delete and
-# cursor on/off).
-# Left out: the ANSI and MF40 personalities, the message line, protected
-# fields, the packet transfer protocol and key programming.
+# Written for pipelette from ncurses' p12-m entry (MDC Prism-12 in MDC
+# emulation mode, written from MDIS documentation) and its relatives p4
+# and p8 in the same file. No P12 manual is public. TTerm for Linux 2.1.2
+# is a client this entry is tested with; the parts below marked "TTerm
+# only" have no other source.
+# Left out: the ANSI and MF40 personalities, the message line (GS E3 /
+# GS E5), protected fields, slave printing and key programming.
 #
-# cup: CSI row;col H, 1-based, which TTerm's MCDP mode accepts and
-# ncurses p12-m uses. The native VT row DLE column (BCD) form only reaches
-# column 79 and sends NUL, DLE, DC1 and DC3 as coordinates, so it is not
-# used. Attributes are ETX + code and take one cell (xmc#1); the code is
-# '@' + bits: 1 dim, 2 underline, 4 reverse, 8 invisible, 16 blink.
-# ncurses p12-m swaps underline (16) and blink (2); TTerm is followed.
-mcdp12|MCDONNELL-DOUGLAS-P12|McDonnell Douglas P12 in MCDP mode (TTerm for Linux emulation),
+# cup: CSI row;col H, 1-based, as p12-m has it. The native VT row DLE
+# column form (p4: row + 0x20, column in BCD, NUL, DC1 and DC3 dodged with
+# a BS) is not used. Attributes are ETX + code and take one cell (xmc#1);
+# the code is '@' + bits: 1 dim, 2 blink, 4 reverse, 8 invisible, 16
+# underline (p12-m's sgr). SO and SI switch the character set (p12-m's
+# sgr); which set is in G1 is TTerm only: DEC Special Graphics,
+# designated with ESC ) 0. Keys are TTerm only (ncurses removed the P12's
+# key definitions): F1 STX 0 1 CR ... and the native control-character
+# cursor keys. The DA reply in profiles.json is TTerm only too.
+mcdp12|MCDONNELL-DOUGLAS-P12|McDonnell Douglas P12 in MCDP mode,
+	am,
+	msgr,
 	cols#80,
 	lines#24,
 	xmc#1,
 	acsc=``aaffggjjkkllmmnnooppqqrrssttuuvvwwxxyyzz{{||}}~~,
 	bel=^G,
-	blink=^CP,
+	blink=^CB,
 	civis=\035\344,
 	clear=^L,
 	cnorm=\035\342,
 	cr=\r,
-	cub1=^U,
+	cub1=^H,
 	cud1=\n,
 	cuf1=^F,
 	cup=\E[%i%p1%d;%p2%dH,
@@ -40,6 +43,7 @@ mcdp12|MCDONNELL-DOUGLAS-P12|McDonnell Douglas P12 in MCDP mode (TTerm for Linux
 	ht=^I,
 	ich1=\E[@,
 	il1=\E[L,
+	ind=\n,
 	invis=^CH,
 	kbs=^H,
 	kcbt=^Y,
@@ -76,10 +80,10 @@ mcdp12|MCDONNELL-DOUGLAS-P12|McDonnell Douglas P12 in MCDP mode (TTerm for Linux
 	khome=^A,
 	rev=^CD,
 	rmacs=^O,
-	rmso=^C@,
-	rmul=^C@,
-	sgr=\003%{64}%?%p5%t%{1}%|%;%?%p2%t%{2}%|%;%?%p1%p3%|%t%{4}%|%;%?%p7%t%{8}%|%;%?%p4%t%{16}%|%;%c,
-	sgr0=^C@,
+	rmso=^C\s,
+	rmul=^C\s,
+	sgr=\003%'@'%?%p1%p3%|%t%{4}%+%;%?%p2%t%{16}%+%;%?%p4%t%{2}%+%;%?%p5%t%{1}%+%;%?%p7%t%{8}%+%;%c%?%p9%t\016%e\017%;,
+	sgr0=^C\s,
 	smacs=^N,
 	smso=^CD,
-	smul=^CB,
+	smul=^CP,

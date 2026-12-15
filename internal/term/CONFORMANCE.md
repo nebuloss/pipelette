@@ -33,7 +33,62 @@ host ends its message with ETX.
 
 Nine entries have no ncurses source: `t27`, `vip7800`, `97801`, `v103`,
 `v105`, `mcdp12`, `freedom100`, `icl7561`, `wang2110`. They are written
-from the control sequences and key bytes TTerm for Linux's emulations
-accept and send, cross-checked with the public entries and manuals cited
-in their specs; each file's header says what was left out and where the
-sources disagree.
+from public sources, in this order: the manufacturer's manuals, then
+terminfo entries (ncurses, Terms' 97801 entry), then open-source
+emulators (C-Kermit for Windows). TTerm for Linux, a commercial
+emulator, is a client they are tested with, not a reference: where it
+differs from the public sources, the sources are followed and the
+difference is listed below. TTerm is the only source of what has no
+public one, and each entry's specs say which parts those are (most of
+`icl7561`, the Wang part of `wang2110`, the keys of `mcdp12` and `v105`).
+Each `.ti` header gives the sources per capability and what was left
+out.
+
+| Entry | Reference | Checked by |
+|---|---|---|
+| `t27` | T27 Programming Reference (Unisys 1196904) section 3; TD830 System Reference (Burroughs 1093788) appendix E | `TestTTermCursorAddress`, `TestTTermAttributes`, `TestTTermSequences`, `TestEndOfMessage` |
+| `vip7800` | ncurses `vip` and its command list; Datapro C25-480 | the same, `TestTTermKeys` |
+| `97801` | Terms' 97801 terminfo; ckwin's 97801 emulation | the same |
+| `v103` | V103 Terminal Programmer's Guide (Stratus R242-00); ncurses `tvi955` | the same |
+| `v105` | VT220 Programmer Reference; R242-00 table 2-1 (shifted arrows); keys otherwise TTerm | `TestTTermKeys` |
+| `mcdp12` | ncurses `p12-m`, `p4`, `p8`; keys, G1 set and DA reply TTerm | `TestTTermAttributes`, `TestTTermKeys`, `TestTTermIdentity` |
+| `freedom100` | Freedom ONE Series User's Guide (LIT001-01-1); ncurses `f100`, `f110`, `f200` | `TestTTermAttributes`, `TestTTermKeys` |
+| `icl7561` | TTerm only (partial) | `TestTTermCursorAddress`, `TestTTermAttributes`, `TestEndOfMessage` |
+| `wang2110` | Wang 741-1740 (operating modes); VT220 Programmer Reference; Wang modes, keys and DA reply TTerm (partial) | `TestTTermKeys`, `TestTTermIdentity`, `TestPartialNote` |
+
+### TTerm quirks
+
+Where TTerm for Linux 2.1.2 differs from the public sources. The entries
+follow the sources; test screens do not depend on these points.
+
+- **T27:** EOT clears the page (the manual makes it a sequence error);
+  ESC N / ESC O (page reverse video), ESC ' (attribute by code) and
+  ESC R P (save the configuration) are ignored.
+- **VIP7800:** ESC [ row ; column H is read with no -1 (0-based), and a
+  1-based 24;80 puts TTerm in its error state: `cup` uses the
+  ESC [ rrr ccc f form, which TTerm reads 1-based. The line-drawing
+  block (p) shows as a space. A line-drawing run in transmitted data
+  ends with one wrong character instead of ESC F (ncurses' line-graphic
+  mode reset).
+- **97801:** CSI c is answered with a DA string (ckwin treats it as a
+  reset; the entry never sends it), and TTerm's DA parameters
+  (?62;1;2;6;7;8;9) differ from ckwin's (?62;1;2;6;8;9;15;44). ESC R k
+  is read as "program key k"; ckwin reads the byte after ESC R as a PU2
+  sub-command.
+- **V103:** ESC o / ESC n are screen off / on (the TeleVideo pairing);
+  the manual has ESC n off, ESC o on. Neither is used, and screen off
+  has no visible effect in TTerm. Low intensity is TTerm's ESC ) (write
+  protect, shown dim), not the manual's ESC [ = 5 h, which the entry
+  uses. The ESC [ ? 6 n reply is ESC [ rr ; ccc R with no page, the
+  manual's is ESC [ page ; line ; col R; ESC [ 6 n is not answered.
+  ESC \ only sets the page length (the manual's default meaning, with
+  enhancements on, is the overscan attribute); ESC e ( ) * + set the
+  number of lines, which the manual has no host sequence for. Line
+  graphics Y is a right bar (the manual's is a left bar), and P and Q
+  are drawn as the middle line. Ctrl-F12 sends a garbled string; the
+  manual's is SOH = CR. TTerm's V102 announces itself as v103.
+- **V105:** the DEC line sizes (ESC # 3..6) are ignored.
+- **Freedom One:** Left Arrow sends CAN, which TTerm's own parser does
+  not handle, so a host that echoes it sees no movement. ESC d (normal
+  video) is a no-op and ESC b (reverse video) does not reverse the
+  screen.

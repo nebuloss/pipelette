@@ -1,23 +1,38 @@
 # Written for pipelette; there is no terminfo entry for this terminal.
-# Sources: what TTerm for Linux 2.1.2 accepts in its T27 emulation (its
-# parser and key tables, read for pipelette), cross-checked with the
-# TD730/TD830 System Reference Manual (Burroughs 1093788, appendix E).
+# Sources, in order: the T27 Programming Reference Manual (Unisys 1196904,
+# section 3, escape sequences) and the TD730/TD830 System Reference Manual
+# (Burroughs 1093788, appendix E). TTerm for Linux 2.1.2 is a client this
+# entry is tested with, not a source.
 # Character mode only: forms mode, field delimiters (FS GS RS US), pages,
-# search, the status lines and the function-key loads are left out.
+# search, the status lines, host transmit (ESC () and the function-key
+# loads (ESC R D/K) are left out.
 #
-# cup: ESC " column row, both + 0x20, column first. clear: FF (clear the
-# page and home). Attributes are markers that take one cell (xmc#1); each
-# one replaces the previous, so sgr picks one. TTerm maps SI to blink and
-# CAN to underline (the TD830 manual says the opposite); TTerm is
-# followed. No cr: TTerm's CR adds a line feed by default (ExpandDataCR).
-# The keyboard is local: only TRANSMIT, SPECIFY and host-loaded function
-# keys send anything, so no key capability is listed.
-t27|UNISYS-T27|UNISYS-TD830|td830|Unisys T27 (TTerm for Linux emulation),
+# cup: ESC " column row, each 0x1F + the 1-based position (0x20 + the
+# 0-based one), column first (1196904 p. 3-26; 1093788 table E-1).
+# clear: FF, clear the page and home. Attributes are markers stored at
+# the cursor that take one cell (xmc#1; 1196904 pp. 3-41..3-43, 1093788
+# pp. 3-9/3-10): SO reverse, SI underline, CAN blink, EM secure (hidden),
+# SUB bright, ETB end; each replaces the previous, so sgr picks one. SO
+# and SI are attributes while the "SO/SI XTN" option is off, its default.
+# ich1 and dch1 are the by-line forms ESC ! and ESC % (ESC @ and ESC P
+# shift the whole page). ESC > and ESC < move the cursor's line up and
+# down by exchanging it with its neighbour (p. 3-35); they are not cursor
+# moves and are not used. No cr: CR is CR LF by default (option "CR
+# Interpretation", p. 3-11). Each host message ends with ETX (XEOM in
+# profiles.json), which aligns the cursor and unlocks the keyboard
+# (p. 3-59).
+# The keyboard is local: only TRANSMIT, SPCFY and host-loaded function
+# keys send anything (section 2), so no key capability is listed.
+#
+# TTerm quirks (the manuals are followed): TTerm clears the page on EOT,
+# which the manual treats as a sequence error; it ignores ESC N / ESC O
+# (page reverse video), ESC ' (attribute by code) and ESC R P (save).
+t27|UNISYS-T27|UNISYS-TD830|td830|Unisys T27,
 	cols#80,
 	lines#24,
 	xmc#1,
 	bel=^G,
-	blink=^O,
+	blink=^X,
 	bold=^Z,
 	clear=^L,
 	cub1=^H,
@@ -25,19 +40,19 @@ t27|UNISYS-T27|UNISYS-TD830|td830|Unisys T27 (TTerm for Linux emulation),
 	cuf1=\EC,
 	cup=\E"%p2%' '%+%c%p1%' '%+%c,
 	cuu1=^S,
-	dch1=\E|P,
+	dch1=\E%%,
 	dl1=\EM,
 	ed=\EJ,
 	el=\EK,
 	home=^T,
 	ht=^I,
-	ich1=\E@,
+	ich1=\E!,
 	il1=\EL,
 	invis=^Y,
 	rev=^N,
 	rmso=^W,
 	rmul=^W,
-	sgr=%?%p7%t\031%e%p1%p3%|%t\016%e%p4%t\017%e%p2%t\030%e%p6%t\032%e\027%;,
+	sgr=%?%p7%t\031%e%p1%p3%|%t\016%e%p4%t\030%e%p2%t\017%e%p6%t\032%e\027%;,
 	sgr0=^W,
 	smso=^N,
-	smul=^X,
+	smul=^O,

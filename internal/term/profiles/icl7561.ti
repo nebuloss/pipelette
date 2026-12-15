@@ -1,11 +1,13 @@
-# Written for pipelette; there is no terminfo entry and no public manual
-# for this terminal. Source: what TTerm for Linux 2.1.2 accepts in its
-# ICL 7561 emulation (its parser and key tables, read for pipelette).
-# Partial: the 7561 is a forms terminal. Only what a character screen
-# needs is here: clear, addressing, and the field markers used as
-# attributes. There is no erase to end of line or screen, no insert or
-# delete, no scrolling region, no line drawing, no identification, and
-# the keyboard is local (only SEND transmits), so no key is listed.
+# Written for pipelette; there is no terminfo entry, no open-source
+# emulator and no public manual for this terminal: the only public fact
+# is its 25 x 80 screen (Wikipedia, "ICL 7500 series"). Everything else
+# comes from TTerm for Linux 2.1.2's ICL 7561 emulation, the client this
+# entry is tested with, so the entry stays partial and experimental.
+# The 7561 is a forms terminal. Only what a character screen needs is
+# here: clear, addressing, and the field markers used as attributes.
+# There is no erase to end of line or screen, no insert or delete, no
+# scrolling region, no line drawing, no identification, and the keyboard
+# is local (only SEND transmits), so no key is listed.
 #
 # cup: VT row then HT column, each + 0x20. clear: ESC @, then the cursor
 # is put home with cup. Attributes are field markers that take one cell
@@ -14,8 +16,10 @@
 # normal one, which sgr0 uses (so text after a reset is an input field).
 # DC1 and DC3, the other markers, are XON and XOFF and are not used. Each
 # message from the host ends with ETX (XEOM in profiles.json), which
-# unlocks the keyboard after a SEND.
-icl7561|ICL-7561|ICL 7561 (TTerm for Linux emulation),
+# unlocks the keyboard after a SEND; an ESC 1 (more to come) or ESC 4
+# (read request) in the message keeps it locked, so neither is sent.
+# Line 25 is the message line when ESC C sets mode bit 1.
+icl7561|ICL-7561|ICL 7561,
 	cols#80,
 	lines#25,
 	xmc#1,

@@ -1,31 +1,46 @@
 # Written for pipelette; FTX's v103 terminfo is not public and ncurses has
-# none. Sources: what TTerm for Linux 2.1.2 accepts in its Stratus V103
-# emulation (its parser and key tables, read for pipelette), cross-checked
-# with ncurses' tvi955 (the V102/V103 screen side is essentially a
-# TeleVideo 955, vt100.net/shuford). The V103 Terminal Programmer's
-# Guide (Stratus R242-00) is the terminal's manual; it was not checked
-# line by line.
-# Left out: pages, protect mode, block mode, the user and status lines,
+# none. Sources, in order: the V103 Terminal Programmer's Guide (Stratus
+# R242-00, 1990: appendices B and C list every sequence; table 2-1 the
+# ASCII keyboard; table 3-7 coordinates; table 3-14 attributes; table A-4
+# line graphics), then ncurses' tvi955, since the V103 runs as a TeleVideo
+# 955 by default. TTerm for Linux 2.1.2 is a client this entry is tested
+# with, not a source.
+# Left out: pages, protect and block modes, the information lines,
 # monitor mode, printing and key programming.
 #
-# cup: ESC = row column, both + 0x20, row first; column 80 and beyond is
-# ESC = row ~ (column - 0x30). Attributes (ESC G code) take one cell by
-# default, which is TTerm's default (ESC F 0): xmc#1, and sgr builds the
-# one code (1 invisible, 2 blink, 4 reverse, 8 underline). Half intensity
-# is ESC ) ... ESC ( and takes no cell. Line drawing: ESC $ ... ESC %,
-# the TeleVideo letters ncurses' tvi955 uses.
-# Keys are the V103's (Up ^P, F1 ^A space CR); TTerm's V102 also
-# announces v103 but has the TVI955 keyboard, so its arrows will show as
-# control characters.
-v103|STRATUS-V103|v102|Stratus V103 (TTerm for Linux emulation),
+# cup: ESC = line column, each 0x1F + the 1-based position (0x20 + the
+# 0-based one), line first; columns 81-132 are ~ then the column byte
+# counted from 81 (table 3-7). clear: ESC + (clear all, fill characters),
+# then RS to be sure of home. Attributes (ESC G code, table 3-14): 1
+# blank, 2 blink, 4 reverse, 8 underline, ORed into one code, so sgr
+# builds it; the manual does not say whether the code takes a cell on
+# the main screen, a TeleVideo 955's default (ESC F 0) does: xmc#1. Low
+# intensity is a mode, ESC [ = 5 h / l, that takes no cell (p. 3-14).
+# Line drawing: ESC $ ... ESC %, with table A-4's letters (P and Q are
+# the horizontal lines at scan lines 1 and 9).
+# Keys are the ASCII keyboard's (table 2-1): F1 ^A space CR, Up ^P,
+# Shift-Up ESC p, Home RS; kf13-kf24 are Shift-F1..F12, the names
+# pipelette displays, so F13-F20 are not listed. Prev and Next Screen (ESC [ 5 ~, ESC [ 6 ~) and
+# Print (ESC P) are from TTerm's V103 keyboard only: the manual's EPC
+# keyboard table is misaligned on those rows.
+#
+# TTerm quirks (the manual is followed): TTerm pairs ESC o / ESC n as
+# screen off / on (TeleVideo), the manual ESC n off / ESC o on; neither is
+# used, and screen off has no effect in TTerm. TTerm's dim is ESC ) (write
+# protect, dim), not ESC [ = 5 h. Its ESC [ ? 6 n reply is ESC [ rr ; ccc R
+# with no page, the manual's ESC [ page ; line ; col R. Graphics Y is a
+# left bar in the manual and a right one in TTerm; P and Q are both a
+# middle line. Ctrl-F12 sends a garbled string in TTerm (manual: ^A = CR).
+# TTerm's V102 also announces v103, with a TeleVideo 955 keyboard.
+v103|STRATUS-V103|v102|Stratus V103,
 	cols#80,
 	lines#24,
 	xmc#1,
-	acsc=0_`RjHkGlFmEnIqKtMuLvOwNxJ,
+	acsc=0_`RjHkGlFmEnIoPqKsQtMuLvOwNxJ,
 	bel=^G,
 	blink=\EG2,
 	cbt=\EI,
-	clear=\E*,
+	clear=\E+^^,
 	cr=\r,
 	csr=\E[%i%p1%d;%p2%dr,
 	cub1=^H,
@@ -34,7 +49,7 @@ v103|STRATUS-V103|v102|Stratus V103 (TTerm for Linux emulation),
 	cup=\E=%p1%' '%+%c%?%p2%{79}%>%t~%p2%{48}%-%c%e%p2%' '%+%c%;,
 	cuu1=^K,
 	dch1=\EW,
-	dim=\E),
+	dim=\E[=5h,
 	dl1=\ER,
 	ed=\EY,
 	el=\ET,
@@ -43,6 +58,9 @@ v103|STRATUS-V103|v102|Stratus V103 (TTerm for Linux emulation),
 	ich1=\EQ,
 	il1=\EE,
 	invis=\EG1,
+	kHOM=\E[H,
+	kLFT=\Eb,
+	kRIT=\Ef,
 	kbs=^H,
 	kcbt=\EI,
 	kcub1=^B,
@@ -85,8 +103,8 @@ v103|STRATUS-V103|v102|Stratus V103 (TTerm for Linux emulation),
 	rmacs=\E%,
 	rmso=\EG0,
 	rmul=\EG0,
-	sgr=\EG%{48}%?%p7%t%{1}%|%;%?%p4%t%{2}%|%;%?%p1%p3%|%t%{4}%|%;%?%p2%t%{8}%|%;%c%?%p5%t\E)%e\E(%;,
-	sgr0=\EG0\E(,
+	sgr=\EG%{48}%?%p7%t%{1}%|%;%?%p4%t%{2}%|%;%?%p1%p3%|%t%{4}%|%;%?%p2%t%{8}%|%;%c%?%p5%t\E[=5h%e\E[=5l%;,
+	sgr0=\EG0\E[=5l,
 	smacs=\E$,
 	smso=\EG4,
 	smul=\EG8,

@@ -1,5 +1,5 @@
 {
-  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names); XEOM: sent after each block of output, for block-mode terminals whose keyboard stays locked until the host ends its message. note: what a partial entry leaves out, shown in its summary. Entries without an ncurses source (t27, vip7800, 97801, v103, v105, mcdp12, freedom100, icl7561, wang2110) are written for pipelette from TTerm for Linux's emulation tables.",
+  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names); XEOM: sent after each block of output, for block-mode terminals whose keyboard stays locked until the host ends its message. note: what a partial entry leaves out, shown in its summary. Entries without an ncurses source (t27, vip7800, 97801, v103, v105, mcdp12, freedom100, icl7561, wang2110) are written for pipelette from the manuals, terminfo entries and open-source emulators in their specs, in that order; TTerm for Linux is a client they are tested with, and the only source of the parts their specs and .ti headers say so (most of icl7561 and the Wang-specific part of wang2110).",
   "ansi": {
     "specs": [
       {
@@ -379,18 +379,18 @@
   "t27": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's Unisys T27 emulation tables"
-      },
-      {
         "id": "Unisys 1196904",
-        "title": "T27 Programming Reference Manual (1987)",
+        "title": "T27 Programming Reference Manual (1987), section 3",
         "url": "https://archive.decromancer.ca/bitsavers.org/pdf/burroughs/Terminal/T27/1196904_T27_Programming_Reference_Manual_198708.pdf"
       },
       {
         "id": "Burroughs 1093788",
         "title": "TD730/TD830 System Reference Manual (1979), appendix E",
         "url": "https://archive.decromancer.ca/bitsavers.org/pdf/burroughs/terminal/TD83x/1093788_TD730_TD830_System_Reference_Manual_Nov79.pdf"
+      },
+      {
+        "id": "TTerm 2.1.2",
+        "title": "tested as a client (Telnet, T27 personality)"
       }
     ],
     "maturity": "experimental",
@@ -402,12 +402,18 @@
   "vip7800": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's Bull VIP7800 emulation tables"
+        "id": "ncurses vip",
+        "title": "Bull Questar 3155-7800, the ncurses terminfo entry and its VIP7800 command list (no public VIP7800 manual)",
+        "url": "https://raw.githubusercontent.com/ThomasDickey/ncurses-snapshots/master/misc/terminfo.src"
       },
       {
-        "id": "ncurses vip",
-        "title": "Bull Questar 3155-7800 (the ncurses terminfo entry, used to cross-check: no public VIP7800 manual)"
+        "id": "Datapro C25-480",
+        "title": "Honeywell VIP terminals (Datapro report): attributes stored apart from the data",
+        "url": "https://ftp.mirrorservice.org/sites/www.bitsavers.org/pdf/datapro/alphanumeric_terminals/Datapro_C25_Honeywell.pdf"
+      },
+      {
+        "id": "TTerm 2.1.2",
+        "title": "tested as a client"
       }
     ],
     "maturity": "experimental",
@@ -416,17 +422,22 @@
   "97801": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's Siemens 97801 emulation tables"
+        "id": "Terms 97801 terminfo",
+        "title": "97801-Siemens-Terminal (SINIX), the terminfo entry Terms publishes (no public 97801 programmer's manual)",
+        "url": "http://www.terms.de/knowhow/3.htm"
       },
       {
-        "id": "Terms 97801 terminfo",
-        "title": "97801-Siemens-Terminal (SINIX), the terminfo entry Terms publishes",
-        "url": "http://www.terms.de/knowhow/3.htm"
+        "id": "ckwin 97801",
+        "title": "C-Kermit for Windows, its Siemens 97801 emulation (ckoco3.c, ckcuni.c)",
+        "url": "https://github.com/davidrg/ckwin"
       },
       {
         "id": "DEC EK-VT220-RM-002",
         "title": "VT220 Programmer Reference Manual"
+      },
+      {
+        "id": "TTerm 2.1.2",
+        "title": "tested as a client"
       }
     ],
     "maturity": "experimental",
@@ -441,17 +452,17 @@
   "v103": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's Stratus V103 emulation tables"
-      },
-      {
         "id": "Stratus R242-00",
         "title": "V103 Terminal Programmer's Guide (1990)",
         "url": "https://invisible-island.net/archives/shuford/terminal/r242-00_v103_prog.pdf.gz"
       },
       {
         "id": "ncurses tvi955",
-        "title": "TeleVideo 955 (the ncurses terminfo entry, used to cross-check)"
+        "title": "TeleVideo 955, the V103's default emulation (the ncurses terminfo entry)"
+      },
+      {
+        "id": "TTerm 2.1.2",
+        "title": "tested as a client; the only source of the Prev/Next Screen and Print keys and of the ESC M reply format"
       }
     ],
     "maturity": "experimental",
@@ -463,12 +474,21 @@
   "v105": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's Stratus V105 emulation tables"
-      },
-      {
         "id": "DEC EK-VT220-RM-002",
         "title": "VT220 Programmer Reference Manual"
+      },
+      {
+        "id": "Stratus terminal news",
+        "title": "the V105 described as very similar to a DEC VT320 (vt100.net shuford archive)"
+      },
+      {
+        "id": "Stratus R242-00",
+        "title": "V103 Terminal Programmer's Guide (1990), table 2-1: the Stratus shifted arrows",
+        "url": "https://invisible-island.net/archives/shuford/terminal/r242-00_v103_prog.pdf.gz"
+      },
+      {
+        "id": "TTerm 2.1.2",
+        "title": "tested as a client; the only source of the rest of the V105 key map"
       }
     ],
     "maturity": "experimental",
@@ -479,12 +499,13 @@
   "mcdp12": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's McDonnell Douglas P12 emulation tables"
+        "id": "ncurses p12-m",
+        "title": "MDC Prism-12 in MDC emulation mode, and p4/p8, the ncurses terminfo entries written from MDIS documentation (no public P12 manual)",
+        "url": "https://raw.githubusercontent.com/ThomasDickey/ncurses-snapshots/master/misc/terminfo.src"
       },
       {
-        "id": "ncurses p12-m",
-        "title": "MDC Prism-12 in MDC emulation mode (the ncurses terminfo entry, used to cross-check: no public P12 manual)"
+        "id": "TTerm 2.1.2",
+        "title": "tested as a client; the only source of the keys, the G1 line-drawing set and the DA reply"
       }
     ],
     "maturity": "experimental",
@@ -497,17 +518,17 @@
   "freedom100": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's Liberty Freedom One emulation tables"
-      },
-      {
         "id": "Liberty LIT001-01-1",
-        "title": "Freedom ONE Series User's Guide (1987)",
+        "title": "Freedom ONE Series User's Guide (1987), appendices A and H",
         "url": "https://archive.decromancer.ca/bitsavers.org/pdf/libertyElectronics/freedom_one/LIT001-01-1_Freedom_ONE_Series_Users_Guide_1987.pdf"
       },
       {
         "id": "ncurses f100",
-        "title": "Liberty Freedom model 100 (the ncurses terminfo entry, used to cross-check)"
+        "title": "Liberty Freedom 100, 110 and 200 (the ncurses terminfo entries f100, f110, f200): the ESC G codes and cursor styles the guide leaves to its Programmer's Manual"
+      },
+      {
+        "id": "TTerm 2.1.2",
+        "title": "tested as a client; the only source of the keys other than F1-F16 and of the ESC M reply format"
       }
     ],
     "maturity": "experimental",
@@ -521,11 +542,16 @@
     "specs": [
       {
         "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's ICL 7561 emulation tables"
+        "title": "the only source: no ICL 7561 manual, terminfo entry or open-source emulator is public"
+      },
+      {
+        "id": "Wikipedia ICL 7500 series",
+        "title": "the 25 x 80 screen",
+        "url": "https://en.wikipedia.org/wiki/ICL_7500_series"
       }
     ],
     "maturity": "experimental",
-    "note": "partial: a forms terminal; no erase, insert or delete, scrolling, line drawing or identification, and only SEND transmits",
+    "note": "partial: from TTerm only; a forms terminal, with no erase, insert or delete, scrolling, line drawing or identification, and only SEND transmits",
     "extra": {
       "XEOM": "^C"
     }
@@ -533,16 +559,21 @@
   "wang2110": {
     "specs": [
       {
-        "id": "TTerm 2.1.2",
-        "title": "recovered from TTerm for Linux's Wang 2110 emulation tables"
+        "id": "Wang 741-1740",
+        "title": "2110A Terminal Maintenance Manual, section 9.6: operating modes and set-up",
+        "url": "https://www.manualslib.com/manual/3410915/Wang-2110a.html"
       },
       {
         "id": "DEC EK-VT220-RM-002",
         "title": "VT220 Programmer Reference Manual"
+      },
+      {
+        "id": "TTerm 2.1.2",
+        "title": "the only source of the Wang-specific parts: cursor mode, keys and DA reply (no public Wang programmer's reference)"
       }
     ],
     "maturity": "experimental",
-    "note": "partial: VT220 base only; no Wang native modes, status line or Wang private key set",
+    "note": "partial: VT220 base; the Wang parts come from TTerm only; no other Wang modes, status line or Wang private key set",
     "identity": {
       "query": "\\E[c",
       "reply": "^\\x1b\\[\\?77(;[0-9]+)*c$"
