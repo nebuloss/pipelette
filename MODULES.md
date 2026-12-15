@@ -668,7 +668,7 @@ in an isolated container, not pipelette code.
 7. TTerm (PLAN.md, "TTerm coverage"; docs/TTERM.md): `proto/tn3270`
    (RFC 1576, RFC 2355) with a Go `ibm3270` profile, `proto/tn5250`
    (RFC 1205, RFC 2877, RFC 4777) with a Go `ibm5250` profile; terminfo
-   profiles wy50, wy60, wy160, wyse-vp, hp2392, ibm3151, ibm3164, tvi955,
+   profiles wy50, wy60, wy160, wyse-vp, hp2392 (from the HP 2392A manual; aliases hp2392a, hp70092), ibm3151, ibm3164, tvi955,
    adm11, d210, d211, scoansi, at386, qnx, pt250, t653x, addsvp60; telnet
    options `sndloc` (RFC 779) and `charset` (RFC 2066); then Kermit and
    IND$FILE as in-band transfers on `vfs`, and `proto/ftp` (RFC 959,

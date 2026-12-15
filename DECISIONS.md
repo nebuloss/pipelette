@@ -814,3 +814,16 @@ panels, profiles, screens, seed, migrations); EBCDIC and SCS moved from
 instead of a directory name per package, and a package's sources and
 data are told apart at a glance. `admin/webdist` stays: it is build
 output.
+
+## hp2392 from HP's manual (2026-12-15)
+
+`hp2392` follows the HP 2392A Display Terminal Reference Manual
+(02390-90001) and, for fields, the 2392A/2394A manual (02394-90001);
+where ncurses' entry differs (Next/Prev keys, sgr0), the manual wins
+and internal/term/CONFORMANCE.md lists the difference. `hp70092` is an
+alias, not an entry of its own: the 700/92 reference manual is not
+public and its user's manual shows the 2392A configuration. A profile
+extra `XACSL` marks terminals whose line-drawing set ends at the end of
+the line and at each attribute change (HP): the writer sends SO again.
+Full-screen backends send `smkx` on entry and `rmkx` on exit, as curses'
+keypad() does; the 2392A sends no cursor or editing key without it.

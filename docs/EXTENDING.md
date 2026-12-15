@@ -162,7 +162,8 @@ Add `internal/screens/res/screens/<id>.json`:
 - `requires` uses the feature names of `internal/term/screen`
   (`colors-8`, `colors-256`, `truecolor`, `line-drawing`, `line-size`,
   `scroll-region`, `insert-delete`, `utf-8`, `alignment`,
-  `national-charsets`, ...).
+  `national-charsets`, `soft-labels` (programmable soft key labels:
+  terminfo `pln` and `smln`), ...).
 - Generators (`palette`, `cube256`, `ramp`, `acs`, `box`, `ruler`,
   `chargen`) are the only code; a new one goes in
   `internal/screens/generate.go`.

@@ -137,7 +137,7 @@ copied and never imported sideways from one emulation into another:
 | `cli` | a command interpreter's skeleton: command table with abbreviations, argument splitting, help from the catalog, history | `backend/shell`, `backend/mpe` |
 | `termio` | record reads and carriage control over a stream | MPE interpreter, `form/hpblock`, any protocol with native reads |
 | `term`, `term/screen` | terminfo profiles, drawing, key decoding | menu, shell editor, `form/charmode` |
-| `hp` | HP terminal escape sequences (display enhancements, format-mode fields, softkey labels, terminal ID request) | `form/hpblock`, the menu's HP tests |
+| `hp` | HP terminal escape sequences and replies: display enhancements, `ESC & a` addressing and sensing, user keys and labels, terminal ID and status, `ESC & k` modes and `ESC & s` straps, the block-transfer handshake (2392A table 6-3), format-mode fields with the 2394A edit checks, block data splitting | `form/hpblock`, the menu's HP tests |
 | `ibm/ebcdic`, `ibm/scs` | code page 037, SCS printer stream | tn3270, tn5250 (displays and printers) |
 | `vfs`, `kermit`, `pattern` | files, Kermit, test patterns | shell, MPE, FTP, SFTP, chargen |
 

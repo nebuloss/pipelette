@@ -103,6 +103,13 @@ backend draws and takes arrow keys; `exit` makes TTerm disconnect
 cleanly; three bad passwords give "Logon Failed". With `echo: client`,
 TTerm echoes locally. Turn stream mode off to check the 1537 server.
 
+HP terminal features (any protocol, TERM `hp2392`): menu → Identify sends
+`ESC * s ^` DC1 and expects `2392A` (or `70092`/`70094`); the
+soft-labels screen shows SOFTKEY / LABEL n on the eight labels; the
+enhancements screen shows HP's 15 combinations A–O. The menu turns on
+keypad transmit mode (`ESC & s 1 A`), so the key inspector sees the
+cursor and editing keys.
+
 ## 5250 printer
 
 Connect the emulator as a 5250 printer session (terminal type

@@ -131,12 +131,17 @@ func (b *Backend) Run(ctx context.Context, s *session.Session) error {
 	m.pickProfile()
 	m.buildItems()
 	go m.readLoop()
+	// Keypad transmit mode, as curses' keypad() sets it: the profile's key
+	// strings are those the terminal sends in it, and some terminals (HP
+	// 2392A) send no cursor or editing key at all without it.
+	m.keypad("smkx")
 	defer func() {
 		if m.w != nil {
 			m.w.ResetAttr()
 			m.w.Clear()
 			m.w.Flush()
 		}
+		m.keypad("rmkx")
 	}()
 	for {
 		err := m.mainMenu()
@@ -164,6 +169,13 @@ func (m *menu) pickProfile() {
 	m.dec = p.NewDecoder()
 	m.s.SetFact("menu.profile", p.Info().Name)
 	m.newWriter()
+}
+
+// keypad sends smkx or rmkx, if the profile has it.
+func (m *menu) keypad(capName string) {
+	if v, ok := m.prof.Capability(capName); ok && v != "" {
+		m.s.Write([]byte(v))
+	}
 }
 
 func (m *menu) newWriter() {
