@@ -148,6 +148,22 @@ shown.
 | `echo` | false | the server echoes (raw clients usually echo themselves) |
 | `banner` | | text sent first |
 
+### `hpvt`
+
+HP NS/VT host (HP 3000 Network Services Virtual Terminal), as TTerm's
+"HP VT" connection and freevt3k speak it. Usual port 1570; TTerm falls
+back to 1537 ("message mode"), same protocol: add a second server there
+if wanted. TERM is not negotiated: set the server's `term` (the new
+server dialog picks hp2392). Input is one key per read, echoed by the
+server.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `login` | true | ask for a name and password (this server's accounts); the prompt is session text, NS/VT has no sign-in |
+| `user` | guest | with `login: false`: the name sessions run as; no account needed |
+| `echo` | server | `server`: the terminal's local echo is off and pipelette echoes; `client`: the terminal echoes each key itself (the shell's editor still redraws its line) |
+| `break` | true | enable the terminal's Break (and ^Y on TTerm): an interrupt, like ^C; off: the terminal sends nothing for Break |
+
 ### `ftp`
 
 FTP (RFC 959, RFC 3659) on the session's own copy of the in-memory files.

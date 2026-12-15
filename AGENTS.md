@@ -118,6 +118,7 @@ deployment").
 | `.../telnet/tn3270`, `.../telnet/tn5250` | 3270 (TN3270, TN3270E) and 5250 block modes: data streams, sign-on, test panels |
 | `.../telnet/blockpanel`, `.../telnet/ebcdic` | panels as ISPF-style files, shared by both; EBCDIC code page 037 |
 | `internal/proto/ssh` | SSH-2 policy and connection layer on x/crypto/ssh: profiles, host keys, auth, pty, exec, forwarding, agent |
+| `internal/proto/hpvt` | HP NS/VT host (HP 3000 virtual terminal), character at a time |
 | `internal/proto/ftp` | FTP server, passive only, on vfs |
 | `internal/proto/socks`, `internal/proto/httpconnect`, `.../tunnel` | SOCKS4/4A/5 and HTTP CONNECT proxies to pipelette's own listeners |
 | `internal/proto/ssh/sftp`, `.../scp`, `.../kexlog` | SFTP v3 server, scp/rcp server side, reader of the client's clear-text KEXINIT |

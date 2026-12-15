@@ -20,6 +20,7 @@ const TYPE_LABELS: Record<string, string> = {
   ftp: 'FTP',
   socks: 'SOCKS',
   httpconnect: 'HTTP CONNECT',
+  hpvt: 'HP NS/VT',
 }
 
 /** "SSH", "Telnet", "Raw TCP": a server type as people say it. */

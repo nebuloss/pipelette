@@ -160,11 +160,12 @@ keyboard-interactive, none), SFTP, SCP, telnet through an SSH forward
 | 4 | IND$FILE | IBM 3270 file transfer (SC31-8913) | on TN3270, on `vfs` |
 | 4 | FTP | RFC 959, RFC 2428, RFC 4217 (FTPS later) | a protocol on `vfs`, passive mode only |
 
-Not planned: HP NS/VT (HP's own protocol, no public specification), SSH
-GSSAPI (needs a Kerberos KDC), and the terminal types with no terminfo
-entry and no public manual (Unisys T27, Bull VIP7800, Siemens 97801, ICL
-7561, Wang 2110, McDonnell Douglas P12, Liberty Freedom One, Stratus
-V10x). TTerm's serial port is tested through RFC 2217 and a virtual COM
+Recovered afterwards, from TTerm's client (reverse engineered for
+interoperability) and public sources: HP NS/VT (`proto/hpvt`), the
+terminal types with no terminfo entry (Unisys T27, Bull VIP7800, Siemens
+97801, ICL 7561, Wang 2110, McDonnell Douglas P12, Liberty Freedom One,
+Stratus V10x) and IND$FILE's CUT mode. Not served: SSH GSSAPI (needs a
+Kerberos realm). TTerm's serial port is tested through RFC 2217 and a virtual COM
 driver, as PuTTY's.
 
 ### Built-in "menu" backend

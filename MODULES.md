@@ -469,6 +469,13 @@ over any connection).
 | Kermit Protocol Manual, 6th ed. (da Cruz, 1987) | packets, Send-Init, block checks 1-3, prefixing, timeouts and retries |
 | C-Kermit extensions | long packets, attribute packets; sliding windows declined (window 1) |
 
+### `proto/hpvt`
+
+HP NS/VT, the HP 3000's virtual terminal over TCP (TTerm's "HP VT",
+freevt3k). No public specification: the message formats come from TTerm's
+client (reverse engineered for interoperability) and freevt3k's source,
+TTerm winning where they differ (CONFORMANCE.md lists each source).
+
 ### `proto/ftp`
 
 FTP for emulators with a built-in FTP client (TTerm), on the session's copy

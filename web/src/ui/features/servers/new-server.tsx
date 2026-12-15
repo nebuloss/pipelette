@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { KIND } from '../../domain/catalog'
-import { ServerDraft } from '../../domain/server'
+import { SERVER_DEFAULTS, ServerDraft } from '../../domain/server'
 import { useAction, useLoader } from '../../hooks'
 import { navigate, serverHref } from '../../route'
 import { Actions, Banner, Button, Field, Modal, Select, Stack, Switch, type SelectOption } from '../../primitives'
@@ -20,7 +20,16 @@ const USUAL_PORT: Record<string, string> = {
   time: '3737',
   socks: '1080',
   ftp: '2121',
+  hpvt: '1570',
   httpconnect: '3128',
+}
+
+/**
+ * The terminal type a protocol's servers start with, when the protocol
+ * does not carry one: NS/VT never says what the terminal is.
+ */
+const USUAL_TERM: Record<string, string> = {
+  hpvt: 'hp2392',
 }
 
 /**
@@ -47,6 +56,9 @@ export function NewServer({ onClose }: { onClose: () => void }) {
     let d = draft.withProto(name, catalog)
     // A port still at the last protocol's usual one follows the new one.
     if (p.port === '' || p.port === USUAL_PORT[draft.proto]) d = d.with({ port: USUAL_PORT[name] ?? '' })
+    // Likewise the terminal type, while it is still the last one's.
+    const usualTerm = (proto: string) => USUAL_TERM[proto] ?? SERVER_DEFAULTS.term
+    if (p.term === usualTerm(draft.proto)) d = d.with({ term: usualTerm(name) })
     setDraft(d)
   }
 

@@ -89,6 +89,20 @@ with a note: emulators often do more than their TERM says. The key
 inspector shows how each key is named for that terminal type (for
 example, cursor keys in application or normal mode).
 
+## HP NS/VT (TTerm)
+
+Add an `hpvt` server on 1570 with term `hp2392` (and one on 1537 to test
+the "message mode" fallback). In TTerm, make an "HP VT" connection to the
+host, port 1570 (stream mode on), emulation HP 700/92 or 2392. Check:
+`login:` appears and the name is echoed once, the password not at all;
+the shell prompt; each key echoes as typed, Backspace erases, arrows and
+Tab work in the editor; `echo hello` prints hello on its own line, with
+no blank line after Enter; `info` shows TERM hp2392 and `hpvt.node` =
+TTerm's "Local NS nodename"; Break (and ^Y) stops `sleep 30`; the menu
+backend draws and takes arrow keys; `exit` makes TTerm disconnect
+cleanly; three bad passwords give "Logon Failed". With `echo: client`,
+TTerm echoes locally. Turn stream mode off to check the 1537 server.
+
 ## File transfer in the session
 
 - **Kermit** (any shell server): `kermit -s /README.txt /big/1MiB.bin`

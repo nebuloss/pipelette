@@ -16,9 +16,10 @@ open, with the reason. Newest first.
 - **Telnet over TLS will accept TLS 1.0**, because TTerm offers SSL3 and
   TLS 1.0 by default and TLS 1.1/1.2 only when ticked. Go no longer has
   SSL3, so that case is shown as a refused handshake.
-- **Not planned:** HP NS/VT (no public specification), SSH GSSAPI (needs
-  a Kerberos KDC), terminal types with neither a terminfo entry nor a
-  public manual.
+- **Not planned at first:** HP NS/VT (no public specification), SSH
+  GSSAPI (needs a Kerberos KDC), terminal types with neither a terminfo
+  entry nor a public manual. All but GSSAPI were then recovered and
+  served (see the entries of 2026-12-15 below).
 
 ## 2026-12-14: a guest is asked no password, on any protocol
 
@@ -724,3 +725,22 @@ the transfer aborts (8198); PF1, CLEAR and PA2 resend the current frame;
 each download frame starts with a quadrant selector so a resend decodes
 alike; a missing file gets an abort frame with TRANS34 and no start.
 The translation tables are protocol constants and stay in Go.
+
+## HP NS/VT from TTerm and freevt3k (2026-12-15)
+
+HP never published NS/VT's message formats (the NS Message Formats
+Reference Manual is not online). `proto/hpvt` follows TTerm for Linux's
+client, reverse engineered for interoperability (no code copied), and
+the freevt3k client source (GPL, read as a description); TTerm wins where
+they differ (abort type, driver echo values, echo byte, terminate reply).
+The bridge to pipelette's sessions is character at a time: one read of
+count 1 always pending (flag 0x2000, timeout 0, clear of TTerm's
+read-with-timeout trap), the terminal's echo and line editing off, the
+server echoing through the line discipline, so the login prompt, the
+shell's editor and the menu work unchanged; MPE-style line reads are
+not used. Writes carry no carriage control (ONLCR gives CR LF). The
+session's erase character is BS, as HP terminals send it. Break and ^Y
+are the interrupt. The break-enabled words go out as 0x0101: freevt3k
+reads them unswapped into a byte. Abort, Logon Info, MPE control and
+class 10 are not used. TERM is not negotiated: the server's `term`, which
+the new server dialog sets to hp2392 for this protocol.
