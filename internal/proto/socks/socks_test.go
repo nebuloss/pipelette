@@ -2,6 +2,7 @@ package socks_test
 
 import (
 	"bufio"
+	"crypto/tls"
 	"encoding/binary"
 	"io"
 	"net"
@@ -167,5 +168,28 @@ func TestNotItself(t *testing.T) {
 	port, _ := strconv.Atoi(p)
 	if code := socks4(t, addr, port, "", ""); code != 0x5B {
 		t.Errorf("SOCKS4 to itself: %#x", code)
+	}
+}
+
+// A tunnel to a TLS server gets TLS, as a direct client does.
+func TestTunnelToTLS(t *testing.T) {
+	addrs := plugintest.StartIn(t, t.TempDir(),
+		model.Listener{Proto: "socks", Options: plugintest.Options(t, socks.Options{})},
+		model.Listener{Proto: "echo", Transport: "tls"},
+	)
+	_, p, _ := net.SplitHostPort(addrs["echo"])
+	d, err := proxy.SOCKS5("tcp", addrs["socks"], nil, proxy.Direct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := d.Dial("tcp", "localhost:"+p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	tc := tls.Client(c, &tls.Config{InsecureSkipVerify: true})
+	echoes(t, tc)
+	if v := tc.ConnectionState().Version; v == 0 {
+		t.Error("no TLS through the tunnel")
 	}
 }

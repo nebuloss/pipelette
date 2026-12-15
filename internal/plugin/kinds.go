@@ -16,6 +16,13 @@ import (
 // the listener's "transport_options".
 type Transport func(ctx context.Context, addr string, opts json.RawMessage, env TransportEnv) (net.Listener, error)
 
+// Wrapper is a transport's listener that adds its layer (TLS) to a
+// connection made inside the process: a proxy's tunnel to the listener
+// gets what a direct client does. A plain TCP listener has nothing to add.
+type Wrapper interface {
+	Wrap(net.Conn) net.Conn
+}
+
 // TransportEnv is what a transport may use.
 type TransportEnv struct {
 	Log *slog.Logger

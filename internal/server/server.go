@@ -732,7 +732,13 @@ func (s *Server) Reach(port int, remote net.Addr, from *listener) (net.Conn, str
 		srv.Close()
 		return nil, "", ErrFull
 	}
-	go l.serve(l.ctx, sc)
+	var served net.Conn = sc
+	if w, ok := l.nl.(plugin.Wrapper); ok {
+		// The tunnel's client speaks what a direct one does: TLS on a
+		// TLS listener.
+		served = w.Wrap(sc)
+	}
+	go l.serve(l.ctx, served)
 	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr(), proxied: true}, l.Name(), nil
 }
 

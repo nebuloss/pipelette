@@ -140,6 +140,13 @@ type listener struct {
 	log *slog.Logger
 }
 
+// Wrap puts TLS on a connection that did not come through Accept: a
+// proxy's tunnel to this listener (server.Reach), which must speak what a
+// direct client gets.
+func (l *listener) Wrap(c net.Conn) net.Conn {
+	return &conn{Conn: ctls.Server(c, l.cfg), log: l.log}
+}
+
 // Accept does not shake hands: that would hold up the next client. The
 // handshake runs on the connection's first read or write.
 func (l *listener) Accept() (net.Conn, error) {
