@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/hp"
+	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/proto/hpvt/vtwire"
 	"github.com/nebuloss/pipelette/internal/termio"
 )
@@ -71,6 +72,17 @@ type reads struct {
 	// noBlock: the client refused block driver mode; every block read
 	// is refused at once.
 	noBlock bool
+}
+
+// maxAhead bounds the keys kept typed ahead, as the line discipline
+// bounds its queue: completions a client sends while nobody reads are
+// dropped beyond it.
+const maxAhead = ldisc.MaxQueued
+
+// typeAhead keeps keys for the next reader, up to maxAhead (r.mu held).
+func (r *reads) typeAhead(keys []byte) {
+	keys = keys[:min(len(keys), max(0, maxAhead-len(r.ahead)))]
+	r.ahead = append(r.ahead, keys...)
 }
 
 // setupReads records the driver state the negotiation left.
@@ -248,7 +260,7 @@ func (c *conn) completed(m vtwire.Msg) {
 		case r.kind == kindRecord:
 			// Nobody waits any more (the host gave up on it): typed
 			// ahead.
-			r.ahead = append(r.ahead, typed(rc, count)...)
+			r.typeAhead(typed(rc, count))
 			r.mu.Unlock()
 			return
 		}
@@ -281,7 +293,7 @@ func (c *conn) completed(m vtwire.Msg) {
 			// The keys end the record by themselves: the read the
 			// client now holds will be typed ahead.
 			r.waiter = nil
-			r.ahead = append(r.ahead, rest...)
+			r.typeAhead(rest)
 			r.mu.Unlock()
 			c.echoTyped(w.o, rec)
 			w.ch <- rec
@@ -298,7 +310,7 @@ func (c *conn) completed(m vtwire.Msg) {
 		c.s.Input(keys)
 		return
 	}
-	r.ahead = append(r.ahead, keys...)
+	r.typeAhead(keys)
 	r.mu.Unlock()
 }
 
