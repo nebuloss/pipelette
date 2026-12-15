@@ -1,0 +1,1 @@
+NS/VT: Ctrl-Y sends the break (MPE's BREAK, the shell's interrupt); Backspace sends BS, as an HP terminal. NS/VT carries no window size: the session is 80×24.

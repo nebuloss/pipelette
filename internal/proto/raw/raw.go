@@ -52,7 +52,7 @@ func init() {
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
 		Account:   plugin.MustAccountForm(accountJSON, nil),
-		Server:    &plugin.ServerMeta{Title: "Raw TCP", Group: plugin.ServeTerminal, Port: 9000, Emulation: true},
+		Server:    &plugin.ServerMeta{Title: "Raw TCP", Group: plugin.ServeTerminal, Port: 9000, Emulation: true, Terminal: true},
 	}, New)
 }
 

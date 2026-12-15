@@ -86,7 +86,7 @@ func init() {
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
 		Account:  plugin.MustAccountForm(accountJSON, nil),
-		Server:   &plugin.ServerMeta{Title: "Telnet", Group: plugin.ServeTerminal, Port: 2323, Emulation: true, ReportsTerm: true},
+		Server:   &plugin.ServerMeta{Title: "Telnet", Group: plugin.ServeTerminal, Port: 2323, Emulation: true, ReportsTerm: true, Terminal: true},
 	}, New)
 }
 

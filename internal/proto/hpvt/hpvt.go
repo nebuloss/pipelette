@@ -38,6 +38,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 
 	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/ldisc"
@@ -69,6 +70,11 @@ var optionsJSON []byte
 //go:embed res/account.json
 var accountJSON []byte
 
+// terminalHint is what the admin terminal's keys do on NS/VT.
+//
+//go:embed res/text/terminal_hint.txt
+var terminalHint string
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "hpvt",
@@ -84,7 +90,8 @@ func init() {
 		// terminal (form/hpblock): block driver mode.
 		Native: []plugin.Device{plugin.DeviceRecord, plugin.DeviceForm},
 		// NS/VT never says what the terminal is: an HP one.
-		Server: &plugin.ServerMeta{Title: "HP NS/VT", Group: plugin.ServeTerminal, Port: 1570, Emulation: true, Term: "hp2392"},
+		Server: &plugin.ServerMeta{Title: "HP NS/VT", Group: plugin.ServeTerminal, Port: 1570, Emulation: true, Term: "hp2392",
+			Terminal: true, TerminalHint: strings.TrimSpace(terminalHint)},
 	}, New)
 }
 

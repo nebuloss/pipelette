@@ -72,6 +72,13 @@ type ServerMeta struct {
 	// protocol never says what the terminal is (NS/VT: hp2392); empty:
 	// the server's default (vt100). A term.Profiles name.
 	Term string `json:"term,omitempty"`
+	// Terminal: the admin UI's terminal opens sessions on its servers
+	// (package termclient has a client for it).
+	Terminal bool `json:"terminal,omitempty"`
+	// TerminalHint, for a protocol the admin terminal opens, says what its
+	// keys do there when it is worth saying (NS/VT's break key); a text
+	// from the protocol's res/.
+	TerminalHint string `json:"terminal_hint,omitempty"`
 }
 
 // Validate checks the metadata is complete.
@@ -95,6 +102,12 @@ func (m ServerMeta) Validate() error {
 		if !nameRE.MatchString(m.Term) {
 			return fmt.Errorf("server metadata: invalid terminal type %q", m.Term)
 		}
+	}
+	if m.Terminal && !m.Emulation {
+		return errors.New("server metadata: an admin terminal without an emulation")
+	}
+	if m.TerminalHint != "" && !m.Terminal {
+		return errors.New("server metadata: a terminal hint without the admin terminal")
 	}
 	return nil
 }

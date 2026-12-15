@@ -110,6 +110,16 @@ export class Extension {
     return m === undefined ? true : m.reports_term === true
   }
 
+  /** A protocol whose servers an admin terminal opens a session on. */
+  get opensTerminal(): boolean {
+    return this.server?.terminal === true
+  }
+
+  /** What the admin terminal's keys do on a protocol, when worth saying; '' otherwise. */
+  get terminalHint(): string {
+    return this.server?.terminal_hint ?? ''
+  }
+
   /** A terminal type's family id; '' from a server that does not say. */
   get family(): string {
     return this.info.family ?? ''

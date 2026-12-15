@@ -8,7 +8,8 @@ import { TerminalSocket, type TerminalHandlers } from '../../../api/terminal'
 import { useCatalog } from '../../catalog'
 import { LandingDraft, type Account } from '../../domain/account'
 import type { Server } from '../../domain/server'
-import { ASK, TERMINAL_PROTOCOLS, TerminalLogin, opensTerminal, terminalKeyHint } from '../../domain/terminal'
+import { KIND } from '../../domain/catalog'
+import { ASK, TerminalLogin } from '../../domain/terminal'
 import { ago } from '../../format/time'
 import { useAction, useLoader } from '../../hooks'
 import { nameItem } from '../../names'
@@ -95,7 +96,8 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
   const catalog = useCatalog()
   const [adding, setAdding] = useState(false)
   const running = server.view.state === 'running'
-  const terminal = opensTerminal(server.view.proto)
+  // The catalog says which protocols the admin terminal opens (server.terminal).
+  const terminal = catalog.extension(KIND.protocol, server.view.proto)?.opensTerminal === true
   return (
     <Stack gap={4}>
       <ListToolbar
@@ -127,7 +129,7 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
         {!terminal && (
           <Muted>
             A {catalog.protocolTitle(server.view.proto)} server carries no terminal session: an admin terminal opens on{' '}
-            {listOf(TERMINAL_PROTOCOLS.map((p) => catalog.protocolTitle(p)))} servers only.
+            {listOf(catalog.protocols.filter((p) => p.opensTerminal).map((p) => p.title))} servers only.
           </Muted>
         )}
         {!running && <Muted>The server is not running: it has no sessions.</Muted>}
@@ -389,6 +391,7 @@ export function useSessionTarget(id: string) {
 export function SessionPage({ server, id }: { server: Server; id: string }) {
   const { target, error, loading } = useSessionTarget(id)
   const confirm = useConfirm()
+  const keyHint = useCatalog().extension(KIND.protocol, server.view.proto)?.terminalHint ?? ''
   const title = target?.title
   useEffect(() => {
     if (title !== undefined) nameItem('terminals', id, title)
@@ -435,9 +438,7 @@ export function SessionPage({ server, id }: { server: Server; id: string }) {
             Close session
           </Button>
         </div>
-        {!target.readOnly && terminalKeyHint(server.view.proto) !== '' && (
-          <Muted size="xs">{terminalKeyHint(server.view.proto)}</Muted>
-        )}
+        {!target.readOnly && keyHint !== '' && <Muted size="xs">{keyHint}</Muted>}
         <SessionTerminal
           key={`${id}-${round}`}
           target={target}

@@ -95,7 +95,7 @@ func init() {
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword, plugin.AuthPublicKey},
 		Account:  plugin.MustAccountForm(accountJSON, nil),
-		Server:   &plugin.ServerMeta{Title: "SSH", Group: plugin.ServeTerminal, Port: 2222, Emulation: true, ReportsTerm: true},
+		Server:   &plugin.ServerMeta{Title: "SSH", Group: plugin.ServeTerminal, Port: 2222, Emulation: true, ReportsTerm: true, Terminal: true},
 	}, New)
 }
 

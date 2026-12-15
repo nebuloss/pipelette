@@ -182,6 +182,10 @@ export interface ServerMetaInfo {
   reports_term?: boolean
   /** The terminal type a new server starts with; absent: the default. */
   term?: string
+  /** An admin terminal opens sessions on its servers. */
+  terminal?: boolean
+  /** What the admin terminal's keys do on it, when worth saying. */
+  terminal_hint?: string
 }
 
 /** A heading protocols are listed under (plugin.ServerGroupInfo), in display order. */

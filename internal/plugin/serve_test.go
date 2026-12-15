@@ -22,6 +22,10 @@ func TestServerMetaValidate(t *testing.T) {
 		"reports, no sessions": func(m *ServerMeta) {
 			m.Term, m.Emulation, m.ReportsTerm = "", false, true
 		},
+		"terminal, no sessions": func(m *ServerMeta) {
+			m.Term, m.Emulation, m.Terminal = "", false, true
+		},
+		"hint, no terminal": func(m *ServerMeta) { m.TerminalHint = "keys" },
 	}
 	for name, f := range bad {
 		m := ok

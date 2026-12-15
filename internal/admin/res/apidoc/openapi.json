@@ -2157,6 +2157,14 @@
           "term": {
            "type": "string",
            "description": "The terminal type a new server starts with (a terminal name); absent: vt100."
+          },
+          "terminal": {
+           "type": "boolean",
+           "description": "An admin terminal opens sessions on its servers (POST /api/listeners/{id}/terminals); absent: 400."
+          },
+          "terminal_hint": {
+           "type": "string",
+           "description": "What the admin terminal's keys do on this protocol, when worth saying (NS/VT: its break key, BS, 80x24)."
           }
          },
          "required": [
@@ -2481,6 +2489,15 @@
      "term": {
       "type": "string",
       "description": "The TERM it announces; empty: xterm-256color."
+     },
+     "ended": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it ended; absent while it runs."
+     },
+     "reason": {
+      "type": "string",
+      "description": "Why it ended."
      }
     }
    },
