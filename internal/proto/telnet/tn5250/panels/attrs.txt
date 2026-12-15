@@ -1,0 +1,11 @@
+# The attribute characters every 5250 panel has. Each takes one screen
+# cell, as the 5250 display attribute it becomes.
+attr % text white
+attr + text blue
+attr ` text green
+attr ~ text high red
+attr _ input green underline
+attr @ input white underline
+attr # input hidden
+attr $ input numeric yellow underline
+attr ! input mdt green underline

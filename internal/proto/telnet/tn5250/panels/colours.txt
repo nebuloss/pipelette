@@ -1,0 +1,35 @@
+# One attribute character per display attribute.
+attr [ text blue
+attr ] text red
+attr { text pink
+attr } text green
+attr < text turquoise
+attr > text yellow
+attr ^ text white
+attr ; text blink
+attr : text white reverse
+attr ? text white underline
+---
+%  COLOURS                                                   &USER
+`  &NOTE
++
+`  Display attributes 20 to 3F
+[  Blue       3A   [  BLUE BLUE BLUE BLUE BLUE BLUE BLUE BLUE BLUE
+]  Red        28   ]  RED RED RED RED RED RED RED RED RED RED RED
+{  Pink       38   {  PINK PINK PINK PINK PINK PINK PINK PINK PINK
+}  Green      20   }  GREEN GREEN GREEN GREEN GREEN GREEN GREEN
+<  Turquoise  30   <  TURQUOISE TURQUOISE TURQUOISE TURQUOISE
+>  Yellow     32   >  YELLOW YELLOW YELLOW YELLOW YELLOW YELLOW
+^  White      22   ^  WHITE WHITE WHITE WHITE WHITE WHITE WHITE
++
+`  Highlighting
+;  Blink      2A   `
+:  Reverse    23   `
+?  Underline  26   `
++
++
++
++
++
++
++ F3=Exit   F12=Cancel

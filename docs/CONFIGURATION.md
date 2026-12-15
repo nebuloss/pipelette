@@ -131,6 +131,13 @@ printer gets a test page. Device types other than those are rejected
 with INV-DEVICE-TYPE; LU names (`CONNECT`) are taken as asked, else
 `PIPEnnnn` is given.
 
+A 5250 terminal is served the same way (RFC 1205): terminal type
+`IBM-5555-C01`, `IBM-3477-FC` (27x132), `IBM-3179-2`... with BINARY and
+END-OF-RECORD. It gets a 5250 sign-on display (USER from NEW-ENVIRON
+filled in; IBM's automatic sign-on is not done), then a menu of test
+displays; the RFC 4777 variables (DEVNAME, KBDTYPE, CODEPAGE...) are
+shown.
+
 ### `raw`
 
 | Option | Default | Meaning |

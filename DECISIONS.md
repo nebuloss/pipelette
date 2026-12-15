@@ -596,3 +596,17 @@ Connections and API calls were already stored.
   counter-proposal (RFC 2355 7.2): there is no SNA host to bind.
 - **Tested with s3270 4.3** (Debian package, unpacked on dev-build, not
   installed) in TN3270E and classic modes.
+
+## TN5250 (2026-12-15)
+
+- **Same shape as TN3270**: a telnet block mode (`proto/telnet/tn5250`),
+  chosen by the terminal type. The panel format moved to
+  `proto/telnet/blockpanel` and EBCDIC to `proto/telnet/ebcdic`, shared by
+  both: a 5250 display attribute also takes a cell, so the same ISPF-style
+  files describe 5250 displays, rendered in each data stream.
+- **No automatic sign-on (RFC 4777 IBMRSEED / IBMSUBSPW)**: the password
+  substitution is IBM's DES-based scheme, a protocol's cryptography,
+  which AGENTS.md forbids writing. NEW-ENVIRON USER fills the sign-on
+  display; the password is asked.
+- **Tested with a scripted client only**: Debian 13 dropped tn5250, and
+  tn5250j needs Java. TTerm will be the first real client.

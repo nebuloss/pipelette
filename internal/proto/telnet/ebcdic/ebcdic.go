@@ -1,4 +1,7 @@
-package tn3270
+// Package ebcdic translates IBM code page 037 (EBCDIC, US/Canada), the
+// text of the 3270 and 5250 data streams, to and from Unicode. The table
+// is a file, cp037.txt.
+package ebcdic
 
 import (
 	_ "embed"
@@ -24,7 +27,7 @@ func init() {
 		for _, f := range strings.Fields(line) {
 			v, err := strconv.ParseUint(f, 16, 32)
 			if err != nil || i >= 256 {
-				panic("tn3270: cp037.txt is malformed")
+				panic("ebcdic: cp037.txt is malformed")
 			}
 			toUni[i] = rune(v)
 			toEBC[rune(v)] = byte(i)
@@ -32,7 +35,7 @@ func init() {
 		}
 	}
 	if i != 256 {
-		panic("tn3270: cp037.txt does not hold 256 code points")
+		panic("ebcdic: cp037.txt does not hold 256 code points")
 	}
 }
 

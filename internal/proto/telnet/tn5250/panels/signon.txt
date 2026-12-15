@@ -1,0 +1,25 @@
+cursor USERID
+---
+%                                  Sign On
++                                             System . . . . . :`PIPELETTE
++                                             Subsystem  . . . :`TN5250
++                                             Display  . . . . :`&DEVNAME
++
++                 User  . . . . . . . . . . . . . .@USERID    +
++                 Password  . . . . . . . . . . . .#PASSWORD          +
++
++
+`                 A test server: nothing here is a real system.
+`                 Terminal type &TTYPE, screen &SIZE.
++
+~                 &MSG
++
++
++
++
++
++
++
++
++
++ F3=Exit

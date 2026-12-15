@@ -1,0 +1,26 @@
+cursor OPT
+---
+%  PIPELETTE 5250 TEST MENU                                  &USER
++
+`  1  Fields      output, input, hidden, numeric and preset fields
+`  2  Colours     the seven colours, reverse, underline and blink
+`  3  Keys        which key was pressed, where the cursor was, what came back
+`  4  Terminal    device, screen size, query reply, IBM environment
+`  5  Screen      the whole screen, edge to edge, numbered
++
+`  90 Sign off
++
++
++  Selection or command
+%  ===>_OPT+
++
+~  &MSG
++
++
++
++
++
++
++
++
++ F3=Exit   F12=Cancel

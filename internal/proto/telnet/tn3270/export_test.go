@@ -5,7 +5,7 @@ import "sort"
 // PanelNames lists the panels, for tests.
 func PanelNames() []string {
 	var n []string
-	for k := range panels {
+	for k := range set.Panels {
 		n = append(n, k)
 	}
 	sort.Strings(n)
@@ -14,6 +14,6 @@ func PanelNames() []string {
 
 // RenderPanel renders a panel by name, for tests.
 func RenderPanel(name string, sc Screen, vars map[string]string) ([]byte, error) {
-	b, _, err := panels[name].Render(sc, vars)
+	b, _, err := render(set.Panels[name], sc, vars)
 	return b, err
 }

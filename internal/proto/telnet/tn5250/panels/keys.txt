@@ -1,0 +1,25 @@
+cursor K1
+---
+%  KEYS                                                      &USER
+`  Press any key: Enter, F1 to F24, Help, Roll Up, Roll Down, Print,
+`  Attention, System Request. F3 twice in a row goes back.
++
+`  Key       &AID
+`  AID byte  &AIDHEX
+`  Cursor    &CURSOR
+`  Fields    &COUNT
+`  Flags     &FLAGS
+`  Record    &HEX1
+`            &HEX2
++
+`  Type here ===>_K1                                       +
+`  And here  ===>_K2                                       +
++
+`  Keys so far: &COUNTS
++
++
++
++
++
++
++ F3 twice=Exit

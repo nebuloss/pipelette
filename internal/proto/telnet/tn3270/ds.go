@@ -1,6 +1,16 @@
 package tn3270
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/nebuloss/pipelette/internal/proto/telnet/ebcdic"
+)
+
+// Encode and Decode are code page 037 (package ebcdic).
+var (
+	Encode = ebcdic.Encode
+	Decode = ebcdic.Decode
+)
 
 // The 3270 data stream (IBM GA23-0059, "3270 Information Display System
 // Data Stream Programmer's Reference"): commands, orders, field

@@ -1,0 +1,24 @@
+---
+%  TERMINAL                                                  &USER
++
+`  Terminal type   &TTYPE
+`  Query reply     &QUERY
+`  Screen          &SIZE
+`  Device name     &DEVNAME
+`  Keyboard        &KBDTYPE
+`  Code page       &CODEPAGE
+`  Character set   &CHARSET
+`  Signed in as    &USER
+`  From            &REMOTE
++
+%  IBM environment (RFC 4777 USERVARs)
+`  &E1
+`  &E2
+`  &E3
+`  &E4
+`  &E5
+`  &E6
++
++
++
++ F3=Exit   F12=Cancel

@@ -214,12 +214,11 @@ func (a *app) unhead(rec []byte) ([]byte, bool) {
 
 // show renders a panel and remembers its fields.
 func (a *app) show(name string, vars map[string]string) error {
-	p := panels[name]
 	if vars == nil {
 		vars = map[string]string{}
 	}
 	vars["USER"] = a.user
-	rec, fields, err := p.Render(a.sc, vars)
+	rec, fields, err := render(set.Panels[name], a.sc, vars)
 	if err != nil {
 		return err
 	}
