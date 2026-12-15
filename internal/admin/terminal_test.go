@@ -505,3 +505,33 @@ func TestTerminalTermForced(t *testing.T) {
 		t.Errorf("sessions %+v", list)
 	}
 }
+
+// The test menu, reached from an admin terminal, follows the arrows.
+func TestTerminalMenuArrows(t *testing.T) {
+	for _, proto := range []string{"telnet", "ssh", "raw"} {
+		t.Run(proto, func(t *testing.T) { menuArrows(t, proto) })
+	}
+}
+
+func menuArrows(t *testing.T, proto string) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	opts := map[string]any{}
+	if proto == "telnet" {
+		opts["negotiation_timeout_ms"] = 100
+	}
+	c.do("POST", "/api/listeners", map[string]any{"name": "mm", "enabled": true, "proto": proto, "addr": freeAddr(t),
+		"backend": "menu", "options": opts}, &l)
+	var a accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "zoe", "password": "pw"}, &a)
+	tm, err := c.terminalAs(l.ID, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.expect("> ")
+	tm.send("\x1b[B")
+	tm.expect("> b")
+	tm.send("\x1bOB")
+	tm.expect("> c")
+}

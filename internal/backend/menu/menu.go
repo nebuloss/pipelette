@@ -356,9 +356,9 @@ func (m *menu) mainMenu() error {
 			continue
 		}
 		switch {
-		case k.Cap == "kcuu1":
+		case arrow(k, "kcuu1", 'A'):
 			m.sel = (m.sel + len(m.items) - 1) % len(m.items)
-		case k.Cap == "kcud1":
+		case arrow(k, "kcud1", 'B'):
 			m.sel = (m.sel + 1) % len(m.items)
 		case len(k.Seq) == 1 && (k.Seq[0] == '\r' || k.Seq[0] == '\n'):
 			return m.activate(m.items[m.sel])
@@ -378,6 +378,18 @@ func (m *menu) mainMenu() error {
 			return err
 		}
 	}
+}
+
+// arrow reports whether k is the arrow key cap: the profile's own
+// sequence, or any common one (CSI, SS3, VT52), since the terminal on the
+// other end may not be the one its TERM names (a forced or chosen type),
+// or may be in the other cursor key mode.
+func arrow(k *term.Key, cap string, final byte) bool {
+	if k.Cap == cap {
+		return true
+	}
+	s := string(k.Seq)
+	return s == "\x1b["+string(final) || s == "\x1bO"+string(final) || s == "\x1b"+string(final)
 }
 
 func (m *menu) activate(it item) error {

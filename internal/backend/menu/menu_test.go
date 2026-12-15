@@ -155,3 +155,25 @@ func letterOf(t *testing.T, id string) string {
 	t.Fatalf("no item for %s", id)
 	return ""
 }
+
+// The arrows move the selection in either cursor key mode, and whatever
+// the TERM says: vt52 and ansi too.
+func TestMenuArrows(t *testing.T) {
+	for _, c := range []struct{ term, down string }{
+		{"xterm-256color", "\x1b[B"}, {"xterm-256color", "\x1bOB"},
+		{"vt52", "\x1b[B"}, {"ansi", "\x1bOB"}, {"linux", "\x1bOB"}, {"vt100", "\x1bB"},
+	} {
+		h, down := start(t, c.term), c.down
+		h.expect(txt.Help)
+		h.key(down)
+		h.expect("> " + m0(t, 1))
+		h.key("\x1b[A")
+		h.expect("> " + m0(t, 0))
+	}
+}
+
+func m0(t *testing.T, i int) string {
+	m := &menu{}
+	m.buildItems()
+	return m.items[i].key
+}
