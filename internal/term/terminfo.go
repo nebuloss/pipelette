@@ -147,8 +147,9 @@ func splitFields(line string) ([]string, error) {
 
 func (e *Entry) addField(f string) error {
 	switch {
-	case strings.HasSuffix(f, "@"):
-		// Cancelled capability: absent.
+	case strings.HasSuffix(f, "@") && !strings.ContainsAny(f, "=#"):
+		// Cancelled capability: absent. A string that ends with @
+		// (ich1=\E[@) is a value.
 		return nil
 	case strings.Contains(f, "="):
 		i := strings.IndexByte(f, '=')
