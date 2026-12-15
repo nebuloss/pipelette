@@ -45,7 +45,7 @@ func (c *conn) directTCPIP(nch xssh.NewChannel) {
 	target := net.JoinHostPort(req.Host, strconv.Itoa(int(req.Port)))
 	proto, ok := c.h.ports[int(req.Port)]
 	if !on(c.h.o.Forwarding) || !ok {
-		c.log.Info("SSH: local port forward refused", "target", target)
+		c.log.Info("Refused a local port forward", "target", target)
 		nch.Reject(xssh.Prohibited, "pipelette only forwards to its built-in services")
 		return
 	}
@@ -64,7 +64,7 @@ func (c *conn) directTCPIP(nch xssh.NewChannel) {
 		return
 	}
 	go xssh.DiscardRequests(reqs)
-	c.log.Info("SSH: local port forward", "target", target, "service", proto)
+	c.log.Info("The client opened a local port forward", "target", target, "service", proto)
 	c.setFact("ssh.local-forward", target+" -> "+proto)
 	cc := &chanConn{Channel: ch, local: addr(target), remote: addr(net.JoinHostPort(req.OrigHost, strconv.Itoa(int(req.OrigPort))))}
 	defer ch.Close()
@@ -84,7 +84,7 @@ func (c *conn) remoteForward(r *xssh.Request) {
 	}
 	r.Reply(true, xssh.Marshal(tcpipForwardReply{port}))
 	c.setFact("ssh.remote-forward", net.JoinHostPort(req.Addr, strconv.Itoa(int(port))))
-	c.log.Info("SSH: remote port forward", "addr", req.Addr, "port", port)
+	c.log.Info("The client asked for a remote port forward", "addr", req.Addr, "port", port)
 	// Show the client its forward works: one connection, a greeting.
 	go func() {
 		payload := xssh.Marshal(forwardedTCPIP{Addr: req.Addr, Port: port, OrigAddr: "127.0.0.1", OrigPort: 40001})
@@ -100,7 +100,7 @@ func (c *conn) remoteForward(r *xssh.Request) {
 			}
 		}
 		if err != nil {
-			c.log.Info("SSH: client refused a forwarded connection", "err", err)
+			c.log.Info("The client refused a forwarded connection", "err", err)
 			return
 		}
 		go xssh.DiscardRequests(reqs)

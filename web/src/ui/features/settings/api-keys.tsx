@@ -25,7 +25,6 @@ import {
   useConfirm,
 } from '../../primitives'
 import { trafficHref } from '../../route'
-import { tokenCallsHref } from '../traffic/api-calls'
 
 /** The two scopes, as the create form offers them and the list names them. */
 const SCOPES: { id: TokenScope; title: string; description: string }[] = [
@@ -160,7 +159,6 @@ function TokenRow({ token: t, onRevoked }: { token: ApiToken; onRevoked: () => v
           )}
         </div>
       </div>
-      <AppLink href={tokenCallsHref(t.name)}>Its calls</AppLink>
       <IconButton label={`Revoke ${t.name}`} tone="error" onClick={() => void revoke()}>
         <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
       </IconButton>

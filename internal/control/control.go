@@ -100,7 +100,7 @@ func (c *Control) Seed(ctx context.Context) error {
 			accounts++
 		}
 	}
-	c.log.Info("New database: default servers and guest accounts added", "listeners", len(d.Listeners), "accounts", accounts)
+	c.log.Info("Created a new database with the default servers and guest accounts", "listeners", len(d.Listeners), "accounts", accounts)
 	return nil
 }
 
@@ -149,14 +149,14 @@ func (c *Control) setAccounts(ctx context.Context, l model.Listener) error {
 // open opens a listener with its accounts.
 func (c *Control) open(ctx context.Context, l model.Listener) error {
 	if err := c.setAccounts(ctx, l); err != nil {
-		c.log.Error("Accounts could not be loaded", "listener", l.Name, "err", err)
+		c.log.Error("Could not load the accounts", "listener", l.Name, "err", err)
 	}
 	_, err := c.srv.Open(l)
 	c.errMu.Lock()
 	defer c.errMu.Unlock()
 	if err != nil {
 		c.openErr[l.ID] = err.Error()
-		c.log.Error("Server could not start", "listener", l.Name, "addr", l.Addr, "err", err)
+		c.log.Error("Could not start the server", "listener", l.Name, "addr", l.Addr, "err", err)
 		return err
 	}
 	delete(c.openErr, l.ID)
@@ -265,7 +265,7 @@ func (c *Control) CreateListener(ctx context.Context, l model.Listener) (Listene
 	if err != nil {
 		return ListenerView{}, err
 	}
-	c.log.Info("Server added", "listener", l.Name, "proto", l.Proto, "addr", l.Addr)
+	c.log.Info("Added a server", "listener", l.Name, "proto", l.Proto, "addr", l.Addr)
 	if l.Enabled {
 		c.open(ctx, l)
 	}
@@ -303,7 +303,7 @@ func (c *Control) updateListener(ctx context.Context, l model.Listener, enabled 
 	if err := c.st.UpdateListener(ctx, l); err != nil {
 		return ListenerView{}, err
 	}
-	c.log.Info("Server changed", "listener", l.Name, "proto", l.Proto, "addr", l.Addr, "enabled", l.Enabled)
+	c.log.Info("Changed a server", "listener", l.Name, "proto", l.Proto, "addr", l.Addr, "enabled", l.Enabled)
 	// A rename and nothing else: the running listener takes the new name
 	// in place, its connections go on.
 	renamed := old
@@ -357,7 +357,7 @@ func (c *Control) DeleteListener(ctx context.Context, id int64) error {
 		return err
 	}
 	c.close(l)
-	c.log.Info("Server removed", "listener", l.Name)
+	c.log.Info("Removed a server", "listener", l.Name)
 	return nil
 }
 
@@ -465,7 +465,7 @@ func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccoun
 	if err != nil {
 		return AccountView{}, err
 	}
-	c.log.Info("Account added", "account", a.Name, "listener", l.Name)
+	c.log.Info("Added an account", "account", a.Name, "listener", l.Name)
 	return accountView(a), c.reloadAccounts(ctx, listener)
 }
 
@@ -575,7 +575,7 @@ func (c *Control) DeleteAccount(ctx context.Context, id int64) error {
 	if err := c.st.DeleteAccount(ctx, id); err != nil {
 		return err
 	}
-	c.log.Info("Account removed", "account", a.Name)
+	c.log.Info("Removed an account", "account", a.Name)
 	return c.reloadAccounts(ctx, a.Listener)
 }
 
@@ -602,7 +602,7 @@ func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.
 	if err := write(a); err != nil {
 		return AccountView{}, err
 	}
-	c.log.Info("Account changed", "account", a.Name, "listener", l.Name)
+	c.log.Info("Changed an account", "account", a.Name, "listener", l.Name)
 	if err := c.reloadAccounts(ctx, a.Listener); err != nil {
 		return AccountView{}, err
 	}

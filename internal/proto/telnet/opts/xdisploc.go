@@ -49,7 +49,7 @@ func (x *xdisploc) Sub(data []byte) {
 	x.pending = false
 	v, ok := nvtName(data[1:], 256)
 	if !ok || v == "" {
-		x.c.Log().Warn("Telnet: malformed X display location", "value", string(data[1:]))
+		x.c.Log().Warn("Received a malformed telnet X display location", "value", string(data[1:]))
 		return
 	}
 	x.c.Session().SetEnv("DISPLAY", v)

@@ -356,7 +356,7 @@ func (s *Server) start(l *listener) error {
 		return err
 	}
 	l.nl, l.ctx, l.cancel, l.since = nl, ctx, cancel, time.Now()
-	l.log.Info("Server listening", "addr", nl.Addr().String(), "proto", l.cfg.Proto, "transport", l.cfg.Transport)
+	l.log.Info("Server is listening", "addr", nl.Addr().String(), "proto", l.cfg.Proto, "transport", l.cfg.Transport)
 	l.wg.Add(1)
 	go func() {
 		defer l.wg.Done()
@@ -447,7 +447,7 @@ func (l *listener) stop() {
 	l.nl.Close()
 	// Every connection is closed by its AfterFunc, which ends its session.
 	l.wg.Wait()
-	l.log.Info("Listener closed", "addr", l.nl.Addr().String())
+	l.log.Info("Server stopped listening", "addr", l.nl.Addr().String())
 }
 
 func (l *listener) accept(ctx context.Context) {
@@ -464,7 +464,7 @@ func (l *listener) accept(ctx context.Context) {
 			}
 			msg := err.Error()
 			l.failed.Store(&msg)
-			l.log.Error("Listener stopped accepting connections", "err", err)
+			l.log.Error("Server stopped accepting connections", "err", err)
 			return
 		}
 		if !l.take(c) {
@@ -484,7 +484,7 @@ func (l *listener) take(c net.Conn) bool {
 	case l.slots <- struct{}{}:
 	default:
 		l.refused.Add(1)
-		l.log.Warn("Connection refused: too many connections", "remote", c.RemoteAddr().String(), "max_conns", l.cfg.MaxConns)
+		l.log.Warn("Refused a connection: too many at once", "remote", c.RemoteAddr().String(), "max_conns", l.cfg.MaxConns)
 		if l.onConn != nil {
 			now := time.Now()
 			rec := l.newConn(c, now)
@@ -508,7 +508,7 @@ func (l *listener) serve(ctx context.Context, c net.Conn) {
 	// Closing the connection on shutdown unblocks the protocol.
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	defer stop()
-	l.log.Debug("New connection", "remote", c.RemoteAddr().String())
+	l.log.Debug("Accepted a connection", "remote", c.RemoteAddr().String())
 	rec := l.newConn(c, time.Now())
 	rec.c = c
 	key := c.RemoteAddr()
@@ -522,7 +522,7 @@ func (l *listener) serve(ctx context.Context, c net.Conn) {
 	err := l.handler.Serve(ctx, &countConn{Conn: c, rec: rec})
 	failed := err != nil && ctx.Err() == nil
 	if failed {
-		l.log.Info("Connection ended with an error", "remote", key.String(), "err", err)
+		l.log.Info("A connection ended with an error", "remote", key.String(), "err", err)
 	}
 	l.openMu.Lock()
 	delete(l.open, key)

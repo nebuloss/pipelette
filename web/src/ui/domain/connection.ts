@@ -67,18 +67,6 @@ export class ConnectionRecord {
 export class ApiCallRecord {
   constructor(readonly row: ApiCall) {}
 
-  /** The token's name when a token made it; '' when signed in. */
-  get token(): string {
-    return this.row.who.startsWith('token:') ? this.row.who.slice('token:'.length) : ''
-  }
-
-  /** "admin", "deploy-bot", or "unknown token". */
-  get whoLabel(): string {
-    if (!this.row.who.startsWith('token:')) return this.row.who === 'admin' ? 'signed in' : this.row.who
-    const t = this.token
-    return t === '?' || t === '' ? 'unknown token' : t
-  }
-
   /** The caller's IP address, without the port ("127.0.0.1", "2001:db8::1"); '' when unknown. */
   get ip(): string {
     const r = this.row.remote ?? ''
@@ -99,4 +87,3 @@ export class ApiCallRecord {
 }
 
 /** The `who` an API token's calls are logged under. */
-export const tokenWho = (name: string) => `token:${name}`

@@ -118,7 +118,7 @@ func NewServer(t testing.TB, stateDir string) *server.Server {
 		select {
 		case <-done:
 		case <-time.After(Timeout):
-			t.Error("Server did not stop in time")
+			t.Error("The server did not stop in time")
 		}
 		tw.stop()
 	})

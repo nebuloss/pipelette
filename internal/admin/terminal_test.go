@@ -302,7 +302,7 @@ func TestTerminalSessions(t *testing.T) {
 		msgs = append(msgs, r.Msg)
 	}
 	got := strings.Join(msgs, ",")
-	if !strings.Contains(got, "Admin terminal closed") || !strings.Contains(got, "Admin terminal opened") || !strings.Contains(got, "User signed in") {
+	if !strings.Contains(got, "Closed an admin terminal") || !strings.Contains(got, "Opened an admin terminal") || !strings.Contains(got, "User signed in") {
 		t.Errorf("server logs: %s", got)
 	}
 	c.do("GET", "/api/logs?level=warn&q=admin+terminal", nil, &logs)

@@ -89,7 +89,7 @@ export type TrafficPageId = (typeof TRAFFIC_PAGES)[number]['id'] | ''
 export const trafficPageOf = (segment: string | undefined): TrafficPageId =>
   TRAFFIC_PAGES.find((p) => p.id === segment)?.id ?? ''
 
-/** A Monitor page; `query` for a filtered log (?who=token:deploy). */
+/** A Monitor page; `query` for a filtered log (?ip=127.0.0.1). */
 export const trafficHref = (page: TrafficPageId = '', query = '') =>
   (page === '' ? pathOf('monitor') : pathOf('monitor', page)) + (query === '' ? '' : `?${query}`)
 

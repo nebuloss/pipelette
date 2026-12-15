@@ -42,7 +42,7 @@ func (s status) Sub(data []byte) {
 		s.c.SendSub(telnet.OptStatus, StatusIS(s.c)...)
 	case telnet.SubIS:
 		if s.c.Enabled(telnet.Him, telnet.OptStatus) {
-			s.c.Log().Info("Telnet: status asked", "client", fmt.Sprintf("% x", data[1:]))
+			s.c.Log().Info("The client asked for the telnet status", "client", fmt.Sprintf("% x", data[1:]))
 		}
 	}
 }

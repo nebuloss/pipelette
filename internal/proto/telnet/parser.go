@@ -102,7 +102,7 @@ func (p *Parser) byte(c byte) {
 			// SO_OOBINLINE): the IAC is an orphan. Keep the byte as
 			// data rather than lose it.
 			p.flush()
-			p.ev.Error("Telnet IAC followed by a data byte, ignored")
+			p.ev.Error("Ignored a telnet IAC followed by a data byte")
 			p.dataByte(c)
 		}
 	case psVerb:
@@ -134,7 +134,7 @@ func (p *Parser) byte(c byte) {
 			// end of a subnegotiation whose IAC SE was lost, and
 			// process the command.
 			p.flush()
-			p.ev.Error("Telnet command received" + CommandName(c) + " inside a subnegotiation")
+			p.ev.Error("Received a telnet command" + CommandName(c) + " inside a subnegotiation")
 			p.endSub()
 			p.state = psIAC
 			p.byte(c)
@@ -169,7 +169,7 @@ func (p *Parser) sbByte(c byte) {
 func (p *Parser) endSub() {
 	p.flush()
 	if p.overflow {
-		p.ev.Error("Telnet subnegotiation too long, dropped")
+		p.ev.Error("Dropped a telnet subnegotiation that was too long")
 		return
 	}
 	p.ev.Sub(p.sbOpt, p.sb)

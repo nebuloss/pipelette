@@ -90,7 +90,7 @@ func Prompt(ctx context.Context, s *session.Session, users *auth.Users, opt Opti
 			s.SetUser(u.Name)
 			return u, nil
 		}
-		s.Log().Warn("Login failed", "user", name, "attempt", attempt)
+		s.Log().Warn("A login failed", "user", name, "attempt", attempt)
 		select {
 		case <-time.After(opt.Delay):
 		case <-ctx.Done():

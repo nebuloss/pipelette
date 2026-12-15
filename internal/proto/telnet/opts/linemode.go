@@ -195,12 +195,12 @@ func (l *linemode) Sub(data []byte) {
 		if len(data) >= 2 && data[1] == lmForwardMask {
 			// Only the DO LINEMODE side (the server) may ask for a
 			// forward mask (section 5.7); refuse it cleanly.
-			l.c.Log().Info("Telnet: LINEMODE forward mask", "reply", "WONT")
+			l.c.Log().Info("Received a telnet LINEMODE forward mask", "reply", "WONT")
 			l.c.SendSub(telnet.OptLinemode, telnet.WONT, lmForwardMask)
 		}
 	case telnet.WILL, telnet.WONT, telnet.DONT:
 		// Answers to a DO FORWARDMASK the server never sends.
-		l.c.Log().Debug("Telnet: LINEMODE forward mask", "verb", telnet.CommandName(data[0]))
+		l.c.Log().Debug("Received a telnet LINEMODE forward mask", "verb", telnet.CommandName(data[0]))
 	}
 }
 

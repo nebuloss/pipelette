@@ -160,7 +160,7 @@ func envApply(c *telnet.Conn, fact string, items []envItem) {
 		}
 		if _, exists := s.Env()[it.Name]; !exists {
 			if have >= maxEnvVars {
-				c.Log().Warn("Telnet: too many environment variables, rest ignored", "dropped", it.Name)
+				c.Log().Warn("Ignored telnet environment variables past the limit", "dropped", it.Name)
 				continue
 			}
 			have++
@@ -174,5 +174,5 @@ func envApply(c *telnet.Conn, fact string, items []envItem) {
 	}
 	sort.Strings(all)
 	c.SetFact(fact, strings.Join(all, ","))
-	c.Log().Info("Telnet: environment received (NEW-ENVIRON)", "option", fact, "vars", strings.Join(names, ","))
+	c.Log().Info("Received the telnet environment (NEW-ENVIRON)", "option", fact, "vars", strings.Join(names, ","))
 }

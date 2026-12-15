@@ -142,7 +142,7 @@ func run(args []string) error {
 			return err
 		}
 	}
-	log.Info("pipelette starting", "version", version.Version, "state", cfg.StateDir)
+	log.Info("pipelette is starting", "version", version.Version, "state", cfg.StateDir)
 	if err := ctl.Load(ctx); err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func run(args []string) error {
 		if err != nil {
 			return fmt.Errorf("admin.listen: %w", err)
 		}
-		log.Info("Admin UI listening", "url", "http://"+nl.Addr().String()+"/")
+		log.Info("Admin UI is listening", "url", "http://"+nl.Addr().String()+"/")
 		go func() { errc <- hs.Serve(nl) }()
 		defer func() {
 			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -176,7 +176,7 @@ func run(args []string) error {
 	case err := <-errc:
 		return fmt.Errorf("admin UI: %w", err)
 	}
-	log.Info("pipelette stopping")
+	log.Info("pipelette is stopping")
 	return nil
 }
 

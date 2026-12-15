@@ -98,7 +98,7 @@ func (l *lflow) Sub(data []byte) {
 	case lflowRestartXON:
 		m.Set(ldisc.IXANY, false)
 	default:
-		l.c.Log().Debug("Telnet: unknown flow control command", "command", data[0])
+		l.c.Log().Debug("Received an unknown telnet flow control command", "command", data[0])
 		return
 	}
 	ld.SetModes(m)

@@ -128,7 +128,7 @@ func (a *Admin) closeSession(w http.ResponseWriter, r *http.Request) error {
 			t.cancel()
 		}
 	}
-	a.log.Info("Session closed from the admin UI", "listener", s.Listener(), "listener_id", s.ListenerID(), "session", s.ID())
+	a.log.Info("Closed a session from the admin UI", "listener", s.Listener(), "listener_id", s.ListenerID(), "session", s.ID())
 	s.Close("closed from the admin UI")
 	w.WriteHeader(http.StatusNoContent)
 	return nil

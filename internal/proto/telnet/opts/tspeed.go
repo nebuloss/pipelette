@@ -52,7 +52,7 @@ func (t *tspeed) Sub(data []byte) {
 	t.pending = false
 	tx, rx, ok := parseSpeed(string(data[1:]))
 	if !ok {
-		t.c.Log().Warn("Telnet: malformed terminal speed", "value", string(data[1:]))
+		t.c.Log().Warn("Received a malformed telnet terminal speed", "value", string(data[1:]))
 		return
 	}
 	t.c.Session().SetSpeed(session.Speed{Tx: tx, Rx: rx})

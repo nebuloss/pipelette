@@ -70,16 +70,16 @@ func (t *ttype) Sub(data []byte) {
 	}
 	name, ok := nvtName(data[1:], maxTypeName)
 	if !ok {
-		t.c.Log().Warn("Telnet: malformed terminal type", "data", string(data[1:]))
+		t.c.Log().Warn("Received a malformed telnet terminal type", "data", string(data[1:]))
 	}
 	if !t.pending {
 		// RFC 1091: types are only sent on request; this is the answer
 		// to the extra SEND that returned the client to the top.
-		t.c.Log().Debug("Telnet: terminal type received", "name", name, "note", "after the end of the list")
+		t.c.Log().Debug("Received the telnet terminal type", "name", name, "note", "after the end of the list")
 		return
 	}
 	t.pending = false
-	t.c.Log().Info("Telnet: terminal type received", "name", name)
+	t.c.Log().Info("Received the telnet terminal type", "name", name)
 	switch {
 	case len(t.names) == 0:
 		t.names = []string{name}

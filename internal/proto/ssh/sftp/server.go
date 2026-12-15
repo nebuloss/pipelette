@@ -151,10 +151,10 @@ func Serve(ctx context.Context, ch io.ReadWriter, fsys *vfs.FS, log *slog.Logger
 				return ctx.Err()
 			}
 			if err == io.EOF {
-				log.Info("SFTP: end of session", "open_handles", len(s.handles))
+				log.Info("The SFTP session ended", "open_handles", len(s.handles))
 				return nil
 			}
-			log.Warn("SFTP: error", "err", err)
+			log.Warn("An SFTP request failed", "err", err)
 			return err
 		}
 		if !started {
@@ -162,11 +162,11 @@ func Serve(ctx context.Context, ch io.ReadWriter, fsys *vfs.FS, log *slog.Logger
 			// client that sends anything else first.
 			if typ != fxpInit {
 				err := fmt.Errorf("sftp: packet type %d before INIT", typ)
-				log.Warn("SFTP: error", "err", err)
+				log.Warn("An SFTP request failed", "err", err)
 				return err
 			}
 			if err := s.init(body); err != nil {
-				log.Warn("SFTP: error", "err", err)
+				log.Warn("An SFTP request failed", "err", err)
 				return err
 			}
 			started = true
@@ -206,7 +206,7 @@ func (s *server) init(body []byte) error {
 	// Section 4: answer with the lowest of both versions. Older
 	// versions differ only by requests this server answers the same way.
 	ver := min(v, ProtocolVersion)
-	s.log.Info("SFTP: session started", "client_version", v, "version", ver, "client_extensions", exts)
+	s.log.Info("SFTP session started", "client_version", v, "version", ver, "client_extensions", exts)
 	s.out.start(fxpVersion)
 	s.out.u32(ver)
 	for _, e := range extensions {
@@ -253,7 +253,7 @@ func (s *server) dispatch(typ byte, body []byte) {
 	r := &reader{b: body}
 	id := r.u32()
 	if r.bad {
-		s.log.Warn("SFTP: malformed message", "type", typ)
+		s.log.Warn("Received a malformed SFTP message", "type", typ)
 		s.status(0, errBadMessage)
 		return
 	}
@@ -354,7 +354,7 @@ func (s *server) open(id uint32, r *reader) {
 		s.fail(id, "sftp.open", err, "path", p, "pflags", pflags)
 		return
 	}
-	s.log.Info("SFTP: open file", "path", p, "pflags", pflags, "handle", hname)
+	s.log.Info("The client opened a file over SFTP", "path", p, "pflags", pflags, "handle", hname)
 	s.handleReply(id, hname)
 }
 
@@ -414,7 +414,7 @@ func (s *server) close(id uint32, r *reader) {
 	if h.setMode {
 		err = s.fs.Chmod(h.path, h.mode)
 	}
-	s.log.Info("SFTP: close", "handle", name, "path", h.path)
+	s.log.Info("The client closed a file over SFTP", "handle", name, "path", h.path)
 	s.status(id, err)
 }
 
@@ -455,7 +455,7 @@ func (s *server) read(id uint32, r *reader) {
 	s.out.b = slices.Grow(s.out.b, int(n))
 	dataAt := len(s.out.b)
 	got, err := s.fs.ReadAt(h.path, s.out.b[dataAt:dataAt+int(n)], int64(off))
-	s.log.Debug("SFTP: read", "path", h.path, "offset", off, "len", n, "got", got)
+	s.log.Debug("The client read a file over SFTP", "path", h.path, "offset", off, "len", n, "got", got)
 	if got == 0 && n > 0 {
 		if err == nil || err == io.EOF {
 			err = &statusError{fxEOF, "End of file"}
@@ -504,7 +504,7 @@ func (s *server) write(id uint32, r *reader) {
 		s.fail(id, "sftp.write", err, "path", h.path, "offset", off, "len", len(data))
 		return
 	}
-	s.log.Debug("SFTP: write", "path", h.path, "offset", off, "len", len(data))
+	s.log.Debug("The client wrote a file over SFTP", "path", h.path, "offset", off, "len", len(data))
 	s.status(id, nil)
 }
 
@@ -543,7 +543,7 @@ func (s *server) fstat(id uint32, r *reader) {
 		s.fail(id, "sftp.fstat", err, "path", h.path)
 		return
 	}
-	s.log.Debug("SFTP: attributes (handle)", "path", h.path)
+	s.log.Debug("The client read a file's attributes over SFTP", "path", h.path)
 	s.attrsReply(id, st)
 }
 
@@ -555,7 +555,7 @@ func (s *server) setstat(id uint32, r *reader) {
 		return
 	}
 	err := s.setattrs(p, a)
-	s.log.Info("SFTP: set attributes", "path", p, "flags", a.flags, "err", err)
+	s.log.Info("The client set attributes over SFTP", "path", p, "flags", a.flags, "err", err)
 	s.status(id, err)
 }
 
@@ -575,7 +575,7 @@ func (s *server) fsetstat(id uint32, r *reader) {
 		// An explicit chmod wins over the mode deferred to close.
 		h.setMode = false
 	}
-	s.log.Info("SFTP: set attributes (handle)", "path", h.path, "flags", a.flags, "err", err)
+	s.log.Info("The client set a file's attributes over SFTP", "path", h.path, "flags", a.flags, "err", err)
 	s.status(id, err)
 }
 
@@ -631,7 +631,7 @@ func (s *server) opendir(id uint32, r *reader) {
 		s.fail(id, "sftp.opendir", err, "path", p)
 		return
 	}
-	s.log.Info("SFTP: open directory", "path", p, "handle", name, "entries", len(h.entries))
+	s.log.Info("The client opened a directory over SFTP", "path", p, "handle", name, "entries", len(h.entries))
 	s.handleReply(id, name)
 }
 
@@ -673,7 +673,7 @@ func (s *server) readdir(id uint32, r *reader) {
 		return
 	}
 	if h.pos >= len(h.entries) {
-		s.log.Debug("SFTP: list directory", "path", h.path, "eof", true)
+		s.log.Debug("The client listed a directory over SFTP", "path", h.path, "eof", true)
 		s.status(id, &statusError{fxEOF, "End of file"})
 		return
 	}
@@ -697,7 +697,7 @@ func (s *server) readdir(id uint32, r *reader) {
 	s.out.b[countAt+1] = byte(count >> 16)
 	s.out.b[countAt+2] = byte(count >> 8)
 	s.out.b[countAt+3] = byte(count)
-	s.log.Debug("SFTP: list directory", "path", h.path, "count", count)
+	s.log.Debug("The client listed a directory over SFTP", "path", h.path, "count", count)
 	s.send()
 }
 
@@ -708,7 +708,7 @@ func (s *server) remove(id uint32, r *reader) {
 		return
 	}
 	err := s.removeFile(p)
-	s.log.Info("SFTP: remove file", "path", p, "err", err)
+	s.log.Info("The client removed a file over SFTP", "path", p, "err", err)
 	s.status(id, err)
 }
 
@@ -739,7 +739,7 @@ func (s *server) mkdir(id uint32, r *reader) {
 	if err == nil && a.flags&attrACModTime != 0 {
 		err = s.fs.Chtimes(p, time.Unix(int64(a.mtime), 0))
 	}
-	s.log.Info("SFTP: make directory", "path", p, "perm", perm, "err", err)
+	s.log.Info("The client made a directory over SFTP", "path", p, "perm", perm, "err", err)
 	s.status(id, err)
 }
 
@@ -750,7 +750,7 @@ func (s *server) rmdir(id uint32, r *reader) {
 		return
 	}
 	err := s.removeDir(p)
-	s.log.Info("SFTP: remove directory", "path", p, "err", err)
+	s.log.Info("The client removed a directory over SFTP", "path", p, "err", err)
 	s.status(id, err)
 }
 
@@ -776,7 +776,7 @@ func (s *server) realpath(id uint32, r *reader) {
 	// final component is not an error (clients canonicalise upload
 	// targets before creating them).
 	p := resolve(raw)
-	s.log.Debug("SFTP: resolve path", "path", raw, "resolved", p)
+	s.log.Debug("The client resolved a path over SFTP", "path", raw, "resolved", p)
 	s.out.start(fxpName)
 	s.out.u32(id)
 	s.out.u32(1)
@@ -794,7 +794,7 @@ func (s *server) rename(id uint32, r *reader) {
 		return
 	}
 	err := s.renameExcl(oldp, newp)
-	s.log.Info("SFTP: rename", "from", oldp, "to", newp, "err", err)
+	s.log.Info("The client renamed a file over SFTP", "from", oldp, "to", newp, "err", err)
 	s.status(id, err)
 }
 
@@ -823,7 +823,7 @@ func (s *server) extended(id uint32, r *reader) {
 			return
 		}
 		err := s.fs.Rename(oldp, newp)
-		s.log.Info("SFTP: rename (POSIX)", "from", oldp, "to", newp, "err", err)
+		s.log.Info("The client renamed a file over SFTP (POSIX)", "from", oldp, "to", newp, "err", err)
 		s.status(id, err)
 	case "statvfs@openssh.com":
 		p := resolve(r.str())
@@ -835,7 +835,7 @@ func (s *server) extended(id uint32, r *reader) {
 			s.fail(id, "sftp.statvfs", err, "path", p)
 			return
 		}
-		s.log.Info("SFTP: file system statistics", "path", p)
+		s.log.Info("The client read file system statistics over SFTP", "path", p)
 		s.statvfs(id)
 	case "fstatvfs@openssh.com":
 		_, h := s.lookupHandle(r)
@@ -847,7 +847,7 @@ func (s *server) extended(id uint32, r *reader) {
 			s.fail(id, "sftp.fstatvfs", errBadHandle)
 			return
 		}
-		s.log.Info("SFTP: file system statistics (handle)", "path", h.path)
+		s.log.Info("The client read file system statistics over SFTP", "path", h.path)
 		s.statvfs(id)
 	case "fsync@openssh.com":
 		h, err := s.fileHandle(r)
@@ -857,11 +857,11 @@ func (s *server) extended(id uint32, r *reader) {
 		}
 		// Memory needs no flushing; only the handle is checked.
 		if err == nil {
-			s.log.Info("SFTP: sync", "path", h.path)
+			s.log.Info("The client synced a file over SFTP", "path", h.path)
 		}
 		s.status(id, err)
 	case "limits@openssh.com":
-		s.log.Info("SFTP: limits asked")
+		s.log.Info("The client asked for the SFTP limits")
 		s.out.start(fxpExtendedReply)
 		s.out.u32(id)
 		s.out.u64(MaxPacket)

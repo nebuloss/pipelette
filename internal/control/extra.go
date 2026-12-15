@@ -67,7 +67,7 @@ func (c *Control) SetExtension(ctx context.Context, kind, name string, on bool) 
 		off = append(remove(off, name), name)
 	}
 	l.SetOff(off)
-	c.log.Info("Extension turned on or off", "kind", kind, "name", name, "on", on)
+	c.log.Info("Turned an extension on or off", "kind", kind, "name", name, "on", on)
 
 	ls, err := c.st.Listeners(ctx)
 	if err != nil {
@@ -114,7 +114,7 @@ func (c *Control) AddToken(ctx context.Context, name, scope string) (store.Token
 	}
 	t, secret, err := c.st.AddToken(ctx, name, scope)
 	if err == nil {
-		c.log.Info("API token added", "token", name, "scope", scope)
+		c.log.Info("Added an API token", "token", name, "scope", scope)
 	}
 	return t, secret, err
 }
@@ -123,7 +123,7 @@ func (c *Control) AddToken(ctx context.Context, name, scope string) (store.Token
 func (c *Control) DeleteToken(ctx context.Context, id int64) error {
 	err := c.st.DeleteToken(ctx, id)
 	if err == nil {
-		c.log.Info("API token revoked", "id", id)
+		c.log.Info("Revoked an API token", "id", id)
 	}
 	return err
 }
@@ -154,7 +154,7 @@ func (c *Control) record(sc server.Conn) {
 	}
 	conn := connOf(sc)
 	if err := c.st.AddConnection(context.Background(), conn); err != nil {
-		c.log.Warn("Connection not logged", "err", err)
+		c.log.Warn("Could not record the connection", "err", err)
 	}
 }
 
@@ -207,7 +207,7 @@ func (c *Control) Connections(ctx context.Context, listener int64, limit int) ([
 // RecordAPI writes one admin API call to the log.
 func (c *Control) RecordAPI(r store.APIRequest) {
 	if err := c.st.AddAPIRequest(context.Background(), r); err != nil {
-		c.log.Warn("API call not logged", "err", err)
+		c.log.Warn("Could not record the API call", "err", err)
 	}
 }
 

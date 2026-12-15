@@ -249,7 +249,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	a.terms.mu.Lock()
 	a.terms.byID[t.ID] = t
 	a.terms.mu.Unlock()
-	a.log.Info("Admin terminal opened", "terminal", t.ID, "listener", l.Name, "listener_id", l.ID, "account", user, "remote", r.RemoteAddr)
+	a.log.Info("Opened an admin terminal", "terminal", t.ID, "listener", l.Name, "listener_id", l.ID, "account", user, "remote", r.RemoteAddr)
 	go func() {
 		err := termclient.Run(ctx, l.Proto, conn, termclient.Term{
 			Input: t.input, Resize: t.resize, Size: t.size, User: user, Output: t.output, TermType: t.Term,
@@ -265,7 +265,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 		a.terms.mu.Lock()
 		delete(a.terms.byID, t.ID)
 		a.terms.mu.Unlock()
-		a.log.Info("Admin terminal closed", "terminal", t.ID, "listener", l.Name, "listener_id", l.ID, "reason", reason)
+		a.log.Info("Closed an admin terminal", "terminal", t.ID, "listener", l.Name, "listener_id", l.ID, "reason", reason)
 	}()
 	return writeJSON(w, http.StatusCreated, t.view())
 }
