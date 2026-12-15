@@ -1071,7 +1071,7 @@
     }
    },
    "post": {
-    "summary": "Open an admin terminal: pipelette connects to its own server as a client. 409 when the server is off or full.",
+    "summary": "Open an admin terminal: pipelette connects to its own server as a client (telnet, SSH, raw TCP or NS/VT; 400 for another protocol). 409 when the server is off or full.",
     "tags": [
      "terminals"
     ],
@@ -1121,7 +1121,7 @@
          },
          "term": {
           "type": "string",
-          "description": "The TERM to announce (GET /api/catalog, kind terminal); default xterm-256color."
+          "description": "The TERM to announce (GET /api/catalog, kind terminal); default xterm-256color. Raw TCP and NS/VT sessions, which negotiate none, take it as the client's unless the server forces its own."
          }
         }
        }

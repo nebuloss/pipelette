@@ -129,6 +129,12 @@ func (e Env) NewSession(p session.Params) *session.Session {
 	if p.Files == nil && e.NewFiles != nil {
 		p.Files = e.NewFiles()
 	}
+	if p.Term == "" {
+		// The admin terminal's TERM, for a protocol that negotiates none
+		// (raw, NS/VT) or before it does: the client's own, as a telnet
+		// TTYPE or an SSH pty request would be.
+		p.Term = auth.HintedTerm(p.Remote)
+	}
 	switch {
 	case e.Listener.TermForce:
 		// The server's, whatever the client asked for (kept to be shown).

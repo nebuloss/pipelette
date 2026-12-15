@@ -15,6 +15,14 @@ comes from two clients that agree on the wire:
 - **freevt3k** (GPL, SVN revision 11, `freevt3k/vt.h` and `vtconn.c`),
   read as a specification; no code was copied.
 
+The wire format (header, reader, the messages both ways) is the package
+`vtwire`, shared by the host (this package) and the admin web
+terminal's client (`internal/admin/termclient`); the tests named
+`TestWorkedExchange*`, `TestAMNegotiation`, `TestReadMessageErrors`,
+`TestMessageRoundTrip`, `TestReasonText` and `FuzzReadMessage` are
+vtwire's. The scripted client of `hpvt_test.go` stays written from the
+wire bytes, independently of vtwire.
+
 Status legend: **done** (implemented, test named), **refused** (on purpose,
 the reason given), **delegated** (handled by another component, named),
 **n/a** (does not apply to a server), **todo**.
@@ -155,8 +163,11 @@ again with its own driver request.
   else in the client's driver (freevt3k applies the other bits of a
   request whose driver mode it refuses).
 - **MPE control (8/0) is not sent**, even when HELLO gave `;TERM=`.
-- **TERM is the server's** `term` setting: NS/VT sends none. The window
-  is 80x24. The line discipline's erase character is BS, which HP
+- **TERM is the server's** `term` setting: NS/VT sends none. The admin
+  web terminal is the exception: its TERM (xterm-256color unless
+  another is chosen) comes as the connection's hint and is taken as the
+  client's own, unless the server forces its term (`term_force`). The
+  window is 80x24. The line discipline's erase character is BS, which HP
   terminals send for Backspace.
 - **Where the two clients differ (pipelette works with both):**
   - Abort is type 3 in TTerm and type 4 (`kVTIOAbort`) in freevt3k.
@@ -178,6 +189,38 @@ again with its own driver request.
   one-byte boolean without a byte swap, so on a little-endian machine
   `00 01` would read as false. Found in the interop run, where ^Y did not
   break until this change.
+
+## The admin web terminal's client
+
+The admin UI's terminal (`internal/admin/termclient`, `hpvt.go`) is an
+NS/VT client built on `vtwire`. It behaves as freevt3k does for a
+terminal that is not an HP block-mode terminal (terminal type other than
+10), xterm.js being none:
+
+- AM negotiation answered (status `80 00`), TM negotiation request with
+  the node name `PIPELETTE.ADMIN`.
+- Reads edited locally as freevt3k's driver edits them: the echo of the
+  driver control, BS (and DEL) and the AM negotiation's line delete
+  (^X, echoed `!!!` CR LF) in edited reads, CR or the unedited
+  terminator ending the line (not in the data; CR LF echoed unless the
+  read has flag 0x2000), the alternate terminator ending an edited read
+  (in the data, completion 0x0008), the count, the timeout (0x0800 with
+  the keys typed so far), binary reads taking every byte. Keys typed
+  while no read is pending are kept for the next one.
+- Writes with carriage control framed as `termio.CarriageControl`
+  does; a write completion sent when flag 0x1000 asks for one.
+- Driver mode 2 refused with `10 00` / mask `10 00`, the other bits
+  applied: the forms go on in character mode (`TestHPVTBlockModeRefused`
+  in termclient).
+- Ctrl-Y sends the break (class 6, index 1) while the host has enabled
+  it, except in a binary read, where it is data; the read in progress
+  ends and the keys typed ahead are dropped. Backspace sends BS, as an
+  HP terminal's does (xterm.js sends DEL).
+- Terminate answered (`80 00`), its reason shown, the session ended.
+- No window size: the browser's size is not sent; the session is 80x24.
+
+Tests: `TestMatrix` (every emulation over NS/VT, as over telnet, SSH
+and raw TCP) and `TestHPVTRecordReads` in `internal/admin/termclient`.
 
 ## Interoperability notes
 

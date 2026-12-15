@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/proto/hpvt/vtwire"
 	"github.com/nebuloss/pipelette/internal/session"
 )
 
@@ -43,7 +44,7 @@ type conn struct {
 	reads reads // the read the client holds, character or record mode
 
 	ctlMu   sync.Mutex
-	ctlWait map[uint16]chan msg // terminal control answers awaited, by request id
+	ctlWait map[uint16]chan vtwire.Msg // terminal control answers awaited, by request id
 }
 
 func newConn(nc net.Conn, log *slog.Logger) *conn {
@@ -58,14 +59,14 @@ func newConn(nc net.Conn, log *slog.Logger) *conn {
 		done:       make(chan struct{}),
 	}
 	c.reads.counts = map[uint16]int{}
-	c.ctlWait = map[uint16]chan msg{}
+	c.ctlWait = map[uint16]chan vtwire.Msg{}
 	return c
 }
 
 // expectControl returns the channel the answer to terminal control
 // request id will come on.
-func (c *conn) expectControl(id uint16) <-chan msg {
-	ch := make(chan msg, 1)
+func (c *conn) expectControl(id uint16) <-chan vtwire.Msg {
+	ch := make(chan vtwire.Msg, 1)
 	c.ctlMu.Lock()
 	c.ctlWait[id] = ch
 	c.ctlMu.Unlock()
@@ -80,10 +81,10 @@ func (c *conn) dropControl(id uint16) {
 
 // controlAnswered hands a terminal control answer to its waiter, if
 // any.
-func (c *conn) controlAnswered(m msg) bool {
+func (c *conn) controlAnswered(m vtwire.Msg) bool {
 	c.ctlMu.Lock()
-	ch, ok := c.ctlWait[m.id]
-	delete(c.ctlWait, m.id)
+	ch, ok := c.ctlWait[m.ID]
+	delete(c.ctlWait, m.ID)
 	c.ctlMu.Unlock()
 	if ok {
 		ch <- m
@@ -94,10 +95,10 @@ func (c *conn) controlAnswered(m msg) bool {
 // nextID numbers a host request.
 func (c *conn) nextID() uint16 { return uint16(c.lastID.Add(1)) }
 
-func (c *conn) send(m msg) error {
+func (c *conn) send(m vtwire.Msg) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
-	_, err := c.nc.Write(m.encode())
+	_, err := c.nc.Write(m.Encode())
 	return err
 }
 
@@ -111,12 +112,12 @@ func (c *conn) negotiate(ctx context.Context, clientEcho, breaks bool) (string, 
 	stop := context.AfterFunc(ctx, func() { c.nc.SetDeadline(time.Now()) })
 	defer stop()
 
-	if err := c.send(amNegotiation(c.nextID(), clientEcho, breaks)); err != nil {
+	if err := c.send(vtwire.AMNegotiation(c.nextID(), clientEcho, breaks)); err != nil {
 		return "", err
 	}
 	for {
-		m, err := readMessage(c.r)
-		if errors.Is(err, errProtocol) {
+		m, err := vtwire.ReadMessage(c.r)
+		if errors.Is(err, vtwire.ErrProtocol) {
 			c.log.Debug("Ignored a message with another protocol id", "message", m.String())
 			continue
 		}
@@ -129,25 +130,25 @@ func (c *conn) negotiate(ctx context.Context, clientEcho, breaks bool) (string, 
 			return "", fmt.Errorf("NS/VT negotiation: %w", err)
 		}
 		switch {
-		case m.cls == clsEnvResp && m.typ == typAMNeg:
-			if st := m.u16(8); st != statusSuccess {
+		case m.Class == vtwire.ClsEnvResp && m.Type == vtwire.TypAMNeg:
+			if st := m.U16(8); st != vtwire.StatusSuccess {
 				c.log.Info("The NS/VT client refused the AM negotiation", "status", fmt.Sprintf("%#04x", st))
-				c.refuse(terminateBadNegotiation)
+				c.refuse(vtwire.TerminateBadNegotiation)
 				return "", fmt.Errorf("NS/VT negotiation refused: status %#04x", st)
 			}
-		case m.cls == clsEnvReq && m.typ == typTMNeg:
-			if err := c.send(tmNegotiationReply(m)); err != nil {
+		case m.Class == vtwire.ClsEnvReq && m.Type == vtwire.TypTMNeg:
+			if err := c.send(vtwire.TMNegotiationReply(m)); err != nil {
 				return "", err
 			}
 			if breaks {
-				if err := c.send(setBreak(c.nextID(), breakSystem, true)); err != nil {
+				if err := c.send(vtwire.SetBreak(c.nextID(), vtwire.BreakSystem, true)); err != nil {
 					return "", err
 				}
 			}
-			if err := c.send(driverControl(c.nextID(), clientEcho)); err != nil {
+			if err := c.send(vtwire.DriverControl(c.nextID(), clientEcho)); err != nil {
 				return "", err
 			}
-			return tmNodeName(m), nil
+			return vtwire.TMNodeName(m), nil
 		default:
 			c.log.Debug("Ignored an NS/VT message during the negotiation", "message", m.String())
 		}
@@ -162,7 +163,7 @@ func (c *conn) attach(s *session.Session) {
 	s.LD().OnIdle(c.armChar)
 }
 
-// writer is the session's output: write requests of at most maxWriteData
+// writer is the session's output: write requests of at most MaxWriteData
 // bytes each.
 func (c *conn) writer() io.Writer { return writerFunc(c.write) }
 
@@ -173,8 +174,8 @@ func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 func (c *conn) write(p []byte) (int, error) {
 	n := 0
 	for len(p) > 0 {
-		k := min(len(p), maxWriteData)
-		if err := c.send(writeRequest(c.nextID(), p[:k])); err != nil {
+		k := min(len(p), vtwire.MaxWriteData)
+		if err := c.send(vtwire.WriteRequest(c.nextID(), p[:k])); err != nil {
 			return n, err
 		}
 		n += k
@@ -194,42 +195,42 @@ func (c *conn) read() {
 		}
 	}()
 	for {
-		m, err := readMessage(c.r)
-		if errors.Is(err, errProtocol) {
+		m, err := vtwire.ReadMessage(c.r)
+		if errors.Is(err, vtwire.ErrProtocol) {
 			c.log.Debug("Ignored a message with another protocol id", "message", m.String())
 			continue
 		}
 		if err != nil {
-			if errors.Is(err, errLength) || errors.Is(err, io.ErrUnexpectedEOF) {
+			if errors.Is(err, vtwire.ErrLength) || errors.Is(err, io.ErrUnexpectedEOF) {
 				c.log.Info("The NS/VT client sent a malformed message", "err", err)
 			} else if !errors.Is(err, io.EOF) && !errors.Is(err, net.ErrClosed) {
 				c.log.Debug("The NS/VT connection ended", "err", err)
 			}
 			return
 		}
-		switch m.cls {
-		case clsIOResp:
-			if m.typ == typRead {
+		switch m.Class {
+		case vtwire.ClsIOResp:
+			if m.Type == vtwire.TypRead {
 				c.completed(m)
 			}
 			// Write completions and abort replies: answers, nothing to do.
-		case clsApplReq:
+		case vtwire.ClsApplReq:
 			c.brk(m)
-		case clsEnvResp:
-			if m.typ == typTerminate {
+		case vtwire.ClsEnvResp:
+			if m.Type == vtwire.TypTerminate {
 				c.termOnce.Do(func() { close(c.terminated) })
 			}
-		case clsEnvReq:
-			if m.typ == typTMNeg {
+		case vtwire.ClsEnvReq:
+			if m.Type == vtwire.TypTMNeg {
 				// A second TM negotiation: accept it again.
-				c.send(tmNegotiationReply(m))
+				c.send(vtwire.TMNegotiationReply(m))
 			}
-		case clsTermResp:
+		case vtwire.ClsTermResp:
 			if c.controlAnswered(m) {
 				break
 			}
-			if st := m.u16(8); st != statusSuccess {
-				c.log.Info("The NS/VT client refused a terminal control request", "type", m.typ, "status", fmt.Sprintf("%#04x", st))
+			if st := m.U16(8); st != vtwire.StatusSuccess {
+				c.log.Info("The NS/VT client refused a terminal control request", "type", m.Type, "status", fmt.Sprintf("%#04x", st))
 			}
 		default:
 			c.log.Debug("Ignored an NS/VT message", "message", m.String())
@@ -242,8 +243,8 @@ func (c *conn) read() {
 // (freevt3k ends its read with the break; TTerm takes the new one in
 // place of the pending one). A record read in progress ends with
 // termio.ReasonBreak.
-func (c *conn) brk(m msg) {
-	c.log.Info("The NS/VT client sent a break", "index", m.u16(8))
+func (c *conn) brk(m vtwire.Msg) {
+	c.log.Info("The NS/VT client sent a break", "index", m.U16(8))
 	char := c.breakReads()
 	c.s.Break()
 	if char {
@@ -258,8 +259,8 @@ func (c *conn) brk(m msg) {
 // runs to collect the answer, and does not wait for it.
 func (c *conn) refuse(reason uint16) {
 	c.ending.Store(true)
-	if c.send(terminate(c.nextID(), reason)) == nil {
-		c.log.Info("Ended the NS/VT session", "reason", reasonText(reason))
+	if c.send(vtwire.Terminate(c.nextID(), reason)) == nil {
+		c.log.Info("Ended the NS/VT session", "reason", vtwire.ReasonText(reason))
 	}
 }
 
@@ -270,14 +271,14 @@ func (c *conn) terminate(reason uint16) {
 	default:
 	}
 	c.ending.Store(true)
-	if err := c.send(terminate(c.nextID(), reason)); err != nil {
+	if err := c.send(vtwire.Terminate(c.nextID(), reason)); err != nil {
 		return
 	}
 	t := time.NewTimer(terminateTime)
 	defer t.Stop()
 	select {
 	case <-c.terminated:
-		c.log.Info("Ended the NS/VT session", "reason", reasonText(reason))
+		c.log.Info("Ended the NS/VT session", "reason", vtwire.ReasonText(reason))
 	case <-c.done:
 	case <-t.C:
 		c.log.Info("The NS/VT client did not answer the terminate request", "after", terminateTime)

@@ -20,6 +20,9 @@
 // instead: the conn is the session's termio.Driver. Block reads (an HP
 // form terminal, form/hpblock) put the client's driver in block mode:
 // the client's terminal sends the whole screen, ended by RS.
+//
+// The wire format is package vtwire, which the admin web terminal's
+// NS/VT client shares.
 package hpvt
 
 import (
@@ -34,6 +37,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/proto/hpvt/vtwire"
 	"github.com/nebuloss/pipelette/internal/session"
 )
 
@@ -145,9 +149,9 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		if err != nil {
 			// Wrong passwords, or the login timeout: VT 32 names both
 			// ("the logon timed out"). A host stopping: a control request.
-			reason := uint16(terminateLogonFailed)
+			reason := uint16(vtwire.TerminateLogonFailed)
 			if ctx.Err() != nil {
-				reason = terminateControlRequest
+				reason = vtwire.TerminateControlRequest
 			}
 			c.terminate(reason)
 			return err
@@ -162,12 +166,12 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 	switch {
 	case ctx.Err() != nil:
 		// The server stopped or the session was closed from the admin.
-		c.terminate(terminateControlRequest)
+		c.terminate(vtwire.TerminateControlRequest)
 	case err != nil:
 		// The backend could not run (turned off, unknown) or failed.
-		c.terminate(terminateInitFailed)
+		c.terminate(vtwire.TerminateInitFailed)
 	default:
-		c.terminate(terminateNormal)
+		c.terminate(vtwire.TerminateNormal)
 	}
 	return err
 }

@@ -185,14 +185,30 @@ func TestTerminal(t *testing.T) {
 	}
 }
 
-// ?account= connects signed in already: no prompt, on every protocol; an
-// account of another server is refused.
+// A server whose protocol carries no terminal session (a small service,
+// a proxy, FTP) gets no admin terminal.
+func TestTerminalRefusesOtherProtocols(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var v listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "e", "enabled": true, "proto": "echo", "addr": freeAddr(t)}, &v)
+	if v.State != "running" {
+		t.Fatalf("%+v", v)
+	}
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", v.ID), map[string]any{}, nil); st != 400 {
+		t.Errorf("terminal on an echo server: %d", st)
+	}
+}
+
+// ?account= connects signed in already: no prompt, on every protocol
+// (NS/VT through the terminal's own NS/VT client); an account of another
+// server is refused.
 func TestTerminalSignedIn(t *testing.T) {
 	c, _ := setup(t)
 	c.login()
 	accounts := map[string]int64{}
 	servers := map[string]int64{}
-	for _, proto := range []string{"telnet", "raw", "ssh"} {
+	for _, proto := range []string{"telnet", "raw", "ssh", "hpvt"} {
 		var v listenerView
 		opts := map[string]any{}
 		if proto == "telnet" {
@@ -206,7 +222,7 @@ func TestTerminalSignedIn(t *testing.T) {
 		}
 		accounts[proto] = a.ID
 	}
-	for _, proto := range []string{"telnet", "raw", "ssh"} {
+	for _, proto := range []string{"telnet", "raw", "ssh", "hpvt"} {
 		tm, err := c.terminalAs(servers[proto], accounts[proto])
 		if err != nil {
 			t.Fatalf("%s: %v", proto, err)
@@ -460,9 +476,11 @@ func TestTerminalTerm(t *testing.T) {
 	tm.send("info\r")
 	tm.expect("vt100") // the client's, over the account's
 
-	// Over raw, no client TERM: the account's.
+	// Over raw, which negotiates no TERM, the admin terminal's still
+	// comes first (the connection's hint), over the account's.
 	var r listenerView
-	c.do("POST", "/api/listeners", map[string]any{"name": "rr", "enabled": true, "proto": "raw", "addr": freeAddr(t)}, &r)
+	rawAddr := freeAddr(t)
+	c.do("POST", "/api/listeners", map[string]any{"name": "rr", "enabled": true, "proto": "raw", "addr": rawAddr}, &r)
 	var b accountView
 	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", r.ID), map[string]any{"name": "ann", "password": "pw", "term": "ansi"}, &b)
 	tm2, err := c.terminalAs(r.ID, b.ID)
@@ -471,11 +489,29 @@ func TestTerminalTerm(t *testing.T) {
 	}
 	tm2.expect("$ ")
 	tm2.send("info\r")
-	tm2.expect("ansi")
+	tm2.expect("xterm-256color")
 	var got accountView
 	c.do("GET", fmt.Sprintf("/api/accounts/%d", b.ID), nil, &got)
 	if got.Term != "ansi" {
 		t.Errorf("account term %q", got.Term)
+	}
+
+	// A raw client sends no TERM: the account's.
+	nc, err := net.DialTimeout("tcp", rawAddr, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nc.Close()
+	nc.SetDeadline(time.Now().Add(10 * time.Second))
+	nc.Write([]byte("ann\r\npw\r\ninfo\r\n"))
+	var seen []byte
+	buf := make([]byte, 4096)
+	for !strings.Contains(string(seen), "TERM               ansi") {
+		n, err := nc.Read(buf)
+		if err != nil {
+			t.Fatalf("raw client: %v; got %q", err, seen)
+		}
+		seen = append(seen, buf[:n]...)
 	}
 }
 

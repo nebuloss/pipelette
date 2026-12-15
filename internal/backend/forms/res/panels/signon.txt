@@ -1,7 +1,7 @@
 cursor USERID
 key PF3 Disconnect
 ---
-%  PIPELETTE                                                  &TERMNAME SIGN-ON
+%  PIPELETTE &TERMNAME SIGN-ON
 +
 +  A test server: nothing here is a real host.
 +

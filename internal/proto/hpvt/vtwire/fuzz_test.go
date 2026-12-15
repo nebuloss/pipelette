@@ -1,4 +1,4 @@
-package hpvt
+package vtwire
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 // decoders of what the client sends: no panic, no message out of bounds.
 func FuzzReadMessage(f *testing.F) {
 	for _, s := range [][]byte{
-		readRequest(1, 1).encode(),
+		ReadRequest(1, 1).Encode(),
 		{0x00, 0x10, 0x02, 0x03, 0x00, 0x00, 0x00, 0x04, 0x80, 0x00, 0x80, 0x00, 0x00, 0x02, 'l', 's'},
 		{0x00, 0x0e, 0x02, 0x03, 0xa5, 0x00, 0x00, 0x05, 0x40, 0x00, 0x04, 0x00, 0xff, 0xff},
 		{0x00, 0x0a, 0x02, 0x06, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01},
@@ -23,19 +23,19 @@ func FuzzReadMessage(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		r := bytes.NewReader(b)
 		for {
-			m, err := readMessage(r)
-			if err != nil && !errors.Is(err, errProtocol) {
+			m, err := ReadMessage(r)
+			if err != nil && !errors.Is(err, ErrProtocol) {
 				return
 			}
-			if n := headerLen + len(m.body); n > maxMessage || n < headerLen {
+			if n := HeaderLen + len(m.Body); n > MaxMessage || n < HeaderLen {
 				t.Fatalf("message of %d bytes", n)
 			}
-			if rc, err := readCompletion(m); err == nil && len(rc.data) > len(m.body) {
-				t.Fatalf("completion data %d > body %d", len(rc.data), len(m.body))
+			if rc, err := ParseCompletion(m); err == nil && len(rc.Data) > len(m.Body) {
+				t.Fatalf("completion data %d > body %d", len(rc.Data), len(m.Body))
 			}
-			_ = tmNodeName(m)
-			_ = m.u16(8)
-			if got, err := readMessage(bytes.NewReader(m.encode())); err == nil && got.id != m.id {
+			_ = TMNodeName(m)
+			_ = m.U16(8)
+			if got, err := ReadMessage(bytes.NewReader(m.Encode())); err == nil && got.ID != m.ID {
 				t.Fatalf("re-encoding changed the id")
 			}
 		}
