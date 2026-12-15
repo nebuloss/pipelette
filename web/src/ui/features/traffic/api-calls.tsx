@@ -85,7 +85,7 @@ export function ApiCalls() {
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <Select label="Who" value={who} options={options} onChange={narrow} width="fixed" />
+            <Select label="Source" value={who} options={options} onChange={narrow} width="fixed" />
             <Muted as="span" size="xs">
               {rows.length} shown
             </Muted>
@@ -101,11 +101,11 @@ export function ApiCalls() {
   )
 }
 
-/** The calls as a table: when, who, what (method and path), the answer's status, how long. */
+/** The calls as a table: when, from where (token or signed in, and IP), what (method and path), the answer's status, how long. */
 export function ApiCallsTable({ records, showWho = true }: { records: ApiCallRecord[]; showWho?: boolean }) {
   const now = useNow()
   return (
-    <Table cap head={['Time', ...(showWho ? ['Who'] : []), 'Call', 'Status', { label: 'Duration', align: 'end' as const }]}>
+    <Table cap head={['Time', ...(showWho ? ['Source'] : []), 'Call', 'Status', { label: 'Duration', align: 'end' as const }]}>
       {records.map((r) => {
         const c = r.row
         return (
@@ -115,7 +115,7 @@ export function ApiCallsTable({ records, showWho = true }: { records: ApiCallRec
               <div className="text-[11px]">{ago(c.at, now)}</div>
             </Td>
             {showWho && (
-              <Td nowrap title={c.remote !== undefined ? `from ${c.remote}` : undefined}>
+              <Td nowrap>
                 {r.token !== '' && r.token !== '?' ? (
                   <Chip tone="neutral">
                     <span className="font-mono">{r.token}</span>
@@ -123,6 +123,7 @@ export function ApiCallsTable({ records, showWho = true }: { records: ApiCallRec
                 ) : (
                   <Muted as="span">{r.whoLabel}</Muted>
                 )}
+                {r.ip !== '' && <div className="font-mono text-[11px] text-on-surface-variant">{r.ip}</div>}
               </Td>
             )}
             <Td>

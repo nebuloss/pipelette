@@ -79,6 +79,15 @@ export class ApiCallRecord {
     return t === '?' || t === '' ? 'unknown token' : t
   }
 
+  /** The caller's IP address, without the port ("127.0.0.1", "2001:db8::1"); '' when unknown. */
+  get ip(): string {
+    const r = this.row.remote ?? ''
+    const v6 = /^\[(.*)\]:\d+$/.exec(r)
+    if (v6 !== null) return v6[1]!
+    const i = r.lastIndexOf(':')
+    return i > 0 && r.indexOf(':') === i ? r.slice(0, i) : r
+  }
+
   /** Its status by class: 2xx ok, 4xx warn, 5xx error, anything else neutral. */
   get tone(): Tone {
     const s = this.row.status
