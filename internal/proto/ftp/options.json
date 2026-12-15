@@ -1,0 +1,10 @@
+[
+  { "name": "anonymous", "label": "Anonymous FTP", "type": "bool", "default": false,
+    "help": "USER anonymous (or ftp) signs in with any password, usually an e-mail address, as \"anonymous\": no account is needed. Off: anonymous is an account name like any other." },
+  { "name": "passive_ports", "label": "Passive ports", "type": "string", "default": "",
+    "help": "The ports PASV and EPSV open data connections on, as first-last (\"40000-40100\"). Empty: any free port. Give a range when a firewall sits between the client and pipelette." },
+  { "name": "passive_address", "label": "Passive address", "type": "string", "default": "", "advanced": true,
+    "help": "The IPv4 address the PASV reply announces, when the client reaches pipelette through NAT. Empty: the address the client connected to. EPSV announces only a port, so it needs none." },
+  { "name": "idle_seconds", "label": "Idle timeout (s)", "type": "int", "default": 900, "advanced": true,
+    "help": "A signed-in client that sends no command for this long, outside a transfer, is told 421 and disconnected. 0: never." }
+]
