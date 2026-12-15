@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { LandingDraft } from '../domain/account'
+import { SERVER_DEFAULTS } from '../domain/server'
 import { KIND, type Catalog } from '../domain/catalog'
 import { LandingMenu, type LandingNone } from '../domain/landing'
 import { TerminalMenu, type TerminalNone } from '../domain/terminal-type'
@@ -7,7 +8,7 @@ import { useAction } from '../hooks'
 import { Actions, Button, ChoiceCards, ErrorBanner, KeyValue, Modal, Muted, Note, Section, Stack } from '../primitives'
 import { LandingFacts, LandingPicker, OffNote } from './landing'
 import { OptionsForm } from './options'
-import { TerminalPicker } from './terminal-type'
+import { TerminalPicker, TerminalPickerDialog } from './terminal-type'
 
 /**
  * Where an emulation is chosen, and what its defaults mean there: a
@@ -27,6 +28,11 @@ export interface EmulationPlace {
   termNone?: TerminalNone & { value: string }
   /** A server's: its type is either the one used when the client sends none, or forced for every session. */
   forceable?: boolean
+  /**
+   * An account's: its type is chosen in two cards, the '' one (`none`, the
+   * server's) or a specific type (`some`, with the picker).
+   */
+  termChoice?: { none: string; noneHint: string; some: string; someHint: string }
 }
 
 /**
@@ -34,9 +40,13 @@ export interface EmulationPlace {
  * is (telnet, SSH); if not (raw TCP, NS/VT), every session gets the type
  * set here. Its title, to say so.
  */
-function reportsTerm(catalog: Catalog, place: EmulationPlace): { reports: boolean; title: string } {
+function reportsTerm(catalog: Catalog, place: EmulationPlace): { reports: boolean; title: string; start: string } {
   const p = catalog.extension(KIND.protocol, place.proto)
-  return { reports: p?.reportsTerm ?? true, title: p?.title ?? place.proto }
+  return {
+    reports: p?.reportsTerm ?? true,
+    title: p?.title ?? place.proto,
+    start: (p?.startTerm ?? '') || SERVER_DEFAULTS.term,
+  }
 }
 
 /** How many changed settings a summary lists before "and N more". */
@@ -73,10 +83,13 @@ export function EmulationSections({
   const menu = new LandingMenu(catalog, draft.backend, place.none, place.proto)
   const chosen = menu.chosen
   const effective = draft.term === '' ? (place.termNone?.value ?? '') : draft.term
-  // Offered only while the type is the default one: never over a choice.
-  const isDefault = place.forceable === true ? !draft.force : draft.term === ''
-  const suggestion = fixed === undefined ? chosen?.suggestedTerm(catalog, effective, isDefault) : undefined
   const told = reportsTerm(catalog, place)
+  // Offered only while the type is the default one: never over a choice.
+  // A server's default is the client's type, or, when its clients never
+  // say, the protocol's starting type; an account's, the server's.
+  const isDefault =
+    place.forceable === true ? (told.reports ? !draft.force : draft.term === told.start) : draft.term === ''
+  const suggestion = fixed === undefined ? chosen?.suggestedTerm(catalog, effective, isDefault) : undefined
   return (
     <Stack gap={5}>
       <Section title="Emulation">
@@ -104,44 +117,150 @@ export function EmulationSections({
         </Section>
       )}
       <Section title="Terminal type">
-        <Stack gap={3}>
-          <TerminalPicker
+        <TerminalTypeChoice
+          catalog={catalog}
+          place={place}
+          draft={draft}
+          onChange={onChange}
+          termNote={termNote}
+          disabled={disabled}
+          suggestion={
+            suggestion !== undefined && chosen !== undefined
+              ? { text: `${chosen.title} suits ${chosen.terms.join(', ')}.`, term: suggestion }
+              : undefined
+          }
+        />
+      </Section>
+    </Stack>
+  )
+}
+
+/**
+ * The terminal type section, a choice first and the picker only where it
+ * is needed:
+ *
+ * - a server whose clients say their type: "The client's" (the fallback
+ *   for those that do not is one line with a "Change" link opening the
+ *   picker) or "A fixed type" (the picker field); term_force is that choice;
+ * - a server whose clients never say: the picker, every session gets it;
+ * - an account (`termChoice`): "The server's" ('') or "A specific type";
+ * - elsewhere (a new session): the picker, its '' entry first.
+ *
+ * The emulation's suggested type, applied on a server whose clients say
+ * theirs, makes it the fixed type: what an emulation that needs that
+ * terminal wants.
+ */
+function TerminalTypeChoice({
+  catalog,
+  place,
+  draft,
+  onChange,
+  termNote,
+  disabled,
+  suggestion,
+}: {
+  catalog: Catalog
+  place: EmulationPlace
+  draft: LandingDraft
+  onChange: (d: LandingDraft) => void
+  termNote?: ReactNode
+  disabled?: boolean
+  suggestion?: { text: string; term: string }
+}) {
+  const [picking, setPicking] = useState(false)
+  const told = reportsTerm(catalog, place)
+  const server = place.forceable === true
+  const account = place.termChoice
+  const picker = (none?: TerminalNone) => (
+    <TerminalPicker catalog={catalog} value={draft.term} onChange={(t) => onChange(draft.withTerm(t))} none={none} disabled={disabled} />
+  )
+
+  let body: ReactNode
+  if (server && told.reports) {
+    body = (
+      <>
+        <ChoiceCards
+          label="Terminal type"
+          value={draft.force ? 'fixed' : 'client'}
+          onChange={(v) => onChange(draft.withForce(v === 'fixed'))}
+          disabled={disabled}
+          options={[
+            { id: 'client', title: "The client's", description: 'Each session gets the type the client says it is.' },
+            { id: 'fixed', title: 'A fixed type', description: 'Every session gets the type chosen here.' },
+          ]}
+        />
+        {draft.force ? (
+          <>
+            {picker()}
+            <Muted>What the client said still shows in Sessions.</Muted>
+          </>
+        ) : (
+          <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-on-surface-variant">
+            <span>
+              Clients that do not say get <span className="font-mono text-on-surface">{draft.term}</span>.
+            </span>
+            <Button variant="text" size="sm" onClick={() => setPicking(true)} disabled={disabled}>
+              Change
+            </Button>
+          </p>
+        )}
+        {picking && (
+          <TerminalPickerDialog
             catalog={catalog}
             value={draft.term}
             onChange={(t) => onChange(draft.withTerm(t))}
-            none={place.termNone}
-            disabled={disabled}
+            onClose={() => setPicking(false)}
           />
-          {place.forceable === true && !told.reports && (
-            <Muted>{told.title} clients never say which terminal they are: every session gets this type.</Muted>
-          )}
-          {place.forceable === true && told.reports && (
-            <ChoiceCards
-              label="If the client says which terminal it is"
-              value={draft.force ? 'force' : 'offer'}
-              onChange={(v) => onChange(draft.withForce(v === 'force'))}
-              disabled={disabled}
-              options={[
-                { id: 'offer', title: "Use the client's", description: 'This type is only for clients that do not say (PuTTY says xterm, for example).' },
-                { id: 'force', title: 'Use this one anyway', description: 'Every session gets this type; what the client said still shows in Sessions.' },
-              ]}
-            />
-          )}
-          {termNote !== undefined && <Muted size="xs">{termNote}</Muted>}
-          {suggestion !== undefined && chosen !== undefined && (
-            <Note>
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>
-                  {chosen.title} suits {chosen.terms.join(', ')}.
-                </span>
-                <Button variant="text" size="sm" onClick={() => onChange(draft.withTerm(suggestion))} disabled={disabled}>
-                  Use {suggestion}
-                </Button>
-              </span>
-            </Note>
-          )}
-        </Stack>
-      </Section>
+        )}
+      </>
+    )
+  } else if (server) {
+    body = (
+      <>
+        {picker()}
+        <Muted>{told.title} clients never say which terminal they are: every session gets this type.</Muted>
+      </>
+    )
+  } else if (account !== undefined) {
+    const specific = draft.term !== ''
+    body = (
+      <>
+        <ChoiceCards
+          label="Terminal type"
+          value={specific ? 'some' : 'none'}
+          onChange={(v) => {
+            if (v === 'none') onChange(draft.withTerm(''))
+            else if (!specific) onChange(draft.withTerm(place.termNone?.value || SERVER_DEFAULTS.term))
+          }}
+          disabled={disabled}
+          options={[
+            { id: 'none', title: account.none, description: account.noneHint },
+            { id: 'some', title: account.some, description: account.someHint },
+          ]}
+        />
+        {specific && picker()}
+      </>
+    )
+  } else {
+    body = picker(place.termNone)
+  }
+
+  // On a server whose clients say their type, the suggestion fixes it.
+  const apply = (t: string) => onChange(server && told.reports ? draft.withTerm(t).withForce(true) : draft.withTerm(t))
+  return (
+    <Stack gap={3}>
+      {body}
+      {termNote !== undefined && <Muted size="xs">{termNote}</Muted>}
+      {suggestion !== undefined && (
+        <Note>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{suggestion.text}</span>
+            <Button variant="text" size="sm" onClick={() => apply(suggestion.term)} disabled={disabled}>
+              Use {suggestion.term}
+            </Button>
+          </span>
+        </Note>
+      )}
     </Stack>
   )
 }
@@ -232,7 +351,7 @@ export function EmulationSummary({
   if (compact) {
     return (
       <p className="m-0 text-sm text-on-surface">
-        {title} <span className="text-on-surface-variant">· terminal type {term.name}{term.when !== '' ? `, ${term.when}` : ''}</span>
+        {title} <span className="text-on-surface-variant">· terminal type: {lower(term.text)}</span>
       </p>
     )
   }
@@ -251,9 +370,8 @@ export function EmulationSummary({
   rows.push([
     'Terminal type',
     <span>
-      <span className={term.set ? 'font-mono' : ''}>{term.name}</span>
-      {term.summary !== '' && <span className="text-on-surface-variant"> · {term.summary}</span>}
-      {term.when !== '' && <span className="block text-xs text-on-surface-variant">{sentence(term.when)}.</span>}
+      {term.text}
+      {term.summary !== '' && <span className="block text-xs text-on-surface-variant">{term.summary}</span>}
     </span>,
   ])
   return (
@@ -270,21 +388,26 @@ export function EmulationSummary({
 }
 
 /**
- * The terminal type as a summary says it: its name, its summary, when it
- * applies; the '' one by what it means ("The server's (vt100)").
+ * The terminal type as a summary says it: "The client's (vt100 if it does
+ * not say)", "vt100, fixed", "hp2392 (HP NS/VT clients never say)" for a
+ * server; "The server's (vt100)" or the type for an account. `type` is the
+ * type named, for its summary; '' when it is the client's.
  */
-function termLine(
-  catalog: Catalog,
-  place: EmulationPlace,
-  draft: LandingDraft,
-): { name: string; set: boolean; summary: string; when: string } {
-  if (draft.term === '') return { name: place.termNone?.label ?? '', set: false, summary: '', when: '' }
-  const when = !reportsTerm(catalog, place).reports
-    ? 'for every session'
-    : draft.force
-      ? 'always, whatever the client says' : 'unless the client says it is another'
-  const t = new TerminalMenu(catalog, draft.term, place.termNone).chosen
-  return { name: draft.term, set: true, summary: t?.summary ?? '', when }
+function termLine(catalog: Catalog, place: EmulationPlace, draft: LandingDraft): { text: string; type: string; summary: string } {
+  const summaryOf = (t: string) => new TerminalMenu(catalog, t, place.termNone).chosen?.summary ?? ''
+  if (draft.term === '') return { text: place.termNone?.label ?? '', type: '', summary: '' }
+  if (place.forceable === true) {
+    const told = reportsTerm(catalog, place)
+    if (!told.reports) return { text: `${draft.term} (${told.title} clients never say)`, type: draft.term, summary: summaryOf(draft.term) }
+    if (draft.force) return { text: `${draft.term}, fixed`, type: draft.term, summary: summaryOf(draft.term) }
+    return { text: `The client's (${draft.term} if it does not say)`, type: '', summary: '' }
+  }
+  return { text: draft.term, type: draft.term, summary: summaryOf(draft.term) }
+}
+
+/** "The client's (...)" inside a line: its first letter lower case, a type name left as it is. */
+function lower(s: string): string {
+  return s.startsWith('The ') ? `the ${s.slice(4)}` : s
 }
 
 /** "each account's emulation" as a sentence: capitalised. */

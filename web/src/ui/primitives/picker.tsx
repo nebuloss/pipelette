@@ -110,7 +110,7 @@ export function CatalogPicker<T extends PickerItem>({
         {action}
       </Button>
       {open && (
-        <PickerDialog
+        <CatalogPickerDialog
           title={title ?? action}
           label={label}
           searchLabel={searchLabel}
@@ -128,7 +128,11 @@ export function CatalogPicker<T extends PickerItem>({
   )
 }
 
-function PickerDialog<T extends PickerItem>({
+/**
+ * CatalogPicker's dialog alone, for a choice opened from a link rather
+ * than a field: `onPick` gets the item chosen, `onClose` a cancel.
+ */
+export function CatalogPickerDialog<T extends PickerItem>({
   title,
   label,
   searchLabel,

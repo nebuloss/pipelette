@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Catalog } from '../domain/catalog'
 import { TerminalMenu, type TerminalItem, type TerminalNone } from '../domain/terminal-type'
-import { CatalogPicker, Chip, KeyValue } from '../primitives'
+import { CatalogPicker, CatalogPickerDialog, Chip, KeyValue } from '../primitives'
 import { SpecChips } from './options'
 
 /**
@@ -38,6 +38,40 @@ export function TerminalPicker({
       onChange={onChange}
       details={(it) => <TerminalDetails item={it} />}
       disabled={disabled}
+    />
+  )
+}
+
+/**
+ * The terminal type picker's dialog alone, opened from a link ("Change")
+ * where the type is not a field on the form: a server's fallback type
+ * while clients say their own.
+ */
+export function TerminalPickerDialog({
+  catalog,
+  value,
+  onChange,
+  onClose,
+}: {
+  catalog: Catalog
+  value: string
+  onChange: (term: string) => void
+  onClose: () => void
+}) {
+  const menu = new TerminalMenu(catalog, value)
+  return (
+    <CatalogPickerDialog
+      title="Select terminal type"
+      label="Terminal type"
+      searchLabel="Find a terminal type"
+      items={menu.items}
+      value={value}
+      details={(it) => <TerminalDetails item={it} />}
+      onClose={onClose}
+      onPick={(t) => {
+        onClose()
+        if (t !== value) onChange(t)
+      }}
     />
   )
 }

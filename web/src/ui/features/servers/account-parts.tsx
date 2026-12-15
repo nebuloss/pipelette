@@ -1,5 +1,5 @@
 import type { Account, SignInMethod } from '../../domain/account'
-import { openAccessPhrase, type Catalog } from '../../domain/catalog'
+import { KIND, openAccessPhrase, type Catalog } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
 import { Chip, Overline } from '../../primitives'
 import type { EmulationPlace } from '../emulation'
@@ -93,12 +93,19 @@ export function accountPlace(server: Server, catalog: Catalog): EmulationPlace {
       hint: 'the server\'s, unless the client says it is another',
       value: server.view.term,
     },
+    termChoice: {
+      none: "The server's",
+      noneHint: 'Whatever the server gives its sessions.',
+      some: 'A specific type',
+      someHint:
+        catalog.extension(KIND.protocol, server.view.proto)?.reportsTerm === false
+          ? "This account's sessions get the type chosen here."
+          : "For this account's sessions whose client does not say which terminal it is.",
+    },
   }
 }
 
-/** Under an account's terminal type: when it applies, or that the server's is forced. */
-export function accountTermNote(server: Server): string {
-  return server.view.term_force === true
-    ? `This server forces ${server.view.term} for every session.`
-    : 'Used unless the client says it is another terminal.'
+/** Under an account's terminal type: that the server's is forced, when it is. */
+export function accountTermNote(server: Server): string | undefined {
+  return server.view.term_force === true ? `This server forces ${server.view.term} for every session.` : undefined
 }
