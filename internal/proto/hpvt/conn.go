@@ -1,0 +1,255 @@
+package hpvt
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/session"
+)
+
+// Timeouts: the negotiation, and the client's answer to Terminate.
+const (
+	negotiationTime = 30 * time.Second
+	terminateTime   = 5 * time.Second
+)
+
+// errLeft says the client closed the connection before the session.
+var errLeft = errors.New("hpvt: the client left")
+
+// conn is one NS/VT connection, host side.
+type conn struct {
+	nc  net.Conn
+	r   *bufio.Reader
+	log *slog.Logger
+	s   *session.Session
+
+	wmu    sync.Mutex    // one message at a time on the wire
+	lastID atomic.Uint32 // the host's request ids
+
+	ending     atomic.Bool   // the host sent Terminate
+	terminated chan struct{} // the client answered Terminate
+	termOnce   sync.Once
+	done       chan struct{} // the reader stopped: the client is gone
+}
+
+func newConn(nc net.Conn, log *slog.Logger) *conn {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &conn{
+		nc:         nc,
+		r:          bufio.NewReader(nc),
+		log:        log.With("proto", "hpvt", "remote", nc.RemoteAddr().String()),
+		terminated: make(chan struct{}),
+		done:       make(chan struct{}),
+	}
+}
+
+// nextID numbers a host request.
+func (c *conn) nextID() uint16 { return uint16(c.lastID.Add(1)) }
+
+func (c *conn) send(m msg) error {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	_, err := c.nc.Write(m.encode())
+	return err
+}
+
+// negotiate runs the start of a session: the host's AM negotiation
+// request, the client's reply and TM negotiation request, the host's TM
+// negotiation reply; then the break and driver settings. It returns the
+// client's node name.
+func (c *conn) negotiate(ctx context.Context, clientEcho, breaks bool) (string, error) {
+	c.nc.SetDeadline(time.Now().Add(negotiationTime))
+	defer c.nc.SetDeadline(time.Time{})
+	stop := context.AfterFunc(ctx, func() { c.nc.SetDeadline(time.Now()) })
+	defer stop()
+
+	if err := c.send(amNegotiation(c.nextID(), clientEcho, breaks)); err != nil {
+		return "", err
+	}
+	for {
+		m, err := readMessage(c.r)
+		if errors.Is(err, errProtocol) {
+			c.log.Debug("Ignored a message with another protocol id", "message", m.String())
+			continue
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				c.log.Info("The client left during the NS/VT negotiation")
+				return "", errLeft
+			}
+			c.log.Info("Ended a connection that does not negotiate NS/VT", "err", err)
+			return "", fmt.Errorf("NS/VT negotiation: %w", err)
+		}
+		switch {
+		case m.cls == clsEnvResp && m.typ == typAMNeg:
+			if st := m.u16(8); st != statusSuccess {
+				c.log.Info("The NS/VT client refused the AM negotiation", "status", fmt.Sprintf("%#04x", st))
+				return "", fmt.Errorf("NS/VT negotiation refused: status %#04x", st)
+			}
+		case m.cls == clsEnvReq && m.typ == typTMNeg:
+			if err := c.send(tmNegotiationReply(m)); err != nil {
+				return "", err
+			}
+			if breaks {
+				if err := c.send(setBreak(c.nextID(), breakSystem, true)); err != nil {
+					return "", err
+				}
+			}
+			if err := c.send(driverControl(c.nextID(), clientEcho)); err != nil {
+				return "", err
+			}
+			return tmNodeName(m), nil
+		default:
+			c.log.Debug("Ignored an NS/VT message during the negotiation", "message", m.String())
+		}
+	}
+}
+
+// attach starts the session part: the reader feeds s.
+func (c *conn) attach(s *session.Session) {
+	c.s = s
+	c.log = s.Log()
+}
+
+// writer is the session's output: write requests of at most maxWriteData
+// bytes each.
+func (c *conn) writer() io.Writer { return writerFunc(c.write) }
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func (c *conn) write(p []byte) (int, error) {
+	n := 0
+	for len(p) > 0 {
+		k := min(len(p), maxWriteData)
+		if err := c.send(writeRequest(c.nextID(), p[:k])); err != nil {
+			return n, err
+		}
+		n += k
+		p = p[k:]
+	}
+	return n, nil
+}
+
+// requestRead asks for the next key: a read of count 1.
+func (c *conn) requestRead() error {
+	return c.send(readRequest(c.nextID(), 1))
+}
+
+// read handles the client's messages until it goes away.
+func (c *conn) read() {
+	defer close(c.done)
+	defer func() {
+		// After Terminate the client closing is the expected end: the
+		// handler closes the session with its own reason.
+		if !c.ending.Load() {
+			c.s.Close("client closed")
+		}
+	}()
+	for {
+		m, err := readMessage(c.r)
+		if errors.Is(err, errProtocol) {
+			c.log.Debug("Ignored a message with another protocol id", "message", m.String())
+			continue
+		}
+		if err != nil {
+			if errors.Is(err, errLength) || errors.Is(err, io.ErrUnexpectedEOF) {
+				c.log.Info("The NS/VT client sent a malformed message", "err", err)
+			} else if !errors.Is(err, io.EOF) && !errors.Is(err, net.ErrClosed) {
+				c.log.Debug("The NS/VT connection ended", "err", err)
+			}
+			return
+		}
+		switch m.cls {
+		case clsIOResp:
+			if m.typ == typRead {
+				c.completed(m)
+			}
+			// Write completions and abort replies: answers, nothing to do.
+		case clsApplReq:
+			c.brk(m)
+		case clsEnvResp:
+			if m.typ == typTerminate {
+				c.termOnce.Do(func() { close(c.terminated) })
+			}
+		case clsEnvReq:
+			if m.typ == typTMNeg {
+				// A second TM negotiation: accept it again.
+				c.send(tmNegotiationReply(m))
+			}
+		case clsTermResp:
+			if st := m.u16(8); st != statusSuccess {
+				c.log.Info("The NS/VT client refused a terminal control request", "type", m.typ, "status", fmt.Sprintf("%#04x", st))
+			}
+		default:
+			c.log.Debug("Ignored an NS/VT message", "message", m.String())
+		}
+	}
+}
+
+// completed feeds a read completion to the session and asks for the
+// next key.
+func (c *conn) completed(m msg) {
+	rc, err := readCompletion(m)
+	if err != nil {
+		c.log.Info("The NS/VT client sent a malformed read completion", "err", err)
+	}
+	if err := c.requestRead(); err != nil {
+		return
+	}
+	if err != nil || rc.reason&(reasonAborted|reasonTimeout) != 0 {
+		return
+	}
+	data := rc.data
+	if len(data) == 0 {
+		// The CR that ends a line is not in the data: a key alone is
+		// an empty read.
+		data = []byte{'\r'}
+	}
+	c.s.Input(data)
+}
+
+// brk handles the client's break (class 6): the Break key, or ^Y.
+func (c *conn) brk(m msg) {
+	c.log.Info("The NS/VT client sent a break", "index", m.u16(8))
+	c.s.Break()
+	c.s.LD().Special(ldisc.VINTR)
+	// freevt3k ends its read with the break; TTerm takes a new read
+	// in place of the pending one.
+	c.requestRead()
+}
+
+// terminate ends the session: a Terminate request, then the client's
+// answer (or terminateTime); the caller closes the connection.
+func (c *conn) terminate(reason uint16) {
+	select {
+	case <-c.done:
+		return
+	default:
+	}
+	c.ending.Store(true)
+	if err := c.send(terminate(c.nextID(), reason)); err != nil {
+		return
+	}
+	t := time.NewTimer(terminateTime)
+	defer t.Stop()
+	select {
+	case <-c.terminated:
+		c.log.Info("Ended the NS/VT session", "reason", reason)
+	case <-c.done:
+	case <-t.C:
+		c.log.Info("The NS/VT client did not answer the terminate request", "after", terminateTime)
+	}
+}

@@ -1,0 +1,445 @@
+package hpvt_test
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/hex"
+	"io"
+	"net"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/model"
+	_ "github.com/nebuloss/pipelette/internal/plugins"
+	"github.com/nebuloss/pipelette/internal/plugintest"
+	"github.com/nebuloss/pipelette/internal/proto/hpvt"
+)
+
+// client is a scripted NS/VT terminal that answers as TTerm for Linux
+// does (re-hpvt.md): it replies to the negotiation with the worked
+// exchange's bytes, shows write requests, and answers read requests from
+// the keys typed, one completion per read. It is written from the wire
+// bytes, independently of the package's own encoder.
+type client struct {
+	t  testing.TB
+	nc net.Conn
+
+	mu         sync.Mutex
+	cond       *sync.Cond
+	screen     bytes.Buffer // what write requests showed
+	seen       int
+	keys       []byte // typed, not yet sent
+	readID     []byte // the pending read's id, nil when none
+	readCount  int
+	myID       uint16
+	am         []byte   // the AM negotiation request
+	tmReply    []byte   // the host's TM negotiation reply
+	control    [][]byte // terminal control requests (class 4), in order
+	breakOn    bool
+	terminate  []byte // the host's terminate request
+	closed     bool
+	unexpected []string
+}
+
+const nodeName = "PC1.DEV.ORG"
+
+func dial(t testing.TB, addr string) *client {
+	t.Helper()
+	nc, err := net.DialTimeout("tcp", addr, plugintest.Timeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &client{t: t, nc: nc}
+	c.cond = sync.NewCond(&c.mu)
+	t.Cleanup(func() { nc.Close() })
+	go c.run()
+	return c
+}
+
+func unhex(s string) []byte {
+	b, err := hex.DecodeString(strings.Join(strings.Fields(s), ""))
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+func (c *client) send(b []byte) {
+	if _, err := c.nc.Write(b); err != nil {
+		c.t.Logf("client send: %v", err)
+	}
+}
+
+// run reads the host's messages and answers them.
+func (c *client) run() {
+	defer func() {
+		c.mu.Lock()
+		c.closed = true
+		c.cond.Broadcast()
+		c.mu.Unlock()
+	}()
+	for {
+		var lb [2]byte
+		if _, err := io.ReadFull(c.nc, lb[:]); err != nil {
+			return
+		}
+		m := make([]byte, binary.BigEndian.Uint16(lb[:]))
+		copy(m, lb[:])
+		if _, err := io.ReadFull(c.nc, m[2:]); err != nil {
+			return
+		}
+		c.handle(m)
+	}
+}
+
+func (c *client) handle(m []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	defer c.cond.Broadcast()
+	cls, b4, typ, id := m[3], m[4], m[5], m[6:8]
+	switch {
+	case m[2] != 2:
+		c.unexpected = append(c.unexpected, "protocol id")
+	case cls == 0 && typ == 1: // AM negotiation request
+		c.am = m
+		// AM negotiation reply, then TM negotiation request (§6).
+		reply := unhex("00 1a 02 01 00 01 00 00  80 00 80 00 c0 00 00 16  2e f4 06 1e 00 00 00 03 00 03")
+		reply[4] = b4
+		copy(reply[6:], id)
+		c.send(reply)
+		c.myID++
+		tm := make([]byte, 71)
+		copy(tm, unhex("00 47 02 00 00 00 00 00  01 00 00 04 20 20 20 20 20 20"))
+		tm[4] = b4
+		binary.BigEndian.PutUint16(tm[6:], c.myID)
+		binary.BigEndian.PutUint16(tm[18:], uint16(len(nodeName)))
+		copy(tm[20:], nodeName)
+		c.send(tm)
+	case cls == 1 && typ == 0: // TM negotiation reply
+		c.tmReply = m
+	case cls == 4: // set break, driver control
+		c.control = append(c.control, m)
+		if typ == 0 && m[8] == 1 {
+			c.breakOn = m[9] != 0
+		}
+		r := []byte{0, 10, 2, 5, b4, typ, id[0], id[1], 0x80, 0}
+		if typ == 1 {
+			r = append(r, 0x80, 0)
+			r[1] = 12
+		}
+		c.send(r)
+	case cls == 2 && typ == 1: // write
+		flags := binary.BigEndian.Uint16(m[14:])
+		n := int(binary.BigEndian.Uint16(m[16:]))
+		if flags != 0 || n != len(m)-18 {
+			c.unexpected = append(c.unexpected, "write "+hex.EncodeToString(m[:18]))
+		}
+		c.screen.Write(m[18:])
+	case cls == 2 && typ == 0: // read
+		if flags, timeout := binary.BigEndian.Uint16(m[8:]), binary.BigEndian.Uint16(m[12:]); flags != 0x2000 || timeout != 0 {
+			c.unexpected = append(c.unexpected, "read "+hex.EncodeToString(m))
+		}
+		c.readID = append([]byte(nil), id...)
+		c.readCount = int(binary.BigEndian.Uint16(m[10:]))
+		c.flush()
+	case cls == 0 && typ == 2: // terminate: reply, then disconnect as TTerm does
+		c.terminate = m
+		c.send([]byte{0, 10, 2, 1, b4, 2, id[0], id[1], 0x80, 0})
+		c.nc.Close()
+	default:
+		c.unexpected = append(c.unexpected, "message "+hex.EncodeToString(m))
+	}
+}
+
+// flush answers the pending read with the next key, if any (c.mu held).
+// A CR ends the line and is not sent: an empty completion.
+func (c *client) flush() {
+	if c.readID == nil || len(c.keys) == 0 {
+		return
+	}
+	if c.readCount != 1 {
+		c.unexpected = append(c.unexpected, "read count not 1")
+	}
+	k := c.keys[0]
+	c.keys = c.keys[1:]
+	r := []byte{0, 14, 2, 3, 0, 0, c.readID[0], c.readID[1], 0x80, 0, 0x80, 0, 0, 0}
+	if k != '\r' {
+		r = append(r, k)
+		r[1], r[13] = 15, 1
+	}
+	c.readID = nil
+	c.send(r)
+}
+
+// Type queues keys; each goes out on the next read request.
+func (c *client) Type(s string) {
+	c.mu.Lock()
+	c.keys = append(c.keys, s...)
+	c.flush()
+	c.mu.Unlock()
+}
+
+// Break sends TTerm's break: class 6, index 1, the client's own id.
+func (c *client) Break() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.breakOn {
+		c.t.Fatal("break while the host has not enabled it")
+	}
+	c.myID++
+	c.send([]byte{0, 10, 2, 6, 0, 0, byte(c.myID >> 8), byte(c.myID), 0, 1})
+}
+
+// wait waits for cond (c.mu held when called) and fails after the kit's
+// timeout.
+func (c *client) wait(what string, cond func() bool) {
+	c.t.Helper()
+	deadline := time.Now().Add(plugintest.Timeout)
+	timer := time.AfterFunc(plugintest.Timeout, func() {
+		c.mu.Lock()
+		c.cond.Broadcast()
+		c.mu.Unlock()
+	})
+	defer timer.Stop()
+	for !cond() {
+		if time.Now().After(deadline) {
+			c.t.Fatalf("timed out waiting for %s; screen %q", what, c.screen.Bytes()[c.seen:])
+		}
+		c.cond.Wait()
+	}
+}
+
+// Expect waits until s shows on the screen after the previous Expect and
+// returns the text up to it.
+func (c *client) Expect(s string) string {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out string
+	c.wait("screen "+strconv(s), func() bool {
+		rest := c.screen.Bytes()[c.seen:]
+		if i := bytes.Index(rest, []byte(s)); i >= 0 {
+			out = string(rest[:i+len(s)])
+			c.seen += i + len(s)
+			return true
+		}
+		return false
+	})
+	return out
+}
+
+func strconv(s string) string { return `"` + s + `"` }
+
+// ExpectTerminated waits for the host's terminate request and the end of
+// the connection, and returns the terminate reason.
+func (c *client) ExpectTerminated() int {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.wait("terminate", func() bool { return c.closed })
+	if c.terminate == nil {
+		c.t.Fatalf("closed without a terminate request; screen %q", c.screen.Bytes()[c.seen:])
+	}
+	return int(binary.BigEndian.Uint16(c.terminate[10:]))
+}
+
+func (c *client) checkClean() {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.unexpected) > 0 {
+		c.t.Errorf("unexpected from the host: %v", c.unexpected)
+	}
+}
+
+// signIn logs in as the test account, key by key.
+func (c *client) signIn() {
+	c.t.Helper()
+	c.Expect("login: ")
+	c.Type("test\r")
+	c.Expect("test\r\nPassword: ")
+	c.Type(plugintest.Password + "\r")
+	c.Expect("test@pipelette:/$ ")
+}
+
+func start(t *testing.T, o hpvt.Options, backend string) string {
+	t.Helper()
+	return plugintest.Start(t, model.Listener{Proto: "hpvt", Backend: backend, Term: "hp2392", Options: plugintest.Options(t, o)})["hpvt"]
+}
+
+func TestNegotiation(t *testing.T) {
+	c := dial(t, start(t, hpvt.Options{}, ""))
+	c.Expect("login: ")
+	c.mu.Lock()
+	am, tm, control := c.am, c.tmReply, c.control
+	c.mu.Unlock()
+	// The host spoke first; what TTerm reads of it: echo off, no delete
+	// keys, a safe delete echo style, no line-delete echo string.
+	if len(am) < 42 || am[16] != 0 || am[18] != 0 || am[19] >= 4 || am[20] != 0 || am[40] != 0 || am[41] != 0 {
+		t.Errorf("AM negotiation request: % x", am)
+	}
+	// The TM negotiation reply accepts the client's request (its id 1).
+	if !bytes.Equal(tm, unhex("00 0b 02 01 00 00 00 01  80 00 00")) {
+		t.Errorf("TM negotiation reply: % x", tm)
+	}
+	// System break enabled, then echo off and line editing off.
+	if len(control) != 2 ||
+		!bytes.Equal(control[0], unhex("00 0a 02 04 00 00 00 02  01 01")) ||
+		!bytes.Equal(control[1], unhex("00 14 02 04 00 01 00 03  c0 00 01 02 00 00 0d 00 00 00 00 00")) {
+		t.Errorf("terminal control: % x", control)
+	}
+	c.checkClean()
+}
+
+func TestLoginAndShell(t *testing.T) {
+	c := dial(t, start(t, hpvt.Options{}, ""))
+	c.Expect("login: ")
+	c.Type("test\r")
+	// The server echoes the name; the password is not echoed.
+	c.Expect("test\r\nPassword: ")
+	c.Type(plugintest.Password + "\r")
+	if got := c.Expect("test@pipelette:/$ "); strings.Contains(got, plugintest.Password) {
+		t.Errorf("password echoed: %q", got)
+	}
+	c.Type("echo hello\r")
+	c.Expect("echo hello\r\nhello\r\n")
+	// TERM is the server's setting (not negotiated).
+	c.Type("info\r")
+	c.Expect("TERM               hp2392\r\n")
+	c.Expect("hpvt.node")
+	c.Expect(nodeName)
+	c.Type("exit\r")
+	if r := c.ExpectTerminated(); r != 0 {
+		t.Errorf("terminate reason %d", r)
+	}
+	c.checkClean()
+}
+
+func TestPerKeyInput(t *testing.T) {
+	c := dial(t, start(t, hpvt.Options{}, ""))
+	c.signIn()
+	// Each key reaches the shell's line editor at once: it echoes the
+	// key before the line is ended.
+	c.Type("e")
+	c.Expect("e")
+	c.Type("cho abx")
+	c.Expect("cho abx")
+	// Backspace (BS, as HP terminals send it) is the editor's, not the
+	// terminal's: the line editing of the client is off.
+	c.Type("\bc\r")
+	c.Expect("abc\r\n")
+	c.checkClean()
+}
+
+func TestBreakInterrupts(t *testing.T) {
+	c := dial(t, start(t, hpvt.Options{}, ""))
+	c.signIn()
+	c.Type("sleep 30\r")
+	c.Expect("sleep 30\r\n")
+	time.Sleep(100 * time.Millisecond)
+	c.Break()
+	c.Expect("test@pipelette:/$ ")
+	// A read is pending again: keys still arrive.
+	c.Type("echo after\r")
+	c.Expect("after\r\n")
+	c.checkClean()
+}
+
+func TestBreakDisabled(t *testing.T) {
+	f := false
+	c := dial(t, start(t, hpvt.Options{Break: &f}, ""))
+	c.Expect("login: ")
+	c.mu.Lock()
+	am, control, on := c.am, c.control, c.breakOn
+	c.mu.Unlock()
+	if on || len(control) != 1 || binary.BigEndian.Uint16(am[26:]) != 0 {
+		t.Errorf("break enabled: AM % x, control % x", am, control)
+	}
+}
+
+func TestClientEcho(t *testing.T) {
+	c := dial(t, start(t, hpvt.Options{Echo: "client"}, ""))
+	c.Expect("login: ")
+	c.mu.Lock()
+	am, control := c.am, c.control
+	c.mu.Unlock()
+	if am[16] != 1 || control[1][10] != 3 {
+		t.Errorf("client echo not asked for: AM % x, driver % x", am, control[1])
+	}
+	// The server does not echo the name: the client did.
+	c.Type("test\r")
+	if got := c.Expect("Password: "); strings.Contains(got, "test") {
+		t.Errorf("server echoed: %q", got)
+	}
+}
+
+func TestNoLoginEcho(t *testing.T) {
+	f := false
+	c := dial(t, start(t, hpvt.Options{Login: &f}, "echo"))
+	// Synchronise with the echo backend's raw mode, then: exact bytes
+	// back, an empty read as CR.
+	c.Type("x")
+	c.Expect("x")
+	c.Type("a\x1b[A\r")
+	c.Expect("a\x1b[A\r")
+	c.checkClean()
+}
+
+func TestLoginFailedTerminates(t *testing.T) {
+	c := dial(t, start(t, hpvt.Options{}, ""))
+	for i := 0; i < 3; i++ {
+		c.Expect("login: ")
+		c.Type("test\rwrong\r")
+		c.Expect("Login incorrect")
+	}
+	c.mu.Lock()
+	// Three one-second delays: give it time.
+	deadline := time.Now().Add(10 * time.Second)
+	for !c.closed && time.Now().Before(deadline) {
+		c.mu.Unlock()
+		time.Sleep(50 * time.Millisecond)
+		c.mu.Lock()
+	}
+	term := c.terminate
+	c.mu.Unlock()
+	if term == nil || binary.BigEndian.Uint16(term[10:]) != 6 {
+		t.Errorf("terminate after failed logins: % x", term)
+	}
+}
+
+func TestClientCloses(t *testing.T) {
+	c := dial(t, start(t, hpvt.Options{}, ""))
+	c.signIn()
+	// TTerm closes the socket without a message; the session ends (the
+	// kit fails the test if the server does not stop in time).
+	c.nc.Close()
+}
+
+func TestNotNSVT(t *testing.T) {
+	addr := start(t, hpvt.Options{}, "")
+	c := plugintest.Dial(t, addr)
+	c.Send("GET / HTTP/1.0\r\n\r\n")
+	c.ExpectClosed()
+}
+
+func TestOptionErrors(t *testing.T) {
+	f := false
+	for _, o := range []any{
+		map[string]any{"bogus": 1},
+		hpvt.Options{User: "nobody"},
+		hpvt.Options{Echo: "both"},
+	} {
+		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
+		if err := plugintest.Prepare(t, cfg); err == nil {
+			t.Errorf("options %+v accepted", o)
+		}
+	}
+	for _, o := range []hpvt.Options{{Login: &f}, {Login: &f, User: "nobody"}, {Echo: "client", Break: &f}} {
+		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
+		if err := plugintest.Prepare(t, cfg); err != nil {
+			t.Errorf("options %+v: %v", o, err)
+		}
+	}
+}

@@ -1,0 +1,150 @@
+// Package hpvt is the host side of HP NS/VT, the HP 3000 Network
+// Services Virtual Terminal: the host (the "Application Monitor") drives
+// a terminal client (the "Terminal Monitor") with write requests to show
+// text and read requests to get keys.
+//
+// No specification is public. The protocol follows two clients that
+// agree: TTerm for Linux (reverse-engineered, the reference where they
+// differ) and freevt3k (GPL source, read as a specification only).
+// CONFORMANCE.md has the details.
+//
+// Bridge to the session: NS/VT terminals edit lines locally and the host
+// reads lines, while pipelette's backends read a character stream through
+// the line discipline. The host therefore keeps a read of count 1 pending
+// at all times, with the client's local echo and line editing off: each
+// key comes back on its own and is fed to the session as typed, and the
+// server's echo is what shows. A bare CR comes back as an empty read and
+// becomes CR. The client's Break (and ^Y) becomes the session's interrupt.
+package hpvt
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+
+	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/login"
+	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/session"
+)
+
+// Options are the listener's "options".
+type Options struct {
+	// Login asks for a name and password (default true).
+	Login *bool `json:"login,omitempty"`
+	// User is the name sessions run as when Login is false (default
+	// DefaultUser); no account is needed.
+	User string `json:"user,omitempty"`
+	// Echo is "server" (default: the client's local echo is off, the
+	// server echoes) or "client" (the client echoes each key itself).
+	Echo string `json:"echo,omitempty"`
+	// Break enables the client's Break key and ^Y (default true).
+	Break *bool `json:"break,omitempty"`
+}
+
+//go:embed options.json
+var optionsJSON []byte
+
+func init() {
+	plugin.Protocols.Register(plugin.Info{
+		Name:      "hpvt",
+		Summary:   "HP NS/VT host (HP 3000 Network Services Virtual Terminal), character at a time",
+		Reference: "no public specification: TTerm for Linux's client (reverse-engineered) and freevt3k's source; see CONFORMANCE.md",
+		Maturity:  plugin.Experimental,
+		Options:   plugin.MustFields(optionsJSON),
+		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
+	}, New)
+}
+
+// DefaultUser is the session name when there is no login.
+const DefaultUser = "guest"
+
+type handler struct {
+	o   Options
+	env plugin.Env
+}
+
+// New builds an NS/VT handler.
+func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
+	o := Options{}
+	if err := plugin.DecodeOptions(raw, &o); err != nil {
+		return nil, err
+	}
+	if o.Login != nil && !*o.Login {
+		if o.User == "" {
+			o.User = DefaultUser
+		}
+	} else if o.User != "" {
+		return nil, errors.New(`"user" is only used with "login": false`)
+	}
+	switch o.Echo {
+	case "":
+		o.Echo = "server"
+	case "server", "client":
+	default:
+		return nil, fmt.Errorf("echo %q: server or client", o.Echo)
+	}
+	return &handler{o: o, env: env}, nil
+}
+
+func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
+	c := newConn(nc, h.env.Log)
+	clientEcho := h.o.Echo == "client"
+	breaks := h.o.Break == nil || *h.o.Break
+	node, err := c.negotiate(ctx, clientEcho, breaks)
+	if errors.Is(err, errLeft) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	s := h.env.NewSession(session.Params{
+		Protocol: "hpvt",
+		Local:    nc.LocalAddr(),
+		Remote:   nc.RemoteAddr(),
+		Output:   c.writer(),
+		// TERM is not negotiated: the listener's term setting stays.
+	})
+	defer s.Close("backend ended")
+	c.attach(s)
+	s.LD().SetServerEcho(!clientEcho)
+	// HP terminals send BS for Backspace.
+	m := s.LD().Modes()
+	m.CC[ldisc.VERASE] = 0x08
+	s.LD().SetModes(m)
+	s.SetFact("hpvt.node", node)
+	s.SetFact("hpvt.echo", h.o.Echo)
+	s.SetFact("hpvt.break", fmt.Sprint(breaks))
+	c.log.Info("Negotiated an NS/VT session", "node", node, "echo", h.o.Echo, "break", breaks)
+
+	go c.read()
+	if err := c.requestRead(); err != nil {
+		return err
+	}
+
+	var u auth.User
+	if h.o.Login == nil || *h.o.Login {
+		u, err = login.Prompt(ctx, s, h.env.Users, login.Options{})
+		if err != nil {
+			reason := uint16(terminateNormal)
+			if errors.Is(err, login.ErrFailed) {
+				reason = terminateLogonFailed
+			}
+			c.terminate(reason)
+			return err
+		}
+	} else {
+		// No login: no account either. The session runs as this name and
+		// lands where the server says (its backend, else the default).
+		u = auth.User{Name: h.o.User}
+		s.SetUser(u.Name)
+	}
+	err = h.env.RunBackend(ctx, s, u)
+	c.terminate(terminateNormal)
+	return err
+}
