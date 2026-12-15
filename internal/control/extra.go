@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -57,10 +58,15 @@ func (c *Control) SetExtension(ctx context.Context, kind, name string, on bool) 
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	off := l.Off()
+	// Already so: nothing to do. Opening its servers again would close
+	// every connection they have.
+	if slices.Contains(off, name) != on {
+		return nil
+	}
 	if err := c.st.SetExtension(ctx, kind, name, on); err != nil {
 		return err
 	}
-	off := l.Off()
 	if on {
 		off = remove(off, name)
 	} else {

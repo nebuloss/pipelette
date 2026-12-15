@@ -198,8 +198,13 @@ func (s *Server) CheckAccount(proto string, a model.Account) error {
 			errs = append(errs, fmt.Errorf("name %q: %s accounts write it %q", a.Name, proto, name))
 		}
 	}
+	// A backend turned off in Settings may still be named: the account
+	// stays usable (renamed, its password changed, removed) and its
+	// sessions fail until the backend is on again. Refusing it here would
+	// make SetAccounts refuse the whole table, which then keeps a removed
+	// account, key or password working.
 	if a.Backend != "" {
-		if _, err := s.backend(a.Backend, a.BackendOptions); err != nil {
+		if _, err := s.backend(a.Backend, a.BackendOptions); err != nil && !errors.Is(err, plugin.ErrOff) {
 			errs = append(errs, err)
 		}
 	}

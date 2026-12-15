@@ -250,10 +250,14 @@ func (c *Control) view(l model.Listener, running map[string]server.Status) Liste
 	return v
 }
 
-func (c *Control) checkListener(ctx context.Context, l *model.Listener) error {
+// checkListener validates a listener. offOK accepts one whose protocol or
+// backend is turned off in Settings (plugin.ErrOff): a stored server that
+// uses one can still be edited and switched off; it opens again when the
+// extension is turned on. Its extension options are then not checked.
+func (c *Control) checkListener(ctx context.Context, l *model.Listener, offOK bool) error {
 	l.Normalize()
-	if err := invalid(c.srv.Check(*l)); err != nil {
-		return err
+	if err := c.srv.Check(*l); err != nil && !(offOK && errors.Is(err, plugin.ErrOff)) {
+		return invalid(err)
 	}
 	return c.checkAccountOptions(ctx, *l)
 }
@@ -263,7 +267,7 @@ func (c *Control) CreateListener(ctx context.Context, l model.Listener) (Listene
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	l.ID = 0
-	if err := c.checkListener(ctx, &l); err != nil {
+	if err := c.checkListener(ctx, &l, false); err != nil {
 		return ListenerView{}, err
 	}
 	l, err := c.st.CreateListener(ctx, l)
@@ -302,7 +306,7 @@ func (c *Control) updateListener(ctx context.Context, l model.Listener, enabled 
 	if l.Proto != old.Proto {
 		return ListenerView{}, invalid(fmt.Errorf("a server keeps its type (%s): add a %s server instead", old.Proto, l.Proto))
 	}
-	if err := c.checkListener(ctx, &l); err != nil {
+	if err := c.checkListener(ctx, &l, true); err != nil {
 		return ListenerView{}, err
 	}
 	if err := c.st.UpdateListener(ctx, l); err != nil {
