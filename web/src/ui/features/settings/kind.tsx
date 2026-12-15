@@ -69,6 +69,7 @@ function ExtensionRow({ ext, stops }: { ext: Extension; stops: boolean }) {
   // Moves at once, and back if the switch fails.
   const [shown, setShown] = useState<boolean | null>(null)
   const checked = shown ?? ext.on
+  const titled = ext.title !== ext.name
 
   const write = async () => replace(await api.status.setExtension(ext.kind, ext.name, !ext.on))
 
@@ -83,7 +84,7 @@ function ExtensionRow({ ext, stops }: { ext: Extension; stops: boolean }) {
       const running = using.filter((s) => s.enabled)
       if (running.length > 0) {
         await confirm({
-          title: `Turn off ${ext.kind} ${ext.name}?`,
+          title: `Turn off ${ext.title}?`,
           confirmLabel: `Turn off and stop ${running.length === 1 ? 'it' : `${running.length} servers`}`,
           tone: 'danger',
           body: (
@@ -119,14 +120,14 @@ function ExtensionRow({ ext, stops }: { ext: Extension; stops: boolean }) {
         <Switch checked={checked} onChange={(v) => void flip(v)} label={`${ext.name} on`} disabled={busy !== ''} quiet />
       </Tip>
       <div className="min-w-0 flex-1 basis-64">
+        {/* Its title where it has one (a protocol's, an emulation's), then
+            the name the API and pipelette.yaml use. Off is the switch's to
+            say, and the row's dimming. */}
         <div className="flex flex-wrap items-center gap-2">
-          {ext.server !== undefined && <span className="text-sm font-medium text-on-surface">{ext.title}</span>}
-          <span
-            className={`font-mono text-sm ${ext.server !== undefined ? 'text-on-surface-variant' : 'font-medium text-on-surface'}`}
-          >
+          {titled && <span className="text-sm font-medium text-on-surface">{ext.title}</span>}
+          <span className={`font-mono text-sm ${titled ? 'text-on-surface-variant' : 'font-medium text-on-surface'}`}>
             {ext.name}
           </span>
-          {!checked && <Chip>off</Chip>}
         </div>
         {/* A protocol is said by its name: its one-line description only
             repeated it (2026-12-14). */}

@@ -9,7 +9,7 @@
  *   /servers/<uid>/accounts/<account-uid>  one of its accounts
  *   /servers/<uid>/sessions/<session-id>   one of its live sessions (an admin
  *                                          terminal's UUID, or a session's number)
- *   /servers/<uid>/requests  its connections, open and past
+ *   /servers/<uid>/requests  its connections, open and past (the Connections page)
  *   /monitor             every server's connections: figures, per server
  *   /monitor/<page>      the connection log, the admin API's calls, the logs
  *   /settings            the extensions by kind, with how many are on
@@ -58,8 +58,9 @@ export type Section = { id: string; label: string; icon?: IconName }
 export const SERVER_PAGES = [
   { id: 'accounts', label: 'Accounts', icon: 'accounts' },
   // What came to it, after who may: as claudication's Requests, among an
-  // item's traffic pages.
-  { id: 'requests', label: 'Requests', icon: 'requests' },
+  // item's traffic pages; named Connections, as Monitor's log of the same
+  // records is (the path keeps its first name, so links still land).
+  { id: 'requests', label: 'Connections', icon: 'requests' },
   // Who is on it now, clients and admin terminals: watched, or opened.
   { id: 'sessions', label: 'Sessions', icon: 'terminal' },
   { id: 'logs', label: 'Logs', icon: 'logs' },
@@ -102,7 +103,8 @@ export const trafficHref = (page: TrafficPageId = '', query = '') =>
  */
 const SETTINGS_KINDS: { kind: string; id: string; label: string; icon: IconName }[] = [
   { kind: 'protocol', id: 'protocols', label: 'Protocols', icon: 'protocols' },
-  { kind: 'backend', id: 'backends', label: 'Backends', icon: 'backends' },
+  // The UI's word for a backend is its emulation, everywhere.
+  { kind: 'backend', id: 'backends', label: 'Emulations', icon: 'backends' },
   { kind: 'shell command', id: 'shell-commands', label: 'Shell commands', icon: 'commands' },
   { kind: 'telnet option', id: 'telnet-options', label: 'Telnet options', icon: 'telnetOptions' },
   { kind: 'telnet block mode', id: 'block-modes', label: 'IBM block modes', icon: 'telnetOptions' },

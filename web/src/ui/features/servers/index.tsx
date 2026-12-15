@@ -57,8 +57,9 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
         info={
           <>
             <p>
-              A server is a protocol on an address: telnet on port 23, SSH on 22… Open one to change its type,
-              address and settings; a change applies at once, closing its open connections.
+              A server is a protocol on an address: telnet on port 23, SSH on 22… Its protocol is chosen when it is
+              made; open one to change its address, settings, emulation and accounts. A change applies at once,
+              closing its open connections.
             </p>
             <p>The switch opens or closes a server without forgetting it.</p>
           </>
@@ -68,7 +69,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
         {loading ? (
           <Loading />
         ) : servers.length === 0 ? (
-          <Empty>No servers. Add one above: a protocol, an address, and it answers at once.</Empty>
+          <Empty>No servers yet. New server, above: a protocol and a port, and it answers at once.</Empty>
         ) : (
           <Stack gap={2} as="ul">
             {servers.map((s) => (

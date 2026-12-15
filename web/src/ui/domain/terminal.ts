@@ -37,7 +37,7 @@ export class TerminalLogin {
         label: a.name,
         hint: a.signIn.label,
       })),
-      { value: ASK, label: 'Ask at login (no autologin)' },
+      { value: ASK, label: 'Nobody yet', hint: 'asked in the terminal, as a client is' },
     ]
   }
 

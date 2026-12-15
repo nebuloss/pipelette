@@ -64,7 +64,7 @@ export default function Overview() {
                     {s.name}
                   </AppLink>
                   <span className="text-xs text-on-surface-variant">
-                    {catalog.protocolTitle(s.view.proto)} · {s.view.addr}
+                    {catalog.protocolTitle(s.view.proto)} · {s.where}
                   </span>
                 </div>
                 <p className="m-0 mt-1 font-mono text-xs break-words text-error">{s.view.error}</p>

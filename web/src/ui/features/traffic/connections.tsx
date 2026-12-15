@@ -11,7 +11,7 @@ type Filter = ConnectionOutcome | 'all'
 /** A server as a connection row names it: a removed one has no page, only its number. */
 export type ServerRef = { name: string; uid?: string }
 
-/** The Server column's cell: a link to the server's Requests, by its UID. */
+/** The Server column's cell: a link to the server's Connections page, by its UID. */
 function ServerCell({ server: s }: { server: ServerRef }) {
   if (s.uid === undefined) return <span className="text-on-surface-variant">{s.name}</span>
   return (
@@ -42,7 +42,7 @@ export function OutcomeChip({ record: r }: { record: ConnectionRecord }) {
  * terminal says so), for how long (counting while open), the bytes each way
  * and how it ended. A failed one unfolds its error. Filtered by outcome
  * above, with each outcome's count; `server` adds a Server column linking to
- * that server's Requests.
+ * that server's Connections page.
  */
 export function ConnectionsTable({
   records,
@@ -115,7 +115,7 @@ export function ConnectionsTable({
                     {c.remote}
                   </Td>
                   <Td nowrap>{c.user !== undefined && c.user !== '' ? c.user : <Muted as="span">—</Muted>}</Td>
-                  <Td nowrap>{r.fromTerminal ? <Chip>terminal</Chip> : <Muted as="span">network</Muted>}</Td>
+                  <Td nowrap>{r.fromTerminal ? <Chip>admin terminal</Chip> : <Muted as="span">network</Muted>}</Td>
                   <Td nums nowrap align="end" title={c.ended !== undefined ? `ended ${new Date(c.ended).toLocaleString()}` : 'still open'}>
                     {between(c.started, c.ended, now)}
                   </Td>

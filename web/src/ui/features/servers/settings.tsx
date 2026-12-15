@@ -91,6 +91,7 @@ export function ServerSettings({
   const data = server.view
   const confirm = useConfirm()
   const { pending, error, setError, run } = useAction()
+  const hasAccounts = catalog.accountType(data.proto) !== undefined
   if (draft === null) return null
 
   const submit = async (e: FormEvent) => {
@@ -117,7 +118,7 @@ export function ServerSettings({
         <p>
           It stops answering on {server.where} at once
           {data.conns > 0 ? `, and its ${data.conns} open connection${data.conns === 1 ? ' is' : 's are'} closed` : ''}. Its
-          settings and its accounts are forgotten.
+          settings{hasAccounts ? ' and its accounts are' : ' are'} forgotten.
         </p>
       ),
       confirmLabel: 'Remove server',
@@ -153,8 +154,8 @@ export function ServerSettings({
           </Button>
         }
       >
-        The server stops answering, its open connections are closed, and its accounts go with it. To keep them, switch it
-        off instead.
+        The server stops answering and its open connections are closed; its settings
+        {hasAccounts ? ' and its accounts go' : ' go'} with it. To keep them, switch it off instead.
       </DangerZone>
     </>
   )

@@ -7,7 +7,7 @@ import { Card, ErrorState, Freshness, InlineLink, Loading, Muted } from '../../p
 import { ConnectionsTable } from '../traffic/connections'
 import { POLL_MS } from './parts'
 
-/** How many of its latest connections a server's Requests page reads. */
+/** How many of its latest connections a server's Connections page reads. */
 const LIMIT = 200
 
 /**
@@ -22,13 +22,13 @@ export function RequestsCard({ server }: { server: Server }) {
   )
   return (
     <Card
-      title="Requests"
+      title="Connections"
       aside={<Freshness updatedAt={updatedAt} refreshing={refreshing} every={POLL_MS} />}
       info={
         <>
           <p>
             Every connection to {server.name}: open ones first, counting, then the latest {LIMIT} ended, newest first.
-            The terminal's are marked; a failed one unfolds its error.
+            The admin terminal's are marked; a failed one unfolds its error.
           </p>
           <p>
             Every server's are in <InlineLink href={trafficHref('connections')}>Monitor</InlineLink>.

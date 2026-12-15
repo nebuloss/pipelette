@@ -8,7 +8,7 @@ import { TerminalSocket, type TerminalHandlers } from '../../../api/terminal'
 import { useCatalog } from '../../catalog'
 import { LandingDraft, type Account } from '../../domain/account'
 import type { Server } from '../../domain/server'
-import { ASK, TerminalLogin, opensTerminal, terminalKeyHint } from '../../domain/terminal'
+import { ASK, TERMINAL_PROTOCOLS, TerminalLogin, opensTerminal, terminalKeyHint } from '../../domain/terminal'
 import { ago } from '../../format/time'
 import { useAction, useLoader } from '../../hooks'
 import { nameItem } from '../../names'
@@ -75,6 +75,9 @@ export function sessionTitle(s: { user?: string; account?: string; remote?: stri
   return who !== '' ? `${who} from ${s.remote}` : `${s.remote} (not signed in)`
 }
 
+/** "Telnet, SSH and HP NS/VT". */
+const listOf = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+
 const openTab = (href: string) => window.open(href, '_blank', 'noopener')
 const popOut = (id: string) => window.open(sessionPopoutHref(id), `pipelette-session-${id}`, 'popup,width=980,height=640')
 
@@ -89,6 +92,7 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
     deps: [server.uid],
     every: POLL_MS,
   })
+  const catalog = useCatalog()
   const [adding, setAdding] = useState(false)
   const running = server.view.state === 'running'
   const terminal = opensTerminal(server.view.proto)
@@ -122,8 +126,8 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
       >
         {!terminal && (
           <Muted>
-            A {server.view.proto} server carries no terminal session: an admin terminal opens on telnet, SSH, raw TCP and
-            NS/VT servers.
+            A {catalog.protocolTitle(server.view.proto)} server carries no terminal session: an admin terminal opens on{' '}
+            {listOf(TERMINAL_PROTOCOLS.map((p) => catalog.protocolTitle(p)))} servers only.
           </Muted>
         )}
         {!running && <Muted>The server is not running: it has no sessions.</Muted>}
@@ -167,8 +171,15 @@ function SessionRow({ server, session: s, onChanged }: { server: Server; session
       <ListRow
         href={href}
         title={sessionTitle(s)}
-        subtitle={`${s.protocol}${s.term ? ` · ${s.term}` : ''}${s.requested_term && s.requested_term !== s.term ? ` (asked ${s.requested_term})` : ''} · ${s.cols}×${s.rows} · since ${ago(s.started)}${s.id !== 0 ? ` · #${s.id}` : ''}`}
-        chips={admin ? <Chip tone="ok">admin terminal</Chip> : <Chip>client</Chip>}
+        // Every session here is on this server's protocol: not said on each row.
+        subtitle={[
+          s.term ? `${s.term}${s.requested_term && s.requested_term !== s.term ? ` (asked ${s.requested_term})` : ''}` : '',
+          `${s.cols}×${s.rows}`,
+          `since ${ago(s.started)}`,
+          s.id !== 0 ? `#${s.id}` : '',
+        ]
+          .filter((x) => x !== '')
+          .join(' · ')}
         actions={
           <>
             <IconButton label="Open in a new tab" onClick={() => openTab(href)}>
@@ -227,7 +238,6 @@ function NewSession({
   const login = useMemo(() => (signsIn ? new TerminalLogin(accounts ?? []) : null), [signsIn, accounts])
   const [choice, choose] = useLoginChoice(server.id, login)
   const { pending, error, setError, run } = useAction()
-  const ssh = server.view.proto === 'ssh'
   // Its emulation: '' for the account's own choice.
   const [landing, setLanding] = useState(() => LandingDraft.of('', undefined, catalog))
 
@@ -251,7 +261,7 @@ function NewSession({
     if (login === null) return 'Opens a session as a client connecting now.'
     const a = login.account(choice)
     if (a !== undefined) return `Signs in as ${a.name} without asking.`
-    const ask = ssh ? 'Asks for the account name and password in the terminal.' : 'Asks at the login prompt in the terminal.'
+    const ask = `Asks in the terminal, as ${catalog.protocolTitle(server.view.proto)} asks a client.`
     return accounts !== null && accounts.length === 0 ? `No accounts yet. ${ask}` : ask
   })()
 
@@ -341,6 +351,7 @@ export type SessionTarget = {
 
 /** The session the page's id names, read every few seconds: null once gone. */
 export function useSessionTarget(id: string) {
+  const catalog = useCatalog()
   const terminal = isTerminalId(id)
   const { data, error, loading, reload } = useLoader<TerminalView | LiveSession>(
     (signal) => (terminal ? api.terminals.get(id, signal) : api.sessions.get(id, signal)),
@@ -352,7 +363,7 @@ export function useSessionTarget(id: string) {
       const t = data as TerminalView
       target = {
         title: sessionTitle({ account: t.account, terminal: t.id }),
-        status: `${t.server} · ${t.account ? `signed in as ${t.account}` : 'asked at login'} · ${t.term ?? 'xterm-256color'}${t.viewers > 1 ? ` · ${t.viewers} tabs` : ''}`,
+        status: `${t.server} · ${t.account ? `signed in as ${t.account}` : 'account asked in the terminal'} · ${t.term ?? 'xterm-256color'}${t.viewers > 1 ? ` · ${t.viewers} tabs` : ''}`,
         connect: (on) => TerminalSocket.attach(id, on),
         readOnly: false,
         close: () => api.terminals.close(id),
@@ -361,7 +372,7 @@ export function useSessionTarget(id: string) {
       const s = data as LiveSession
       target = {
         title: sessionTitle(s),
-        status: `${s.server} · ${s.protocol} · ${s.term ?? '?'} ${s.cols}×${s.rows} · watching, read only`,
+        status: `${s.server} · ${catalog.protocolTitle(s.protocol)} · ${s.term ?? '?'} ${s.cols}×${s.rows}`,
         connect: (on) => TerminalSocket.watch(s.id, on),
         readOnly: true,
         close: () => api.sessions.close(s.id),
@@ -408,7 +419,8 @@ export function SessionPage({ server, id }: { server: Server; id: string }) {
       },
     })
   return (
-    <Card title={target.title} aside={target.readOnly ? <Chip>watching</Chip> : <Chip tone="ok">admin terminal</Chip>}>
+    // The title says "Admin terminal" already; a client's session is only watched.
+    <Card title={target.title} aside={target.readOnly ? <Chip>watching, read only</Chip> : undefined}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="text" size="sm" icon="tab" onClick={() => openTab(href)}>

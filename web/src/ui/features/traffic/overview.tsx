@@ -41,7 +41,7 @@ export function TrafficOverview() {
   }
   return (
     <Page>
-      <Card title="Connections by server" aside={fresh} info={<p>Every server's connections, from the latest {LIMIT} the log keeps and those open now.</p>}>
+      <Card title="Connections" aside={fresh} info={<p>Every server's connections, from the latest {LIMIT} the log keeps and those open now.</p>}>
         <Figures records={records} />
       </Card>
       <Card title="Per server" info={<p>Connections per server, among those read; the open ones in the bar's darker part.</p>}>
@@ -69,7 +69,7 @@ export function TrafficConnections() {
       <Card
         title="Connections"
         aside={<Freshness updatedAt={conns.updatedAt} refreshing={conns.refreshing} every={POLL_MS} />}
-        info={<p>Every server's connections: open ones first, then the latest {LIMIT} ended, newest first. A server's name opens its own Requests.</p>}
+        info={<p>Every server's connections: open ones first, then the latest {LIMIT} ended, newest first. A server's name opens its own Connections page.</p>}
       >
         {records === null ? (
           conns.loading ? <Loading /> : <ErrorState message={conns.error} onRetry={() => void conns.reload()} />
