@@ -34,7 +34,7 @@ import (
 // defaults is what a new database starts with: the classic listener set
 // and a guest account, so a fresh install answers at once.
 //
-//go:embed defaults.json
+//go:embed res/defaults.json
 var defaults []byte
 
 // Invalid wraps a validation failure: the admin API answers 400.

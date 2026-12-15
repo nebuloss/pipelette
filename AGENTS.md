@@ -4,7 +4,7 @@ A multi-protocol terminal test server. Terminal emulators (PuTTY and
 others) connect over telnet, SSH, rlogin, raw TCP... and everything behind
 the protocol is emulated: no shell, no host account, no disk access.
 
-- **Read `PLAN.md` and `MODULES.md` first.** They are the specification:
+- **Read `PLAN.md`, `MODULES.md` and `docs/ARCHITECTURE.md` first.** They are the specification:
   goals, the package layout, and the RFC each package implements.
 - **Record every deviation from the plan, with the reason, in
   `DECISIONS.md`.**
@@ -32,6 +32,7 @@ the protocol is emulated: no shell, no host account, no disk access.
   backend code.
 - **Protocols implement their RFC**, with a `CONFORMANCE.md` next to the
   code (template in `docs/templates/`).
+- **Layers and resources:** applications use devices, protocols carry them (`docs/ARCHITECTURE.md`); code two emulations share is a helper library below both. A package's embedded files are all under its `res/`.
 - **No resource in Go source.** User-visible texts, seeded files,
   terminal descriptions and test screens are files embedded with
   `go:embed` (see DECISIONS.md, "resources are files").
@@ -116,7 +117,7 @@ deployment").
 | `internal/proto/raw`, `internal/proto/smallsvc` | raw TCP; echo, discard, chargen, daytime, time |
 | `internal/proto/telnet`, `.../telnet/opts` | telnet core (RFC 854/855, Q method RFC 1143) and one file per option, option registry; record mode and block modes |
 | `.../telnet/tn3270`, `.../telnet/tn5250` | 3270 (TN3270, TN3270E) and 5250 block modes: data streams, sign-on, test panels |
-| `.../telnet/blockpanel`, `.../telnet/ebcdic`, `.../telnet/scs` | panels as ISPF-style files, shared by both; EBCDIC code page 037; SCS printer data stream (write and decode) |
+| `.../telnet/blockpanel`, `internal/ibm/ebcdic`, `internal/ibm/scs` | panels as ISPF-style files, shared by both; EBCDIC code page 037; SCS printer data stream (write and decode) |
 | `internal/proto/ssh` | SSH-2 policy and connection layer on x/crypto/ssh: profiles, host keys, auth, pty, exec, forwarding, agent |
 | `internal/proto/hpvt` | HP NS/VT host (HP 3000 virtual terminal), character at a time |
 | `internal/proto/ftp` | FTP server, passive only, on vfs |
@@ -124,7 +125,7 @@ deployment").
 | `internal/proto/ssh/sftp`, `.../scp`, `.../kexlog` | SFTP v3 server, scp/rcp server side, reader of the client's clear-text KEXINIT |
 | `internal/term` | terminal types: terminfo entries (`profiles/*.ti`) + `profiles.json`, tparm, key decoder, identification |
 | `internal/term/screen`, `internal/term/vtparse` | the abstract drawing operations; ECMA-48 sequence splitter |
-| `internal/screens` | test screens: data files in `defs/`, texts in `text/`, generators |
+| `internal/screens` | test screens: data files in `res/screens/`, texts in `res/text/`, generators |
 | `internal/backend/menu` | full-screen test menu: screens, key inspector, identification, session info |
 | `internal/kermit` | Kermit file transfer (send and receive), used by the shell's `kermit` command |
 | `internal/backend/shell`, `internal/backend/echo` | emulated shell and its command registry; echo / hex dump |
@@ -142,7 +143,7 @@ deployment").
   unformatted file. To fix from here:
   `scripts/remote.sh 'gofmt -d .' > fmt.diff && patch -p0 < fmt.diff`.
 - **Options are described for the UI:** an extension with options keeps
-  an `options.json` (`[]plugin.Field`) next to its code, registered with
+  an `options.json` (`[]plugin.Field`) in its `res/`, registered with
   `plugin.MustFields`; its `options_test.go` calls
   `plugintest.CheckFields` so the file and the struct stay in step.
 - **Tests:** every package has tests, run with `-race` on dev-build.

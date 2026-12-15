@@ -3,7 +3,7 @@ package tn3270
 import (
 	"fmt"
 
-	"github.com/nebuloss/pipelette/internal/proto/telnet/ebcdic"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 )
 
 // Encode and Decode are code page 037 (package ebcdic).

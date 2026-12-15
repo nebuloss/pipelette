@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nebuloss/pipelette/internal/proto/telnet/scs"
+	"github.com/nebuloss/pipelette/internal/ibm/scs"
 )
 
 // The job file renders, within its page, its commands understood.

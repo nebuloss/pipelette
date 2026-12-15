@@ -164,7 +164,7 @@ func drawFile(w screen.Writer, s *Screen, src string, row, col, rows int, note f
 
 // ReadText returns one of the screens' text resources.
 func ReadText(name string) (string, error) {
-	b, err := fs.ReadFile(resources, "text/"+name)
+	b, err := fs.ReadFile(resources, "res/text/"+name)
 	if err != nil {
 		return "", fmt.Errorf("screens: %w", err)
 	}

@@ -8,10 +8,10 @@ import (
 
 // The 3270 panels and messages (blockpanel's format).
 //
-//go:embed panels
+//go:embed res/panels
 var panelFS embed.FS
 
-var set = blockpanel.MustLoad(panelFS, "panels")
+var set = blockpanel.MustLoad(panelFS, "res/panels")
 
 func msg(key string, args ...string) string { return set.Msg(key, args...) }
 

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/nebuloss/pipelette/internal/proto/telnet/ebcdic"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 )
 
 // Password substitutes of RFC 4777 section 5 (automatic sign-on): what a

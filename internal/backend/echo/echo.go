@@ -17,7 +17,7 @@ import (
 
 // hexIntro is shown when the hex dump starts.
 //
-//go:embed text/hex-intro.txt
+//go:embed res/text/hex-intro.txt
 var hexIntro string
 
 // Options are "backend_options".
@@ -28,7 +28,7 @@ type Options struct {
 
 // optionsJSON describes the options for the admin UI.
 //
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

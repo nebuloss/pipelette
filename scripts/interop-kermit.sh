@@ -141,7 +141,7 @@ EOF
 	cmp "$work/rand.bin" "$dir/rand.bin"
 	cmp "$work/every.bin" "$dir/renamed.bin"
 	cmp "$work/every.bin" "$dir/auto.bin"
-	cmp internal/vfs/seed/files/README.txt "$dir/README.txt"
+	cmp internal/vfs/res/seed/files/README.txt "$dir/README.txt"
 	echo "ok   $name: uploaded and downloaded back every.bin ($(stat -c %s "$dir/every.bin") B), rand.bin ($(stat -c %s "$dir/rand.bin") B), README.txt, renamed.bin, auto.bin: identical"
 	grep -a -E 'kermit: |rw-' "$dir/out" | tr -d '\r' | sed 's/^/     | /'
 }

@@ -19,7 +19,7 @@ import (
 // kermit transfers files with the terminal emulator's Kermit, in band,
 // as C-Kermit's "kermit -s" and "kermit -r" do on a Unix host.
 
-//go:embed text/kermit.json
+//go:embed res/text/kermit.json
 var kermitJSON []byte
 
 var kermitText = func() map[string]string {

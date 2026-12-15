@@ -12,9 +12,9 @@ import (
 // /api and /api/openapi.json, a short guide at /llms.txt. Both are files
 // (resources are files); {version} is filled in.
 var (
-	//go:embed apidoc/openapi.json
+	//go:embed res/apidoc/openapi.json
 	openAPI string
-	//go:embed apidoc/llms.txt
+	//go:embed res/apidoc/llms.txt
 	llmsGuide string
 )
 

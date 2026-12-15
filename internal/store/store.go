@@ -26,7 +26,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/model"
 )
 
-//go:embed migrations/*.sql
+//go:embed res/migrations/*.sql
 var migrations embed.FS
 
 // Errors the admin API turns into status codes.
@@ -72,7 +72,7 @@ func (s *Store) migrate(ctx context.Context) (bool, error) {
 	if err := s.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&have); err != nil {
 		return false, err
 	}
-	names, err := fs.Glob(migrations, "migrations/*.sql")
+	names, err := fs.Glob(migrations, "res/migrations/*.sql")
 	if err != nil {
 		return false, err
 	}

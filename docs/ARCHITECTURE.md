@@ -1,0 +1,177 @@
+# Architecture: protocols, terminal devices, applications
+
+pipelette emulates a host. What a client sees is the product of three
+independent things, and the code keeps them in three layers:
+
+```
+ applications   shell (POSIX)   mpe (HP MPE)   echo   menu   forms
+ (backends)          │              │            │      │       │
+                     └──── stream device ────────┴──────┘   form terminal
+ devices             session + termio.Driver             form.Terminal
+                     (ldisc by default)                  (3270, 5250, HP block,
+                                                           character-mode forms)
+ wire                telnet  ssh  raw  hpvt  ...         tn3270  tn5250  hpvt
+ (protocols)
+```
+
+- **Wire** (`internal/proto/*`, `internal/transport/*`): how bytes and
+  records travel, negotiations, authentication when the protocol has its
+  own. A protocol knows nothing of what runs behind it.
+- **Devices**: what the host's programs see of the terminal, independent
+  of the wire. Two kinds, as on the real hosts:
+  - the **stream device**: a byte stream plus a terminal driver
+    (`internal/session`, `internal/ldisc`, `internal/termio`);
+  - the **form terminal**: a block-mode terminal that shows a whole
+    screen of fields and sends them back with one key
+    (`internal/form`).
+- **Applications** (`internal/backend/*`): the shell, the MPE command
+  interpreter, the echo and menu backends, the forms test application.
+  They use only the device interfaces, never a protocol, so every
+  application runs on every protocol that can carry its device.
+
+A dependency only points down: applications import devices, devices
+import nothing above them, protocols implement device interfaces. A
+protocol never imports a backend; it calls `plugin.Env.RunBackend`.
+
+## The stream device
+
+`session.Session` is the stream device: Read and Write through the line
+discipline (`ldisc`, POSIX termios emulated on the server), size, TERM,
+environment, events. That is all a POSIX program needs.
+
+Some terminals edit lines themselves (HP terminals over NS/VT: the host
+asks for "a line of at most 80 bytes, echo on", and the client sends the
+finished line). `internal/termio` describes those requests independently
+of the wire:
+
+```go
+package termio
+
+// ReadOpts is one read request, as MPE's FREAD and FCONTROL make it.
+type ReadOpts struct {
+	Max        int           // bytes; 0: the driver's default
+	Echo       bool          // the terminal (or the server) echoes
+	Edited     bool          // a line edited by the terminal; false: bytes as typed
+	Terminator byte          // 0: CR ends an edited line
+	Timeout    time.Duration // 0: none
+	Block      bool          // a block-mode read (whole screen, DC1/DC2 handshake)
+}
+
+// Driver is what a protocol that reads records natively provides.
+type Driver interface {
+	ReadRecord(ctx context.Context, o ReadOpts) (Record, error)
+	WriteRecord(data []byte, cc CarriageControl) error
+}
+
+type Record struct {
+	Data   []byte
+	Reason Reason // ended by: CR, terminator, count, timeout, break
+}
+```
+
+`session.ReadRecord` and `session.WriteRecord` use the protocol's
+driver when it registered one (`session.Params.Driver`), else
+`termio.Stream`, which implements the same requests on the line
+discipline (server echo, server-side editing, a timer). An application
+written for record I/O (the MPE interpreter) therefore runs unchanged on
+telnet and SSH, and gets the terminal's own line editing on NS/VT.
+
+`termio.CarriageControl` is MPE's carriage control (space before, space
+after, none: prompts), turned into CR/LF for streams and sent as is in
+NS/VT write requests.
+
+## The form terminal
+
+```go
+package form
+
+type Terminal interface {
+	Caps() Caps                       // size, colours, highlights, keys, family
+	Show(s *Screen) error             // a laid out panel, the cursor field, the message
+	Read(ctx context.Context) (Reply, error)
+	Facts() []Fact                    // what the "Terminal" panel shows
+}
+
+type Reply struct {
+	Key    Key               // Enter, PF1..PF24, PA1..PA3, Clear, SysReq, Help, RollUp...
+	Cursor Pos
+	Fields map[string]string // by field name; only those the terminal sent
+	Raw    string            // the key as the terminal named it, for the "Keys" panel
+}
+```
+
+Panels are files (`form.Panel`, the ISPF-like format of the former
+`telnet/blockpanel`): attribute characters declare text and input fields
+with abstract attributes (protected, high, hidden, numeric, colour,
+highlight); each terminal maps them to what it has. A panel set may
+override a panel for one family (`panels/5250/menu.txt` before
+`panels/menu.txt`), and key labels are variables (`&EXIT`, `&ENTER`), so
+one panel serves every terminal.
+
+Implementations:
+
+| Terminal | Package | Carried by |
+|---|---|---|
+| IBM 3270 | `proto/telnet/tn3270` | TN3270, TN3270E |
+| IBM 5250 | `proto/telnet/tn5250` | TN5250 |
+| HP 2392/700-92 block mode (format mode, VPLUS-style) | `form/hpblock` | any stream device through `termio` block reads: natively on NS/VT, DC1/DC2 handshake on a byte stream |
+| Character-mode forms | `form/charmode` | any stream device with a terminal profile: fields edited on the server |
+
+The forms application (`backend/forms`: sign-on, menu, fields, colours,
+keys, terminal, screen panels) is written once against `form.Terminal`.
+Wire-specific features hook in without the application knowing the
+wire: `forms.Hooks{Command}` lets 3270 add `IND$FILE` to the command
+line; printer sessions and automatic sign-on stay in their protocol,
+before or instead of the application.
+
+## Shared helper libraries
+
+Code that two emulations need is a library of its own, below both, never
+copied and never imported sideways from one emulation into another:
+
+| Library | What | Used by |
+|---|---|---|
+| `form` | panel files, layout, variables, abstract attributes and keys | every form terminal, the forms application |
+| `form/fieldedit` | a screen of fields edited on the server: cursor moves between fields, insert/delete, typed-character rules (numeric, length) | `form/charmode`; the key handling `form/hpblock` falls back to when the client refuses block reads |
+| `catalog` | message catalogs in `res/text/`: keys, `{name}` arguments, a test that every key used exists and every key defined is used | every package with user-visible text |
+| `cli` | a command interpreter's skeleton: command table with abbreviations, argument splitting, help from the catalog, history | `backend/shell`, `backend/mpe` |
+| `termio` | record reads and carriage control over a stream | MPE interpreter, `form/hpblock`, any protocol with native reads |
+| `term`, `term/screen` | terminfo profiles, drawing, key decoding | menu, shell editor, `form/charmode` |
+| `hp` | HP terminal escape sequences (display enhancements, format-mode fields, softkey labels, terminal ID request) | `form/hpblock`, the menu's HP tests |
+| `ibm/ebcdic`, `ibm/scs` | code page 037, SCS printer stream | tn3270, tn5250 (displays and printers) |
+| `vfs`, `kermit`, `pattern` | files, Kermit, test patterns | shell, MPE, FTP, SFTP, chargen |
+
+A helper has no knowledge of who uses it: no protocol, backend or
+listener types in its API.
+
+## Logon
+
+A protocol without authentication of its own asks for a logon. The
+dialog belongs to the host being emulated, not to the protocol: if the
+listener's backend implements `plugin.Greeter`
+
+```go
+type Greeter interface {
+	Logon(ctx context.Context, s *session.Session, users *auth.Users) (auth.User, error)
+}
+```
+
+it runs the dialog (`MPE XL:` and `HELLO user.account` for the MPE
+interpreter, a sign-on panel for forms); otherwise `login.Prompt`
+(getty and login(1)) does.
+
+## Source and resource tree
+
+- One package, one job; the layer is visible in the path:
+  `proto/` and `transport/` (wire), `session`, `ldisc`, `termio`, `form`
+  (devices), `backend/` (applications), `term/` (terminal knowledge:
+  terminfo profiles, drawing, sequence parsing), `ibm/` (EBCDIC, SCS:
+  codecs that are not telnet's), then the server's own packages
+  (`server`, `control`, `store`, `admin`, `plugin`, ...).
+- **Every file a package embeds is under its `res/` directory**, and
+  every `//go:embed` directive points into it.
+  Inside `res/`, by kind: `options.json` (the extension's options, read
+  by the admin UI), `text/` (messages), `panels/`, `profiles/`,
+  `screens/`, `seed/`, `migrations/`... Test fixtures are in
+  `testdata/`. The one exception is `admin/webdist/`, which is build
+  output, not a source.

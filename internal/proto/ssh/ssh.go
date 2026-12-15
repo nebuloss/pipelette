@@ -71,12 +71,12 @@ func on(b *bool) bool { return b == nil || *b }
 // "telnet through an SSH tunnel" (TTerm's SSH Tunnel) works as it comes.
 var DefaultForwardPorts = map[int]string{7: "echo", 9: "discard", 13: "daytime", 19: "chargen", 37: "time", 23: "telnet"}
 
-//go:embed text/forwarded.txt
+//go:embed res/text/forwarded.txt
 var forwardedGreeting string
 
 // optionsJSON describes the options for the admin UI.
 //
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

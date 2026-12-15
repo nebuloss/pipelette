@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/nebuloss/pipelette/internal/proto/telnet/ebcdic"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 )
 
 // The 5250 data stream (IBM SA21-9247, "5250 Functions Reference") in

@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/ibm/scs"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
-	"github.com/nebuloss/pipelette/internal/proto/telnet/scs"
 	"github.com/nebuloss/pipelette/internal/session"
 )
 
@@ -345,7 +345,7 @@ func (p *printer) vars() map[string]string {
 	}
 }
 
-//go:embed print/job.txt
+//go:embed res/print/job.txt
 var jobText string
 
 // renderJob turns print/job.txt into SCS.

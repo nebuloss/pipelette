@@ -89,7 +89,7 @@ reason, and retried when it is saved again or at the next start.
 | Transport | `transport`, `transport_options` | `tcp` (default), `tls` |
 
 The forms in the UI are drawn from each extension's `options.json`
-(`internal/**/options.json`); the tables below say the same.
+(`internal/**/res/options.json`); the tables below say the same.
 
 ### `ssh`
 

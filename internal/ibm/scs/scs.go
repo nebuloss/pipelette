@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nebuloss/pipelette/internal/proto/telnet/ebcdic"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 )
 
 // One-byte controls.

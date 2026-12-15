@@ -190,11 +190,11 @@ func TestJoinClean(t *testing.T) {
 
 // Every content file is used by the manifest, and the manifest loads.
 func TestSeedManifestComplete(t *testing.T) {
-	raw, err := seedFS.ReadFile("seed/tree.json")
+	raw, err := seedFS.ReadFile("res/seed/tree.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := fs.ReadDir(seedFS, "seed/files")
+	files, err := fs.ReadDir(seedFS, "res/seed/files")
 	if err != nil {
 		t.Fatal(err)
 	}

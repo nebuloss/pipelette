@@ -55,7 +55,7 @@ existing extension updated, and an entry in `DECISIONS.md`.
    be built, and `pipelette check-config` catches mistakes in the
    database.
 
-   **Describe them for the admin UI** in an `options.json` next to the
+   **Describe them for the admin UI** in a `res/options.json` next to the
    code, a list of `plugin.Field` (name, label, type, help, default,
    choices, `advanced`, `show_if`), embedded and passed as
    `Options: plugin.MustFields(optionsJSON)` in the `Info`. The UI draws
@@ -99,7 +99,7 @@ existing extension updated, and an entry in `DECISIONS.md`.
 9. **Add the blank import** to `internal/plugins/all.go`, its options to
    `docs/CONFIGURATION.md`, and a row to the tables in `README.md` and
    `AGENTS.md`. If a fresh install should offer it, add a server to
-   `internal/control/defaults.json` (what a new database starts with).
+   `internal/control/res/defaults.json` (what a new database starts with).
 
 ## Data-only extensions
 
@@ -109,14 +109,14 @@ files, terminal types and screens are files embedded at build time.
 ### A terminal type
 
 1. Export the terminfo entry unchanged from ncurses:
-   `infocmp -1 -x wy60 > internal/term/profiles/wy60.ti`, and keep the
+   `infocmp -1 -x wy60 > internal/term/res/profiles/wy60.ti`, and keep the
    provenance comment the other files have.
    No ncurses entry? Write one in terminfo source from the terminal's
    manual or what its emulator accepts, with a header comment giving the
    sources and what is left out (see `t27.ti`, `v103.ti`). Attributes
    that take a screen cell are `xmc#1` with an `sgr`; check the file with
    `tic -c` on dev-build.
-2. Add its entry to `internal/term/profiles/profiles.json`: the documents
+2. Add its entry to `internal/term/res/profiles/profiles.json`: the documents
    it follows (`specs`), `maturity`, `utf8`, its identification (`query`
    and a regular expression for the `reply`), `extra` capabilities for
    features terminfo has no name for (`XDHLT`, `XDWL`, `XALN`, `XEOM`...),
@@ -129,7 +129,7 @@ a Go type implementing `term.Profile`, registered with `term.Register`.
 
 ### A test screen
 
-Add `internal/screens/defs/<id>.json`:
+Add `internal/screens/res/screens/<id>.json`:
 
 ```json
 {
@@ -152,7 +152,7 @@ Add `internal/screens/defs/<id>.json`:
 ```
 
 - Operations: `header`, `clear`, `move`, `text`, `text_file` (from
-  `internal/screens/text/`), `attr`, `reset`, `charset` (`ascii`,
+  `internal/screens/res/text/`), `attr`, `reset`, `charset` (`ascii`,
   `line-drawing`, `uk`), `line_size`, `scroll_region`,
   `reset_scroll_region`, `scroll_up`, `scroll_down`, `insert_line`,
   `delete_line`, `insert_char`, `delete_char`, `save_cursor`,

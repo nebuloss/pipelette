@@ -13,7 +13,7 @@ type da1Table struct {
 }
 
 var da1 = func() da1Table {
-	raw, err := resources.ReadFile("data/da1.json")
+	raw, err := resources.ReadFile("res/data/da1.json")
 	if err != nil {
 		panic("term: " + err.Error())
 	}

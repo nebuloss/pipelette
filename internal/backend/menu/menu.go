@@ -21,7 +21,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
 
-//go:embed text/menu.json
+//go:embed res/text/menu.json
 var textJSON []byte
 
 type texts struct {
@@ -68,7 +68,7 @@ type Options struct {
 
 // optionsJSON describes the options for the admin UI.
 //
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

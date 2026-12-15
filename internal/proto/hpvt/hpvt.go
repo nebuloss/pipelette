@@ -46,7 +46,7 @@ type Options struct {
 	Break *bool `json:"break,omitempty"`
 }
 
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

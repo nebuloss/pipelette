@@ -152,7 +152,7 @@ in the configuration.
   file, its `version` and its `users`/`listeners` are gone, with no
   importer: nothing was deployed yet (milestone 3).
 - **Servers (listeners) and accounts live in SQLite**,
-  `<state_dir>/pipelette.db`, schema in `internal/store/migrations/`,
+  `<state_dir>/pipelette.db`, schema in `internal/store/res/migrations/`,
   versioned with `PRAGMA user_version`. One connection, WAL.
 - **Two non-Go-team dependencies**, a deviation from the rule in PLAN.md
   and MODULES.md, asked for by the user: `go.yaml.in/yaml/v3` (the
@@ -162,7 +162,7 @@ in the configuration.
   (`modernc.org/libc`, ...). No cryptography comes from them.
 - **YAML keys are snake_case**, like ozone and like pipelette's own
   extension options, not claudication's kebab-case.
-- **A new database is seeded** from `internal/control/defaults.json`: the
+- **A new database is seeded** from `internal/control/res/defaults.json`: the
   listener set of the old example file and a `guest` account (menu). No
   password account is seeded: passwords are set in the UI.
 - **Live changes.** `server` became a mutable set: `Open` (a listener of
@@ -212,7 +212,7 @@ in the configuration.
 ### Terminal types are data
 
 - **A terminal type is a terminfo source entry plus metadata**, not a Go
-  package per type as MODULES.md had it. The entries (`internal/term/profiles/*.ti`)
+  package per type as MODULES.md had it. The entries (`internal/term/res/profiles/*.ti`)
   are exported unchanged from the ncurses 6.5 database (`infocmp -1 -x`, X11
   licence); `profiles.json` adds the documents each follows, the
   identification reply (a regular expression) and DEC features terminfo has
@@ -230,7 +230,7 @@ in the configuration.
 ### Test screens are data
 
 - Each screen is a JSON file of abstract operations in
-  `internal/screens/defs/`, texts in `internal/screens/text/`. Palettes,
+  `internal/screens/res/screens/`, texts in `internal/screens/res/text/`. Palettes,
   gradients, the line-drawing table, the frame and the ruler are
   generators in code (algorithms, not resources).
 - A screen whose required features the profile lacks is still listed and
@@ -317,7 +317,7 @@ in the configuration.
   the package that uses them and are embedded with `go:embed`. Code keeps
   only algorithms (pattern generators), registration metadata (name, one
   line summary, spec IDs) and log messages. The seeded tree is
-  `internal/vfs/seed/tree.json` (paths, modes, generators) plus
+  `internal/vfs/res/seed/tree.json` (paths, modes, generators) plus
   `seed/files/` (contents): embed cannot carry file names with quotes or
   backslashes, so names live in the manifest.
 - **Go 1.26** (`go 1.26.0`, `toolchain go1.26.12`, cached on both
@@ -496,7 +496,7 @@ when set, is shown as the limit.
 `GET /llms.txt` a short guide for agents; both without signing in, since
 they say nothing of this pipelette's data, and an unknown `/api/` path
 points to the description. The description is a file
-(`internal/admin/apidoc/`, resources are files), written by hand; a test
+(`internal/admin/res/apidoc/`, resources are files), written by hand; a test
 checks it names every registered route and nothing else.
 
 A terminal type goes with every "Lands in": an account's (`term`, the
@@ -784,13 +784,33 @@ password variable is hidden from the session environment.
 
 RFC 2877 section 6 and RFC 4777 printer sessions are served: start-up
 response record (the display side's code, reused), one test job in SCS
-from `tn5250/print/job.txt`, the end-of-job record, then an idle session
+from `tn5250/res/print/job.txt`, the end-of-job record, then an idle session
 as a host keeps it. Checked with tn5250's lp5250d. Chosen by us where the
 RFCs are silent: no host print transform (IBMTRANSFORM=1 gets I901 and
 SCS); a DEVNAME in use gets 8902 and no retry with another name; invalid
 values get 8925, a printer variable on a display type 8903; a printer
 without DEVNAME is PRTnnnn, unique in the process; print-complete records
 are accepted whatever their flow bytes (lp5250d sends 0x0012). The SCS
-writer and decoder are a package of their own (`telnet/scs`), for the
+writer and decoder are a package of their own (`ibm/scs`), for the
 3270 printer too later. `print_repeat_s` repeats the job, to test
 successive jobs without reconnecting.
+
+## Emulation layers and the resource tree (2026-12-15)
+
+The code is split in three layers (docs/ARCHITECTURE.md): the wire
+(protocols), the devices (the stream device with `termio` record
+requests; the form terminal), the applications (backends). Until now a
+block-mode protocol was also its own application (tn3270 and tn5250
+each had their sign-on, menu and test panels), and a protocol that reads
+lines natively (NS/VT) could only be used one key at a time. With the
+layers, one application runs on every protocol that carries its device,
+and a new emulation (MPE, HP block mode) is a backend or a device, not a
+fork of a protocol. Code two emulations need is a helper library below
+both (`form`, `termio`, `catalog`, `cli`, `hp`, `ibm/*`).
+
+Every file a package embeds is now under its `res/` (options.json, texts,
+panels, profiles, screens, seed, migrations); EBCDIC and SCS moved from
+`proto/telnet` to `internal/ibm`, as neither is telnet's. One rule
+instead of a directory name per package, and a package's sources and
+data are told apart at a glance. `admin/webdist` stays: it is build
+output.

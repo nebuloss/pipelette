@@ -34,7 +34,7 @@ the reason given), **delegated** (handled by another component, named),
 | RFC 2877 10.3 | job end: the null print record (17 bytes, last of chain, one 00 byte), acknowledged | done | `TestPrintRecord`, `TestPrinter` |
 | RFC 2877 10 | Clear Print Buffers (opcode 02) | n/a: no job is cancelled from the host | |
 | RFC 2877 11 | the session stays open between jobs | done: idle until the printer leaves; `print_repeat_s` sends the job again | `TestPrinter`, `TestPrinterRepeat` |
-| GA27-3832 (SCS) | NL, CR, LF, FF, HT, AVPP, AHPP, SIC, SHF, SVF, SLD, SCD, SGEA, transparent | done: written by and read back with internal/proto/telnet/scs | `TestWriter`, `TestDecode`, `TestJobRenders` |
+| GA27-3832 (SCS) | NL, CR, LF, FF, HT, AVPP, AHPP, SIC, SHF, SVF, SLD, SCD, SGEA, transparent | done: written by and read back with internal/ibm/scs | `TestWriter`, `TestDecode`, `TestJobRenders` |
 | SA21-9247 | Clear Unit, Clear Unit Alternate (27x132) | done | `TestWide`, `TestNarrow` |
 | SA21-9247 | Write To Display, SOH, SBA, SF (FFW, attribute, length), IC, RA | done | `TestPanelsRender` |
 | SA21-9247 | display attributes 20 to 3F (colour, reverse, underline, blink, non-display) | done | `TestPanelsRender` |

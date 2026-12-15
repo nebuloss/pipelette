@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
-	"github.com/nebuloss/pipelette/internal/proto/telnet/ebcdic"
 	"github.com/nebuloss/pipelette/internal/proto/telnet/tn5250"
 	"github.com/nebuloss/pipelette/internal/server"
 	"github.com/nebuloss/pipelette/internal/session"

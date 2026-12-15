@@ -79,7 +79,7 @@ func Lookup(name string) (p Profile, exact bool) {
 	return nil, false
 }
 
-//go:embed profiles/*.ti profiles/profiles.json data/keys.json data/da1.json
+//go:embed res/profiles/*.ti res/profiles/profiles.json res/data/keys.json res/data/da1.json
 var resources embed.FS
 
 // meta is one profile's entry in profiles.json.
@@ -108,7 +108,7 @@ func init() {
 }
 
 func loadEmbedded() error {
-	raw, err := resources.ReadFile("data/keys.json")
+	raw, err := resources.ReadFile("res/data/keys.json")
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func loadEmbedded() error {
 		return fmt.Errorf("data/keys.json: %w", err)
 	}
 	delete(keyNames, "_comment")
-	profiles, err := LoadProfiles(resources, "profiles")
+	profiles, err := LoadProfiles(resources, "res/profiles")
 	if err != nil {
 		return err
 	}

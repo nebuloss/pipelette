@@ -30,7 +30,7 @@ type Options struct {
 	Auth string `json:"auth,omitempty"`
 }
 
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

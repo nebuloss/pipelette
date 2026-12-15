@@ -34,7 +34,7 @@ import (
 
 // usage is the help text, a resource embedded at build time.
 //
-//go:embed usage.txt
+//go:embed res/usage.txt
 var usage string
 
 func main() {

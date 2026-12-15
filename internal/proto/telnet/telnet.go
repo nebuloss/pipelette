@@ -18,7 +18,7 @@ import (
 
 // The answer to AYT is a text users see: a resource.
 //
-//go:embed text/ayt.txt
+//go:embed res/text/ayt.txt
 var aytText string
 
 var aytReply = strings.TrimSpace(aytText)
@@ -67,7 +67,7 @@ const MaxNegotiationTimeout = time.Minute
 
 // optionsJSON describes the options for the admin UI.
 //
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

@@ -22,7 +22,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
 
-//go:embed defs/*.json text
+//go:embed res/screens/*.json res/text
 var resources embed.FS
 
 // Screen is one test screen.
@@ -75,7 +75,7 @@ type AttrSpec struct {
 var Registry = plugin.NewRegistry[*Screen]("test screen")
 
 func init() {
-	list, err := Load(resources, "defs", "text")
+	list, err := Load(resources, "res/screens", "res/text")
 	if err != nil {
 		panic("screens: " + err.Error())
 	}

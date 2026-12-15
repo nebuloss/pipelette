@@ -41,14 +41,14 @@ type Options struct {
 // at least 5 minutes.
 const DefaultIdle = 900
 
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 // Texts the client sees: the 220 banner and the 214 help.
 var (
-	//go:embed text/welcome.txt
+	//go:embed res/text/welcome.txt
 	welcomeText string
-	//go:embed text/help.txt
+	//go:embed res/text/help.txt
 	helpText string
 )
 

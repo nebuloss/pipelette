@@ -32,13 +32,13 @@ var Commands = plugin.NewRegistry[Command]("shell command")
 // The texts users see (welcome text, command summaries and usage) are
 // resources, embedded from text/.
 //
-//go:embed text/motd.txt
+//go:embed res/text/motd.txt
 var motd string
 
-//go:embed text/commands.json
+//go:embed res/text/commands.json
 var commandsJSON []byte
 
-//go:embed text/keys.txt
+//go:embed res/text/keys.txt
 var keysIntro string
 
 type commandText struct {
@@ -82,7 +82,7 @@ type Options struct {
 
 // optionsJSON describes the options for the admin UI.
 //
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

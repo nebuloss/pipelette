@@ -43,7 +43,7 @@ type Options struct {
 	KeepAlive int `json:"keepalive,omitempty"`
 }
 
-//go:embed options.json
+//go:embed res/options.json
 var optionsJSON []byte
 
 func init() {

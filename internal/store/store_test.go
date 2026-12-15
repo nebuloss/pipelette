@@ -145,7 +145,7 @@ func TestMigrateAccountsPerServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	var qs []string
-	for _, f := range []string{"migrations/001_init.sql", "migrations/002_accounts_per_type.sql"} {
+	for _, f := range []string{"res/migrations/001_init.sql", "res/migrations/002_accounts_per_type.sql"} {
 		b, err := migrations.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

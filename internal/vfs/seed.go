@@ -13,7 +13,7 @@ import (
 // The seeded tree is described by seed/tree.json; file contents are in
 // seed/files. Both are embedded at build time.
 //
-//go:embed seed/tree.json seed/files
+//go:embed res/seed/tree.json res/seed/files
 var seedFS embed.FS
 
 // Manifest is the format of seed/tree.json.
@@ -78,7 +78,7 @@ func BinaryPattern(off int64, p []byte) {
 // Seed returns the standard test tree. It panics if the embedded
 // manifest is broken, which the tests catch.
 func Seed() *FS {
-	f, err := FromManifest(seedFS, "seed/tree.json", "seed/files")
+	f, err := FromManifest(seedFS, "res/seed/tree.json", "res/seed/files")
 	if err != nil {
 		panic(err)
 	}

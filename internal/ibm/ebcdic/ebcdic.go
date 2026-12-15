@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-//go:embed cp037.txt
+//go:embed res/cp037.txt
 var cp037Text string
 
 // toUni and toEBC translate between EBCDIC code page 037 and Unicode.

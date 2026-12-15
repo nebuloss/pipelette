@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
+	"github.com/nebuloss/pipelette/internal/ibm/scs"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/plugintest"
-	"github.com/nebuloss/pipelette/internal/proto/telnet/ebcdic"
-	"github.com/nebuloss/pipelette/internal/proto/telnet/scs"
 	"github.com/nebuloss/pipelette/internal/proto/telnet/tn5250"
 )
 
