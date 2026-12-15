@@ -9,6 +9,7 @@ import SignIn from './features/sign-in'
 import TerminalPopout from './features/servers/popout'
 import ThemeToggle from './features/theme-toggle'
 import { CatalogProvider, useCatalog } from './catalog'
+import type { Catalog } from './domain/catalog'
 import { usePath, useUpdateAvailable } from './hooks'
 import { factsOf, nameOf, useNames } from './names'
 import { SessionProvider } from './session'
@@ -156,7 +157,7 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
               </div>
             </div>
             <div className={`mx-auto ${MEASURE} px-4 pt-3 pb-3 sm:px-6`}>
-              <Breadcrumbs trail={trail} siblingsOf={siblingsOf} />
+              <Breadcrumbs trail={trail} siblingsOf={(s) => siblingsOf(s, catalog)} />
             </div>
           </header>
 
@@ -194,8 +195,8 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
 }
 
 /** What a crumb's menu offers: the sections, or every server (by UID), on the page of theirs this one is on. */
-async function siblingsOf(s: Siblings): Promise<NavLink[]> {
+async function siblingsOf(s: Siblings, catalog: Catalog): Promise<NavLink[]> {
   if (s.kind === 'sections') return SECTION_LINKS
   const list = await api.servers.list()
-  return list.map((l) => ({ href: serverHref(l.uid, s.page), label: l.name, detail: `${l.proto} · ${l.addr}` }))
+  return list.map((l) => ({ href: serverHref(l.uid, s.page), label: l.name, detail: `${catalog.protocolTitle(l.proto)} · ${l.addr}` }))
 }

@@ -23,9 +23,10 @@ import (
 )
 
 func init() {
-	reg := func(name, summary string, spec plugin.Spec, h func(ctx context.Context, c net.Conn) error) {
+	reg := func(name, title string, port int, summary string, spec plugin.Spec, h func(ctx context.Context, c net.Conn) error) {
 		plugin.Protocols.Register(plugin.Info{
 			Name: name, Summary: summary, Specs: []plugin.Spec{spec}, Maturity: plugin.Stable,
+			Server: &plugin.ServerMeta{Title: title, Group: plugin.ServeService, Port: port},
 		}, func(opts json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 			if err := plugin.DecodeOptions(opts, &struct{}{}); err != nil {
 				return nil, err
@@ -33,11 +34,11 @@ func init() {
 			return plugin.HandlerFunc(h), nil
 		})
 	}
-	reg("echo", "sends back everything received", plugin.Spec{ID: "RFC 862", Title: "Echo Protocol"}, Echo)
-	reg("discard", "throws away everything received", plugin.Spec{ID: "RFC 863", Title: "Discard Protocol"}, Discard)
-	reg("chargen", "endless lines of rotating printable characters", plugin.Spec{ID: "RFC 864", Title: "Character Generator Protocol"}, Chargen)
-	reg("daytime", "the date and time as text, then close", plugin.Spec{ID: "RFC 867", Title: "Daytime Protocol"}, Daytime)
-	reg("time", "seconds since 1900 as 32 bits, then close", plugin.Spec{ID: "RFC 868", Title: "Time Protocol"}, Time)
+	reg("echo", "Echo", 7007, "sends back everything received", plugin.Spec{ID: "RFC 862", Title: "Echo Protocol"}, Echo)
+	reg("discard", "Discard", 9009, "throws away everything received", plugin.Spec{ID: "RFC 863", Title: "Discard Protocol"}, Discard)
+	reg("chargen", "Character generator", 1919, "endless lines of rotating printable characters", plugin.Spec{ID: "RFC 864", Title: "Character Generator Protocol"}, Chargen)
+	reg("daytime", "Daytime", 1313, "the date and time as text, then close", plugin.Spec{ID: "RFC 867", Title: "Daytime Protocol"}, Daytime)
+	reg("time", "Time", 3737, "seconds since 1900 as 32 bits, then close", plugin.Spec{ID: "RFC 868", Title: "Time Protocol"}, Time)
 }
 
 // Echo returns data until the client closes (RFC 862).

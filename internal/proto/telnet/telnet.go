@@ -82,6 +82,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
+		Server:   &plugin.ServerMeta{Title: "Telnet", Group: plugin.ServeTerminal, Port: 2323, Emulation: true, ReportsTerm: true},
 	}, New)
 }
 

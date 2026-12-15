@@ -67,6 +67,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
+		Server:   &plugin.ServerMeta{Title: "FTP", Group: plugin.ServeFile, Port: 2121},
 	}, New)
 }
 

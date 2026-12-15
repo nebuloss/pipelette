@@ -2079,6 +2079,49 @@
          },
          "description": "A protocol's devices carried natively beyond the stream; a backend on another device runs with the server emulating it."
         },
+        "server": {
+         "type": "object",
+         "description": "A protocol's servers, as the admin UI offers them. Every protocol has one.",
+         "properties": {
+          "title": {
+           "type": "string",
+           "description": "The protocol as people name it: \"Telnet\", \"HP NS/VT\", \"Character generator\"."
+          },
+          "group": {
+           "type": "string",
+           "enum": [
+            "terminal",
+            "file",
+            "proxy",
+            "service"
+           ],
+           "description": "The heading it is listed under (the kind's server_groups)."
+          },
+          "port": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 65535,
+           "description": "The port suggested for a new server."
+          },
+          "emulation": {
+           "type": "boolean",
+           "description": "Its connections are terminal sessions running an emulation (backend) on a terminal type."
+          },
+          "reports_term": {
+           "type": "boolean",
+           "description": "The protocol tells the server the client's terminal type (telnet TERMINAL-TYPE, SSH pty-req); absent: every session gets the server's."
+          },
+          "term": {
+           "type": "string",
+           "description": "The terminal type a new server starts with (a terminal name); absent: vt100."
+          }
+         },
+         "required": [
+          "title",
+          "group",
+          "port"
+         ]
+        },
         "landing": {
          "type": "object",
          "description": "A backend's landing: what a session lands in. Every backend has one.",
@@ -2179,6 +2222,24 @@
      "groups": {
       "type": "array",
       "description": "For the backend kind: the landing groups, in display order.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "title": {
+         "type": "string"
+        },
+        "summary": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "server_groups": {
+      "type": "array",
+      "description": "For the protocol kind: the server groups, in display order.",
       "items": {
        "type": "object",
        "properties": {

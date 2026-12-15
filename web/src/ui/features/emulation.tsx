@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { LandingDraft } from '../domain/account'
-import type { Catalog } from '../domain/catalog'
+import { KIND, type Catalog } from '../domain/catalog'
 import { LandingMenu, type LandingNone } from '../domain/landing'
 import { TerminalMenu, type TerminalNone } from '../domain/terminal-type'
 import { useAction } from '../hooks'
@@ -27,6 +27,16 @@ export interface EmulationPlace {
   termNone?: TerminalNone & { value: string }
   /** A server's: its type is either the one used when the client sends none, or forced for every session. */
   forceable?: boolean
+}
+
+/**
+ * Whether the place's protocol tells the server which terminal the client
+ * is (telnet, SSH); if not (raw TCP, NS/VT), every session gets the type
+ * set here. Its title, to say so.
+ */
+function reportsTerm(catalog: Catalog, place: EmulationPlace): { reports: boolean; title: string } {
+  const p = catalog.extension(KIND.protocol, place.proto)
+  return { reports: p?.reportsTerm ?? true, title: p?.title ?? place.proto }
 }
 
 /** How many changed settings a summary lists before "and N more". */
@@ -66,6 +76,7 @@ export function EmulationSections({
   // Offered only while the type is the default one: never over a choice.
   const isDefault = place.forceable === true ? !draft.force : draft.term === ''
   const suggestion = fixed === undefined ? chosen?.suggestedTerm(catalog, effective, isDefault) : undefined
+  const told = reportsTerm(catalog, place)
   return (
     <Stack gap={5}>
       <Section title="Emulation">
@@ -101,7 +112,10 @@ export function EmulationSections({
             none={place.termNone}
             disabled={disabled}
           />
-          {place.forceable === true && (
+          {place.forceable === true && !told.reports && (
+            <Muted>{told.title} clients never say which terminal they are: every session gets this type.</Muted>
+          )}
+          {place.forceable === true && told.reports && (
             <ChoiceCards
               label="If the client says which terminal it is"
               value={draft.force ? 'force' : 'offer'}
@@ -265,7 +279,10 @@ function termLine(
   draft: LandingDraft,
 ): { name: string; set: boolean; summary: string; when: string } {
   if (draft.term === '') return { name: place.termNone?.label ?? '', set: false, summary: '', when: '' }
-  const when = draft.force ? 'always, whatever the client says' : 'unless the client says it is another'
+  const when = !reportsTerm(catalog, place).reports
+    ? 'for every session'
+    : draft.force
+      ? 'always, whatever the client says' : 'unless the client says it is another'
   const t = new TerminalMenu(catalog, draft.term, place.termNone).chosen
   return { name: draft.term, set: true, summary: t?.summary ?? '', when }
 }

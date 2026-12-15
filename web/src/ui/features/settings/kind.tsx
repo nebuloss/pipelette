@@ -120,7 +120,12 @@ function ExtensionRow({ ext, stops }: { ext: Extension; stops: boolean }) {
       </Tip>
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm font-medium text-on-surface">{ext.name}</span>
+          {ext.server !== undefined && <span className="text-sm font-medium text-on-surface">{ext.title}</span>}
+          <span
+            className={`font-mono text-sm ${ext.server !== undefined ? 'text-on-surface-variant' : 'font-medium text-on-surface'}`}
+          >
+            {ext.name}
+          </span>
           {!checked && <Chip>off</Chip>}
         </div>
         {/* A protocol is said by its name: its one-line description only

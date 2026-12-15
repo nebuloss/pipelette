@@ -621,6 +621,9 @@ type Kind struct {
 	// Groups, for the backends, are the headings their landings are
 	// listed under, in display order (plugin.LandingGroups).
 	Groups []plugin.GroupInfo `json:"groups,omitempty"`
+	// ServerGroups, for the protocols, are the headings they are listed
+	// under, in display order (plugin.ServerGroups).
+	ServerGroups []plugin.ServerGroupInfo `json:"server_groups,omitempty"`
 	// Families, for the terminal types, are the headings they are listed
 	// under, in display order (plugin.TerminalFamilies).
 	Families []plugin.FamilyInfo `json:"families,omitempty"`
@@ -634,6 +637,9 @@ func (c *Control) Catalog() []Kind {
 		k := Kind{Kind: l.Kind(), Extensions: l.Infos(), Off: l.Off()}
 		if l.Kind() == plugin.Backends.Kind() {
 			k.Groups = plugin.LandingGroups
+		}
+		if l.Kind() == plugin.Protocols.Kind() {
+			k.ServerGroups = plugin.ServerGroups
 		}
 		if l.Kind() == term.Profiles.Kind() {
 			k.Families = plugin.TerminalFamilies

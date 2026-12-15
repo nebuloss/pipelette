@@ -49,6 +49,7 @@ func init() {
 		Maturity:  plugin.Stable,
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
+		Server:    &plugin.ServerMeta{Title: "Raw TCP", Group: plugin.ServeTerminal, Port: 9000, Emulation: true},
 	}, New)
 }
 

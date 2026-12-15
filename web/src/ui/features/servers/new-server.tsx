@@ -1,66 +1,49 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import { KIND } from '../../domain/catalog'
+import { KIND, type Catalog } from '../../domain/catalog'
+import { ProtocolMenu, nativeLine, signInLine, type ProtocolItem } from '../../domain/protocol'
 import { SERVER_DEFAULTS, ServerDraft } from '../../domain/server'
 import { useAction, useLoader } from '../../hooks'
 import { navigate, serverHref } from '../../route'
-import { Actions, Banner, Button, Field, Modal, Select, Stack, Switch, type SelectOption } from '../../primitives'
+import {
+  Actions,
+  Banner,
+  Button,
+  CatalogPicker,
+  Field,
+  KeyValue,
+  Modal,
+  Note,
+  Segmented,
+  Select,
+  Stack,
+  Switch,
+} from '../../primitives'
+import { SpecChips } from '../options'
 import { interfaceOptions, isLoopback } from './editor'
 
-/** The port a protocol is usually tried on here, offered when none is typed. */
-const USUAL_PORT: Record<string, string> = {
-  ssh: '2222',
-  telnet: '2323',
-  raw: '9000',
-  echo: '7007',
-  discard: '9009',
-  chargen: '1919',
-  daytime: '1313',
-  time: '3737',
-  socks: '1080',
-  ftp: '2121',
-  hpvt: '1570',
-  httpconnect: '3128',
-}
-
 /**
- * The terminal type a protocol's servers start with, when the protocol
- * does not carry one: NS/VT never says what the terminal is.
- */
-const USUAL_TERM: Record<string, string> = {
-  hpvt: 'hp2392',
-}
-
-/**
- * Adding a server, in a dialog: only what it cannot do without — its type,
- * its port, and where it listens (all interfaces unless chosen) — and an
- * optional name. Everything else starts at its defaults and is changed on
- * the server's Settings page, where it opens once created.
+ * Adding a server, in a dialog: only what it cannot do without — its
+ * protocol, chosen in a picker under the protocols' groups with what each
+ * is; its transport when more than one is on; its port (the protocol's
+ * usual one until typed) and where it listens (all interfaces unless
+ * chosen); an optional name. Everything else starts at its defaults and is
+ * changed on the server's pages, where it opens once created.
  */
 export function NewServer({ onClose }: { onClose: () => void }) {
   const catalog = useCatalog()
-  const [draft, setDraft] = useState(() => {
-    const d = ServerDraft.blank(catalog)
-    return d.with({ port: USUAL_PORT[d.proto] ?? '' })
-  })
+  const [draft, setDraft] = useState(() => ServerDraft.blank(catalog))
   const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
   const { pending, error, setError, run } = useAction()
   const p = draft.plain
-
-  const protocols: SelectOption[] = catalog.on(KIND.protocol).map((e) => ({ value: e.name, label: e.name, hint: e.specLine }))
+  const menu = new ProtocolMenu(catalog, draft.proto)
+  const chosen = draft.protocol(catalog)
   // How connections are accepted: plain TCP, or TLS first (telnet over
   // TLS). Chosen here only: a server keeps it.
-  const transports: SelectOption[] = catalog.on(KIND.transport).map((e) => ({ value: e.name, label: e.name.toUpperCase(), hint: e.info.summary }))
-  const pickProto = (name: string) => {
-    let d = draft.withProto(name, catalog)
-    // A port still at the last protocol's usual one follows the new one.
-    if (p.port === '' || p.port === USUAL_PORT[draft.proto]) d = d.with({ port: USUAL_PORT[name] ?? '' })
-    // Likewise the terminal type, while it is still the last one's.
-    const usualTerm = (proto: string) => USUAL_TERM[proto] ?? SERVER_DEFAULTS.term
-    if (p.term === usualTerm(draft.proto)) d = d.with({ term: usualTerm(name) })
-    setDraft(d)
-  }
+  const transports = catalog.on(KIND.transport)
+  const transport = catalog.extension(KIND.transport, draft.transport)
+  const addr = draft.address
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -74,21 +57,40 @@ export function NewServer({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="New server" onClose={onClose}>
+    <Modal title="New server" onClose={onClose} size="lg">
       <form onSubmit={(e) => void submit(e)}>
         <Stack>
-          <Select label="Protocol" value={draft.proto} options={protocols} onChange={pickProto} />
+          <CatalogPicker
+            label="Protocol"
+            action={draft.proto === '' ? 'Choose' : 'Change'}
+            title="Choose a protocol"
+            searchLabel="Find a protocol"
+            empty="None yet: what will clients speak?"
+            items={menu.items}
+            value={draft.proto}
+            onChange={(name) => setDraft(draft.pickProtocol(name, catalog))}
+            details={(it) => <ProtocolDetails item={it} catalog={catalog} />}
+            disabled={pending}
+          />
           {transports.length > 1 && (
-            <Select
-              label="Transport"
-              value={draft.transport}
-              options={transports}
-              onChange={(name) => setDraft(draft.withTransport(name, catalog))}
-            />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
+              <span className="text-xs text-on-surface-variant">Transport</span>
+              <Segmented
+                label="Transport"
+                value={draft.transport}
+                onChange={(name) => setDraft(draft.withTransport(name, catalog))}
+                options={transports.map((t) => ({ id: t.name, label: t.summary, content: t.name.toUpperCase() }))}
+              />
+              {transport !== undefined && (
+                <span className="min-w-0 basis-full text-xs text-on-surface-variant sm:basis-0 sm:flex-1">
+                  {sentence(transport.summary)}.
+                </span>
+              )}
+            </div>
           )}
           <div className="flex flex-wrap gap-4">
             <div className="w-full sm:w-36">
-              <Field label="Port" type="number" value={p.port} onChange={(port) => setDraft(draft.with({ port }))} autoFocus />
+              <Field label="Port" type="number" value={p.port} onChange={(port) => setDraft(draft.with({ port }))} />
             </div>
             <div className="min-w-0 flex-1 basis-48">
               <Select
@@ -100,21 +102,32 @@ export function NewServer({ onClose }: { onClose: () => void }) {
             </div>
           </div>
           <p className="m-0 -mt-2 px-1 text-xs text-on-surface-variant">
-            {draft.address.allInterfaces
+            {chosen !== undefined && chosen.usualPort !== '' && p.port === chosen.usualPort
+              ? `Port ${p.port}: ${chosen.title}'s usual test port here. `
+              : ''}
+            {addr.allInterfaces
               ? 'All interfaces: reachable from outside.'
               : isLoopback(interfaces, p.host)
                 ? 'Loopback: reachable from this machine only.'
                 : 'Only through this interface.'}
           </p>
+          {addr.privileged && (
+            <Note>
+              Port {addr.port} is below 1024: pipelette opens it only with the right to (root, or CAP_NET_BIND_SERVICE).
+              Without, the server is saved and shows why it did not open.
+            </Note>
+          )}
           <div>
             <Field label="Name (optional)" value={p.name} onChange={(name) => setDraft(draft.with({ name }))} />
             <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-              {p.name.trim() === '' && p.port !== '' ? `Empty: ${draft.defaultName}.` : 'How logs and this page call it. No spaces.'}
+              {p.name.trim() === '' && draft.proto !== '' && p.port !== ''
+                ? `Empty: ${draft.defaultName}.`
+                : 'How logs and this page call it. No spaces.'}
             </p>
           </div>
           <Switch checked={p.enabled} onChange={(enabled) => setDraft(draft.with({ enabled }))} label="Start it now" />
           <p className="m-0 px-1 text-xs text-on-surface-variant">
-            Everything else starts at its defaults: change it on the server&rsquo;s Settings page afterwards.
+            Everything else starts at its defaults: change it on the server&rsquo;s pages afterwards.
           </p>
           {error !== '' && <Banner tone="error">{error}</Banner>}
           <Actions end>
@@ -129,4 +142,43 @@ export function NewServer({ onClose }: { onClose: () => void }) {
       </form>
     </Modal>
   )
+}
+
+/**
+ * The details pane of one protocol: its usual port, how accounts sign in,
+ * what its sessions are, what it carries natively, the terminal type a
+ * server starts with, what it follows and how mature it is.
+ */
+function ProtocolDetails({ item, catalog }: { item: ProtocolItem; catalog: Catalog }) {
+  const pr = item.protocol
+  const rows: [string, ReactNode][] = []
+  if (pr.usualPort !== '') rows.push(['Usual port', <span className="font-mono">{pr.usualPort}</span>])
+  rows.push(['Sign-in', signInLine(pr)])
+  if (pr.runsEmulation) {
+    rows.push([
+      'Emulation',
+      `Its sessions run one; ${pr.reportsTerm ? 'the client says which terminal it is' : 'the client never says which terminal it is'}`,
+    ])
+    const native = nativeLine(pr)
+    if (native !== '') rows.push(['Native', native])
+    const term = pr.startTerm !== '' ? pr.startTerm : SERVER_DEFAULTS.term
+    const known = catalog.extension(KIND.terminal, term)
+    rows.push([
+      'Terminal type',
+      <span>
+        <span className="font-mono">{term}</span>
+        {known !== undefined && <span className="text-on-surface-variant"> · {known.summary}</span>}
+      </span>,
+    ])
+  } else {
+    rows.push(['Emulation', 'None: its connections are not terminal sessions'])
+  }
+  rows.push(['Follows', <SpecChips ext={pr} />])
+  rows.push(['Maturity', pr.experimental ? 'Experimental' : 'Stable'])
+  return <KeyValue items={rows} />
+}
+
+/** A summary as a sentence: capitalised. */
+function sentence(s: string): string {
+  return s === '' ? s : s.charAt(0).toUpperCase() + s.slice(1)
 }

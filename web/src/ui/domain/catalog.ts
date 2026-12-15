@@ -5,6 +5,8 @@ import type {
   ExtensionInfo,
   LandingGroupInfo,
   LandingInfo,
+  ServerGroupInfo,
+  ServerMetaInfo,
   Spec,
   TerminalFamilyInfo,
 } from '../../api/client'
@@ -16,26 +18,6 @@ export const KIND = {
   backend: 'backend',
   terminal: 'terminal',
 } as const
-
-/**
- * What the screens call a server type, for the ones people know by another
- * spelling than the protocol's name; any other is its name.
- */
-const TYPE_LABELS: Record<string, string> = {
-  ssh: 'SSH',
-  telnet: 'Telnet',
-  raw: 'Raw TCP',
-  rlogin: 'rlogin',
-  ftp: 'FTP',
-  socks: 'SOCKS',
-  httpconnect: 'HTTP CONNECT',
-  hpvt: 'HP NS/VT',
-}
-
-/** "SSH", "Telnet", "Raw TCP": a server type as people say it. */
-export function typeLabel(proto: string): string {
-  return TYPE_LABELS[proto] ?? proto
-}
 
 /**
  * What an open account asks for, by type: SSH can say "no password needed"
@@ -106,9 +88,42 @@ export class Extension {
     return this.info.landing ?? undefined
   }
 
-  /** "Test menu": as a choice names it; its name when it says nothing else. */
+  /** A protocol's servers, as a new one is offered; none from a server that does not say. */
+  get server(): ServerMetaInfo | undefined {
+    return this.info.server ?? undefined
+  }
+
+  /**
+   * As people name it: "Test menu" (a backend), "Telnet", "HP NS/VT" (a
+   * protocol); its name when it says nothing else.
+   */
   get title(): string {
-    return this.landing?.title ?? this.name
+    return this.landing?.title ?? this.server?.title ?? this.name
+  }
+
+  /** The port a protocol suggests for a new server, as typed; '' when it says none. */
+  get usualPort(): string {
+    const p = this.server?.port
+    return p === undefined || p <= 0 ? '' : String(p)
+  }
+
+  /** The terminal type a protocol's new server starts with; '' for the default. */
+  get startTerm(): string {
+    return this.server?.term ?? ''
+  }
+
+  /** A protocol whose sessions run an emulation on a terminal type. */
+  get runsEmulation(): boolean {
+    return this.server?.emulation === true
+  }
+
+  /**
+   * A protocol that tells the server the client's terminal type (telnet,
+   * SSH). Unknown (a server that does not say): assumed to, as before.
+   */
+  get reportsTerm(): boolean {
+    const m = this.server
+    return m === undefined ? true : m.reports_term === true
   }
 
   /** A terminal type's family id; '' from a server that does not say. */
@@ -129,11 +144,6 @@ export class Extension {
   /** Whether a protocol carries a device itself; the stream always. */
   carries(d: Device): boolean {
     return d === 'stream' || (this.info.native ?? []).includes(d)
-  }
-
-  /** "SSH", "Telnet": as the screens name a server type. */
-  get typeLabel(): string {
-    return typeLabel(this.name)
   }
 
   /** The documents it implements, as their ids: "RFC 854, RFC 855". */
@@ -229,6 +239,16 @@ export class Catalog {
   /** Whether the accounts of a server of that type can have SSH keys. */
   acceptsKeys(proto: string): boolean {
     return this.accountType(proto)?.acceptsKeys === true
+  }
+
+  /** "Telnet", "HP NS/VT": a protocol as people name it; its name when not built in. */
+  protocolTitle(proto: string): string {
+    return this.extension(KIND.protocol, proto)?.title ?? proto
+  }
+
+  /** The headings protocols are listed under, in the server's order. */
+  get serverGroups(): ServerGroupInfo[] {
+    return this.kinds.find((k) => k.kind === KIND.protocol)?.server_groups ?? []
   }
 
   get transports(): Extension[] {

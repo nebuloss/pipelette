@@ -70,8 +70,8 @@ func TestBackendsRequireLanding(t *testing.T) {
 	if err := Backends.Check(info); err == nil || !strings.Contains(err.Error(), "landing") {
 		t.Errorf("backend without landing: %v", err)
 	}
-	if err := Protocols.Check(info); err != nil {
-		t.Errorf("protocol: %v", err)
+	if err := Transports.Check(info); err != nil {
+		t.Errorf("transport: %v", err)
 	}
 	info.Landing = &Landing{Title: "X", Phrase: "x", Group: GroupDiagnostic, Device: DeviceStream}
 	if err := Backends.Check(info); err != nil {

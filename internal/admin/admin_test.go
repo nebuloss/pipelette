@@ -554,3 +554,66 @@ func TestInterfaces(t *testing.T) {
 	}
 	t.Errorf("no loopback with 127.0.0.1 in %+v", ifs)
 }
+
+// The protocols carry their server metadata, and their kind the groups'
+// headings in order; no other kind has them.
+func TestCatalogServerMeta(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var kinds []struct {
+		Kind       string `json:"kind"`
+		Extensions []struct {
+			Name   string `json:"name"`
+			Server *struct {
+				Title       string `json:"title"`
+				Group       string `json:"group"`
+				Port        int    `json:"port"`
+				Emulation   bool   `json:"emulation"`
+				ReportsTerm bool   `json:"reports_term"`
+				Term        string `json:"term"`
+			} `json:"server"`
+		} `json:"extensions"`
+		ServerGroups []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"server_groups"`
+	}
+	c.do("GET", "/api/catalog", nil, &kinds)
+	seen := false
+	for _, k := range kinds {
+		if k.Kind != "protocol" {
+			if len(k.ServerGroups) > 0 {
+				t.Errorf("%s: server groups %v", k.Kind, k.ServerGroups)
+			}
+			continue
+		}
+		seen = true
+		groups := map[string]bool{}
+		for _, g := range k.ServerGroups {
+			groups[g.ID] = g.Title != ""
+		}
+		if len(k.ServerGroups) == 0 || k.ServerGroups[0].ID != "terminal" {
+			t.Errorf("server groups %+v", k.ServerGroups)
+		}
+		for _, e := range k.Extensions {
+			m := e.Server
+			if m == nil || m.Title == "" || !groups[m.Group] || m.Port <= 0 {
+				t.Errorf("protocol %s: server %+v", e.Name, m)
+				continue
+			}
+			switch e.Name {
+			case "telnet":
+				if m.Title != "Telnet" || m.Port != 2323 || !m.Emulation || !m.ReportsTerm {
+					t.Errorf("telnet server %+v", m)
+				}
+			case "hpvt":
+				if m.Term != "hp2392" || m.ReportsTerm {
+					t.Errorf("hpvt server %+v", m)
+				}
+			}
+		}
+	}
+	if !seen {
+		t.Error("no protocol kind in the catalog")
+	}
+}

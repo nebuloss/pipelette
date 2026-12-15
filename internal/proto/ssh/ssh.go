@@ -91,6 +91,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword, plugin.AuthPublicKey},
+		Server:   &plugin.ServerMeta{Title: "SSH", Group: plugin.ServeTerminal, Port: 2222, Emulation: true, ReportsTerm: true},
 	}, New)
 }
 

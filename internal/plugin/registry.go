@@ -86,6 +86,10 @@ type Info struct {
 	// lines itself. A backend on another device runs on the stream, the
 	// server emulating the device.
 	Native []Device `json:"native,omitempty"`
+	// Server, for a protocol, says how the admin UI offers its servers
+	// (title, group, usual port, starting terminal type): required in
+	// the Protocols registry.
+	Server *ServerMeta `json:"server,omitempty"`
 	// Landing, for a backend, says what a session lands in: required in
 	// the Backends registry.
 	Landing *Landing `json:"landing,omitempty"`

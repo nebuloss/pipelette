@@ -1,4 +1,5 @@
 import { api } from '../../api/client'
+import { useCatalog } from '../catalog'
 import { Server } from '../domain/server'
 import { useLoader, useNow } from '../hooks'
 import { serverHref } from '../route'
@@ -25,6 +26,7 @@ function uptime(iso: string, now: number): string {
  * server is listed with its reason, since it is the one thing to act on.
  */
 export default function Overview() {
+  const catalog = useCatalog()
   const now = useNow(30_000)
   const overview = useLoader((signal) => api.status.overview(signal), { every: POLL_MS })
   const servers = useLoader((signal) => api.servers.list(signal), { every: POLL_MS })
@@ -62,7 +64,7 @@ export default function Overview() {
                     {s.name}
                   </AppLink>
                   <span className="text-xs text-on-surface-variant">
-                    {s.view.proto} · {s.view.addr}
+                    {catalog.protocolTitle(s.view.proto)} · {s.view.addr}
                   </span>
                 </div>
                 <p className="m-0 mt-1 font-mono text-xs break-words text-error">{s.view.error}</p>

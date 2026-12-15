@@ -1,5 +1,5 @@
 import type { Device } from '../../api/client'
-import { KIND, OFF_REASON, UNKNOWN_REASON, typeLabel, type Catalog, type CatalogItem, type Extension } from './catalog'
+import { KIND, OFF_REASON, UNKNOWN_REASON, type Catalog, type CatalogItem, type Extension } from './catalog'
 
 /** What the '' choice means where the emulation is picked: "Account's own", "Default (shell)". */
 export interface LandingNone {
@@ -71,7 +71,7 @@ export class Landing {
    */
   nativeFact(protocol?: Extension): string {
     if (protocol === undefined || this.device === 'stream' || !protocol.carries(this.device)) return ''
-    return NATIVE_FACTS[this.device](typeLabel(protocol.name))
+    return NATIVE_FACTS[this.device](protocol.title)
   }
 
   /** "Emulates HP 3000 MPE/iX", "Own logon: MPE HELLO", and the native fact if any. */

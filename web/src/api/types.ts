@@ -102,6 +102,8 @@ export interface ExtensionInfo {
    * Native). A backend on another device runs with the server emulating it.
    */
   native?: Device[] | null
+  /** A protocol's servers, as a new one is offered (plugin.ServerMeta). */
+  server?: ServerMetaInfo | null
   /** A backend's landing: its emulation (plugin.Landing). */
   landing?: LandingInfo | null
   /** A terminal type's family: one of the terminal kind's families. */
@@ -135,6 +137,29 @@ export interface LandingInfo {
   terms?: string[] | null
 }
 
+/** How a protocol's servers are offered (plugin.ServerMeta). */
+export interface ServerMetaInfo {
+  /** The protocol as people name it: "Telnet", "HP NS/VT". */
+  title: string
+  /** One of the protocol kind's server_groups. */
+  group: string
+  /** The port suggested for a new server. */
+  port: number
+  /** Its connections are terminal sessions running an emulation. */
+  emulation?: boolean
+  /** The protocol tells the server the client's terminal type. */
+  reports_term?: boolean
+  /** The terminal type a new server starts with; absent: the default. */
+  term?: string
+}
+
+/** A heading protocols are listed under (plugin.ServerGroupInfo), in display order. */
+export interface ServerGroupInfo {
+  id: string
+  title: string
+  summary: string
+}
+
 /** A heading backends are listed under (plugin.GroupInfo), in display order. */
 export interface LandingGroupInfo {
   id: string
@@ -150,6 +175,8 @@ export interface CatalogKind {
   off?: string[] | null
   /** For the backends: the groups their landings are listed under, in order. */
   groups?: LandingGroupInfo[] | null
+  /** For the protocols: the groups their servers are listed under, in order. */
+  server_groups?: ServerGroupInfo[] | null
   /** For the terminal types: the families they are listed under, in order. */
   families?: TerminalFamilyInfo[] | null
 }

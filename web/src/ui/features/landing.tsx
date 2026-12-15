@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { KIND, OFF_HINT, typeLabel, type Catalog, type Extension } from '../domain/catalog'
+import { KIND, OFF_HINT, type Catalog, type Extension } from '../domain/catalog'
 import { LandingMenu, type Landing, type LandingItem, type LandingNone } from '../domain/landing'
 import { settingsHref } from '../route'
 import { CatalogPicker, Chip, InlineLink, KeyValue, Note } from '../primitives'
@@ -91,7 +91,7 @@ function EmulationDetails({ item, protocol }: { item: LandingItem; protocol?: Ex
       'Logon',
       l.logon !== ''
         ? `Its own: ${l.logon}`
-        : `The ${protocol !== undefined ? `${typeLabel(protocol.name)} ` : ''}sign-in or the login prompt`,
+        : `The ${protocol !== undefined ? `${protocol.title} ` : ''}sign-in or the login prompt`,
     ],
   ]
   if (native !== '') rows.push(['Terminal', native])

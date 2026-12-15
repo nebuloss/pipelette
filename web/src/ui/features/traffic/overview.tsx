@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { api, type ListenerView } from '../../../api/client'
+import { useCatalog } from '../../catalog'
 import { ConnectionRecord } from '../../domain/connection'
 import { bytes, compact } from '../../format'
 import { useLoader } from '../../hooks'
@@ -109,6 +110,7 @@ function Figures({ records }: { records: ConnectionRecord[] }) {
 
 /** A bar per server, longest first: its connections, the open ones darker. */
 function PerServer({ records, servers }: { records: ConnectionRecord[]; servers: ListenerView[] }) {
+  const catalog = useCatalog()
   const counts = new Map<number, { all: number; open: number }>()
   for (const r of records) {
     const c = counts.get(r.row.listener_id) ?? { all: 0, open: 0 }
@@ -129,7 +131,7 @@ function PerServer({ records, servers }: { records: ConnectionRecord[]; servers:
             <AppLink href={serverHref(s.uid, 'requests')} strong>
               {s.name}
             </AppLink>{' '}
-            <span className="text-xs text-on-surface-variant">{s.proto}</span>
+            <span className="text-xs text-on-surface-variant">{catalog.protocolTitle(s.proto)}</span>
           </span>
           <Tip tip={`${c.all} connections, ${c.open} open now`} block>
             <div className="h-3 w-full overflow-hidden rounded-full bg-surface-high">

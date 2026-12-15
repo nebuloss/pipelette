@@ -88,7 +88,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
                   }
                   chips={
                     <>
-                      <Chip>{s.view.proto}</Chip>
+                      <Chip>{catalog.protocolTitle(s.view.proto)}</Chip>
                       <StateChip server={s} />
                     </>
                   }

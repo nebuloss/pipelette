@@ -65,6 +65,7 @@ export function CatalogPicker<T extends PickerItem>({
   onChange,
   details,
   disabled = false,
+  empty,
 }: {
   /** The field's label: "Emulation". */
   label: string
@@ -80,6 +81,8 @@ export function CatalogPicker<T extends PickerItem>({
   /** What the details pane says of an item beyond its title, line and reason. */
   details?: (item: T) => ReactNode
   disabled?: boolean
+  /** What the field says while nothing is chosen (value ''): "None yet". */
+  empty?: string
 }) {
   const [open, setOpen] = useState(false)
   const labelId = useId()
@@ -94,7 +97,11 @@ export function CatalogPicker<T extends PickerItem>({
         <div id={labelId} className="text-xs text-on-surface-variant">
           {label}
         </div>
-        <div className="truncate text-sm text-on-surface">{current?.title ?? value}</div>
+        {current === undefined && value === '' && empty !== undefined ? (
+          <div className="truncate text-sm text-on-surface-variant italic">{empty}</div>
+        ) : (
+          <div className="truncate text-sm text-on-surface">{current?.title ?? value}</div>
+        )}
         {(current?.line ?? '') !== '' && (
           <div className="truncate text-xs text-on-surface-variant">{current?.line}</div>
         )}

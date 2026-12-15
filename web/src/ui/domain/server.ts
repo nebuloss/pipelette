@@ -215,10 +215,12 @@ export class ServerDraft {
     readonly backendOptions: OptionsModel,
   ) {}
 
-  /** A new server: the first protocol, on no port yet, open once saved. */
+  /**
+   * A new server: no protocol yet (the dialog asks for one), on no port
+   * yet, the default transport that is on, open once saved.
+   */
   static blank(catalog: Catalog): ServerDraft {
-    // The first protocol, and the default transport, that are on.
-    const proto = catalog.on(KIND.protocol)[0]?.name ?? ''
+    const proto = ''
     const ts = catalog.on(KIND.transport)
     const transport = ts.find((t) => t.name === SERVER_DEFAULTS.transport)?.name ?? ts[0]?.name ?? ''
     return new ServerDraft(
@@ -274,6 +276,22 @@ export class ServerDraft {
   withProto(name: string, catalog: Catalog): ServerDraft {
     if (name === this.proto) return this
     return this.copy({ proto: name, protoOptions: OptionsModel.from(catalog.extension(KIND.protocol, name)?.info.options) })
+  }
+
+  /**
+   * A new server's protocol chosen: its options afresh, and the port and
+   * terminal type it suggests (plugin.ServerMeta) for those still at the
+   * last protocol's suggestion, or unset: what was typed stays.
+   */
+  pickProtocol(name: string, catalog: Catalog): ServerDraft {
+    const before = this.protocol(catalog)
+    const after = catalog.extension(KIND.protocol, name)
+    let d = this.withProto(name, catalog)
+    const port = this.plain.port
+    if (port === '' || port === (before?.usualPort ?? '')) d = d.with({ port: after?.usualPort ?? '' })
+    const startTerm = (p: Extension | undefined) => (p?.startTerm ?? '') || SERVER_DEFAULTS.term
+    if (this.plain.term === startTerm(before)) d = d.with({ term: startTerm(after) })
+    return d
   }
 
   withProtoOptions(o: OptionsModel): ServerDraft {
@@ -334,7 +352,7 @@ export class ServerDraft {
   /** Everything that stops a save, in the order of the form. */
   errors(): string[] {
     const out: string[] = []
-    if (this.proto === '') out.push('Choose a type.')
+    if (this.proto === '') out.push('Choose a protocol.')
     const n = nameProblem(this.plain.name, { required: false })
     if (n !== '') out.push(n)
     const a = this.address.problem()

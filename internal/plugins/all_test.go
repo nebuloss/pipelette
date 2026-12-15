@@ -53,3 +53,46 @@ func TestNativeDevices(t *testing.T) {
 		}
 	}
 }
+
+// Every protocol says how its servers are offered: valid metadata, a
+// title and a usual port of its own, a starting terminal type that is
+// built in.
+func TestServerMeta(t *testing.T) {
+	infos := plugin.Protocols.Infos()
+	if len(infos) == 0 {
+		t.Fatal("no protocol registered")
+	}
+	titles := map[string]string{}
+	ports := map[int]string{}
+	for _, p := range infos {
+		m := p.Server
+		if m == nil {
+			t.Errorf("protocol %s: no server metadata", p.Name)
+			continue
+		}
+		if err := m.Validate(); err != nil {
+			t.Errorf("protocol %s: %v", p.Name, err)
+		}
+		if other, dup := titles[m.Title]; dup {
+			t.Errorf("protocols %s and %s share the title %q", other, p.Name, m.Title)
+		}
+		titles[m.Title] = p.Name
+		if other, dup := ports[m.Port]; dup {
+			t.Errorf("protocols %s and %s share the usual port %d", other, p.Name, m.Port)
+		}
+		ports[m.Port] = p.Name
+		if m.Port < 1024 {
+			t.Errorf("protocol %s: usual port %d needs privileges", p.Name, m.Port)
+		}
+		if m.Term != "" {
+			if _, ok := term.Profiles.Info(m.Term); !ok {
+				t.Errorf("protocol %s: terminal type %q is not built in", p.Name, m.Term)
+			}
+		}
+		// A protocol without accounts has no sign-in, so no session to
+		// emulate on.
+		if m.Emulation && len(p.Auth) == 0 {
+			t.Errorf("protocol %s: an emulation without accounts", p.Name)
+		}
+	}
+}

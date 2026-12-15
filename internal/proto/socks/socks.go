@@ -46,6 +46,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
+		Server:   &plugin.ServerMeta{Title: "SOCKS proxy", Group: plugin.ServeProxy, Port: 1080},
 	}, New)
 }
 

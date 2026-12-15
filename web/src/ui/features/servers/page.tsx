@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { ApiError, api, type ListenerView } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import { typeLabel } from '../../domain/catalog'
 import { Account } from '../../domain/account'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
@@ -88,10 +87,10 @@ function ExistingServer({
     const s = new Server(data)
     describeItem('servers', id, {
       status: { label: s.stateLabel, tone: s.tone },
-      detail: `${data.proto} · ${s.where}`,
+      detail: `${catalog.protocolTitle(data.proto)} · ${s.where}`,
       without: hasAccounts ? [] : ['accounts'],
     })
-  }, [id, data, hasAccounts])
+  }, [id, data, hasAccounts, catalog])
 
   if (loading && data === null) return <Loading />
   if (data === null) {
@@ -133,7 +132,7 @@ function ExistingServer({
               void reload()
             },
           }}
-          subtitle={`${typeLabel(data.proto)} server`}
+          subtitle={`${catalog.protocolTitle(data.proto)} server`}
           aside={
             <Figures>
               <StateChip server={server} />

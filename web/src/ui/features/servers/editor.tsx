@@ -62,7 +62,7 @@ export function ServerEditor({
           )}
         </Stack>
       </Card>
-      <Card title={`${proto?.name ?? draft.proto} settings`}>
+      <Card title={`${proto?.title ?? draft.proto} settings`}>
         <OptionsForm
           model={draft.protoOptions}
           onChange={(m) => onChange(draft.withProtoOptions(m))}

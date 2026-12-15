@@ -66,6 +66,8 @@ func init() {
 		// (records.go), and so do the block reads of an HP form
 		// terminal (form/hpblock): block driver mode.
 		Native: []plugin.Device{plugin.DeviceRecord, plugin.DeviceForm},
+		// NS/VT never says what the terminal is: an HP one.
+		Server: &plugin.ServerMeta{Title: "HP NS/VT", Group: plugin.ServeTerminal, Port: 1570, Emulation: true, Term: "hp2392"},
 	}, New)
 }
 

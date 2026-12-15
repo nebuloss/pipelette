@@ -73,7 +73,7 @@ export function AccountsCard({
             {catalog.emulationTitle(s.forcedBackend)}.
           </p>
           <p>
-            Switch the login prompt on in the {proto} settings (<InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>) to use accounts
+            Switch the login prompt on in the {catalog.protocolTitle(proto)} settings (<InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>) to use accounts
             {kept > 0 ? ` (this server keeps ${kept} for then)` : ''}.
           </p>
         </Note>
