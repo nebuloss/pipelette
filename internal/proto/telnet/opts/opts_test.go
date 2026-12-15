@@ -80,3 +80,15 @@ func TestModeString(t *testing.T) {
 		t.Errorf("%q", s)
 	}
 }
+
+func TestLocationIP(t *testing.T) {
+	for in, want := range map[string]string{"0A000001": "10.0.0.1", "c0a80001": "192.168.0.1", "167772161": "10.0.0.1", "Building 4": "", "12": ""} {
+		got := ""
+		if ip := locationIP(in); ip != nil {
+			got = ip.String()
+		}
+		if got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

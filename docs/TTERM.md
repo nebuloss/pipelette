@@ -34,8 +34,8 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | SOCKS4/4A/5, HTTP CONNECT | yes: `socks`, `httpconnect`, to pipelette's own servers by port | |
 | TN3270, TN3270E (RFC 1576, 2355) | yes: the telnet listener (sign-on, test panels, 3287 test page); tested with s3270 | |
 | TN5250 (RFC 1205, 2877, 4777) | yes: the telnet listener (sign-on, test displays, IBM environment shown); no real client tested yet | automatic sign-on (IBMRSEED) refused: DES password substitution |
-| SEND-LOCATION (RFC 779) | no | telnet option `sndloc` |
-| CHARSET (RFC 2066) | no | telnet option `charset`, once TTerm is seen to offer it |
+| SEND-LOCATION (RFC 779) | yes: recorded (`info`), hex or decimal IP decoded | |
+| CHARSET (RFC 2066) | yes: answered when the client asks (not offered) | |
 | Kermit | no | in-band transfer on `vfs` |
 | IND$FILE | no | with TN3270 |
 | FTP (RFC 959) | no | `proto/ftp` on `vfs` |

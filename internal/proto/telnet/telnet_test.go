@@ -42,13 +42,13 @@ const aytReply = "[pipelette: yes]"
 
 // defaultOffer is what the server sends first with the default options.
 var defaultOffer = neg(WILL, telnet.OptEcho) + neg(WILL, telnet.OptSGA) + neg(DO, telnet.OptSGA) +
-	neg(DO, telnet.OptTType) + neg(DO, telnet.OptNAWS) + neg(DO, telnet.OptTSpeed) +
+	neg(DO, telnet.OptSendLoc) + neg(DO, telnet.OptTType) + neg(DO, telnet.OptNAWS) + neg(DO, telnet.OptTSpeed) +
 	neg(DO, telnet.OptXDispLoc) + neg(DO, telnet.OptNewEnviron) + neg(DO, telnet.OptTN3270E)
 
 // refuseRest accepts ECHO and SGA and refuses the other default offers,
 // so the negotiation settles at once.
 var acceptBasic = neg(DO, telnet.OptEcho) + neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA) +
-	neg(WONT, telnet.OptTType) + neg(WONT, telnet.OptNAWS) + neg(WONT, telnet.OptTSpeed) +
+	neg(WONT, telnet.OptSendLoc) + neg(WONT, telnet.OptTType) + neg(WONT, telnet.OptNAWS) + neg(WONT, telnet.OptTSpeed) +
 	neg(WONT, telnet.OptXDispLoc) + neg(WONT, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E)
 
 func start(t *testing.T, cfg any) string {
@@ -101,7 +101,7 @@ func TestInitialNegotiation(t *testing.T) {
 	c.Expect(defaultOffer)
 	c.Send(neg(DO, telnet.OptEcho) + neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA) +
 		neg(WILL, telnet.OptTType) + neg(WILL, telnet.OptNAWS) + neg(WILL, telnet.OptTSpeed) +
-		neg(WILL, telnet.OptXDispLoc) + neg(WILL, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E))
+		neg(WILL, telnet.OptXDispLoc) + neg(WILL, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E) + neg(WONT, telnet.OptSendLoc))
 	// RFC 1073: width 255 has its 255 byte doubled.
 	c.Send(sb(telnet.OptNAWS, 0, 255, 0, 50))
 	send := func(opt byte) string { return sb(opt, telnet.SubSEND) }
@@ -166,7 +166,7 @@ func TestQMethodLoopPrevention(t *testing.T) {
 		neg(DO, telnet.OptSGA) + neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA) + neg(WILL, telnet.OptSGA) +
 		neg(WONT, telnet.OptTType) + neg(WONT, telnet.OptTType) +
 		neg(WONT, telnet.OptNAWS) + neg(WONT, telnet.OptTSpeed) + neg(WONT, telnet.OptXDispLoc) +
-		neg(WONT, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E))
+		neg(WONT, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E) + neg(WONT, telnet.OptSendLoc))
 	got := mark(c)
 	// Only the second request (DO ECHO after a refusal) needs an
 	// answer; repeated requests for the current state get none.
@@ -554,4 +554,28 @@ func TestNewEnvironPreferred(t *testing.T) {
 	c.Expect(neg(DO, telnet.OptNewEnviron))
 	c.Send(answer + neg(WONT, telnet.OptNewEnviron))
 	c.Expect(sb(telnet.OptEnviron, telnet.SubSEND))
+}
+
+// SEND-LOCATION (RFC 779): the location the client sends is recorded,
+// and an IP address in hex is decoded. CHARSET (RFC 2066): the client's
+// REQUEST gets ACCEPTED with UTF-8, a list without a known set REJECTED.
+func TestSendLocationAndCharset(t *testing.T) {
+	c := dial(t, start(t, nil))
+	c.Send(neg(WILL, telnet.OptSendLoc))
+	c.Expect(neg(DO, telnet.OptSendLoc))
+	c.Send(sb(telnet.OptSendLoc, []byte("0A000001")...))
+	c.Send(neg(WILL, telnet.OptCharset))
+	c.Expect(neg(DO, telnet.OptCharset))
+	c.Send(sb(telnet.OptCharset, append([]byte{1}, ";ISO-8859-1;UTF-8"...)...))
+	c.Expect(sb(telnet.OptCharset, append([]byte{2}, "UTF-8"...)...))
+	c.Send(sb(telnet.OptCharset, append([]byte{1}, " EBCDIC-US KOI8-R"...)...))
+	c.Expect(sb(telnet.OptCharset, 3))
+	login(c)
+	c.Send("info\r\n")
+	info := c.Expect("test@pipelette:/$ ")
+	for _, want := range []string{"0A000001", "10.0.0.1", "UTF-8"} {
+		if !strings.Contains(info, want) {
+			t.Errorf("info lacks %q:\n%s", want, info)
+		}
+	}
 }

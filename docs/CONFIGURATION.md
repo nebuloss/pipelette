@@ -117,7 +117,7 @@ The forms in the UI are drawn from each extension's `options.json`
 | `login` | true | ask a name and password, checked against this type's accounts; `false`: nobody signs in |
 | `user` | `guest` | with `login: false`, the name sessions run as (no account needed); they land in the server's backend, else `shell` |
 | `banner` | | text sent before the login prompt |
-| `offer` | echo, sga, terminal-type, naws, terminal-speed, x-display-location, new-environ, tn3270e | options proposed at connection (names or aliases: `pipelette list`); `[]` proposes nothing. Options not offered are still accepted when the client asks, if the option allows it |
+| `offer` | echo, sga, send-location, terminal-type, naws, terminal-speed, x-display-location, new-environ, tn3270e | options proposed at connection (names or aliases: `pipelette list`); `[]` proposes nothing. Options not offered are still accepted when the client asks, if the option allows it |
 | `linemode` | false | also offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, for clients' local line editing |
 | `negotiation_timeout_ms` | 1000 | how long to wait for answers before the login prompt, so TERM and USER are known; 0 does not wait |
 

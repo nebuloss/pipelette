@@ -4,7 +4,8 @@ Implements: **RFC 854** (Telnet Protocol Specification), **RFC 855**
 (Telnet Option Specifications), **RFC 1143** (The Q Method of
 Implementing TELNET Option Negotiation), and the options in `opts/`:
 RFC 856, 857, 858, 859, 860, 727, 885, 1091, 1073, 1079, 1372, 1184,
-1096, 1408 with RFC 1571, 1572; RFC 2941 and RFC 2946 refused.
+1096, 1408 with RFC 1571, 1572, 779, 2066; RFC 2941 and RFC 2946 refused.
+TN3270/TN3270E and TN5250 are block modes: `tn3270/`, `tn5250/`.
 
 Status legend: **done** (implemented, test named), **refused** (on purpose,
 the reason given), **delegated** (handled by another component, named),
@@ -90,6 +91,9 @@ Tests are in `telnet_test.go` (end to end, byte level, through
 | RFC 1184 5.2, 5.3 | end of line CR LF; the server does all output processing | done (line discipline and NVT writer) | `TestLinemode` |
 | RFC 1184 5.8 | whenever an IAC AO is received, a Synch MUST be returned | done, DM in band (see RFC 854 Synch) | `TestCommands` |
 | RFC 1096 XDISPLOC | SEND / IS | done, recorded as `DISPLAY` | `TestInitialNegotiation` |
+| RFC 779 SEND-LOCATION | the WILL side sends its location unasked | done: offered (DO), recorded; an IPv4 address in hex or decimal (TTerm) is decoded | `TestSendLocationAndCharset`, `TestLocationIP` |
+| RFC 2066 CHARSET | REQUEST answered ACCEPTED (one of the list) or REJECTED | done: accepted when the client asks, not offered; UTF-8, US-ASCII, ISO-8859-1 known | `TestSendLocationAndCharset` |
+| RFC 2066 CHARSET | TTABLE-IS | refused: TTABLE-REJECTED (no translation tables) | |
 | RFC 1408 ENVIRON | SEND / IS / INFO, VAR VALUE ESC USERVAR | done; not offered by default | `TestOldEnvironReversedCodes` |
 | RFC 1571 3 | server heuristics to detect reversed VAR / VALUE | done, every rule of section 5 | `TestEnvReversedHeuristics`, `TestOldEnvironReversedCodes` |
 | RFC 1572 NEW-ENVIRON | only the DO side sends SEND, only the WILL side IS / INFO | done | `TestNewEnvironUserSkipsLoginName` |

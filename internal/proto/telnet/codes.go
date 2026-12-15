@@ -36,9 +36,11 @@ const (
 	OptStatus     byte = 5  // RFC 859
 	OptTimingMark byte = 6  // RFC 860
 	OptLogout     byte = 18 // RFC 727
+	OptSendLoc    byte = 23 // RFC 779
 	OptTType      byte = 24 // RFC 1091
 	OptEOR        byte = 25 // RFC 885
 	OptTN3270E    byte = 40 // RFC 2355
+	OptCharset    byte = 42 // RFC 2066
 	OptNAWS       byte = 31 // RFC 1073
 	OptTSpeed     byte = 32 // RFC 1079
 	OptLFlow      byte = 33 // RFC 1372
