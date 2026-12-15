@@ -685,11 +685,21 @@ not offered.
 
 - Nine entries (`t27`, `vip7800`, `97801`, `v103`, `v105`, `mcdp12`,
   `freedom100`, `icl7561`, `wang2110`) are terminfo sources written for
-  pipelette from the control sequences and key bytes recovered from TTerm
-  for Linux 2.1.2's emulation tables, cross-checked with ncurses (vip,
-  p12-m, f100, tvi955), the 97801 entry from terms.de and the manuals in
-  their specs. Where sources disagree (attribute codes on T27, VIP7800,
-  P12, Freedom One) TTerm is the reference; each file's header says so.
+  pipelette from public sources, in this order: manufacturers' manuals
+  (Unisys 1196904 and Burroughs 1093788 for the T27, Stratus R242-00 for
+  the V103, Liberty LIT001-01-1 for the Freedom One, Wang 741-1740), then
+  terminfo entries (ncurses vip, p12-m/p4/p8, f100/f110/f200, tvi955;
+  Terms' 97801 entry), then open-source emulators (C-Kermit for Windows'
+  97801). TTerm, a commercial emulator that may have errors, is a client
+  they are tested with, not a reference.
+- Where TTerm differs from a public source, the source is followed and
+  the difference is a "TTerm quirk", in the .ti header and in
+  internal/term/CONFORMANCE.md. TTerm compatibility is kept only where it
+  does not contradict a source; test screens do not depend on the quirks.
+- TTerm is the only source of what has no public one; the specs and
+  headers say which parts (most of icl7561, the Wang-specific part of
+  wang2110, the keys of mcdp12 and v105, some identification replies).
+  icl7561 and wang2110 stay partial and experimental.
 - The TERM names TTerm sends are the entries' aliases. TTerm's V105
   announces `vt220` and gets the vt220 profile; `v105` exists for the
   Stratus keys.
@@ -700,11 +710,12 @@ not offered.
   character, not only ESC (TeleVideo `^A @ CR`): wy50 and tvi955 function
   keys decode too now.
 - `XEOM` (profiles.json `extra`) is sent after each block of output: ICL
-  7561 and T27 send ETX, which unlocks their keyboard.
-- P12 uses `CSI H` addressing rather than its native VT/DLE form, which
-  stops at column 79 and puts NUL, DC1 and DC3 on the wire.
+  7561 and T27 send ETX, which unlocks their keyboard (T27 manual p. 3-59).
+- P12 uses `CSI H` addressing (ncurses p12-m) rather than its native
+  VT/DLE form, which stops at column 79 and puts NUL, DC1 and DC3 on the
+  wire.
 - Block and forms modes (T27 forms, ICL 7561 fields and SEND, VIP7800
-  form mode) are out of scope; ICL 7561 and Wang 2110 are marked partial.
+  form mode) are out of scope.
 - A terminfo field ending in `@` cancels only as `name@`: strings such as
   `ich1=\E[@` had been dropped from several ncurses entries (linux, ansi,
   xterm-256color...).
