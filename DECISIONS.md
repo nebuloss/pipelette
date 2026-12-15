@@ -3,6 +3,19 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-15: what uses an extension turned off stays editable
+
+An account may name a backend that is off (its sessions fail until it is
+on), and a server whose protocol or backend is off can be edited and
+switched off, its options unchecked until then; creating one is refused.
+Before, one such account made every account change on its server fail
+after the database write, so revoked passwords and keys kept working.
+Turning on an extension already on changes nothing (it used to reopen
+its servers). Replacing a listener stops the old one outside the
+server's lock, since a connection ending may call back into the server.
+The admin UI's labels follow the rest: a server's Requests page is
+Connections (path /requests kept), Settings' Backends page is Emulations.
+
 ## 2026-12-15: an account is a name and an optional password
 
 - **An account is a name and an optional password** (and SSH keys where
