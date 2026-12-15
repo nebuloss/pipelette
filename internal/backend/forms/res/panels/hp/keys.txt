@@ -1,0 +1,29 @@
+# The HP family (form/hpblock): the 2392A has no Clear key; f1 to f8
+# show the panel's key lines as their labels.
+cursor K1
+key PF3 Back (twice)
+---
+%  KEYS                                                      &USER
++  Press any key: &ENTER, f1 to f8 (their labels are below), Break.
++  &PF3 is shown too; &PF3 twice in a row goes back. Typed text is
++  sent with &ENTER only: a function key sends no field.
++
++  Key       &AID
++  Sequence  &AIDHEX
++  Cursor    &CURSOR
++  Fields    &COUNT
++  Bytes     &HEX1
++            &HEX2
++
++  Type here ===>_K1                                       +
++  And here  ===>_K2                                       +
++
++  Keys so far: &COUNTS
++
++
++
++
++
++
++
++  &PF3 twice back

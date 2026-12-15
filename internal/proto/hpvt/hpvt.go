@@ -17,7 +17,9 @@
 // back as an empty read and becomes CR. The client's Break (and ^Y)
 // becomes the session's interrupt. A backend that reads records
 // (session.ReadRecord: the MPE interpreter) gets the host's real reads
-// instead: the conn is the session's termio.Driver.
+// instead: the conn is the session's termio.Driver. Block reads (an HP
+// form terminal, form/hpblock) put the client's driver in block mode:
+// the client's terminal sends the whole screen, ended by RS.
 package hpvt
 
 import (
@@ -55,14 +57,15 @@ var optionsJSON []byte
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "hpvt",
-		Summary:   "HP NS/VT host (HP 3000 Network Services Virtual Terminal): character at a time, or records the terminal edits",
+		Summary:   "HP NS/VT host (HP 3000 Network Services Virtual Terminal): character at a time, records the terminal edits, or whole screens in block mode",
 		Reference: "no public specification: freevt3k's layouts (from HP's manual), checked with freevt3k and TTerm; see CONFORMANCE.md",
 		Maturity:  plugin.Experimental,
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
 		// Record reads and writes go through the client's own driver
-		// (records.go).
-		Native: []plugin.Device{plugin.DeviceRecord},
+		// (records.go), and so do the block reads of an HP form
+		// terminal (form/hpblock): block driver mode.
+		Native: []plugin.Device{plugin.DeviceRecord, plugin.DeviceForm},
 	}, New)
 }
 

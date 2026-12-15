@@ -1,8 +1,9 @@
 # Conformance: hpvt
 
 Implements: the **host side of HP NS/VT** (Network Services Virtual
-Terminal, HP 3000), character at a time for stream backends and record
-at a time for record backends (termio.Driver). HP's *NS Message Formats
+Terminal, HP 3000), character at a time for stream backends, record at
+a time for record backends (termio.Driver), and block reads for the HP
+form terminal (form/hpblock), as VPLUS drives a terminal. HP's *NS Message Formats
 Reference Manual* (5958-8523 / 91790-61024) is not public. The protocol
 comes from two clients that agree on the wire:
 
@@ -37,6 +38,9 @@ the reason given), **delegated** (handled by another component, named),
 | 1/0 | TM negotiation reply: `80 00` accepted, `00` link accepted | TTerm; freevt3k `ProcessTMNegotiationResponse` | done, 14 bytes | `TestWorkedExchangeClientMessages`, `TestNegotiation` |
 | 4/0 | set break: index 1 (system break) enabled | TTerm; freevt3k `ProcessSetBreakRequest` | done, unless `break: false` | `TestWorkedExchangeHostMessages`, `TestBreakDisabled` |
 | 4/1 | terminal driver control: echo (1 off / 3 on), edit mode (1 edited, 2 unedited, 3 binary on, 4 binary off), byte 14 the terminator (CR for character mode; the record read's) | TTerm; freevt3k `ProcessDriverControlRequest` | done: sent only when the wanted state changes; echo, edit mode and terminator together (freevt3k takes the unedited terminator only with the edit mode); binary on and off as their own edit-mode values | `TestWorkedExchangeHostMessages`, `TestNegotiation`, `TestClientEcho`, `TestModeSwitch`, `TestMPERecordReads` |
+| 4/1 | terminal driver control, driver mode (byte 12, mask 0x2000): 2 (block) alone, before the first block read, its reply awaited (10 s); 1 (vanilla) with the next character or record read's driver request | freevt3k `tVTMTerminalDriverControlRequest`, `ProcessDriverControlRequest` (`kDTCBlockMode`) | done | `TestFormsBlockMode`, `TestFormsBlockRefused` |
+| 4/1 | terminal driver control for a block read: echo off (1), edited (1), byte 14 the alternate terminator RS (mask 0xd000): freevt3k ends a read on the alternate terminator in edited mode only (`AltEol`), and neither echoes nor edits in block mode | freevt3k `ProcessQueueToHost` | done | `TestFormsBlockMode` |
+| 2/0 | read, block mode: flags 0xa000, the count (4000 for a form), no timeout | freevt3k `ProcessReadRequest` | done | `TestFormsBlockMode` |
 | 2/0 | read, character mode: flags 0x2000 (no LF echo after CR), count 1, timeout 0 | TTerm; freevt3k `ProcessReadRequest` | done: pending while a stream reader waits | `TestWorkedExchangeHostMessages`, `TestPerKeyInput` |
 | 2/0 | read, record mode: flags 0x8000 (type-ahead), plus 0x2000 when echo is off or binary; the record's count; the timeout in seconds (rounded up) | freevt3k `ProcessReadRequest`; MPE FREAD, FCONTROL 4 | done | `TestMPERecordReads`, `TestModeSwitch` |
 | 2/1 | write, character mode: flags 0 (no carriage control, no completion), data as the line discipline produced it | TTerm; freevt3k `ProcessWriteRequest` | done | `TestWorkedExchangeHostMessages`, `TestLoginAndShell` |
@@ -56,10 +60,12 @@ the reason given), **delegated** (handled by another component, named),
 | 0/0 | TM negotiation request: node name (length at 18, name at 20) | TTerm; freevt3k `tVTMTMNegotiationRequest` | done: answered, node name kept as the fact `hpvt.node` | `TestWorkedExchangeClientMessages`, `TestLoginAndShell` |
 | 3/0 | read completion, character mode: status, reason, count, data | TTerm; freevt3k `VTSendData` | done: data fed to the session; an empty completion is CR | `TestWorkedExchangeClientMessages`, `TestPerKeyInput` |
 | 3/0 | read completion, record mode: the data is the record; success ends it by CR (the CR is not in the data) or by the count; 0x0008 (break-read) by the alternate terminator, which is in the data; 0x0800 by the timeout, with the keys typed so far | freevt3k `VTSendData`, `ProcessReadRequest` | done | `TestMPERecordReads` |
+| 3/0 | read completion, block mode: 0x0008 (the alternate terminator, RS, which is in the data), the block as the terminal sent it (the fields separated by GS or US); the client answered the terminal's DC2 itself (ESC h ESC c DC1) and wrote the read trigger DC1 to its terminal at the read | freevt3k `ProcessQueueToHost`, `ProcessSocket` | done: a `termio.ReasonTerminator` record; nothing echoed, no CR LF written | `TestFormsBlockMode`, interop |
+| 5/1 | driver control reply to driver mode 2: status other than `80 00` (freevt3k: `10 00` bad op, mask 0x1000 "driver mode failed" unless its terminal type is 10), or no reply in 10 s | freevt3k `ProcessDriverControlRequest` | done: block reads refused for the session (`termio.ErrBlockRefused`); the forms go on in character mode | `TestFormsBlockRefused`, interop |
 | 3/0 | aborted (reason 0x0400) | TTerm | done: no data taken, the count ignored (TTerm leaves it uninitialised); a record read in progress ends with a break | `TestWorkedExchangeClientMessages` |
 | 3/0 | a completion whose id is not the pending read's (sent before the client saw the read that replaced it) | | done: its keys are typed ahead, once: the start of the record read in progress, or the line discipline's input in character mode, or kept for the next read | `TestModeSwitch`, `TestMPEBreakAndStaleRead`, `TestBreakEndsRecordRead` |
 | 3/1, 3/3 | write completion, abort reply | TTerm | done: consumed | |
-| 5/0, 5/1 | set break and driver control replies | TTerm | done: a status other than `80 00` is logged | `TestNegotiation` |
+| 5/0, 5/1 | set break and driver control replies | TTerm | done: a status other than `80 00` is logged; the reply to a driver mode request is awaited (above) | `TestNegotiation` |
 | 6/x | break: index 1 (TTerm's Break and ^Y; freevt3k's ^Y), 0 (freevt3k's Break) | TTerm; freevt3k `GenerateApplControlReq` | done: the session's break event; in character mode the interrupt (VINTR) and a fresh read; in record mode the read in progress ends with a break (the backend's next read replaces the client's) | `TestBreakInterrupts`, `TestMPEBreakAndStaleRead`, `TestBreakEndsRecordRead`, interop |
 | 1/2 | terminate reply | TTerm; freevt3k `ProcessTerminationRequest` | done: any status accepted | `TestLoginAndShell` |
 | TCP close | the user disconnects | TTerm | done: the session ends | `TestClientCloses` |
@@ -122,6 +128,18 @@ interrupt character. In record mode with echo off, the client is asked
 not to echo the CR (flag 0x2000: freevt3k would echo only an LF) and the
 host writes CR LF itself, as MPE does after a password.
 
+**Block mode** (form/hpblock: the forms backend on an HP 2392A). The
+first block read asks for driver mode 2 alone and waits for the reply;
+a refusal leaves the session in character mode and every later block
+read is refused at once. In block mode the client's terminal does the
+handshake of table 6-3 with the client itself: freevt3k (terminal type
+10) writes DC1 to its terminal at each read, answers the terminal's DC2
+with ESC h ESC c DC1 (home, keyboard locked, go) and sends the block
+when the alternate terminator, RS, comes; the host sees only the
+completion. The keys typed ahead in character mode stay for the next
+character read. The next character or record read sets driver mode 1
+again with its own driver request.
+
 ## Deviations
 
 - **Delete keys in character mode.** The AM negotiation now names BS and
@@ -130,9 +148,12 @@ host writes CR LF itself, as MPE does after a password.
 - **Character-mode writes carry no carriage control.** The data has
   explicit CR LF, from the line discipline's output processing (ONLCR).
   Both clients show it as it is.
-- **Block mode** (driver modes other than vanilla, freevt3k's
-  `kDTCBlockMode`) is not asked for: a block read returns
-  `termio.ErrBlock`.
+- **User block mode** (driver mode 3, FCONTROL 28/29) is not asked
+  for: no backend needs it.
+- **Block mode is asked for alone**, its reply awaited, the other
+  driver settings in a second request: a refusal then changes nothing
+  else in the client's driver (freevt3k applies the other bits of a
+  request whose driver mode it refuses).
 - **MPE control (8/0) is not sent**, even when HELLO gave `;TERM=`.
 - **TERM is the server's** `term` setting: NS/VT sends none. The window
   is 80x24. The line discipline's erase character is BS, which HP
@@ -180,6 +201,24 @@ host writes CR LF itself, as MPE does after a password.
   freevt3k echoes CR LF after a read ended by the count or the
   terminator, where MPE's FREAD moves nothing (FCONTROL 25): the line
   after such a read shows one blank line more than on an HP terminal.
+- **freevt3k in block mode** (the `forms` backend, same build, driven
+  by a script acting as an HP 2392A on freevt3k's terminal side): with
+  `-tt 10` (its default) driver mode 2 is accepted; each block read
+  shows the DC1 trigger, the script's DC2 is answered with ESC h ESC c
+  DC1, and the GS-separated fields ended by RS come back as completion
+  0x0008: sign-on (refused, then accepted), the menu, the fields panel
+  (five fields), f5 and f3 (ESC t RS, ESC r RS), the terminal panel,
+  sign-off with Terminate. freevt3k flushes what is typed after DC2
+  until it has answered it: a terminal (or script) must wait for the
+  DC1. With `-tt 18` it refuses driver mode 2 (status `10 00`, mask
+  `10 00`): the forms go on in character mode, sign-on and menu by
+  keys.
+- **xhpterm** (freevt3k's HP 700/92 emulator, built on dev-build and
+  run on Xvfb, keys sent with XTest, the screen read with its PrintScrn
+  dump): over NS/VT (it only uses port 1570, terminal type 10) the
+  sign-on, Tab between fields, Enter, f3, f5 and the fields typed in
+  the hidden field all work; it answers ESC * s ^ with "X-hpterm" and
+  separates fields with GS.
 - **TTerm**: the scripted client in `hpvt_test.go` replays the bytes it
   sends. A manual TTerm check is in
   `docs/TESTING.md`. TTerm tries port 1570, then 1537 ("message mode").

@@ -24,6 +24,7 @@ const (
 	DC1 = 0x11 // the host lets the terminal send a block (6-15)
 	DC2 = 0x12 // the terminal is ready to send a block (6-15)
 	ESC = 0x1B
+	GS  = 0x1D // the field separator the HP 700/92 and VPLUS use (xhpterm; VPLUS error 152)
 	RS  = 0x1E // default block terminator (2-9)
 	US  = 0x1F // default field separator (2-9)
 )
@@ -31,6 +32,7 @@ const (
 // Terminal control sequences of appendix A (A-1 to A-3).
 const (
 	HomeUp           = "\x1bH" // cursor to the first line of memory, text rolled down
+	CursorHomeUp     = "\x1bh" // cursor home up, the code of the home key (A-3)
 	HomeDown         = "\x1bF"
 	ClearDisplay     = "\x1bJ" // from the cursor to the end of memory
 	ClearLine        = "\x1bK" // from the cursor to the end of the line

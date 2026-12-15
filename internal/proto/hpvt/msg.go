@@ -65,7 +65,10 @@ const (
 
 	driverEcho     = 0x8000 // mask bits of a terminal driver request
 	driverEditMode = 0x4000
+	driverMode     = 0x2000 // byte 12: vanilla (character) or block
 	driverTermChar = 0x1000
+	modeVanilla    = 1 // freevt3k kDTCVanilla
+	modeBlock      = 2 // freevt3k kDTCBlockMode: page block reads (VPLUS)
 	echoOff        = 1 // TTerm: 0-1 off, 2-3 on; freevt3k: 1 off all, 3 on all
 	echoOn         = 3
 	editEdited     = 1 // the client edits the line (delete keys of the AM negotiation)
@@ -262,19 +265,20 @@ func driverControl(id uint16, clientEcho bool) msg {
 	if clientEcho {
 		echo = echoOn
 	}
-	return driverRequest(id, driverEcho|driverEditMode, echo, editUnedited, '\r')
+	return driverRequest(id, driverEcho|driverEditMode, echo, editUnedited, 0, '\r')
 }
 
 // driverRequest is a terminal driver control request with its mask:
-// echo (byte 10), edit mode (11), line terminator (14). In an edited
-// read freevt3k takes byte 14 as the alternate terminator (with
-// driverTermChar), in an unedited one as the line terminator (with
-// driverEditMode).
-func driverRequest(id, mask uint16, echo, edit, term byte) msg {
+// echo (byte 10), edit mode (11), driver mode (12; 0 when the mask
+// leaves it out), line terminator (14). In an edited read freevt3k
+// takes byte 14 as the alternate terminator (with driverTermChar), in an
+// unedited one as the line terminator (with driverEditMode).
+func driverRequest(id, mask uint16, echo, edit, mode, term byte) msg {
 	body := make([]byte, 20-headerLen)
 	binary.BigEndian.PutUint16(body, mask)
 	body[10-headerLen] = echo
 	body[11-headerLen] = edit
+	body[12-headerLen] = mode
 	body[14-headerLen] = term
 	return msg{cls: clsTermReq, typ: typDriverCtl, id: id, body: body}
 }

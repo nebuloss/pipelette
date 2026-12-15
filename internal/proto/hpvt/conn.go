@@ -41,6 +41,9 @@ type conn struct {
 	done       chan struct{} // the reader stopped: the client is gone
 
 	reads reads // the read the client holds, character or record mode
+
+	ctlMu   sync.Mutex
+	ctlWait map[uint16]chan msg // terminal control answers awaited, by request id
 }
 
 func newConn(nc net.Conn, log *slog.Logger) *conn {
@@ -55,7 +58,37 @@ func newConn(nc net.Conn, log *slog.Logger) *conn {
 		done:       make(chan struct{}),
 	}
 	c.reads.counts = map[uint16]int{}
+	c.ctlWait = map[uint16]chan msg{}
 	return c
+}
+
+// expectControl returns the channel the answer to terminal control
+// request id will come on.
+func (c *conn) expectControl(id uint16) <-chan msg {
+	ch := make(chan msg, 1)
+	c.ctlMu.Lock()
+	c.ctlWait[id] = ch
+	c.ctlMu.Unlock()
+	return ch
+}
+
+func (c *conn) dropControl(id uint16) {
+	c.ctlMu.Lock()
+	delete(c.ctlWait, id)
+	c.ctlMu.Unlock()
+}
+
+// controlAnswered hands a terminal control answer to its waiter, if
+// any.
+func (c *conn) controlAnswered(m msg) bool {
+	c.ctlMu.Lock()
+	ch, ok := c.ctlWait[m.id]
+	delete(c.ctlWait, m.id)
+	c.ctlMu.Unlock()
+	if ok {
+		ch <- m
+	}
+	return ok
 }
 
 // nextID numbers a host request.
@@ -192,6 +225,9 @@ func (c *conn) read() {
 				c.send(tmNegotiationReply(m))
 			}
 		case clsTermResp:
+			if c.controlAnswered(m) {
+				break
+			}
 			if st := m.u16(8); st != statusSuccess {
 				c.log.Info("The NS/VT client refused a terminal control request", "type", m.typ, "status", fmt.Sprintf("%#04x", st))
 			}

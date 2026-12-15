@@ -234,9 +234,6 @@ func TestStreamTimeoutBreakCancel(t *testing.T) {
 	if err := <-errc; err != context.Canceled {
 		t.Errorf("cancel: %v", err)
 	}
-	if _, err := st.ReadRecord(context.Background(), ReadOpts{Block: true}); err != ErrBlock {
-		t.Errorf("block read: %v", err)
-	}
 	st.LD.Close()
 	if _, err := st.ReadRecord(context.Background(), ReadOpts{}); err != io.EOF {
 		t.Errorf("closed: %v", err)
@@ -250,5 +247,88 @@ func TestStreamWriteRecord(t *testing.T) {
 	st.WriteRecord([]byte("pre"), Double|Pre)
 	if got := out.take(); got != ":line\r\n\r\n\npre" {
 		t.Errorf("%q", got)
+	}
+}
+
+// A block read on the stream: the host's DC1, the terminal's DC2, the
+// host's ESC h ESC c DC1, the block up to RS (2392A table 6-3, type 3).
+// A function key sends its string the same way. A key typed instead of
+// DC2 refuses the read and goes to the next reader.
+func TestStreamBlockRead(t *testing.T) {
+	st, out := newStream()
+	type res struct {
+		r   Record
+		err error
+	}
+	ch := make(chan res, 1)
+	start := func(o ReadOpts) {
+		go func() {
+			r, err := st.ReadRecord(context.Background(), o)
+			ch <- res{r, err}
+		}()
+	}
+	waitOut := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		got := ""
+		for time.Now().Before(deadline) {
+			if got += out.take(); got == want {
+				return
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+		t.Fatalf("host sent %q, want %q", got, want)
+	}
+	result := func() res {
+		t.Helper()
+		select {
+		case r := <-ch:
+			return r
+		case <-time.After(5 * time.Second):
+			t.Fatal("the block read did not end")
+		}
+		return res{}
+	}
+
+	start(ReadOpts{Block: true, Max: 4000})
+	waitOut("\x11")
+	st.LD.Input([]byte("\x12"))
+	waitOut("\x1bh\x1bc\x11")
+	st.LD.Input([]byte("JONES\x1d42  \x1d"))
+	st.LD.Input([]byte("\x1e\r"))
+	if r := result(); r.err != nil || r.r.Reason != ReasonTerminator || string(r.r.Data) != "JONES\x1d42  \x1d\x1e" {
+		t.Fatalf("block read: %q %v %v", r.r.Data, r.r.Reason, r.err)
+	}
+
+	// The CR left after the terminator is dropped; f1 sends ESC p and
+	// the terminator.
+	start(ReadOpts{Block: true, Terminator: 0x1e})
+	waitOut("\x11")
+	st.LD.Input([]byte("\x12"))
+	waitOut("\x1bh\x1bc\x11")
+	st.LD.Input([]byte("\x1bp\x1e"))
+	if r := result(); r.err != nil || string(r.r.Data) != "\x1bp\x1e" {
+		t.Fatalf("function key: %q %v", r.r.Data, r.err)
+	}
+
+	// A character-mode terminal types keys: refused, and the keys reach
+	// the next read.
+	start(ReadOpts{Block: true})
+	waitOut("\x11")
+	st.LD.Input([]byte("ab"))
+	if r := result(); r.err != ErrBlockRefused {
+		t.Fatalf("refusal: %v %q", r.err, r.r.Data)
+	}
+	if r := read(t, st, ReadOpts{Edited: true}, "c\r"); string(r.Data) != "abc" {
+		t.Errorf("after the refusal: %q", r.Data)
+	}
+	out.take() // the end of that record
+
+	// Break while the terminal has not answered.
+	start(ReadOpts{Block: true})
+	waitOut("\x11")
+	st.Break()
+	if r := result(); r.err != nil || r.r.Reason != ReasonBreak {
+		t.Errorf("break: %v %v", r.r.Reason, r.err)
 	}
 }

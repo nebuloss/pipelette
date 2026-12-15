@@ -44,6 +44,8 @@ type client struct {
 	edit       byte     // 1 edited, 2 unedited
 	binary     bool
 	term       byte
+	mode       byte // driver mode: 1 vanilla, 2 block
+	noBlock    bool // refuse block driver mode, as freevt3k with a terminal type other than 10
 	myID       uint16
 	am         []byte   // the AM negotiation request
 	tmReply    []byte   // the host's TM negotiation reply
@@ -153,6 +155,14 @@ func (c *client) handle(m []byte) {
 			if mask&0x1000 != 0 {
 				c.term = m[14]
 			}
+			if mask&0x2000 != 0 {
+				if m[12] != 1 && c.noBlock {
+					// freevt3k: bad op, "driver mode failed".
+					c.send([]byte{0, 12, 2, 5, b4, typ, id[0], id[1], 0x10, 0, 0x10, 0})
+					break
+				}
+				c.mode = m[12]
+			}
 		}
 		r := []byte{0, 10, 2, 5, b4, typ, id[0], id[1], 0x80, 0}
 		if typ == 1 {
@@ -193,6 +203,11 @@ func (c *client) handle(m []byte) {
 		c.readID = append([]byte(nil), id...)
 		c.readCount = int(binary.BigEndian.Uint16(m[10:]))
 		c.readFlags, c.readTO, c.line = flags, int(timeout), nil
+		if c.mode == 2 {
+			// freevt3k (terminal type 10) sends its terminal the read
+			// trigger at each read.
+			c.screen.WriteString("\x11")
+		}
 		if timeout > 0 {
 			rid := binary.BigEndian.Uint16(id)
 			time.AfterFunc(time.Duration(timeout)*time.Second, func() {
@@ -269,6 +284,23 @@ func (c *client) recordKeys() {
 	for c.readID != nil && len(c.keys) > 0 {
 		k := c.keys[0]
 		c.keys = c.keys[1:]
+		if c.mode == 2 {
+			// Block mode, as freevt3k: the terminal's DC2 is answered
+			// locally (home, keyboard locked, DC1); the block ends
+			// with the alternate terminator, which is in the data.
+			switch {
+			case len(c.line) == 0 && k == 0x12:
+				c.screen.WriteString("\x1bh\x1bc\x11")
+			case k == c.term && c.edit == 1:
+				c.complete(compBreakRead, append(c.line, k))
+			default:
+				c.line = append(c.line, k)
+				if len(c.line) >= c.readCount {
+					c.complete(compSuccess, c.line)
+				}
+			}
+			continue
+		}
 		switch {
 		case c.binary:
 			c.line = append(c.line, k)

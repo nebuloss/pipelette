@@ -64,9 +64,6 @@ func (st *Stream) WriteRecord(data []byte, cc CarriageControl) error {
 
 // ReadRecord reads one record.
 func (st *Stream) ReadRecord(ctx context.Context, o ReadOpts) (Record, error) {
-	if o.Block {
-		return Record{}, ErrBlock
-	}
 	ld := st.LD
 	st.mu.Lock()
 	st.reading, st.broke = true, false
@@ -94,6 +91,9 @@ func (st *Stream) ReadRecord(ctx context.Context, o ReadOpts) (Record, error) {
 	stop := context.AfterFunc(ctx, func() { ld.SetReadDeadline(time.Now()) })
 	defer stop()
 
+	if o.Block {
+		return st.blockRead(ctx, o, in)
+	}
 	r := reader{st: st, o: o, max: o.Limit(), echo: o.Echo && ld.ServerEcho(), cc: ld.Modes().CC}
 	buf := make([]byte, 512)
 	for {

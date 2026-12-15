@@ -3,10 +3,12 @@ package hpvt
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"sync"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/hp"
 	"github.com/nebuloss/pipelette/internal/termio"
 )
 
@@ -43,6 +45,7 @@ type driverState struct {
 	echo, edit byte
 	binary     bool
 	term       byte // byte 14: the unedited terminator, or the edited reads' alternate one
+	mode       byte // byte 12: modeVanilla, or modeBlock for block reads
 }
 
 // recordWait is a ReadRecord waiting for its completion.
@@ -64,6 +67,9 @@ type reads struct {
 	ahead      []byte // typed ahead, for the next reader
 	drv        driverState
 	clientEcho bool
+	// noBlock: the client refused block driver mode; every block read
+	// is refused at once.
+	noBlock bool
 }
 
 // setupReads records the driver state the negotiation left.
@@ -74,7 +80,7 @@ func (c *conn) setupReads(clientEcho bool) {
 }
 
 func charDriver(clientEcho bool) driverState {
-	d := driverState{echo: echoOff, edit: editUnedited, term: '\r'}
+	d := driverState{echo: echoOff, edit: editUnedited, term: '\r', mode: modeVanilla}
 	if clientEcho {
 		d.echo = echoOn
 	}
@@ -82,7 +88,16 @@ func charDriver(clientEcho bool) driverState {
 }
 
 func recordDriver(o termio.ReadOpts, cur driverState) driverState {
-	d := driverState{echo: echoOff, edit: editUnedited, binary: o.Binary, term: '\r'}
+	d := driverState{echo: echoOff, edit: editUnedited, binary: o.Binary, term: '\r', mode: modeVanilla}
+	if o.Block {
+		// freevt3k ends a read on the alternate terminator in edited
+		// mode only (AltEol); in block mode it neither echoes nor edits.
+		d.edit, d.term, d.mode = editEdited, o.Terminator, modeBlock
+		if d.term == 0 {
+			d.term = hp.RS
+		}
+		return d
+	}
 	if o.Echo {
 		d.echo = echoOn
 	}
@@ -106,25 +121,31 @@ func (c *conn) setDriver(want driverState) error {
 	if cur == want {
 		return nil
 	}
+	// A change of driver mode goes with the first request below (the
+	// way back from block mode; the way in is blockMode's).
+	modeMask, mode := uint16(0), byte(0)
+	if cur.mode != want.mode {
+		modeMask, mode = driverMode, want.mode
+	}
 	if cur.binary && !want.binary {
-		if err := c.send(driverRequest(c.nextID(), driverEditMode, 0, editNoBinary, 0)); err != nil {
+		if err := c.send(driverRequest(c.nextID(), driverEditMode|modeMask, 0, editNoBinary, mode, 0)); err != nil {
 			return err
 		}
-		cur.binary = false
+		cur.binary, cur.mode, modeMask, mode = false, want.mode, 0, 0
 	}
 	if want.binary {
-		mask, edit := uint16(driverEcho), byte(0)
+		mask, edit := uint16(driverEcho)|modeMask, byte(0)
 		if !cur.binary {
 			mask |= driverEditMode
 			edit = editBinary
 		}
-		if err := c.send(driverRequest(c.nextID(), mask, want.echo, edit, 0)); err != nil {
+		if err := c.send(driverRequest(c.nextID(), mask, want.echo, edit, mode, 0)); err != nil {
 			return err
 		}
 	} else if cur != want {
 		// All three together: freevt3k takes the unedited terminator
 		// only with the edit mode.
-		if err := c.send(driverRequest(c.nextID(), driverEcho|driverEditMode|driverTermChar, want.echo, want.edit, want.term)); err != nil {
+		if err := c.send(driverRequest(c.nextID(), driverEcho|driverEditMode|driverTermChar|modeMask, want.echo, want.edit, mode, want.term)); err != nil {
 			return err
 		}
 	}
@@ -284,6 +305,27 @@ func (c *conn) completed(m msg) {
 func (c *conn) record(w *recordWait, rc completion) termio.Record {
 	data := append(append([]byte(nil), w.prefix...), rc.data...)
 	rec := termio.Record{Data: data}
+	if w.o.Block {
+		// The client's terminal ends the block with the terminator,
+		// which is in the data (completion 0x0008); nothing is echoed.
+		term := w.o.Terminator
+		if term == 0 {
+			term = hp.RS
+		}
+		switch {
+		case rc.reason&reasonAborted != 0:
+			rec.Reason = termio.ReasonBreak
+		case rc.reason&reasonTimeout != 0:
+			rec.Reason = termio.ReasonTimeout
+		case rc.reason&reasonBreakRead != 0 || bytes.HasSuffix(data, []byte{term}):
+			rec.Reason = termio.ReasonTerminator
+		case len(data) >= w.max:
+			rec.Reason = termio.ReasonCount
+		default:
+			rec.Reason = termio.ReasonCR
+		}
+		return rec
+	}
 	switch {
 	case rc.reason&reasonAborted != 0:
 		rec.Reason = termio.ReasonBreak
@@ -346,33 +388,42 @@ func (c *conn) echoTyped(o termio.ReadOpts, rec termio.Record) {
 // record's options; its completion is the record.
 func (c *conn) ReadRecord(ctx context.Context, o termio.ReadOpts) (termio.Record, error) {
 	if o.Block {
-		return termio.Record{}, termio.ErrBlock
+		if err := c.blockMode(ctx); err != nil {
+			return termio.Record{}, err
+		}
 	}
 	max := o.Limit()
 	r := &c.reads
 	r.mu.Lock()
-	// Keys typed in character mode and not read yet were echoed by the
-	// line discipline: they start the record. Keys typed ahead since
-	// were echoed by nobody.
-	var echoed []byte
-	if r.charMode {
-		echoed = c.s.LD().Drain()
-	}
-	r.charMode = false
-	keys := append(echoed, r.ahead...)
-	unechoed := r.ahead
-	r.ahead = nil
-	if rec, rest, ok := fromTyped(keys, o, max); ok {
-		r.ahead = rest
-		r.mu.Unlock()
-		if len(echoed) == 0 {
-			c.echoTyped(o, rec)
+	var keys, unechoed []byte
+	if o.Block {
+		// The block comes whole from the client's terminal: keys typed
+		// ahead in character mode stay for the next character read.
+		r.charMode = false
+	} else {
+		// Keys typed in character mode and not read yet were echoed by
+		// the line discipline: they start the record. Keys typed ahead
+		// since were echoed by nobody.
+		var echoed []byte
+		if r.charMode {
+			echoed = c.s.LD().Drain()
 		}
-		return rec, nil
+		r.charMode = false
+		keys = append(echoed, r.ahead...)
+		unechoed = r.ahead
+		r.ahead = nil
+		if rec, rest, ok := fromTyped(keys, o, max); ok {
+			r.ahead = rest
+			r.mu.Unlock()
+			if len(echoed) == 0 {
+				c.echoTyped(o, rec)
+			}
+			return rec, nil
+		}
 	}
 	w := &recordWait{o: o, max: max, prefix: keys, ch: make(chan termio.Record, 1)}
 	flags := uint16(readTypeAhead)
-	if !o.Echo || o.Binary {
+	if !o.Echo || o.Binary || o.Block {
 		flags |= readNoCRLF
 	}
 	timeout := uint16(0)
@@ -452,5 +503,61 @@ func (c *conn) WriteRecord(data []byte, cc termio.CarriageControl) error {
 		}
 		data = data[k:]
 	}
+	return nil
+}
+
+// controlTime is how long the host waits for the answer to the driver
+// mode request of the first block read.
+const controlTime = 10 * time.Second
+
+// blockMode puts the client's driver in block mode before a block read,
+// once: a driver control request with the driver mode alone, whose
+// answer the host waits for. A client that refuses it (freevt3k unless
+// its terminal type is 10: status not 0x8000, mask 0x1000 "driver mode
+// failed") or does not answer leaves block reads refused for the
+// session: termio.ErrBlockRefused.
+func (c *conn) blockMode(ctx context.Context) error {
+	r := &c.reads
+	r.mu.Lock()
+	switch {
+	case r.noBlock:
+		r.mu.Unlock()
+		return termio.ErrBlockRefused
+	case r.drv.mode == modeBlock:
+		r.mu.Unlock()
+		return nil
+	}
+	id := c.nextID()
+	ch := c.expectControl(id)
+	defer c.dropControl(id)
+	err := c.send(driverRequest(id, driverMode, 0, 0, modeBlock, 0))
+	r.mu.Unlock()
+	if err != nil {
+		return io.EOF
+	}
+	t := time.NewTimer(controlTime)
+	defer t.Stop()
+	var refused string
+	select {
+	case m := <-ch:
+		if st := m.u16(8); st != statusSuccess {
+			refused = fmt.Sprintf("status %#04x, mask %#04x", st, m.u16(10))
+		}
+	case <-t.C:
+		refused = "no answer"
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.done:
+		return io.EOF
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if refused != "" {
+		r.noBlock = true
+		c.log.Info("The NS/VT client refused block mode", "reason", refused)
+		return termio.ErrBlockRefused
+	}
+	r.drv.mode = modeBlock
+	c.log.Debug("The NS/VT client took block mode")
 	return nil
 }

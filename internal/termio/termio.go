@@ -22,6 +22,7 @@ package termio
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -43,8 +44,13 @@ type ReadOpts struct {
 	Terminator byte
 	// Timeout ends the read when it runs out (FCONTROL 4); 0: none.
 	Timeout time.Duration
-	// Block is a block-mode read (a whole screen, DC1/DC2 handshake).
-	// No driver implements it yet: ReadRecord refuses it.
+	// Block is a block-mode read, as MPE's driver makes it for VPLUS
+	// (block.go): the terminal, in page block mode, sends a whole screen
+	// with one key after the DC1/DC2/DC1 handshake (HP 2392A table 6-3,
+	// type 3); the read ends at Terminator (RS when 0), which is in the
+	// data (ReasonTerminator). Echo, Edited and Binary do not apply. A
+	// terminal that does not take block mode makes ReadRecord return
+	// ErrBlockRefused, so that the caller can fall back.
 	Block bool
 }
 
@@ -116,5 +122,9 @@ type Driver interface {
 	WriteRecord(data []byte, cc CarriageControl) error
 }
 
-// ErrBlock is returned for a block-mode read no driver can make.
-var ErrBlock = fmt.Errorf("termio: block-mode reads are not supported")
+// ErrBlockRefused is returned for a block-mode read the terminal does not
+// take: an NS/VT client that refuses block driver mode, a stream
+// terminal that sends keys instead of the block handshake. The caller
+// falls back to character mode; on the stream the keys typed go back to
+// the line discipline, for the session's next reader.
+var ErrBlockRefused = errors.New("termio: the terminal refused block mode")

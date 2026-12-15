@@ -24,3 +24,7 @@ screen-back: {row} {key} back
 5250.colours-ext: A colour display shows each line in its colour; a monochrome one shows highlights only.
 5250.colours-basic: A colour display shows each line in its colour; a monochrome one shows highlights only.
 5250.screen-back: {row} {key}=Exit
+fact-fallback: Fallback
+fallback: block mode refused: character mode
+
+hp.colours-basic: The HP 2392A has no colour: its display enhancements show the highlights.

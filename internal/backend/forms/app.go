@@ -2,6 +2,7 @@ package forms
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -19,6 +20,9 @@ type app struct {
 	caps  form.Caps
 	user  string
 	shown *form.Screen
+	// redraw shows the last panel again, laid out for the terminal's
+	// caps of the moment (form.ErrChanged).
+	redraw func() error
 }
 
 // Run is the application: form.App.
@@ -38,6 +42,38 @@ func Run(ctx context.Context, t form.Terminal, s form.Session) error {
 	return a.menu(ctx)
 }
 
+// SignOn runs the sign-on panel alone: the backend's logon
+// (plugin.Greeter). It returns the user signed on, "" when the user left
+// the panel.
+func SignOn(ctx context.Context, t form.Terminal, s form.Session) (string, error) {
+	if s.Log == nil {
+		s.Log = slog.New(slog.DiscardHandler)
+	}
+	a := &app{t: t, s: s, caps: t.Caps()}
+	err := a.signOn(ctx)
+	return a.user, err
+}
+
+// read waits for the terminal's next key. When the terminal changed
+// (form.ErrChanged: a block-mode terminal went on in character mode),
+// the panel is shown again, laid out for it, and read again.
+func (a *app) read(ctx context.Context) (form.Reply, error) {
+	for {
+		r, err := a.t.Read(ctx)
+		if !errors.Is(err, form.ErrChanged) {
+			return r, err
+		}
+		a.caps = a.t.Caps()
+		a.s.Log.Info("The form terminal changed", "family", a.caps.Family)
+		if a.redraw == nil {
+			continue
+		}
+		if err := a.redraw(); err != nil {
+			return form.Reply{}, err
+		}
+	}
+}
+
 // msg is a message in the terminal family's version.
 func (a *app) msg(key string, args ...string) string {
 	return form.Msg(cat, a.caps.Family, key, args...)
@@ -49,10 +85,15 @@ func (a *app) show(name string, vars map[string]string) error {
 	if !ok {
 		return fmt.Errorf("forms: no panel %s", name)
 	}
-	return a.showPanel(p, vars)
+	if err := a.showPanel(p, vars); err != nil {
+		return err
+	}
+	a.redraw = func() error { return a.show(name, vars) }
+	return nil
 }
 
 func (a *app) showPanel(p *form.Panel, vars map[string]string) error {
+	a.redraw = func() error { return a.showPanel(p, vars) }
 	all := map[string]string{"USER": a.user, "TERMNAME": a.caps.Name}
 	for k, v := range a.s.Hooks.Vars {
 		all[k] = v
@@ -100,7 +141,7 @@ func (a *app) signOn(ctx context.Context) error {
 		if err := a.show("signon", v); err != nil {
 			return err
 		}
-		r, err := a.t.Read(ctx)
+		r, err := a.read(ctx)
 		if err != nil {
 			return err
 		}
@@ -153,7 +194,7 @@ func (a *app) menu(ctx context.Context) error {
 			return err
 		}
 		v = map[string]string{}
-		r, err := a.t.Read(ctx)
+		r, err := a.read(ctx)
 		if err != nil {
 			return err
 		}
@@ -205,7 +246,7 @@ func (a *app) loop(ctx context.Context, name string, vars map[string]string, on 
 		if err := a.show(name, vars); err != nil {
 			return err
 		}
-		r, err := a.t.Read(ctx)
+		r, err := a.read(ctx)
 		if err != nil {
 			return err
 		}
@@ -262,7 +303,7 @@ func (a *app) keysPanel(ctx context.Context) error {
 		if err := a.show("keys", v); err != nil {
 			return err
 		}
-		r, err := a.t.Read(ctx)
+		r, err := a.read(ctx)
 		if err != nil {
 			return err
 		}
@@ -314,7 +355,7 @@ func (a *app) screenPanel(ctx context.Context) error {
 		if err := a.showPanel(p, nil); err != nil {
 			return err
 		}
-		r, err := a.t.Read(ctx)
+		r, err := a.read(ctx)
 		if err != nil || back(r) {
 			return err
 		}

@@ -1,5 +1,6 @@
 # Shared by every terminal: the key labels (&ENTER, &PF3) are the terminal's.
 cursor F1
+key PF3 Back
 ---
 %  FIELDS                                                    &USER
 +  Type in the fields, then &ENTER: what came back is shown below.

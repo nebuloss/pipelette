@@ -10,6 +10,7 @@ attr ; text white blink
 attr : text white reverse
 attr ? text white underline
 attr = text high
+key PF3 Back
 ---
 %  COLOURS                                                   &USER
 +  &NOTE

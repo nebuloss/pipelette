@@ -14,6 +14,7 @@ package form
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -109,6 +110,12 @@ type Fact struct {
 	Var, Label, Value string
 }
 
+// ErrChanged is what Read returns when the terminal is no longer what it
+// was: a block-mode terminal that refused block reads and goes on in
+// character mode. Caps may have changed; the application lays the
+// screen out again, shows it, and reads again.
+var ErrChanged = errors.New("form: the terminal changed; show the screen again")
+
 // Terminal is a form terminal.
 type Terminal interface {
 	Caps() Caps
@@ -130,6 +137,9 @@ type Screen struct {
 	// Message is the panel's &MSG, already laid out; a terminal with a
 	// message line of its own may show it there too.
 	Message string
+	// Keys are the panel's key lines (Panel.Keys), for a terminal with
+	// labelled soft keys.
+	Keys map[Key]string
 }
 
 // Lay lays p out for a terminal with caps: vars, the key labels (&PF3,
@@ -149,7 +159,7 @@ func Lay(p *Panel, c Caps, vars map[string]string, message string) (*Screen, err
 	if err != nil {
 		return nil, err
 	}
-	return &Screen{Name: p.Name, Rows: c.Rows, Cols: c.Cols, Pieces: pieces, Cursor: p.Cursor, Message: all["MSG"]}, nil
+	return &Screen{Name: p.Name, Rows: c.Rows, Cols: c.Cols, Pieces: pieces, Cursor: p.Cursor, Message: all["MSG"], Keys: p.Keys}, nil
 }
 
 // Inputs are the screen's input fields, in screen order.

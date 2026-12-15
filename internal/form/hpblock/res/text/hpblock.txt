@@ -1,0 +1,16 @@
+# The HP block-mode form terminal: the "Terminal" panel's lines.
+fact-term: Terminal type
+fact-id: Terminal ID
+fact-profile: Profile
+fact-size: Screen
+fact-mode: Block mode
+fact-protocol: Protocol
+fact-keys: Keys
+fact-edits: Edit checks
+size: {rows} x {cols}
+id-none: no reply to ESC * s ^
+mode-native: page, format; the NS/VT client's block driver mode
+mode-stream: page, format; DC1/DC2/DC1 handshake on the stream
+keys: Enter sends the fields; f1..f8 their key; Break
+edits-terminal: the terminal's own (2394A field types)
+edits-none: none: the 2392A has no field types

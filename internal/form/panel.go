@@ -17,6 +17,7 @@ import (
 //
 //	attr <char> text|input [high|hidden] [numeric] [mdt] [colour] [blink|reverse|underline]
 //	cursor <FIELD>
+//	key <KEY> <label>
 //	---
 //	%  TITLE                        &USER
 //	+  Option ===>_OPT+
@@ -26,6 +27,10 @@ import (
 // character on the row, which must exist. &NAME in text is replaced by
 // a variable's value, after the row is split at its attribute
 // characters: a value cannot make a field.
+//
+// A key line says what a key does on the panel, in a few words ("key
+// PF3 Exit"): a terminal with labelled soft keys (the HP 2392A's f1 to
+// f8) shows them there; the others show the panel's own key line.
 
 // Attr is one attribute character's meaning: abstract attributes each
 // terminal maps to what it has.
@@ -43,6 +48,15 @@ type Attr struct {
 // and 5250.
 var Colors = []string{"blue", "red", "pink", "green", "turquoise", "yellow", "white"}
 
+func isKey(k Key) bool {
+	for _, x := range Keys() {
+		if x == k {
+			return true
+		}
+	}
+	return false
+}
+
 func isColor(w string) bool {
 	for _, c := range Colors {
 		if c == w {
@@ -57,7 +71,9 @@ type Panel struct {
 	Name   string
 	Attrs  map[rune]Attr
 	Cursor string
-	Rows   []string
+	// Keys are the key lines: what each key does, by key.
+	Keys map[Key]string
+	Rows []string
 }
 
 // Piece is one field of a laid out panel.
@@ -133,6 +149,15 @@ func Parse(name, text string, base map[rune]Attr) (*Panel, error) {
 			p.Attrs[ch] = a
 		case f[0] == "cursor" && len(f) == 2:
 			p.Cursor = f[1]
+		case f[0] == "key" && len(f) >= 3:
+			k := Key(f[1])
+			if !isKey(k) {
+				return nil, fmt.Errorf("%s line %d: unknown key %q", name, i+1, f[1])
+			}
+			if p.Keys == nil {
+				p.Keys = map[Key]string{}
+			}
+			p.Keys[k] = strings.Join(f[2:], " ")
 		default:
 			return nil, fmt.Errorf("%s line %d: unknown line %q", name, i+1, l)
 		}

@@ -1,4 +1,5 @@
 cursor K1
+key PF3 Back (twice)
 ---
 %  KEYS                                                      &USER
 +  Press any key: &ENTER, function keys, &CLEAR, &PA1, &PA2, &PA3.

@@ -1,0 +1,29 @@
+# The HP family (form/hpblock): the 2392A has no Clear key; f1 to f8
+# show the panel's key lines as their labels.
+cursor OPT
+key PF3 Sign off
+---
+%  PIPELETTE &TERMNAME FORMS MENU                             &USER
++
++  1  Fields      protected, intensified, hidden, numeric and preset fields
++  2  Colours     the seven colours and the highlights
++  3  Keys        which key was pressed, where the cursor was, what came back
++  4  Terminal    terminal type, profile, screen size, keys
++  5  Screen      the whole screen, edge to edge, numbered
++
++  X  Sign off
++
++
++  Option ===>_OPT                                                         +
++
+~  &MSG
++
++
++
++
++
++
++
++
++
++  &ENTER select    &PF3 sign off

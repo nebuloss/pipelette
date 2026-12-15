@@ -1,0 +1,29 @@
+# The HP family (form/hpblock): the 2392A has no Clear key; f1 to f8
+# show the panel's key lines as their labels.
+cursor F1
+key PF3 Back
+---
+%  FIELDS                                                    &USER
++  Type in the fields, then &ENTER: what came back is shown below.
++
++  Unprotected       ===>_F1                      +
++  Intensified       ===>@F2                      +
++  Hidden            ===>#F3                      +
++  Numeric only      ===>$F4         +
++  Preset modified   ===>!F5                      +sent even when untouched
++  Protected         ===>+cannot be typed in
++
+%  Received
++  Key     &AID
++  Cursor  &CURSOR
++  &R1
++  &R2
++  &R3
++  &R4
++  &R5
++  &R6
++
++
++
++
++  &ENTER send    &PF3 back

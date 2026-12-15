@@ -264,3 +264,30 @@ func TestParseBlock(t *testing.T) {
 		}
 	}
 }
+
+// Block reads of a form: the separator the block carries, the host's
+// answer to DC2, the default key strings.
+func TestBlockHelpers(t *testing.T) {
+	if SeparatorOf("ab\x1dcd\x1e") != GS || SeparatorOf("ab\x1fcd\x1e") != US || SeparatorOf("\x1e") != US {
+		t.Error("SeparatorOf")
+	}
+	if got := ParseBlock("ab\x1dcd\x1d\x1e", SeparatorOf("ab\x1dcd\x1d\x1e"), RS); !reflect.DeepEqual(got.Fields, []string{"ab", "cd", ""}) {
+		t.Errorf("GS block: %+v", got)
+	}
+	if BlockGo != "\x1bh\x1bc\x11" {
+		t.Errorf("BlockGo %q", BlockGo)
+	}
+	if BlockSetup != "\x1b&s0G\x1b&s0H\x1b&s1D\x1b&k1B" {
+		t.Errorf("BlockSetup %q", BlockSetup)
+	}
+	for n := 1; n <= Keys; n++ {
+		if KeyOfString(DefaultKeyString(n)) != n {
+			t.Errorf("key %d", n)
+		}
+	}
+	for _, s := range []string{"", "\x1b", "\x1bx", "\x1bo", "p", "\x1bpp"} {
+		if KeyOfString(s) != 0 {
+			t.Errorf("KeyOfString(%q)", s)
+		}
+	}
+}

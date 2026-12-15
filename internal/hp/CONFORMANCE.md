@@ -25,6 +25,9 @@ purpose, the reason given), **todo**.
 | RM94 4-40, 4-46 | ESC { transmit-only field (an unprotected field on the 2392A, RM 4-26) | done | `TestFields` |
 | RM94 4-40..4-47, table 4-3 | ESC & e r j t p <type> e: required, justify, total fill, permanent MDT, field types 0-11; valid input characters per type | done | `TestFields` |
 | RM 3-17..3-20, table 3-1; RM 2-9 | block data: fields separated by US, ended by RS (block page, format mode); lines ended by CR LF (block page) | done | `TestParseBlock` |
+| RM 6-15, table 6-3, A-3 | a block read's handshake from the host: DC1; on the terminal's DC2, ESC h (cursor home up) ESC c (keyboard lock) DC1, as MPE's driver and freevt3k in block driver mode answer; straps G and H off and block page mode for a form | done | `TestBlockHelpers` |
+| RM 2-9; 700/92 | the field separator of a block: GS when the block has one (the 700/92's and xhpterm's, the one VPLUS expects), else US (the 2392A as shipped) | done | `TestBlockHelpers` |
+| RM 3-22, A-3 | the default strings of f1 to f8, ESC p to ESC w, back to the key number | done | `TestBlockHelpers` |
 | RM94 4-48 | ESC & q <m> t e 2 { <x> Z: transmit modified fields only | todo | |
 | RM94 4-49..4-52 | forms cache: ESC & p 9 u ... L define, ... F display, purge, status | todo | |
 | RM94 4-47 | ESC 6 / 7 / 8, the 264x field types | todo | |

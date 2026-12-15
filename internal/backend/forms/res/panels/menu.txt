@@ -1,4 +1,5 @@
 cursor OPT
+key PF3 Sign off
 ---
 %  PIPELETTE &TERMNAME FORMS MENU                             &USER
 +

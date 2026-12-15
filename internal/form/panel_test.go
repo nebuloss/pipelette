@@ -129,3 +129,22 @@ func TestMsg(t *testing.T) {
 		t.Errorf("family keys %v", got)
 	}
 }
+
+// Key lines name what the panel's keys do; Lay hands them to the
+// terminal. An unknown key is an error.
+func TestKeyLines(t *testing.T) {
+	p, err := Parse("k", "key PF3 Exit\nkey ENTER Sign on\n---\n%  X\n", map[rune]Attr{'%': {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Keys[PF(3)] != "Exit" || p.Keys[Enter] != "Sign on" || len(p.Keys) != 2 {
+		t.Errorf("keys %v", p.Keys)
+	}
+	sc, err := Lay(p, Caps{Rows: 24, Cols: 80}, nil, "")
+	if err != nil || sc.Keys[PF(3)] != "Exit" {
+		t.Errorf("laid out keys %v %v", sc.Keys, err)
+	}
+	if _, err := Parse("k", "key PF99 Nothing\n---\n", nil); err == nil {
+		t.Error("unknown key accepted")
+	}
+}
