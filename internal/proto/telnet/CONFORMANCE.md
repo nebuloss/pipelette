@@ -99,6 +99,7 @@ Tests are in `telnet_test.go` (end to end, byte level, through
 | RFC 1572 NEW-ENVIRON | only the DO side sends SEND, only the WILL side IS / INFO | done | `TestNewEnvironUserSkipsLoginName` |
 | RFC 1572 NEW-ENVIRON | undefined (no VALUE) vs empty variables; ESC quoting | done | `TestNewEnvironUserSkipsLoginName`, `TestEnvParse` |
 | RFC 1572 7 | care with variables set before login | done: USER only pre-fills the name, the password is still asked; at most 64 variables | `TestNewEnvironUserSkipsLoginName` |
+| RFC 4777 5 (with RFC 1572) | IBMRSEED / IBMSUBSPW are binary or a password | done: the environment shows IBMRSEED in hexadecimal and IBMSUBSPW as its length; the value sent stays on the connection for the 5250 block mode (`Conn.EnvRaw`), which can SEND again (`Conn.AskEnv`) | `TestAutoSignOnPlain` (tn5250) |
 | RFC 2941 AUTHENTICATION | | refused (DONT / WONT, logged): no telnet authentication | `TestRefusedOptions` |
 | RFC 2946 ENCRYPT | | refused (DONT / WONT, logged): no home-made cryptography | `TestRefusedOptions` |
 

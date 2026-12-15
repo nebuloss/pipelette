@@ -8,3 +8,5 @@ none: none
 unknown: not said
 received-field: {name} = "{text}"
 received-none: no field came back
+auto-refused: {code} Automatic sign-on refused: user or password wrong.
+auto-not-allowed: I906 Auto sign-on: {form} substitute not checkable.

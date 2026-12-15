@@ -2,8 +2,9 @@
 // telnet: RFC 1205 (terminal type IBM-5555-C01, IBM-3477-FC..., BINARY
 // and EOR, records with a GDS header), with the RFC 2877 and RFC 4777
 // environment (DEVNAME, KBDTYPE, CODEPAGE... through NEW-ENVIRON) shown.
-// What it shows is a 5250 application: a sign-on display checked against
-// the listener's accounts, then a menu of test displays.
+// What it shows is a 5250 application: RFC 4777's automatic sign-on, or a
+// sign-on display, checked against the listener's accounts, then a menu
+// of test displays.
 //
 // The 5250 data stream is IBM SA21-9247; text is EBCDIC code page 037.
 package tn5250
@@ -74,20 +75,33 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 	}
 	a.s.SetSize(session.Size{Cols: a.cols, Rows: a.rows})
 	a.s.SetFact("tn5250.screen", fmt.Sprintf("%dx%d", a.rows, a.cols))
-	a.query(ctx)
+	signedIn, admin := auth.SignedIn(a.s.Remote())
+	ask := login && !admin
+	if ask {
+		// RFC 4777 5: the seed for automatic sign-on.
+		a.askSeed(ctx)
+	}
 	env5250 := a.ibmEnv()
 	if len(env5250) > 0 {
 		a.log.Info("Received the 5250 environment", "vars", strings.Join(env5250, " "))
 	}
+	code, message := codeStarted, ""
 	switch {
 	case !login:
 		a.user = user
 		a.s.SetUser(user)
+	case admin:
+		a.user = signedIn
+		a.s.SetUser(signedIn)
 	default:
-		if name, ok := auth.SignedIn(a.s.Remote()); ok {
-			a.user = name
-			a.s.SetUser(name)
-		} else if err := a.signOn(ctx); err != nil {
+		_, code, message = a.autoSignOn()
+	}
+	if err := a.startup(code); err != nil {
+		return err
+	}
+	a.query(ctx)
+	if a.user == "" && ask {
+		if err := a.signOn(ctx, message); err != nil {
 			return err
 		}
 	}
@@ -205,12 +219,15 @@ func orNone(s string) string {
 	return s
 }
 
-func (a *app) signOn(ctx context.Context) error {
+// signOn shows the sign-on display, with message (an automatic sign-on
+// that failed) if any.
+func (a *app) signOn(ctx context.Context, message string) error {
 	v := a.vars()
-	// RFC 4777: USER from NEW-ENVIRON fills the field; no automatic
-	// sign-on (its password substitution is IBM's DES scheme: pipelette
-	// writes no cryptography).
+	// RFC 4777: USER from NEW-ENVIRON fills the field.
 	v["USERID"] = strings.ToUpper(a.s.Env()["USER"])
+	if message != "" {
+		v["MSG"] = message
+	}
 	for tries := 0; ; {
 		if err := a.show("signon", v); err != nil {
 			return err
