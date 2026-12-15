@@ -605,10 +605,10 @@ Connections and API calls were already stored.
   `proto/telnet/blockpanel` and EBCDIC to `proto/telnet/ebcdic`, shared by
   both: a 5250 display attribute also takes a cell, so the same ISPF-style
   files describe 5250 displays, rendered in each data stream.
-- **No automatic sign-on (RFC 4777 IBMRSEED / IBMSUBSPW)**: the password
-  substitution is IBM's DES-based scheme, a protocol's cryptography,
-  which AGENTS.md forbids writing. NEW-ENVIRON USER fills the sign-on
-  display; the password is asked.
+- **Automatic sign-on (RFC 4777 IBMRSEED / IBMSUBSPW)**: first refused
+  as protocol cryptography; corrected the same day (see "TN5250
+  automatic sign-on" below): the substitutes are compositions of standard
+  library primitives that the RFC defines.
 - **Tested with a scripted client only**: Debian 13 dropped tn5250, and
   tn5250j needs Java. TTerm will be the first real client.
 
@@ -744,3 +744,22 @@ are the interrupt. The break-enabled words go out as 0x0101: freevt3k
 reads them unswapped into a byte. Abort, Logon Info, MPE control and
 class 10 are not used. TERM is not negotiated: the server's `term`, which
 the new server dialog sets to hp2392 for this protocol.
+
+## TN5250 automatic sign-on (2026-12-15)
+
+RFC 4777 section 5 is served. The DES, SHA-1 and PBKDF2 password
+substitutes are the RFC's composition of standard-library primitives
+(crypto/des, crypto/sha1, crypto/sha256, crypto/sha512, crypto/pbkdf2;
+the seed from crypto/rand), which the no-home-made-cryptography rule
+allows: no primitive is written here. All published vectors (RFC 4777
+and the 4777bis draft) are tests. A substitute is computed from the clear
+password, which pipelette never keeps (accounts hold PBKDF2 hashes), so:
+the plain-text form is checked against the accounts; a substitute signs
+on to a guest account; for an account with a password it gets I906
+("automatic sign-on not allowed, a sign-on screen follows") and the
+panel. Every value the client computed is a session fact, so a tester
+can check it. 0004 is used for an unknown user too (the bis draft
+deprecates 0002). The seed is asked in a second NEW-ENVIRON SEND once
+the terminal is known to be a 5250 (RFC 1572 allows a SEND at any
+time); its bytes 0-3 are redrawn since the seed travels unescaped. The
+password variable is hidden from the session environment.

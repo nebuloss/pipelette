@@ -32,7 +32,7 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | Telnet over TLS | yes: `transport: tls` (TLS 1.0 to 1.3, old suites included; SSL 3.0 refused, Go has none) | |
 | SOCKS4/4A/5, HTTP CONNECT | yes: `socks`, `httpconnect`, to pipelette's own servers by port | |
 | TN3270, TN3270E (RFC 1576, 2355) | yes: the telnet listener (sign-on, test panels, 3287 test page); tested with s3270 | |
-| TN5250 (RFC 1205, 2877, 4777) | yes: the telnet listener (sign-on, test displays, IBM environment shown); no real client tested yet | automatic sign-on (IBMRSEED) refused: DES password substitution |
+| TN5250 (RFC 1205, 2877, 4777) | yes: the telnet listener (sign-on, automatic sign-on, test displays, IBM environment shown); no real client tested yet | substitute passwords sign on to guest accounts only (pipelette keeps hashes) |
 | SEND-LOCATION (RFC 779) | yes: recorded (`info`), hex or decimal IP decoded | |
 | CHARSET (RFC 2066) | yes: answered when the client asks (not offered) | |
 | Kermit | yes: the shell's `kermit -s` / `kermit -r` | checked with C-Kermit 10.0 over raw, telnet, SSH |
