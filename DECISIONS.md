@@ -16,6 +16,13 @@ server's lock, since a connection ending may call back into the server.
 The admin UI's labels follow the rest: a server's Requests page is
 Connections (path /requests kept), Settings' Backends page is Emulations.
 
+The line discipline echoes before the reader: Input takes the output
+lock before the discipline lock, so a program woken by a line writes
+after its echo, as on a tty. Client-driven queues are bounded: FTP
+commands during a transfer (64, then the socket), NS/VT type-ahead
+(`ldisc.MaxQueued`), SSH env (64 per channel), an HTTP CONNECT request
+(64 KiB, then 431).
+
 ## 2026-12-15: an account is a name and an optional password
 
 - **An account is a name and an optional password** (and SSH keys where

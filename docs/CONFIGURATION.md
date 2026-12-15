@@ -37,7 +37,7 @@ server, so a wrong option of a protocol, transport or backend is reported.
 | `admin.listen` | `host:port` of the admin UI; empty (default): no admin UI |
 | `admin.password` | the admin password as a stored hash, never in clear: `read -rs p; printf '%s\n' "$p" \| pipelette hash-password`. Required with `admin.listen` |
 | `admin.session_hours` | a sign-in ends after this long without use; default 8 |
-| `files.quota_bytes` | bytes one session (one SSH connection) may upload into the in-memory files; default 64 MiB |
+| `files.quota_bytes` | bytes one session (one SSH connection) may upload into the in-memory files; default 64 MiB. A write past the end is charged for the gap it fills, and a write to a shared or generated file for the copy it makes; a tree with a quota also creates at most 16384 files and directories |
 
 The admin UI is plain HTTP: keep `admin.listen` on a management address
 (`127.0.0.1` and an SSH tunnel, or the DEV network). Whoever signs in can
