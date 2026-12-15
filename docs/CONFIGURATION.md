@@ -211,6 +211,21 @@ No options. RFC 862, 863, 864, 867 and 868 over TCP.
 | `identify_timeout_ms` | 1500 | how long to wait for the terminal's identification reply |
 | `esc_timeout_ms` | 50 | how long a lone ESC waits for the rest of a sequence |
 
+### `forms`
+
+The forms test application (sign-on panel, menu, fields, colours, keys,
+terminal, screen) in character mode, for a user the protocol's login
+already signed on. 3270 and 5250 terminals get the same application in
+their own data streams, whatever the server's landing. Keys the
+terminal lacks: ESC then 1..9 0 - = for PF1..PF12, Ctrl-F then two
+digits for PF1..PF24, Ctrl-P then 1 2 3 for PA1..PA3, Ctrl-L for Clear;
+PF3 or PF12 leaves a panel.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `fallback_term` | `vt100` | terminal type used when the session's TERM is unknown |
+| `esc_timeout_ms` | 50 | how long a lone ESC waits for the rest of a sequence (ESC then a digit is a PF key) |
+
 ### `echo`
 
 | Option | Default | Meaning |

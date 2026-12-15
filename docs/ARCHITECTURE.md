@@ -86,10 +86,10 @@ NS/VT write requests.
 package form
 
 type Terminal interface {
-	Caps() Caps                       // size, colours, highlights, keys, family
+	Caps() Caps                       // Family, Name, size, colours, highlights, key Labels
 	Show(s *Screen) error             // a laid out panel, the cursor field, the message
 	Read(ctx context.Context) (Reply, error)
-	Facts() []Fact                    // what the "Terminal" panel shows
+	Facts() []Fact                    // {Var, Label, Value}: what the "Terminal" panel shows
 }
 
 type Reply struct {
@@ -97,6 +97,8 @@ type Reply struct {
 	Cursor Pos
 	Fields map[string]string // by field name; only those the terminal sent
 	Raw    string            // the key as the terminal named it, for the "Keys" panel
+	Data   []byte            // the bytes received, for the "Keys" panel
+	Extra  map[string]string // terminal-specific details (AID in hex, flags)
 }
 ```
 
@@ -105,8 +107,10 @@ Panels are files (`form.Panel`, the ISPF-like format of the former
 with abstract attributes (protected, high, hidden, numeric, colour,
 highlight); each terminal maps them to what it has. A panel set may
 override a panel for one family (`panels/5250/menu.txt` before
-`panels/menu.txt`), and key labels are variables (`&EXIT`, `&ENTER`), so
-one panel serves every terminal.
+`panels/menu.txt`), a family's `attrs.txt` adds to the shared attributes,
+a family's message wins over the shared one (`5250.signon-refused`), and
+key labels are variables named after the keys (`&PF3`, `&ENTER`), so one
+panel serves every terminal.
 
 Implementations:
 
@@ -119,10 +123,15 @@ Implementations:
 
 The forms application (`backend/forms`: sign-on, menu, fields, colours,
 keys, terminal, screen panels) is written once against `form.Terminal`.
-Wire-specific features hook in without the application knowing the
-wire: `forms.Hooks{Command}` lets 3270 add `IND$FILE` to the command
-line; printer sessions and automatic sign-on stay in their protocol,
-before or instead of the application.
+Applications register with `form.RegisterApp`; a protocol runs one by
+name (`form.Run(ctx, "forms", t, form.Session{...})`), so it never
+imports a backend. Wire-specific features hook in without the
+application knowing the wire: `form.Hooks{Command}` lets 3270 add
+`IND$FILE` to the command line; printer sessions and automatic sign-on
+stay in their protocol, before the application (5250 automatic sign-on
+hands it the user). Character-mode keys the terminal lacks have
+fallbacks from BSD tn3270's map3270 (ESC digit, Ctrl-F nn, Ctrl-P n,
+Ctrl-L for Clear), as data in `form/charmode/res/keys.json`.
 
 ## Shared helper libraries
 

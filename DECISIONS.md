@@ -839,3 +839,16 @@ These are short metadata next to `Summary`, not resources. Groups are a
 fixed, validated set so the UI can order and head them; the Backends
 registry's own check (`Registry.Check`) refuses a backend without a
 landing, keeping `Info.Validate` generic.
+
+## Form terminal (2026-12-15)
+
+`telnet/blockpanel` became `internal/form`, and the 3270 and 5250
+applications, two copies of sign-on, menu and test panels, became one,
+`backend/forms`, with family overrides where their text differs.
+Character terminals run it too (`form/charmode`, fields edited on the
+server). Keys a character terminal lacks follow BSD tn3270's map3270
+(ESC digit, Ctrl-F nn, Ctrl-P n, Ctrl-L), kept as data. Unified
+behaviour: PF3 and PF12 leave a panel on every terminal, X or 90 signs
+off, an untouched user field keeps the name shown, and the user name is
+also tried in lower case. A protocol runs an application by name
+(`form.Run`), so protocols still never import backends.
