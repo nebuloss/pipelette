@@ -1,0 +1,20 @@
+# Messages of the 3270 application: key: text, {name} replaced.
+signon-refused: Sign-on refused: wrong user ID or password.
+signon-empty: Type a user ID and a password.
+signon-locked: Too many attempts: disconnected.
+option-unknown: Option {opt} is not on the menu.
+colours-ext: Extended colour and highlighting in use (the terminal says it has them).
+colours-basic: The terminal did not say it has colour: basic attributes only.
+yes: yes
+no: no
+unknown: not said
+classic: TN3270 (RFC 1576): terminal type, BINARY and EOR
+enhanced: TN3270E (RFC 2355)
+none: none
+received-field: {name} = "{text}"
+received-none: no field came back
+printer-title: PIPELETTE TN3270E PRINTER TEST PAGE
+printer-line1: Device type {device}, LU {lu}, functions {funcs}.
+printer-line2: This page was sent as {how} at {time}.
+printer-line3: ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789
+printer-line4: Line 5 is the last line of the test page.

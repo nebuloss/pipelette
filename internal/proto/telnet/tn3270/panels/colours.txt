@@ -1,0 +1,36 @@
+# One attribute character per colour and highlight.
+attr [ text blue
+attr ] text red
+attr { text pink
+attr } text green
+attr < text turquoise
+attr > text yellow
+attr ^ text white
+attr ; text white blink
+attr : text white reverse
+attr ? text white underline
+attr = text high
+---
+%  COLOURS                                                   &USER
++  &NOTE
++
++  Colours, extended attribute 42
+[  Blue       value F1   [  BLUE BLUE BLUE BLUE BLUE BLUE BLUE BLUE BLUE
+]  Red        value F2   ]  RED RED RED RED RED RED RED RED RED RED RED
+{  Pink       value F3   {  PINK PINK PINK PINK PINK PINK PINK PINK PINK
+}  Green      value F4   }  GREEN GREEN GREEN GREEN GREEN GREEN GREEN
+<  Turquoise  value F5   <  TURQUOISE TURQUOISE TURQUOISE TURQUOISE
+>  Yellow     value F6   >  YELLOW YELLOW YELLOW YELLOW YELLOW YELLOW
+^  White      value F7   ^  WHITE WHITE WHITE WHITE WHITE WHITE WHITE
++
++  Highlighting, extended attribute 41
+;  Blink      value F1 +
+:  Reverse    value F2 +
+?  Underline  value F4 +
++
++  Basic attributes only
++  Normal    +
+=  Intensified+
++
++
++  PF3 back    CLEAR redraw

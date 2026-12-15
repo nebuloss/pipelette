@@ -36,6 +36,7 @@ type Conn struct {
 	binIn    atomic.Bool
 	kick     chan struct{}
 	ao       bool
+	rec      records // block mode (records.go)
 }
 
 func newConn(nc net.Conn, offers []Option) *Conn {
@@ -298,7 +299,11 @@ func (c *Conn) command(cmd byte) {
 		if _, err := c.w.Write([]byte("\r\n" + aytReply + "\r\n")); err != nil {
 			c.log.Debug("Could not answer a telnet Are You There", "err", err)
 		}
-	case DM, NOP, GA, EOR, SE:
+	case EOR:
+		// Record mode (records.go): the end of a block-mode record.
+		// Otherwise RFC 885 treats it as a NOP.
+		c.recordEnd()
+	case DM, NOP, GA, SE:
 		// DM: TCP urgent data is not readable portably, so a Synch
 		// is only its DM, a no-op (RFC 854: "when in normal mode, a
 		// DM is a no operation"). EOR marks a record end the line
@@ -388,7 +393,11 @@ func (c *Conn) poke() {
 // events adapts the parser's callbacks to the connection.
 type events struct{ c *Conn }
 
-func (e events) Data(p []byte) { e.c.s.Input(p) }
+func (e events) Data(p []byte) {
+	if !e.c.recordData(p) {
+		e.c.s.Input(p)
+	}
+}
 
 func (e events) Command(cmd byte) {
 	e.c.mu.Lock()

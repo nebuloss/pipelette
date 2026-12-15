@@ -1,0 +1,210 @@
+package telnet
+
+import (
+	"context"
+	"errors"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/nebuloss/pipelette/internal/plugin"
+)
+
+// Block-mode terminals (IBM 3270, 5250) do not send characters to a line
+// discipline: they exchange whole records, each ended by IAC EOR (RFC
+// 885), with BINARY on both ways (RFC 856). A BlockMode takes such a
+// connection over once negotiation shows it is one (RFC 1576, RFC 2355,
+// RFC 1205); the shell and the other backends never see it.
+
+// BlockMode is a record-mode application, registered by its package.
+type BlockMode struct {
+	// Name is how the logs and the session facts call it ("tn3270").
+	Name string
+	// Match reports, once negotiation has settled, whether the
+	// connection is for this mode: its terminal type, or an option's
+	// state (TN3270E). Called with the negotiation lock held.
+	Match func(c *Conn) bool
+	// Serve runs the connection. Signing in is its own business: a 3270
+	// has no line to type a password on. login is the listener's setting:
+	// false means run as user without asking.
+	Serve func(ctx context.Context, c *Conn, env plugin.Env, login bool, user string) error
+}
+
+var (
+	blockMu    sync.Mutex
+	blockModes = map[string]BlockMode{}
+)
+
+// RegisterBlockMode adds a block mode; it panics on a duplicate name.
+func RegisterBlockMode(m BlockMode) {
+	blockMu.Lock()
+	defer blockMu.Unlock()
+	if _, dup := blockModes[m.Name]; dup {
+		panic("telnet: block mode " + m.Name + " registered twice")
+	}
+	blockModes[m.Name] = m
+}
+
+// blockMode is the mode this connection matches, if any.
+func (c *Conn) blockMode() (BlockMode, bool) {
+	blockMu.Lock()
+	names := make([]string, 0, len(blockModes))
+	for n := range blockModes {
+		names = append(names, n)
+	}
+	modes := blockModes
+	blockMu.Unlock()
+	sort.Strings(names)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, n := range names {
+		if m := modes[n]; m.Match(c) {
+			return m, true
+		}
+	}
+	return BlockMode{}, false
+}
+
+// records is the record-mode state: data gathered until IAC EOR.
+type records struct {
+	mu  sync.Mutex
+	on  bool
+	buf []byte
+	out chan []byte
+}
+
+// maxRecord bounds one inbound record: a 27x132 screen read back whole
+// with its orders is well under it.
+const maxRecord = 64 << 10
+
+// ErrClosed: the client went away while a record was awaited.
+var ErrClosed = errors.New("telnet: connection closed")
+
+// StartRecords switches the connection to record mode: from now on,
+// client data is gathered into records (ReadRecord) instead of going to
+// the session's line discipline.
+func (c *Conn) StartRecords() {
+	c.rec.mu.Lock()
+	defer c.rec.mu.Unlock()
+	if !c.rec.on {
+		c.rec.on = true
+		c.rec.out = make(chan []byte, 16)
+		// Records are binary whatever BINARY's state (TN3270E implies
+		// it, RFC 2355): no NVT CR rule may touch them.
+		c.binIn.Store(true)
+	}
+}
+
+// data takes client data in record mode; false: not in record mode.
+func (c *Conn) recordData(p []byte) bool {
+	c.rec.mu.Lock()
+	defer c.rec.mu.Unlock()
+	if !c.rec.on {
+		return false
+	}
+	if len(c.rec.buf)+len(p) > maxRecord {
+		c.log.Warn("Dropped an oversized telnet record", "bytes", len(c.rec.buf)+len(p))
+		c.rec.buf = c.rec.buf[:0]
+		return true
+	}
+	c.rec.buf = append(c.rec.buf, p...)
+	return true
+}
+
+// recordEnd ends the record under way (IAC EOR in record mode).
+func (c *Conn) recordEnd() bool {
+	c.rec.mu.Lock()
+	defer c.rec.mu.Unlock()
+	if !c.rec.on {
+		return false
+	}
+	r := append([]byte(nil), c.rec.buf...)
+	c.rec.buf = c.rec.buf[:0]
+	select {
+	case c.rec.out <- r:
+	default:
+		c.log.Warn("Dropped a telnet record: the application is not reading")
+	}
+	return true
+}
+
+// ReadRecord returns the next record the client sent (IAC IAC undoubled,
+// without its IAC EOR).
+func (c *Conn) ReadRecord(ctx context.Context) ([]byte, error) {
+	select {
+	case r := <-c.rec.out:
+		return r, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-c.s.Done():
+		return nil, ErrClosed
+	}
+}
+
+// ReadRecordTimeout is ReadRecord with a time limit; ok false when it
+// passed.
+func (c *Conn) ReadRecordTimeout(ctx context.Context, d time.Duration) (r []byte, ok bool, err error) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case r := <-c.rec.out:
+		return r, true, nil
+	case <-t.C:
+		return nil, false, nil
+	case <-ctx.Done():
+		return nil, false, ctx.Err()
+	case <-c.s.Done():
+		return nil, false, ErrClosed
+	}
+}
+
+// WriteRecord sends one record: IAC doubled, then IAC EOR.
+func (c *Conn) WriteRecord(rec []byte) error {
+	b := make([]byte, 0, len(rec)+len(rec)/64+2)
+	for _, x := range rec {
+		if x == IAC {
+			b = append(b, IAC)
+		}
+		b = append(b, x)
+	}
+	b = append(b, IAC, EOR)
+	return c.w.command(b)
+}
+
+// RequestRecords asks for BINARY and END-OF-RECORD both ways (RFC 1576)
+// and waits, up to d, for the client to agree; it reports whether all
+// four sides are on.
+func (c *Conn) RequestRecords(ctx context.Context, d time.Duration) bool {
+	c.mu.Lock()
+	for _, code := range []byte{OptBinary, OptEOR} {
+		c.Request(Us, code, true)
+		c.Request(Him, code, true)
+	}
+	c.mu.Unlock()
+	t := time.NewTimer(d)
+	defer t.Stop()
+	for {
+		c.mu.Lock()
+		ok := c.Enabled(Us, OptBinary) && c.Enabled(Him, OptBinary) && c.Enabled(Us, OptEOR) && c.Enabled(Him, OptEOR)
+		c.mu.Unlock()
+		if ok {
+			return true
+		}
+		select {
+		case <-c.kick:
+		case <-t.C:
+			return false
+		case <-ctx.Done():
+			return false
+		case <-c.s.Done():
+			return false
+		}
+	}
+}
+
+// Lock takes the negotiation lock, for a block mode calling the option
+// methods (Request, SendSub, Handler) as handlers do.
+func (c *Conn) Lock() { c.mu.Lock() }
+
+// Unlock releases the negotiation lock.
+func (c *Conn) Unlock() { c.mu.Unlock() }

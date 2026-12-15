@@ -38,6 +38,7 @@ const (
 	OptLogout     byte = 18 // RFC 727
 	OptTType      byte = 24 // RFC 1091
 	OptEOR        byte = 25 // RFC 885
+	OptTN3270E    byte = 40 // RFC 2355
 	OptNAWS       byte = 31 // RFC 1073
 	OptTSpeed     byte = 32 // RFC 1079
 	OptLFlow      byte = 33 // RFC 1372

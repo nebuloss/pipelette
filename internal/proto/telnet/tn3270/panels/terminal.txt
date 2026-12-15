@@ -1,0 +1,24 @@
+---
+%  TERMINAL                                                  &USER
++
++  Mode            &MODE
++  Terminal type   &TTYPE
++  Device type     &DEVICE
++  LU name         &LU
++  Functions       &FUNCS
++  Screen          &SIZE (default &DSIZE, alternate &ASIZE)
++  Colour          &COLOR
++  Highlighting    &HILITE
++  Query replies   &Q1
++                  &Q2
++                  &Q3
++  Signed in as    &USER
++  From            &REMOTE
++
++
++
++
++
++
++
++  PF3 back    CLEAR redraw

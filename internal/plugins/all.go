@@ -15,6 +15,7 @@ import (
 	_ "github.com/nebuloss/pipelette/internal/proto/ssh"
 	_ "github.com/nebuloss/pipelette/internal/proto/telnet"
 	_ "github.com/nebuloss/pipelette/internal/proto/telnet/opts"
+	_ "github.com/nebuloss/pipelette/internal/proto/telnet/tn3270"
 
 	// Backends.
 	_ "github.com/nebuloss/pipelette/internal/backend/echo"

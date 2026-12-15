@@ -43,13 +43,13 @@ const aytReply = "[pipelette: yes]"
 // defaultOffer is what the server sends first with the default options.
 var defaultOffer = neg(WILL, telnet.OptEcho) + neg(WILL, telnet.OptSGA) + neg(DO, telnet.OptSGA) +
 	neg(DO, telnet.OptTType) + neg(DO, telnet.OptNAWS) + neg(DO, telnet.OptTSpeed) +
-	neg(DO, telnet.OptXDispLoc) + neg(DO, telnet.OptNewEnviron)
+	neg(DO, telnet.OptXDispLoc) + neg(DO, telnet.OptNewEnviron) + neg(DO, telnet.OptTN3270E)
 
 // refuseRest accepts ECHO and SGA and refuses the other default offers,
 // so the negotiation settles at once.
 var acceptBasic = neg(DO, telnet.OptEcho) + neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA) +
 	neg(WONT, telnet.OptTType) + neg(WONT, telnet.OptNAWS) + neg(WONT, telnet.OptTSpeed) +
-	neg(WONT, telnet.OptXDispLoc) + neg(WONT, telnet.OptNewEnviron)
+	neg(WONT, telnet.OptXDispLoc) + neg(WONT, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E)
 
 func start(t *testing.T, cfg any) string {
 	t.Helper()
@@ -101,7 +101,7 @@ func TestInitialNegotiation(t *testing.T) {
 	c.Expect(defaultOffer)
 	c.Send(neg(DO, telnet.OptEcho) + neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA) +
 		neg(WILL, telnet.OptTType) + neg(WILL, telnet.OptNAWS) + neg(WILL, telnet.OptTSpeed) +
-		neg(WILL, telnet.OptXDispLoc) + neg(WILL, telnet.OptNewEnviron))
+		neg(WILL, telnet.OptXDispLoc) + neg(WILL, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E))
 	// RFC 1073: width 255 has its 255 byte doubled.
 	c.Send(sb(telnet.OptNAWS, 0, 255, 0, 50))
 	send := func(opt byte) string { return sb(opt, telnet.SubSEND) }
@@ -166,7 +166,7 @@ func TestQMethodLoopPrevention(t *testing.T) {
 		neg(DO, telnet.OptSGA) + neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA) + neg(WILL, telnet.OptSGA) +
 		neg(WONT, telnet.OptTType) + neg(WONT, telnet.OptTType) +
 		neg(WONT, telnet.OptNAWS) + neg(WONT, telnet.OptTSpeed) + neg(WONT, telnet.OptXDispLoc) +
-		neg(WONT, telnet.OptNewEnviron))
+		neg(WONT, telnet.OptNewEnviron) + neg(WONT, telnet.OptTN3270E))
 	got := mark(c)
 	// Only the second request (DO ECHO after a refusal) needs an
 	// answer; repeated requests for the current state get none.

@@ -155,6 +155,14 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 
 	c.offer(h.offers)
 	h.wait(ctx, c)
+	// A block-mode terminal (3270, 5250) is served by its application,
+	// not the line discipline and a backend.
+	if m, ok := c.blockMode(); ok {
+		c.log.Info("The telnet client is a block-mode terminal", "mode", m.Name, "term", s.RequestedTerm())
+		s.SetFact("telnet.mode", m.Name)
+		login := h.cfg.Login == nil || *h.cfg.Login
+		return m.Serve(ctx, c, h.env, login, h.cfg.User)
+	}
 
 	var u auth.User
 	if h.cfg.Login == nil || *h.cfg.Login {

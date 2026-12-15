@@ -1,0 +1,25 @@
+cursor USERID
+---
+%  PIPELETTE                                                TN3270 SIGN-ON
++
++  A test server: nothing here is a real host.
++
++  Terminal   &DEVICE
++  LU name    &LU
++  Screen     &SIZE
++
++
++  User ID  ===>_USERID          +
++  Password ===>#PASSWORD            +
++
+~  &MSG
++
++
++
++
++
++
++
++
++
++  ENTER sign on    PF3 disconnect

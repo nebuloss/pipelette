@@ -1,0 +1,10 @@
+# The attribute characters every panel has. Each takes one screen cell,
+# as the 3270 attribute byte it becomes.
+attr % text high white
+attr + text turquoise
+attr ~ text high red
+attr _ input green underline
+attr @ input high white underline
+attr # input hidden
+attr $ input numeric yellow underline
+attr ! input mdt green underline
