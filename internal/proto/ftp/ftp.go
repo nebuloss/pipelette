@@ -44,6 +44,9 @@ const DefaultIdle = 900
 //go:embed res/options.json
 var optionsJSON []byte
 
+//go:embed res/account.json
+var accountJSON []byte
+
 // Texts the client sees: the 220 banner and the 214 help.
 var (
 	//go:embed res/text/welcome.txt
@@ -67,6 +70,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
+		Account:  plugin.MustAccountForm(accountJSON, nil),
 		Server:   &plugin.ServerMeta{Title: "FTP", Group: plugin.ServeFile, Port: 2121},
 	}, New)
 }

@@ -41,6 +41,7 @@ import (
 
 	"github.com/nebuloss/pipelette/internal/auth"
 	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/mpe"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/hpvt/vtwire"
@@ -51,9 +52,10 @@ import (
 type Options struct {
 	// Login runs MPE's logon, HELLO user.account (default true).
 	Login *bool `json:"login,omitempty"`
-	// User is the MPE user sessions run as when Login is false (default
-	// DefaultUser), of the account PIPELINE; no account is needed.
-	User string `json:"user,omitempty"`
+	// Account is the server's account (an MPE user of PIPELINE) every
+	// connection runs as when Login is false; required then, and only
+	// then.
+	Account string `json:"account,omitempty"`
 	// Echo is "server" (default: the client's local echo is off, the
 	// server echoes) or "client" (the client echoes each key itself).
 	Echo string `json:"echo,omitempty"`
@@ -76,7 +78,7 @@ func init() {
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
 		// The accounts are MPE users of PIPELINE: their names are MPE's.
-		AccountName: plugin.MustAccountName(accountJSON, mpe.CheckUser),
+		Account: plugin.MustAccountForm(accountJSON, mpe.CheckUser),
 		// Record reads and writes go through the client's own driver
 		// (records.go), and so do the block reads of an HP form
 		// terminal (form/hpblock): block driver mode.
@@ -85,9 +87,6 @@ func init() {
 		Server: &plugin.ServerMeta{Title: "HP NS/VT", Group: plugin.ServeTerminal, Port: 1570, Emulation: true, Term: "hp2392"},
 	}, New)
 }
-
-// DefaultUser is who sessions run as when there is no login.
-const DefaultUser = "GUEST"
 
 type handler struct {
 	o   Options
@@ -100,17 +99,8 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	if err := plugin.DecodeOptions(raw, &o); err != nil {
 		return nil, err
 	}
-	if o.Login != nil && !*o.Login {
-		if o.User == "" {
-			o.User = DefaultUser
-		}
-		user, err := mpe.CheckUser(o.User)
-		if err != nil {
-			return nil, fmt.Errorf("user: %w", err)
-		}
-		o.User = user
-	} else if o.User != "" {
-		return nil, errors.New(`"user" is only used with "login": false`)
+	if err := login.CheckOff(o.Login, o.Account); err != nil {
+		return nil, err
 	}
 	switch o.Echo {
 	case "":
@@ -173,10 +163,11 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 			return err
 		}
 	} else {
-		// No login: no account either. The session runs as this name and
-		// lands where the server says (its backend, else the default).
-		u = auth.User{Name: h.o.User}
-		s.SetUser(u.Name)
+		// No logon: every connection runs as the server's account.
+		if u, err = login.As(s, h.env.Users, h.o.Account); err != nil {
+			c.terminate(vtwire.TerminateLogonFailed)
+			return err
+		}
 		mpe.ForName(u.Name).Record(s)
 	}
 	// Keys typed from now on are type-ahead, kept as a tty keeps them:

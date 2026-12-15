@@ -30,6 +30,18 @@ func TestLoginAndShell(t *testing.T) {
 	c.ExpectClosed()
 }
 
+// An account without a password: login: and no Password:, as login(1)
+// for an empty password.
+func TestLoginNoPassword(t *testing.T) {
+	addr := plugintest.Start(t, model.Listener{Proto: "raw", Options: plugintest.Options(t, raw.Options{Echo: true})})["raw"]
+	c := plugintest.Dial(t, addr)
+	c.Expect("login: ")
+	c.Send(plugintest.Guest + "\r\n")
+	if got := c.Expect("guest@pipelette:/$ "); strings.Contains(got, "Password") {
+		t.Errorf("a password asked: %q", got)
+	}
+}
+
 func TestBadPassword(t *testing.T) {
 	addr := plugintest.Start(t, model.Listener{Proto: "raw"})["raw"]
 	c := plugintest.Dial(t, addr)
@@ -43,7 +55,7 @@ func TestNoLoginEcho(t *testing.T) {
 	addr := plugintest.Start(t, model.Listener{
 		Proto:   "raw",
 		Backend: "echo",
-		Options: plugintest.Options(t, raw.Options{Login: &f}),
+		Options: plugintest.Options(t, raw.Options{Login: &f, Account: plugintest.Guest}),
 	})["raw"]
 	c := plugintest.Dial(t, addr)
 	// Typeahead before the backend switches to raw mode is still line
@@ -67,7 +79,8 @@ func TestOptionErrors(t *testing.T) {
 	f := false
 	cases := []any{
 		map[string]any{"bogus": 1},
-		raw.Options{User: "nobody"}, // a name without login: false
+		raw.Options{Account: plugintest.User}, // an account without login: false
+		raw.Options{Login: new(bool)},         // login off without an account
 	}
 	for _, o := range cases {
 		cfg := model.Listener{Proto: "raw", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
@@ -75,8 +88,8 @@ func TestOptionErrors(t *testing.T) {
 			t.Errorf("options %+v accepted", o)
 		}
 	}
-	// Without login no account is needed.
-	for _, o := range []raw.Options{{Login: &f}, {Login: &f, User: "nobody"}} {
+	// Whether the server has the account is the admin's check.
+	for _, o := range []raw.Options{{Login: &f, Account: plugintest.User}, {Login: &f, Account: "nobody"}} {
 		cfg := model.Listener{Proto: "raw", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err != nil {
 			t.Errorf("options %+v: %v", o, err)

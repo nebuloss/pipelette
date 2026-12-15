@@ -2,7 +2,8 @@
 // state directory, so the admin UI can change them while pipelette runs
 // and the changes survive a restart.
 //
-// The schema is a series of SQL files in migrations/, applied in order;
+// The schema is a series of SQL files in migrations/, applied in order,
+// each with what it needs beyond SQL (after.go) in the same transaction;
 // PRAGMA user_version counts those applied. The store only stores: it
 // checks nothing a constraint does not, and package control validates
 // before writing.
@@ -93,6 +94,12 @@ func (s *Store) migrate(ctx context.Context) (bool, error) {
 			tx.Rollback()
 			return false, fmt.Errorf("migration %s: %w", path.Base(names[i]), err)
 		}
+		if after := afterMigration[i+1]; after != nil {
+			if err := after(ctx, tx); err != nil {
+				tx.Rollback()
+				return false, fmt.Errorf("migration %s: %w", path.Base(names[i]), err)
+			}
+		}
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
 			tx.Rollback()
 			return false, err
@@ -171,12 +178,12 @@ func (s *Store) DeleteListener(ctx context.Context, id int64) error {
 
 // ---- accounts
 
-const accountCols = `id, uid, listener_id, name, password, guest, backend, backend_options, term`
+const accountCols = `id, uid, listener_id, name, password, backend, backend_options, term`
 
 func scanAccount(r scanner) (model.Account, error) {
 	var a model.Account
 	var bopts string
-	err := r.Scan(&a.ID, &a.UID, &a.Listener, &a.Name, &a.Password, &a.Guest, &a.Backend, &bopts, &a.Term)
+	err := r.Scan(&a.ID, &a.UID, &a.Listener, &a.Name, &a.Password, &a.Backend, &bopts, &a.Term)
 	a.BackendOptions = raw(bopts)
 	a.Keys = []model.Key{}
 	return a, err
@@ -260,8 +267,8 @@ func (s *Store) CreateAccount(ctx context.Context, a model.Account) (model.Accou
 	}
 	defer tx.Rollback()
 	a.UID = NewUID()
-	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (uid, listener_id, name, password, guest, backend, backend_options, term) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.UID, a.Listener, a.Name, a.Password, a.Guest, a.Backend, text(a.BackendOptions), a.Term)
+	res, err := tx.ExecContext(ctx, `INSERT INTO accounts (uid, listener_id, name, password, backend, backend_options, term) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		a.UID, a.Listener, a.Name, a.Password, a.Backend, text(a.BackendOptions), a.Term)
 	if err != nil {
 		return a, conflict(err)
 	}
@@ -283,15 +290,15 @@ func (s *Store) CreateAccount(ctx context.Context, a model.Account) (model.Accou
 	return a, tx.Commit()
 }
 
-// UpdateAccount changes an account's name, guest flag, backend and term. Its
+// UpdateAccount changes an account's name, backend and term. Its
 // password and keys have their own calls; its server never changes.
 func (s *Store) UpdateAccount(ctx context.Context, a model.Account) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE accounts SET name = ?, guest = ?, backend = ?, backend_options = ?, term = ? WHERE id = ?`,
-		a.Name, a.Guest, a.Backend, text(a.BackendOptions), a.Term, a.ID)
+	res, err := s.db.ExecContext(ctx, `UPDATE accounts SET name = ?, backend = ?, backend_options = ?, term = ? WHERE id = ?`,
+		a.Name, a.Backend, text(a.BackendOptions), a.Term, a.ID)
 	return affected(res, conflict(err))
 }
 
-// SetPassword stores a password hash; "" removes password login.
+// SetPassword stores a password hash; "" removes the password.
 func (s *Store) SetPassword(ctx context.Context, id int64, hash string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE accounts SET password = ? WHERE id = ?`, hash, id)
 	return affected(res, err)

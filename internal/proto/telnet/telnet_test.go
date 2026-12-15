@@ -253,7 +253,7 @@ func TestNewlinesAndBinary(t *testing.T) {
 	f := false
 	// No ECHO: only the echo backend sends anything back.
 	addr := plugintest.Start(t, model.Listener{Proto: "telnet", Backend: "echo",
-		Options: plugintest.Options(t, telnet.Config{Login: &f, Offer: []string{"sga"}})})["telnet"]
+		Options: plugintest.Options(t, telnet.Config{Login: &f, Account: plugintest.Guest, Offer: []string{"sga"}})})["telnet"]
 	c := plugintest.Dial(t, addr)
 	c.Expect(neg(DO, telnet.OptSGA))
 	c.Send(neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA))
@@ -445,7 +445,8 @@ func TestOptionErrors(t *testing.T) {
 	cases := []any{
 		map[string]any{"bogus": 1},
 		map[string]any{"offer": "echo"},
-		telnet.Config{User: plugintest.User}, // a name without login: false
+		telnet.Config{Account: plugintest.User}, // an account without login: false
+		telnet.Config{Login: &f},                // login off without an account
 		telnet.Config{Offer: []string{"no-such-option"}},
 		telnet.Config{Offer: []string{"encrypt"}},
 		telnet.Config{Offer: []string{"authentication"}},
@@ -461,8 +462,7 @@ func TestOptionErrors(t *testing.T) {
 		}
 	}
 	ok := []any{
-		telnet.Config{Login: &f},                 // runs as guest
-		telnet.Config{Login: &f, User: "nobody"}, // no account needed
+		telnet.Config{Login: &f, Account: plugintest.Guest}, // runs as guest
 		telnet.Config{Offer: []string{"BINARY", "NAWS", "TTYPE", "new-environ"}},
 		map[string]any{"offer": []string{}, "negotiation_timeout_ms": 0},
 		map[string]any{"linemode": true, "offer": []string{"linemode"}},
@@ -498,6 +498,31 @@ func TestRegistry(t *testing.T) {
 	if err != nil || o.Code != telnet.OptTType || !strings.HasPrefix(info.Summary, "option 24:") {
 		t.Errorf("lookup TTYPE: %+v %+v %v", o, info, err)
 	}
+}
+
+// An account without a password: login: and no Password:, typed or
+// carried by NEW-ENVIRON USER; an account with one is still asked.
+func TestLoginNoPassword(t *testing.T) {
+	addr := start(t, nil)
+	c := dial(t, addr)
+	c.Send(plugintest.Guest + "\r\n")
+	if got := c.Expect("guest@pipelette:/$ "); strings.Contains(got, "Password") {
+		t.Errorf("a password asked: %q", got)
+	}
+	c.Send("whoami\r\n")
+	c.Expect("guest\r\n")
+
+	d := plugintest.Dial(t, start(t, map[string]any{"offer": []string{"echo", "sga", "new-environ"}}))
+	d.Expect(neg(DO, telnet.OptNewEnviron))
+	d.Send(neg(DO, telnet.OptEcho) + neg(DO, telnet.OptSGA) + neg(WILL, telnet.OptSGA) + neg(WILL, telnet.OptNewEnviron))
+	d.Expect(sb(telnet.OptNewEnviron, telnet.SubSEND, 0, 'U', 'S', 'E', 'R', 0, 3))
+	d.Send(sb(telnet.OptNewEnviron, append([]byte{telnet.SubIS}, "\x00USER\x01guest"...)...))
+	if got := d.Expect("guest@pipelette:/$ "); strings.Contains(got, "Password") || strings.Contains(got, "login:") {
+		t.Errorf("asked although USER names an account without a password: %q", got)
+	}
+
+	e := dial(t, addr)
+	login(e)
 }
 
 func TestNewEnvironUserSkipsLoginName(t *testing.T) {

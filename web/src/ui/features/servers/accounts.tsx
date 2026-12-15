@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiError, api } from '../../../api/client'
+import { ApiError, api, type AccountFormInfo } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import type { Account, SignInMethod, SshKey } from '../../domain/account'
-import { openAccessPhrase } from '../../domain/catalog'
+import type { Account, SshKey } from '../../domain/account'
 import type { Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { nameItem } from '../../names'
@@ -30,14 +29,15 @@ import {
   useConfirm,
 } from '../../primitives'
 import { EmulationModal, EmulationSummary } from '../emulation'
-import { SignInChip, SignInChoice, accountPlace, accountTermNote } from './account-parts'
+import { SignInChip, accountPlace, accountTermNote, noPasswordMeans } from './account-parts'
 import { NewAccount } from './new-account'
 
 /**
  * The people who sign in on a server: its own accounts, made here and gone
- * with it. Nobody for a type without accounts, or with its login off.
- * Otherwise one row per account, each a link to its own page
- * (/servers/<uid>/accounts/<account-uid>): name, sign-in, emulation.
+ * with it. Nobody for a type without accounts. Otherwise one row per
+ * account, each a link to its own page (/servers/<uid>/accounts/<account-uid>):
+ * name, how it signs in, emulation. With the login off, every connection
+ * runs as one of them, said first and marked in the list.
  */
 export function AccountsCard({
   server: s,
@@ -55,33 +55,19 @@ export function AccountsCard({
   const catalog = useCatalog()
   const [adding, setAdding] = useState(false)
   const proto = s.view.proto
+  const form = catalog.accountForm(proto)
 
-  if (catalog.accountType(proto) === undefined) {
+  if (form === undefined) {
     return (
       <Card title="Accounts">
-        <Muted>This server type has no accounts.</Muted>
+        <Muted>This server type has no accounts: anyone who connects is served.</Muted>
       </Card>
     )
   }
-  if (s.loginOff(catalog)) {
-    const kept = accounts?.length ?? 0
-    return (
-      <Card title="Accounts">
-        <Note>
-          <p>
-            Login is off: every connection runs as <span className="font-mono">{s.runsAs(catalog)}</span>. Emulation:{' '}
-            {catalog.emulationTitle(s.forcedBackend)}.
-          </p>
-          <p>
-            Switch the login prompt on in the {catalog.protocolTitle(proto)} settings (<InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>) to use accounts
-            {kept > 0 ? ` (this server keeps ${kept} for then)` : ''}.
-          </p>
-        </Note>
-      </Card>
-    )
-  }
-
+  const off = s.loginOff(catalog)
+  const runsAs = off ? s.runsAs : ''
   const list = accounts ?? []
+  const runner = list.find((a) => a.name === runsAs)
   return (
     <Card
       title="Accounts"
@@ -89,6 +75,7 @@ export function AccountsCard({
       info={
         <>
           <p>Who signs in on this server. They are its own: removing the server removes them.</p>
+          <p>An account is a name and an optional password{form.keys != null ? ', and SSH keys' : ''}. Without a password, anyone who knows the name logs on.</p>
           <p>Changes apply to the next sign-in; sessions already open go on.</p>
         </>
       }
@@ -96,6 +83,7 @@ export function AccountsCard({
       {adding && (
         <NewAccount
           server={s}
+          form={form}
           onClose={() => setAdding(false)}
           onCreated={(made) => {
             onChanged()
@@ -104,6 +92,20 @@ export function AccountsCard({
         />
       )}
       <Stack gap={4}>
+        {off && (
+          <Note>
+            <p>
+              Login is off: nobody is asked anything, and every connection runs as{' '}
+              {runner !== undefined ? (
+                <InlineLink href={accountHref(s.uid, runner.uid)}>{runsAs}</InlineLink>
+              ) : (
+                <span className="font-mono">{runsAs || 'no account'}</span>
+              )}
+              . Choose another account, or switch the login on, in the {catalog.protocolTitle(proto)} settings (
+              <InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>).
+            </p>
+          </Note>
+        )}
         {s.forcedBackend !== '' && (
           <Note>
             Emulation: {catalog.emulationTitle(s.forcedBackend)} for every session on this server, whatever each account says.
@@ -117,7 +119,7 @@ export function AccountsCard({
         ) : (
           <Stack gap={2} as="ul">
             {list.map((a) => (
-              <AccountRow key={a.id} account={a} server={s} />
+              <AccountRow key={a.id} account={a} server={s} runsAs={a.name === runsAs} />
             ))}
           </Stack>
         )}
@@ -132,7 +134,7 @@ export function AccountsCard({
 }
 
 /** One account: its name, how it signs in and its emulation; a link to its page. */
-function AccountRow({ account: a, server: s }: { account: Account; server: Server }) {
+function AccountRow({ account: a, server: s, runsAs }: { account: Account; server: Server; runsAs: boolean }) {
   const catalog = useCatalog()
   const landing = s.forcedBackend !== '' ? `Emulation: ${catalog.emulationTitle(s.forcedBackend)} (this server's choice)` : a.landing(catalog)
   const href = accountHref(s.uid, a.uid)
@@ -147,7 +149,8 @@ function AccountRow({ account: a, server: s }: { account: Account; server: Serve
           <span className="block truncate font-medium text-on-surface">{a.name}</span>
           <span className="block truncate text-xs text-on-surface-variant">{landing}</span>
         </span>
-        <SignInChip account={a} proto={s.view.proto} />
+        {runsAs && <Chip>every connection (login off)</Chip>}
+        <SignInChip account={a} />
         <span aria-hidden className="grid size-9 place-items-center text-on-surface-variant">
           <svg viewBox="0 0 24 24" className="size-5 fill-current">
             <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
@@ -179,12 +182,13 @@ export function AccountPage({
   onChanged: () => void
 }) {
   const catalog = useCatalog()
+  const form = catalog.accountForm(s.view.proto)
   const a = accounts?.find((x) => x.is(id))
   useEffect(() => {
     if (a !== undefined) nameItem('accounts', id, a.name)
   }, [id, a])
   if (accounts === null) return error !== '' ? <ErrorBanner error={error} /> : <Loading />
-  if (a === undefined) {
+  if (a === undefined || form === undefined) {
     return (
       <Card title="Account">
         <Muted>
@@ -204,27 +208,40 @@ export function AccountPage({
   }
   return (
     <Card
-      heading={<EditableTitle value={a.name} label={catalog.accountName(s.view.proto)?.label ?? 'Account name'} onSave={rename} size="card" />}
-      aside={<SignInChip account={a} proto={s.view.proto} />}
+      heading={<EditableTitle value={a.name} label={form.name.label} onSave={rename} size="card" />}
+      aside={<SignInChip account={a} />}
     >
-      <AccountEditor account={a} server={s} onChanged={onChanged} />
+      <AccountEditor account={a} server={s} form={form} onChanged={onChanged} />
     </Card>
   )
 }
 
-/** Everything about one account but its name (the card's title), each part saved on its own. */
-function AccountEditor({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
-  const catalog = useCatalog()
-  const keys = catalog.acceptsKeys(s.view.proto)
+/**
+ * Everything about one account but its name (the card's title), each part
+ * saved on its own, in the order of the protocol's account form: the
+ * password, the SSH keys where the protocol takes keys, the emulation.
+ */
+function AccountEditor({
+  account: a,
+  server: s,
+  form,
+  onChanged,
+}: {
+  account: Account
+  server: Server
+  form: AccountFormInfo
+  onChanged: () => void
+}) {
   return (
     <Stack gap={6}>
-      {!a.canLogIn && (
-        <Note tone="warn">
-          This account cannot sign in: give it a password{keys ? ' or a key' : ''}, or open access.
-        </Note>
+      <Section title={form.password.label}>
+        <PasswordPart account={a} form={form} onChanged={onChanged} />
+      </Section>
+      {form.keys != null && (
+        <Section title={form.keys.label}>
+          <KeysPart account={a} form={form} onChanged={onChanged} />
+        </Section>
       )}
-      {/* The choice carries its own label, "Signs in with". */}
-      <SignInPart account={a} server={s} onChanged={onChanged} />
       <Section title="Emulation">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
@@ -234,117 +251,24 @@ function AccountEditor({ account: a, server: s, onChanged }: { account: Account;
 }
 
 /**
- * How it signs in, one way at a time: the list, then the chosen way's own
- * form. Choosing only shows the form; saving it (a password set, a key
- * added, open access confirmed) makes it the account's one way in, and the
- * others are removed.
+ * The password: set, changed or removed. Without one, what that means on
+ * this protocol is said plainly (the protocol's words).
  */
-function SignInPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
-  const catalog = useCatalog()
+function PasswordPart({ account: a, form, onChanged }: { account: Account; form: AccountFormInfo; onChanged: () => void }) {
   const confirm = useConfirm()
-  const { busy, error } = useAction()
-  const proto = s.view.proto
-  const [method, setMethod] = useState<SignInMethod>(a.method)
-  useEffect(() => setMethod(a.method), [a.method])
-
-  // Leaving open access before a password or key is saved.
-  const closeAccess = async () => {
-    if (a.open) await api.accounts.update(a.uid, { guest: false })
-  }
-  const dropKeys = async () => {
-    for (const k of a.keys) await api.accounts.removeKey(a.uid, k.id)
-  }
-  const openAccess = () =>
-    void confirm({
-      title: `Open access for ${a.name}?`,
-      body: (
-        <p>
-          Anyone may then sign in as {a.name} ({openAccessPhrase(proto)}).
-          {a.hasPassword || a.keys.length > 0 ? ' Its password and keys are removed.' : ''}
-        </p>
-      ),
-      confirmLabel: 'Open access',
-      action: async () => {
-        await dropKeys()
-        await api.accounts.update(a.uid, { guest: true })
-        onChanged()
-      },
-    })
-
-  return (
-    <Stack gap={4}>
-      <SignInChoice
-        proto={proto}
-        keys={catalog.acceptsKeys(proto)}
-        value={method}
-        onChange={setMethod}
-        disabled={busy !== ''}
-      />
-      <ErrorBanner error={error} />
-      {method === 'password' && (
-        <PasswordForm
-          account={a}
-          onChanged={onChanged}
-          before={async () => {
-            await closeAccess()
-            await dropKeys()
-          }}
-        />
-      )}
-      {method === 'key' && (
-        <KeysPart
-          account={a}
-          onChanged={onChanged}
-          before={async () => {
-            await closeAccess()
-            if (a.hasPassword) await api.accounts.setPassword(a.uid, '')
-          }}
-        />
-      )}
-      {method === 'open' &&
-        (a.open ? (
-          <Muted>Open access: no password, anyone may sign in as {a.name}.</Muted>
-        ) : (
-          <Actions>
-            <Button variant="tonal" onClick={openAccess} busy={busy !== ''}>
-              Give open access
-            </Button>
-            <Muted>Until then it signs in as before.</Muted>
-          </Actions>
-        ))}
-      {method !== a.method && method !== 'open' && (
-        <Muted>Until you save it, {a.name} signs in as before.</Muted>
-      )}
-    </Stack>
-  )
-}
-
-/** Setting, changing or removing the password. */
-function PasswordForm({
-  account: a,
-  onChanged,
-  before,
-}: {
-  account: Account
-  onChanged: () => void
-  /** Run before the password is set: what makes it the one way in. */
-  before: () => Promise<void>
-}) {
-  const confirm = useConfirm()
-  const [editing, setEditing] = useState(!a.hasPassword)
+  const [editing, setEditing] = useState(false)
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const { pending, error, setError, run } = useAction()
-  useEffect(() => setEditing(!a.hasPassword), [a.hasPassword])
+  const label = form.password.label
+  const lower = label.toLowerCase()
+  useEffect(() => setEditing(false), [a.hasPassword])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (password === '') return setError('Type the new password.')
+    if (password === '') return setError(`Type the new ${lower}.`)
     if (password !== repeat) return setError('The two passwords do not match.')
-    const ok = await run('set', async () => {
-      await before()
-      await api.accounts.setPassword(a.uid, password)
-    })
+    const ok = await run('set', () => api.accounts.setPassword(a.uid, password))
     if (ok) {
       setPassword('')
       setRepeat('')
@@ -354,9 +278,9 @@ function PasswordForm({
   }
   const remove = () =>
     void confirm({
-      title: 'Remove the password?',
-      body: <p>{a.keys.length > 0 ? `${a.name} then signs in only with its keys.` : `${a.name} then has no way to sign in.`}</p>,
-      confirmLabel: 'Remove password',
+      title: `Remove the ${lower}?`,
+      body: <p>{noPasswordMeans(form, a.keys.length)}</p>,
+      confirmLabel: `Remove ${lower}`,
       tone: 'danger',
       action: async () => {
         await api.accounts.setPassword(a.uid, '')
@@ -364,64 +288,56 @@ function PasswordForm({
       },
     })
 
-  if (!editing) {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="flex-1 text-sm text-on-surface">A password is set.</span>
-        <Button variant="tonal" onClick={() => setEditing(true)}>
-          Change password
-        </Button>
-        <Button variant="outlined" tone="error" onClick={remove}>
-          Remove
-        </Button>
-      </div>
-    )
-  }
   return (
-    <form onSubmit={(e) => void submit(e)}>
-      <Stack gap={3}>
-        {!a.hasPassword && <Muted>No password yet: it does not sign in with one.</Muted>}
-        <div className="flex flex-wrap gap-4">
-          <Field label="New password" type="password" value={password} onChange={setPassword} autoComplete="new-password" grow />
-          <Field label="Repeat password" type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" grow />
-        </div>
-        <ErrorBanner error={error} />
-        <Actions end>
+    <Stack gap={3}>
+      {!editing && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="flex-1 basis-64 text-sm text-on-surface">
+            {a.hasPassword ? `${label} set.` : noPasswordMeans(form, a.keys.length)}
+          </span>
+          <Button variant="tonal" onClick={() => setEditing(true)}>
+            {a.hasPassword ? `Change ${lower}` : `Set ${lower}`}
+          </Button>
           {a.hasPassword && (
-            <Button variant="outlined" onClick={() => setEditing(false)} disabled={pending}>
-              Cancel
+            <Button variant="outlined" tone="error" onClick={remove}>
+              Remove
             </Button>
           )}
-          <Button type="submit" busy={pending}>
-            {a.hasPassword ? 'Change password' : 'Set password'}
-          </Button>
-        </Actions>
-      </Stack>
-    </form>
+        </div>
+      )}
+      {(form.password.help ?? '') !== '' && <Muted size="xs">{form.password.help}</Muted>}
+      {editing && (
+        <form onSubmit={(e) => void submit(e)}>
+          <Stack gap={3}>
+            <div className="flex flex-wrap gap-4">
+              <Field label={`New ${lower}`} type="password" value={password} onChange={setPassword} autoComplete="new-password" autoFocus grow />
+              <Field label={`Repeat ${lower}`} type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" grow />
+            </div>
+            <ErrorBanner error={error} />
+            <Actions end>
+              <Button variant="outlined" onClick={() => setEditing(false)} disabled={pending}>
+                Cancel
+              </Button>
+              <Button type="submit" busy={pending}>
+                {a.hasPassword ? `Change ${lower}` : `Set ${lower}`}
+              </Button>
+            </Actions>
+          </Stack>
+        </form>
+      )}
+    </Stack>
   )
 }
 
 /** The SSH public keys it signs in with: each removable, and one more pasted in. */
-function KeysPart({
-  account: a,
-  onChanged,
-  before,
-}: {
-  account: Account
-  onChanged: () => void
-  /** Run before a key is added: what makes keys the one way in. */
-  before: () => Promise<void>
-}) {
+function KeysPart({ account: a, form, onChanged }: { account: Account; form: AccountFormInfo; onChanged: () => void }) {
   const confirm = useConfirm()
   const [line, setLine] = useState('')
   const { pending, error, setError, run } = useAction()
   const add = async (e: FormEvent) => {
     e.preventDefault()
     if (line.trim() === '') return setError('Paste a public key: one line of authorized_keys.')
-    const ok = await run('add', async () => {
-      await before()
-      await api.accounts.addKey(a.uid, line.trim())
-    })
+    const ok = await run('add', () => api.accounts.addKey(a.uid, line.trim()))
     if (ok) {
       setLine('')
       onChanged()
@@ -433,6 +349,7 @@ function KeysPart({
       body: (
         <p>
           {k.shortType} {k.comment !== '' ? `“${k.comment}”` : k.excerpt} no longer signs in as {a.name}.
+          {a.keys.length === 1 && !a.hasPassword ? ` ${form.password.none}` : ''}
         </p>
       ),
       confirmLabel: 'Remove key',
@@ -445,6 +362,7 @@ function KeysPart({
 
   return (
     <Stack gap={3}>
+      {(form.keys?.help ?? '') !== '' && <Muted size="xs">{form.keys?.help}</Muted>}
       {a.keys.length === 0 ? (
         <Muted>No keys.</Muted>
       ) : (

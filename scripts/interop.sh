@@ -56,10 +56,17 @@ for l in \
 		exit 1
 	fi
 	# Each server has its own accounts: test, with the password, and the
-	# key on SSH servers.
+	# key on SSH servers; open, without a password; on SSH, keyonly, with
+	# the key and no password.
 	case $l in
-	*'"proto":"ssh"'*) call POST "/listeners/$id/accounts" "{\"name\":\"test\",\"password\":\"interop\",\"keys\":[\"$pub\"]}" >/dev/null ;;
+	*'"proto":"ssh"'*)
+		call POST "/listeners/$id/accounts" "{\"name\":\"test\",\"password\":\"interop\",\"keys\":[\"$pub\"]}" >/dev/null
+		call POST "/listeners/$id/accounts" "{\"name\":\"keyonly\",\"keys\":[\"$pub\"]}" >/dev/null
+		;;
 	*'"proto":"telnet"'* | *'"proto":"raw"'*) call POST "/listeners/$id/accounts" '{"name":"test","password":"interop"}' >/dev/null ;;
+	esac
+	case $l in
+	*'"proto":"ssh"'* | *'"proto":"telnet"'* | *'"proto":"raw"'*) call POST "/listeners/$id/accounts" '{"name":"open"}' >/dev/null ;;
 	esac
 done
 echo "ok   admin API: servers and accounts created"
@@ -137,6 +144,31 @@ check "telnet login" "test@pipelette" "$out"
 
 out=$( (sleep 0.3; printf 'test\r\n'; sleep 1.2; printf 'interop\r\n'; sleep 1.2; printf 'whoami\r\nexit\r\n'; sleep 0.3) | nc -q2 127.0.0.1 15000 || true)
 check "raw login" "test" "$out"
+
+# An account without a password: OpenSSH gets in by "none", asked
+# nothing (BatchMode, no key offered); sftp and scp too. One with a key
+# and no password: the key only.
+no_key=(-F /dev/null -o IdentitiesOnly=yes -o PubkeyAuthentication=no -o StrictHostKeyChecking=no
+	-o UserKnownHostsFile="$work/known_hosts" -o BatchMode=yes -o LogLevel=ERROR)
+out=$(ssh "${no_key[@]}" -p 12222 open@127.0.0.1 'info')
+check "ssh no password: none" "none" "$out"
+out=$(sftp "${no_key[@]}" -P 12222 -b - open@127.0.0.1 <<<'ls /')
+check "sftp no password" "README.txt" "$out"
+scp "${no_key[@]}" -P 12222 open@127.0.0.1:/one-byte "$work/open-byte"
+[[ $(cat "$work/open-byte") == x ]] || fail "scp no password"
+echo "ok   scp no password"
+out=$(ssh "${ssh_opts[@]}" -p 12222 keyonly@127.0.0.1 'whoami')
+check "ssh key-only: key" "keyonly" "$out"
+if ssh "${no_key[@]}" -p 12222 keyonly@127.0.0.1 true 2>/dev/null; then fail "key-only account let in without its key"; fi
+echo "ok   ssh key-only: nothing else"
+
+out=$( (sleep 1; printf 'open\r\n'; sleep 1; printf 'whoami\r\n'; sleep 0.5; printf 'exit\r\n'; sleep 0.3) | nc -q2 127.0.0.1 12323 | tr -d '\000' || true)
+check "telnet no password" "open@pipelette" "$out"
+[[ $out != *Password:* ]] || fail "telnet asked a password of an account without one: $out"
+
+out=$( (sleep 0.3; printf 'open\r\n'; sleep 1; printf 'whoami\r\nexit\r\n'; sleep 0.3) | nc -q2 127.0.0.1 15000 || true)
+check "raw no password" "open@pipelette" "$out"
+[[ $out != *Password:* ]] || fail "raw asked a password of an account without one: $out"
 
 out=$(printf 'echo me\n' | nc -q1 127.0.0.1 15007)
 check "echo service" "echo me" "$out"

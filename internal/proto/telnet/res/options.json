@@ -1,6 +1,6 @@
 [
-  { "name": "login", "label": "Login prompt", "type": "bool", "default": true, "help": "Ask for a name and password, checked against this server's accounts. Off: nobody signs in; every connection runs as the user name below and lands where this server's \"Lands in\" says." },
-  { "name": "user", "label": "User name", "type": "string", "show_if": { "login": false }, "help": "The name sessions run as without login (shown by info and whoami). No account is needed.", "default": "guest" },
+  { "name": "login", "label": "Login prompt", "type": "bool", "default": true, "help": "Ask for a name, then its password if the account has one, checked against this server's accounts. Off: nobody is asked anything; every connection runs as the account below, in its emulation unless this server sets one for every session." },
+  { "name": "account", "label": "Runs as", "type": "account", "show_if": { "login": false }, "help": "The account every connection runs as without login: one of this server's accounts, its emulation and terminal type included. Required with the login prompt off." },
   { "name": "banner", "label": "Banner", "type": "text", "help": "Sent before the login prompt." },
   { "name": "linemode", "label": "LINEMODE", "type": "bool", "default": false, "help": "Offer LINEMODE (RFC 1184) and TOGGLE-FLOW-CONTROL, to test clients' local line editing." },
   { "name": "offer", "label": "Options offered", "type": "strings", "choices_from": "telnet option", "advanced": true, "help": "Options the server proposes at connection. Empty: the usual set. Options not offered are still accepted when the client asks." },

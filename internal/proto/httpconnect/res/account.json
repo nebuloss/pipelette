@@ -1,0 +1,8 @@
+{
+  "name": { "label": "Name", "help": "The user of Basic Proxy-Authorization. Checked only when the server's sign-in is \"password\"." },
+  "password": {
+    "label": "Password",
+    "help": "The password of Basic Proxy-Authorization.",
+    "none": "No password: anyone who knows the name gets through, with any password in Proxy-Authorization, empty included."
+  }
+}

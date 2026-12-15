@@ -17,7 +17,7 @@ the reason given), **delegated** (handled by another component, named),
 | RFC 9110 15.5.6 | other methods (a forward proxy's GET) | refused: 405 with `Allow: CONNECT`, nothing is fetched | `TestRefusals` |
 | RFC 9110 15.5.1 | CONNECT without a port | done: 400 | `TestRefusals` |
 | RFC 9110 11.7.1 | 407 with Proxy-Authenticate | done, Basic realm "pipelette"; the connection stays open for the retry | `TestProxyAuth` |
-| RFC 7617 | Basic credentials | done, against the server's accounts | `TestProxyAuth` |
+| RFC 7617 | Basic credentials | done, against the server's accounts; an account without a password takes any password, empty (`user:`) included | `TestProxyAuth`, `TestNoPassword` |
 | RFC 9112 | request syntax | delegated: `net/http.ReadRequest` | |
 
 ## Deviations

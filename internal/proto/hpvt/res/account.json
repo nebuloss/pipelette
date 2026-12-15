@@ -1,6 +1,13 @@
 {
-  "label": "MPE user",
-  "help": "The user of the MPE account PIPELINE this account is: one to eight letters and digits, a letter first, stored in upper case. It logs on with HELLO user.PIPELINE and this account's password.",
-  "example": "MANAGER",
+  "name": {
+    "label": "MPE user",
+    "help": "The user of the MPE account PIPELINE this account is: one to eight letters and digits, a letter first, stored in upper case. It logs on with HELLO user.PIPELINE.",
+    "example": "MANAGER"
+  },
+  "password": {
+    "label": "User password",
+    "help": "Asked by the logon (ENTER USER (MANAGER) PASSWORD:), or given in the command: HELLO user/password.PIPELINE.",
+    "none": "No user password: anyone who knows the name logs on. HELLO user.PIPELINE asks for no password, as MPE asks only for the passwords that are set."
+  },
   "logon": "MPE HELLO user.PIPELINE"
 }

@@ -96,6 +96,34 @@ func TestSOCKS5Password(t *testing.T) {
 	}
 }
 
+// With auth: password, an account without a password gets through with
+// any password, empty included, and as a SOCKS4 user id; an account
+// with a password still needs it.
+func TestNoPassword(t *testing.T) {
+	addr, port := start(t, socks.Options{Auth: "password"})
+	target := "h:" + strconv.Itoa(port)
+	for _, pw := range []string{"", "anything"} {
+		d, _ := proxy.SOCKS5("tcp", addr, &proxy.Auth{User: plugintest.Guest, Password: pw}, proxy.Direct)
+		c, err := d.Dial("tcp", target)
+		if err != nil {
+			t.Fatalf("guest/%q: %v", pw, err)
+		}
+		echoes(t, c)
+		c.Close()
+	}
+	if code := socks4(t, addr, port, plugintest.Guest, ""); code != 0x5A {
+		t.Errorf("SOCKS4 as guest: reply %#x", code)
+	}
+	if code := socks4(t, addr, port, "nobody", ""); code != 0x5B {
+		t.Errorf("SOCKS4 as nobody: reply %#x", code)
+	}
+	bad, _ := proxy.SOCKS5("tcp", addr, &proxy.Auth{User: plugintest.User, Password: ""}, proxy.Direct)
+	if c, err := bad.Dial("tcp", target); err == nil {
+		c.Close()
+		t.Error("test without its password let through")
+	}
+}
+
 // socks4 sends a SOCKS4 (or, with host, SOCKS4A) CONNECT and returns the
 // reply code; on 0x5A the tunnel is checked.
 func socks4(t *testing.T, addr string, port int, user, host string) byte {

@@ -31,6 +31,9 @@ type Options struct {
 //go:embed res/options.json
 var optionsJSON []byte
 
+//go:embed res/account.json
+var accountJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "httpconnect",
@@ -43,6 +46,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
+		Account:  plugin.MustAccountForm(accountJSON, nil),
 		Server:   &plugin.ServerMeta{Title: "HTTP CONNECT proxy", Group: plugin.ServeProxy, Port: 3128},
 	}, New)
 }

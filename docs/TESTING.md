@@ -3,7 +3,7 @@
 This is a checklist for testing PuTTY (or any other emulator) against
 pipelette. The ports are those of the servers a new database starts with
 (see docs/CONFIGURATION.md). A new database has one account, `guest` (test
-menu, any password); add these in the admin UI, **Accounts**, to follow
+menu, no password: anyone who knows the name logs on); add these in the admin UI, **Accounts**, to follow
 the checklist: `test` (password, backend `shell`: the emulated shell),
 `menu` (password, backend `menu`) and `echo` (password, backend `echo`,
 option "Hex dump": a hex dump of what you type). Servers are changed in

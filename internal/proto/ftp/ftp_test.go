@@ -222,11 +222,16 @@ func TestSignInRefused(t *testing.T) {
 	}
 }
 
-func TestGuestAndAnonymous(t *testing.T) {
+// An account without a password is signed in by USER alone (230, RFC
+// 959 4.1.1); a PASS sent anyway is superfluous (202).
+func TestNoPasswordAndAnonymous(t *testing.T) {
 	addr := start(t, ftp.Options{})
 	c, _ := dial(t, addr)
-	c.do(331, "USER "+plugintest.Guest)
-	c.do(230, "PASS anything")
+	if got := c.do(230, "USER "+plugintest.Guest); !strings.Contains(got, plugintest.Guest) {
+		t.Errorf("USER guest: %q", got)
+	}
+	c.do(202, "PASS anything")
+	c.get(c.pasv, "NLST")
 	c.quit()
 
 	c, _ = dial(t, addr)

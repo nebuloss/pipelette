@@ -375,6 +375,16 @@ func (c *conn) cmdUser(name string) {
 		c.reply(331, "Anonymous sign-in: send your e-mail address as the password.")
 		return
 	}
+	// An account without a password is signed in at once: RFC 959
+	// 4.1.1 lets USER alone suffice (230), and clients send PASS only
+	// after 331.
+	if c.h.env.Users != nil {
+		if u, ok := c.h.env.Users.Lookup(name); ok && u.Open() {
+			c.user = ""
+			c.signIn(u.Name)
+			return
+		}
+	}
 	c.reply(331, "Password required for "+name+".")
 }
 
@@ -404,6 +414,10 @@ func (c *conn) cmdPass(pass string) {
 		}
 		return
 	}
+	c.signIn(name)
+}
+
+func (c *conn) signIn(name string) {
 	c.signedIn, c.name = true, name
 	// The session logs the sign-in ("User signed in").
 	c.s.SetUser(name)

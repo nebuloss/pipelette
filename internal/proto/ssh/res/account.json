@@ -1,0 +1,12 @@
+{
+  "name": { "label": "Name", "help": "The SSH user name (PuTTY's \"login as\", ssh user@host)." },
+  "password": {
+    "label": "Password",
+    "help": "Asked by password and keyboard-interactive authentication.",
+    "none": "No password: anyone who knows the name logs on. The client is asked nothing (authentication \"none\"), and a password typed anyway is accepted. An account with SSH keys and no password logs on only with a key."
+  },
+  "keys": {
+    "label": "SSH keys",
+    "help": "Public keys in authorized_keys format, one per line: each signs in by public key authentication. With keys and no password, a key is the only way in."
+  }
+}

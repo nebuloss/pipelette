@@ -139,12 +139,12 @@ export class AccountsApi extends Resource {
     return this.http.post<AccountView>(path`/api/listeners/${serverId}/accounts`, body)
   }
 
-  /** What the body names of name, guest flag and backend. Making it a guest removes its password. */
+  /** What the body names of name, emulation and terminal type. */
   update(id: ItemId, body: AccountChangeBody): Promise<AccountView> {
     return this.http.put<AccountView>(path`/api/accounts/${id}`, body)
   }
 
-  /** '' removes password login. */
+  /** '' removes the password: the account then logs on without one (with keys, only with a key). */
   setPassword(id: ItemId, password: string): Promise<AccountView> {
     return this.http.put<AccountView>(path`/api/accounts/${id}/password`, { password })
   }

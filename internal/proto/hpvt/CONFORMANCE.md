@@ -126,8 +126,8 @@ the default).
 | CIERR 1402, 1424, 1425, 1426, 1427, 1429, 1430, 1434-1438, 1441; CIWARN 1452 | *MPE/iX Error Messages Manual* Vol. I | done | `TestHelloErrors` |
 | three failed HELLOs: CIERR 1408's text (shown without its number), then Terminate reason 6 | Error Messages | done | `TestLogonFailedTerminates`, `TestHelloErrors` |
 | BYE before a session: nothing | BYE | done | `TestHelloErrors` |
-| an open (guest) account: no user password asked | (pipelette) | done | `TestHelloGuestAndFacts` |
-| `login: false`: no dialog, sessions run as the server's `user` (an MPE user name, default GUEST, of PIPELINE) | (pipelette) | done | `TestMPEWithoutLogon`, `TestOptionErrors` |
+| an account without a password: no user password asked (MPE asks only for the passwords that are set), one given in HELLO not checked | (pipelette) | done | `TestHelloNoPasswordAndFacts`, `TestHelloNoPasswordGiven` |
+| `login: false`: no dialog, sessions run as the server's `account` (one of its accounts, an MPE user of PIPELINE; required) | (pipelette) | done | `TestMPEWithoutLogon`, `TestOptionErrors` |
 | the admin web terminal, signed in already: no dialog | (pipelette) | done | `TestTerminalSignedIn` (admin) |
 
 The forms backend's own sign-on panel is not shown on NS/VT: the forms

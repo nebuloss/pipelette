@@ -16,7 +16,9 @@ type Field struct {
 	Label string `json:"label"`
 	// Type says how the field is edited:
 	//   string, text (several lines), int, bool, choice (one of Choices),
-	//   strings (a list of strings), account (an account name),
+	//   strings (a list of strings), account (the name of one of the
+	//   server's accounts: the admin refuses another, and keeps the one
+	//   named from being removed or renamed),
 	//   terminal (a terminal type), json (a raw JSON value, for the
 	//   rare structured option).
 	Type    FieldType `json:"type"`

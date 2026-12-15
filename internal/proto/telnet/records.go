@@ -29,10 +29,10 @@ type BlockMode struct {
 
 // BlockOptions are the listener's settings a block mode uses.
 type BlockOptions struct {
-	// Login is the listener's setting: false means run as User without
-	// asking.
-	Login bool
-	User  string
+	// Login is the listener's setting: false means run as Account (one
+	// of the server's accounts) without asking.
+	Login   bool
+	Account string
 	// IndFile is the 3270 file transfer mode: "auto", "dft" or "cut".
 	IndFile string
 	// PrintRepeat is how often a 5250 printer gets its test job again;

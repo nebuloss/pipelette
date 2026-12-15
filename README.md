@@ -18,7 +18,7 @@ A test password sent in clear over telnet gives access to nothing.
 
 | `proto` | What |
 |---|---|
-| `ssh` | SSH-2 on the Go team's `golang.org/x/crypto/ssh`: password, public key, keyboard-interactive (multi-prompt), guest; pty with terminal modes, shell, exec with exit status; SFTP v3 and scp; local and remote forwarding served inside pipelette; agent forwarding (keys listed, never used); `modern`, `legacy` (SHA-1, CBC, 3DES, ssh-rsa...) or `custom` algorithms; what the client offered and what was chosen, shown in the session |
+| `ssh` | SSH-2 on the Go team's `golang.org/x/crypto/ssh`: password, public key, keyboard-interactive (multi-prompt), "none" for an account without a password; pty with terminal modes, shell, exec with exit status; SFTP v3 and scp; local and remote forwarding served inside pipelette; agent forwarding (keys listed, never used); `modern`, `legacy` (SHA-1, CBC, 3DES, ssh-rsa...) or `custom` algorithms; what the client offered and what was chosen, shown in the session |
 | `telnet` | RFC 854/855 with the RFC 1143 Q method and 17 options: BINARY, ECHO, SGA, STATUS, TIMING-MARK, LOGOUT, EOR, TERMINAL-TYPE, NAWS, TERMINAL-SPEED, TOGGLE-FLOW-CONTROL, LINEMODE, X-DISPLAY-LOCATION, ENVIRON, NEW-ENVIRON; AUTHENTICATION and ENCRYPT refused |
 | `raw` | raw TCP, with or without a login prompt |
 | `echo`, `discard`, `chargen`, `daytime`, `time` | RFC 862, 863, 864, 867, 868 |
@@ -60,13 +60,14 @@ sudo dist/pipelette run -config pipelette.yaml
 Open the admin UI at http://127.0.0.1:8080/ and sign in. A new state
 directory starts with the usual servers (SSH on 22 and 2222, telnet on 23
 and 2323, raw TCP on 5000 to 5002, the small services on 7, 9, 13, 19 and
-37, hence `sudo` for a quick try) and a `guest` account. In **Servers**,
+37, hence `sudo` for a quick try) and a `guest` account without a password. In **Servers**,
 add, change or remove servers: type, address, port and every setting of
-the protocol, applied at once. In **Accounts**, add logins with a
-password, SSH keys, or as guests. Then:
+the protocol, applied at once. On a server's **Accounts**, add
+logins: a name and an optional password (no password: anyone who knows the
+name logs on), SSH keys on SSH servers. Then:
 
 ```sh
-ssh guest@localhost                # test menu over SSH (any password)
+ssh guest@localhost                # test menu over SSH (no password asked)
 ssh -p 2222 -o KexAlgorithms=diffie-hellman-group1-sha1 test@localhost   # legacy algorithms (add test first)
 sftp test@localhost                # in-memory files
 telnet localhost                   # full option negotiation

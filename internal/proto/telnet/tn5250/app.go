@@ -72,7 +72,7 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 	if s := c.Session(); isPrinter(s.RequestedTerm(), s.Env()) {
 		return servePrinter(ctx, c, o) // printer.go
 	}
-	login, user := o.Login, o.User
+	login, user := o.Login, o.Account
 	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ttype: strings.ToUpper(c.Session().RequestedTerm()), rows: 24, cols: 80}
 	if wideRE.MatchString(a.ttype) {
 		a.rows, a.cols = 27, 132

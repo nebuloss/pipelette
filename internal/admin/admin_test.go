@@ -271,10 +271,8 @@ type accountView struct {
 	ID          int64  `json:"id"`
 	UID         string `json:"uid"`
 	Name        string `json:"name"`
-	Guest       bool   `json:"guest"`
 	Term        string `json:"term"`
 	HasPassword bool   `json:"has_password"`
-	CanLogIn    bool   `json:"can_log_in"`
 	Keys        []struct {
 		ID   int64  `json:"id"`
 		Line string `json:"line"`
@@ -302,8 +300,10 @@ func TestAccountsLive(t *testing.T) {
 		t.Fatalf("r's accounts: %+v", raw)
 	}
 	for _, r := range raw {
-		if _, ok := r["password"]; ok {
-			t.Errorf("password field in %+v", r)
+		for _, k := range []string{"password", "guest", "can_log_in"} {
+			if _, ok := r[k]; ok {
+				t.Errorf("%s field in %+v", k, r)
+			}
 		}
 	}
 	login := func(pw string) *plugintest.Conn {
@@ -341,14 +341,14 @@ func TestAccountsLive(t *testing.T) {
 	var sv listenerView
 	c.do("POST", "/api/listeners", map[string]any{"name": "s", "enabled": true, "proto": "ssh", "addr": freeAddr(t)}, &sv)
 	var s accountView
-	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", sv.ID), map[string]any{"name": "bob"}, &s); st != 201 || s.CanLogIn {
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", sv.ID), map[string]any{"name": "bob"}, &s); st != 201 || s.HasPassword {
 		t.Fatalf("bob on the SSH server too: %d %+v", st, s)
 	}
 	spath := fmt.Sprintf("/api/accounts/%d", s.ID)
 	if st := c.do("POST", spath+"/keys", map[string]string{"line": "ssh-ed25519 AAAA"}, &e); st != 400 {
 		t.Errorf("bad key: %d %+v", st, e)
 	}
-	if st := c.do("POST", spath+"/keys", map[string]string{"line": key}, &s); st != 200 || len(s.Keys) != 1 || !s.CanLogIn {
+	if st := c.do("POST", spath+"/keys", map[string]string{"line": key}, &s); st != 200 || len(s.Keys) != 1 || s.HasPassword {
 		t.Fatalf("add key: %d %+v", st, s)
 	}
 	// A server keeps its type.
@@ -358,25 +358,41 @@ func TestAccountsLive(t *testing.T) {
 	if st := c.do("DELETE", fmt.Sprintf("%s/keys/%d", spath, s.Keys[0].ID), nil, &s); st != 200 || len(s.Keys) != 0 {
 		t.Errorf("delete key: %d %+v", st, s)
 	}
-	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", sv.ID), map[string]any{"name": "bob", "guest": true}, &e); st != 409 {
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", sv.ID), map[string]any{"name": "bob"}, &e); st != 409 {
 		t.Errorf("second bob on s: %d %+v", st, e)
 	}
 	var ev listenerView
 	c.do("POST", "/api/listeners", map[string]any{"name": "e", "enabled": true, "proto": "chargen", "addr": freeAddr(t)}, &ev)
-	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", ev.ID), map[string]any{"name": "x", "guest": true}, &e); st != 400 {
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", ev.ID), map[string]any{"name": "x"}, &e); st != 400 {
 		t.Errorf("chargen account: %d %+v", st, e)
 	}
-	if st := c.do("POST", "/api/listeners/999/accounts", map[string]any{"name": "x", "guest": true}, &e); st != 404 {
+	if st := c.do("POST", "/api/listeners/999/accounts", map[string]any{"name": "x"}, &e); st != 404 {
 		t.Errorf("account of no server: %d %+v", st, e)
 	}
 	// A field left out keeps its value.
 	if st := c.do("PUT", path, map[string]any{"name": "bobby"}, &a); st != 200 || a.Name != "bobby" {
 		t.Errorf("rename: %d %+v", st, a)
 	}
-	// Guest drops the password.
-	if st := c.do("PUT", path, map[string]any{"name": "bob", "guest": true, "backend": "echo"}, &a); st != 200 || !a.Guest || a.HasPassword {
-		t.Errorf("guest: %d %+v", st, a)
+	// There is no guest flag: an account without a password is open.
+	if st := c.do("PUT", path, map[string]any{"name": "bob", "guest": true}, &e); st != 400 {
+		t.Errorf("guest flag: %d %+v", st, e)
 	}
+	if st := c.do("POST", accounts, map[string]any{"name": "ann", "guest": true}, &e); st != 400 {
+		t.Errorf("new account with a guest flag: %d %+v", st, e)
+	}
+	if st := c.do("PUT", path, map[string]any{"name": "bob"}, &a); st != 200 || a.Name != "bob" {
+		t.Errorf("rename back: %d %+v", st, a)
+	}
+	// Removing the password: bob logs on without one, at login: alone.
+	if st := c.do("PUT", path+"/password", map[string]string{"password": ""}, &a); st != 200 || a.HasPassword {
+		t.Fatalf("remove password: %d %+v", st, a)
+	}
+	conn = plugintest.Dial(t, addr)
+	conn.Expect("login: ")
+	conn.Send("bob\r\n")
+	conn.Send("open\r\n")
+	conn.Expect("open")
+	conn.Close()
 	if st := c.do("DELETE", path, nil, nil); st != 204 {
 		t.Errorf("delete account: %d", st)
 	}
@@ -387,6 +403,72 @@ func TestAccountsLive(t *testing.T) {
 	c.do("DELETE", fmt.Sprintf("/api/listeners/%d", sv.ID), nil, nil)
 	if st := c.do("GET", spath, nil, nil); st != 404 {
 		t.Errorf("account of a removed server: %d", st)
+	}
+}
+
+// With login off, a raw server runs as one of its accounts: required,
+// and one it has; that account is neither removed nor renamed while the
+// server names it.
+func TestLoginOffAccount(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	addr := freeAddr(t)
+	var v listenerView
+	var e struct{ Error struct{ Message string } }
+	off := func(account string) int {
+		o := map[string]any{"login": false}
+		if account != "" {
+			o["account"] = account
+		}
+		return c.do("PUT", fmt.Sprintf("/api/listeners/%d", v.ID), map[string]any{"name": "r", "proto": "raw", "addr": addr, "options": o}, &e)
+	}
+	// A new server has no accounts yet: it cannot start with login off.
+	if st := c.do("POST", "/api/listeners", map[string]any{"name": "r0", "proto": "raw", "addr": freeAddr(t),
+		"options": map[string]any{"login": false, "account": "ann"}}, &e); st != 400 {
+		t.Errorf("new server with login off: %d %+v", st, e)
+	}
+	c.do("POST", "/api/listeners", map[string]any{"name": "r", "enabled": true, "proto": "raw", "addr": addr}, &v)
+	var ann accountView
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", v.ID), map[string]any{"name": "ann", "password": "pw", "backend": "echo"}, &ann); st != 201 {
+		t.Fatalf("ann: %d", st)
+	}
+	if st := off(""); st != 400 {
+		t.Errorf("login off without an account: %d %+v", st, e)
+	}
+	if st := off("bob"); st != 400 || !strings.Contains(e.Error.Message, "bob") {
+		t.Errorf("login off as an account it lacks: %d %+v", st, e)
+	}
+	if st := off("ann"); st != 200 {
+		t.Fatalf("login off as ann: %d %+v", st, e)
+	}
+	// Every connection runs as ann, in ann's emulation, with no prompt.
+	conn := plugintest.Dial(t, addr)
+	conn.Send("hi\r\n")
+	conn.Expect("hi")
+	conn.Close()
+	path := fmt.Sprintf("/api/accounts/%d", ann.ID)
+	if st := c.do("DELETE", path, nil, &e); st != 400 || !strings.Contains(e.Error.Message, "choose another account") {
+		t.Errorf("delete the login-off account: %d %+v", st, e)
+	}
+	if st := c.do("PUT", path, map[string]any{"name": "anne"}, &e); st != 400 {
+		t.Errorf("rename the login-off account: %d %+v", st, e)
+	}
+	// Its emulation and password still change.
+	if st := c.do("PUT", path, map[string]any{"backend": "shell"}, &ann); st != 200 {
+		t.Errorf("change its emulation: %d", st)
+	}
+	if st := c.do("PUT", path+"/password", map[string]string{"password": ""}, &ann); st != 200 || ann.HasPassword {
+		t.Errorf("remove its password: %d %+v", st, ann)
+	}
+	// Login on again: ann is free.
+	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", v.ID), map[string]any{"name": "r", "proto": "raw", "addr": addr}, &e); st != 200 {
+		t.Fatalf("login on: %d %+v", st, e)
+	}
+	if st := c.do("PUT", path, map[string]any{"name": "anne"}, &ann); st != 200 || ann.Name != "anne" {
+		t.Errorf("rename: %d %+v", st, ann)
+	}
+	if st := c.do("DELETE", path, nil, nil); st != 204 {
+		t.Errorf("delete: %d", st)
 	}
 }
 

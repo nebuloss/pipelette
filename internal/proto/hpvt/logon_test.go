@@ -138,9 +138,11 @@ func TestHelloErrors(t *testing.T) {
 	c.checkClean()
 }
 
-// An open (guest) account is asked no user password; the logon's
-// identity reaches any emulation as session facts, ;TERM= included.
-func TestHelloGuestAndFacts(t *testing.T) {
+// An account without a password is asked no user password (MPE asks
+// only for the passwords that are set), and one given in the command is
+// not checked; the logon's identity reaches any emulation as session
+// facts, ;TERM= included.
+func TestHelloNoPasswordAndFacts(t *testing.T) {
 	c := dial(t, startAccounts(t, ""))
 	c.Expect("MPE XL:")
 	c.Type("HELLO GUEST.PIPELINE;TERM=10\r")
@@ -153,4 +155,20 @@ func TestHelloGuestAndFacts(t *testing.T) {
 	c.Expect("mpe.user")
 	c.Expect("GUEST")
 	c.checkClean()
+}
+
+// A password given in HELLO to an account without one is not checked;
+// an account with one is still asked for it.
+func TestHelloNoPasswordGiven(t *testing.T) {
+	addr := startAccounts(t, "")
+	c := dial(t, addr)
+	c.Expect("MPE XL:")
+	c.Type("HELLO GUEST/ANYTHING.PIPELINE\r")
+	c.Expect("GUEST@pipelette:/$ ")
+	c.checkClean()
+	d := dial(t, addr)
+	d.Expect("MPE XL:")
+	d.Type("HELLO MANAGER.PIPELINE\r")
+	d.Expect("ENTER USER (MANAGER) PASSWORD:")
+	d.checkClean()
 }

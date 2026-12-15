@@ -689,7 +689,7 @@
     }
    },
    "put": {
-    "summary": "Change an account's name, guest flag or where it lands.",
+    "summary": "Change an account's name, emulation (backend) or terminal type. The account a login-off server runs as is not renamed (400).",
     "tags": [
      "accounts"
     ],
@@ -732,7 +732,7 @@
     "x-scope": "full"
    },
    "delete": {
-    "summary": "Remove an account.",
+    "summary": "Remove an account. The account a login-off server runs as (its \"account\" option) is not removed (400): choose another there first.",
     "tags": [
      "accounts"
     ],
@@ -760,7 +760,7 @@
   },
   "/api/accounts/{id}/password": {
    "put": {
-    "summary": "Set its password (in clear, stored hashed); empty removes it.",
+    "summary": "Set its password (in clear, stored hashed); empty removes it: the account then logs on without a password, or, with SSH keys, only with a key.",
     "tags": [
      "accounts"
     ],
@@ -1819,10 +1819,6 @@
      "name": {
       "type": "string"
      },
-     "guest": {
-      "type": "boolean",
-      "description": "Open access: any password, or none."
-     },
      "keys": {
       "type": "array",
       "items": {
@@ -1839,17 +1835,15 @@
       "additionalProperties": true
      },
      "has_password": {
-      "type": "boolean"
-     },
-     "can_log_in": {
       "type": "boolean",
-      "description": "It has some way in."
+      "description": "It has a password. Without one it logs on without a password (anyone who knows the name), unless it has keys: then only a key signs it in."
      },
      "term": {
       "type": "string",
       "description": "The TERM its sessions get when the client sends none; empty: the server's."
      }
-    }
+    },
+    "description": "An account: a name and an optional password, SSH keys where the protocol takes them. Never the hash."
    },
    "NewAccount": {
     "type": "object",
@@ -1859,11 +1853,7 @@
      },
      "password": {
       "type": "string",
-      "description": "In clear; stored hashed. Or none."
-     },
-     "guest": {
-      "type": "boolean",
-      "description": "Open access."
+      "description": "In clear; stored hashed. None: the account logs on without a password (with keys, only with a key)."
      },
      "keys": {
       "type": "array",
@@ -1895,10 +1885,6 @@
     "properties": {
      "name": {
       "type": "string"
-     },
-     "guest": {
-      "type": "boolean",
-      "description": "true removes its password."
      },
      "backend": {
       "type": "string"
@@ -2068,20 +2054,56 @@
          },
          "description": "A protocol's ways for its accounts to sign in; absent: no accounts."
         },
-        "account_name": {
+        "account": {
          "type": "object",
-         "description": "A protocol whose account names have a form of their own (NS/VT: an MPE user of PIPELINE, stored upper case). Absent: any name.",
+         "description": "What a protocol's accounts are, present exactly when it has accounts: the admin UI draws the account list, page and new-account dialog from it alone.",
          "properties": {
-          "label": {
-           "type": "string",
-           "description": "\"MPE user\"."
+          "name": {
+           "type": "object",
+           "description": "How the name reads; NS/VT's is an MPE user of PIPELINE, stored upper case.",
+           "properties": {
+            "label": {
+             "type": "string",
+             "description": "\"Name\", \"MPE user\"."
+            },
+            "help": {
+             "type": "string"
+            },
+            "example": {
+             "type": "string",
+             "description": "\"MANAGER\"."
+            }
+           }
           },
-          "help": {
-           "type": "string"
+          "password": {
+           "type": "object",
+           "description": "The password: always optional.",
+           "properties": {
+            "label": {
+             "type": "string",
+             "description": "\"Password\", \"User password\"."
+            },
+            "help": {
+             "type": "string",
+             "description": "Where it is asked."
+            },
+            "none": {
+             "type": "string",
+             "description": "What an account without a password does on this protocol, plainly."
+            }
+           }
           },
-          "example": {
-           "type": "string",
-           "description": "\"MANAGER\"."
+          "keys": {
+           "type": "object",
+           "description": "Present only where SSH public keys sign in (auth has publickey).",
+           "properties": {
+            "label": {
+             "type": "string"
+            },
+            "help": {
+             "type": "string"
+            }
+           }
           },
           "logon": {
            "type": "string",

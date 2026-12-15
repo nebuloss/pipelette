@@ -12,7 +12,6 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net"
 
@@ -27,9 +26,9 @@ import (
 type Options struct {
 	// Login asks for a name and password (default true).
 	Login *bool `json:"login,omitempty"`
-	// User is the name sessions run as when Login is false (default
-	// DefaultUser); no account is needed.
-	User string `json:"user,omitempty"`
+	// Account is the server's account every connection runs as when
+	// Login is false; required then, and only then.
+	Account string `json:"account,omitempty"`
 	// Echo makes the server echo (default false: the client echoes).
 	Echo bool `json:"echo,omitempty"`
 	// Banner is sent first.
@@ -41,6 +40,9 @@ type Options struct {
 //go:embed res/options.json
 var optionsJSON []byte
 
+//go:embed res/account.json
+var accountJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "raw",
@@ -49,12 +51,10 @@ func init() {
 		Maturity:  plugin.Stable,
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
+		Account:   plugin.MustAccountForm(accountJSON, nil),
 		Server:    &plugin.ServerMeta{Title: "Raw TCP", Group: plugin.ServeTerminal, Port: 9000, Emulation: true},
 	}, New)
 }
-
-// DefaultUser is the session name when there is no login.
-const DefaultUser = "guest"
 
 type handler struct {
 	o   Options
@@ -67,12 +67,8 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	if err := plugin.DecodeOptions(raw, &o); err != nil {
 		return nil, err
 	}
-	if o.Login != nil && !*o.Login {
-		if o.User == "" {
-			o.User = DefaultUser
-		}
-	} else if o.User != "" {
-		return nil, errors.New(`"user" is only used with "login": false`)
+	if err := login.CheckOff(o.Login, o.Account); err != nil {
+		return nil, err
 	}
 	return &handler{o: o, env: env}, nil
 }
@@ -97,10 +93,11 @@ func (h *handler) Serve(ctx context.Context, conn net.Conn) error {
 			return err
 		}
 	} else {
-		// No login: no account either. The session runs as this name and
-		// lands where the server says (its backend, else the default).
-		u = auth.User{Name: h.o.User}
-		s.SetUser(u.Name)
+		// No login: every connection runs as the server's account.
+		var err error
+		if u, err = login.As(s, h.env.Users, h.o.Account); err != nil {
+			return err
+		}
 		if h.o.Banner != "" {
 			fmt.Fprint(s, h.o.Banner)
 		}

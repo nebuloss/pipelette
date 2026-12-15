@@ -57,17 +57,17 @@ export class ProtocolMenu {
 }
 
 /**
- * How a protocol's accounts sign in, in plain words: "Password or SSH key;
- * open accounts too", "MPE HELLO user.PIPELINE; open accounts too", "No
+ * How a protocol's accounts sign in, in plain words: "Password (optional)
+ * or SSH key", "MPE HELLO user.PIPELINE, password optional", "No
  * accounts".
  */
 export function signInLine(p: Extension): string {
   if (!p.hasAccounts) return 'No accounts: anyone connects'
-  const logon = p.info.account_name?.logon ?? ''
-  if (logon !== '') return `${logon}; open accounts too`
-  const ways = p.auth.map((m) => AUTH[m] ?? m)
+  const logon = p.accountForm?.logon ?? ''
+  if (logon !== '') return `${logon}, password optional`
+  const ways = p.auth.map((m) => (m === 'password' ? `${AUTH[m]} (optional)` : (AUTH[m] ?? m)))
   const first = ways.join(' or ')
-  return `${first.charAt(0).toUpperCase()}${first.slice(1)}; open accounts too`
+  return `${first.charAt(0).toUpperCase()}${first.slice(1)}`
 }
 
 /** What it carries natively beyond the stream, in plain words; '' for the stream alone. */

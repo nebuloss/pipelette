@@ -27,9 +27,9 @@ var aytReply = strings.TrimSpace(aytText)
 type Config struct {
 	// Login asks for a name and password (default true).
 	Login *bool `json:"login,omitempty"`
-	// User is the name sessions run as when Login is false (default
-	// DefaultUser); no account is needed.
-	User string `json:"user,omitempty"`
+	// Account is the server's account every connection runs as when
+	// Login is false; required then, and only then.
+	Account string `json:"account,omitempty"`
 	// Banner is sent before the login prompt.
 	Banner string `json:"banner,omitempty"`
 	// Offer lists the options the server proposes at connection, by
@@ -70,6 +70,9 @@ const MaxNegotiationTimeout = time.Minute
 //go:embed res/options.json
 var optionsJSON []byte
 
+//go:embed res/account.json
+var accountJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "telnet",
@@ -82,12 +85,10 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
+		Account:  plugin.MustAccountForm(accountJSON, nil),
 		Server:   &plugin.ServerMeta{Title: "Telnet", Group: plugin.ServeTerminal, Port: 2323, Emulation: true, ReportsTerm: true},
 	}, New)
 }
-
-// DefaultUser is the session name when there is no login.
-const DefaultUser = "guest"
 
 type handler struct {
 	cfg     Config
@@ -102,12 +103,8 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	if err := plugin.DecodeOptions(raw, &cfg); err != nil {
 		return nil, err
 	}
-	if cfg.Login != nil && !*cfg.Login {
-		if cfg.User == "" {
-			cfg.User = DefaultUser
-		}
-	} else if cfg.User != "" {
-		return nil, errors.New(`"user" is only used with "login": false`)
+	if err := login.CheckOff(cfg.Login, cfg.Account); err != nil {
+		return nil, err
 	}
 	h := &handler{cfg: cfg, env: env, timeout: DefaultNegotiationTimeout}
 	if t := cfg.NegotiationTimeoutMS; t != nil {
@@ -185,7 +182,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		c.log.Info("The telnet client is a block-mode terminal", "mode", name, "term", s.RequestedTerm())
 		s.SetFact("telnet.mode", name)
 		login := h.cfg.Login == nil || *h.cfg.Login
-		return m.Serve(ctx, c, h.env, BlockOptions{Login: login, User: h.cfg.User, IndFile: h.cfg.IndFile,
+		return m.Serve(ctx, c, h.env, BlockOptions{Login: login, Account: h.cfg.Account, IndFile: h.cfg.IndFile,
 			PrintRepeat: time.Duration(h.cfg.PrintRepeatS) * time.Second})
 	}
 
@@ -199,10 +196,11 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 			return err
 		}
 	} else {
-		// No login: no account either. The session runs as this name and
-		// lands where the server says (its backend, else the default).
-		u = auth.User{Name: h.cfg.User}
-		s.SetUser(u.Name)
+		// No login: every connection runs as the server's account.
+		var err error
+		if u, err = login.As(s, h.env.Users, h.cfg.Account); err != nil {
+			return err
+		}
 		if h.cfg.Banner != "" {
 			fmt.Fprint(s, h.cfg.Banner)
 		}

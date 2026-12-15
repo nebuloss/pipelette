@@ -26,7 +26,7 @@ Tests are in `ftp_test.go` (a real server, `plugintest.Start`) and
 | RFC 959 3.3 | the server closes the data connection at the end of a stream-mode transfer | done | `TestStorRetr` |
 | RFC 959 3.4.1 | MODE S (default) | done | `TestReplies` |
 | RFC 959 3.4 | MODE B, MODE C | refused: 504 | `TestReplies` |
-| RFC 959 4.1.1 | USER, PASS: 331 then 230, 530 on failure; 503 PASS without USER; 202 PASS when signed in | done, against the server's accounts (guests take any password) | `TestSignIn`, `TestSignInRefused`, `TestGuestAndAnonymous` |
+| RFC 959 4.1.1 | USER, PASS: 331 then 230, 530 on failure; 503 PASS without USER; 202 PASS when signed in | done, against the server's accounts; an account without a password gets 230 straight after USER (RFC 959 4.1.1 allows USER alone), and a PASS sent anyway 202 | `TestSignIn`, `TestSignInRefused`, `TestNoPasswordAndAnonymous` |
 | RFC 959 4.1.1 | ACCT | refused: 502, no account is ever asked for | `TestReplies` |
 | RFC 959 4.1.1 | CWD 250, CDUP 200 (5.4) | done; XCWD, XCUP too | `TestDirectories` |
 | RFC 959 4.1.1 | SMNT, REIN | refused: 502 | |

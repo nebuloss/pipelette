@@ -25,7 +25,8 @@ import (
 const (
 	User     = "test"
 	Password = "secret"
-	Guest    = "guest"
+	// Guest has no password: it logs on without one.
+	Guest = "guest"
 	// EchoUser logs in to the echo backend.
 	EchoUser = "echo"
 )
@@ -43,7 +44,7 @@ func Users(t testing.TB) []model.Account {
 	}
 	return []model.Account{
 		{Name: User, Password: h},
-		{Name: Guest, Guest: true},
+		{Name: Guest},
 		{Name: EchoUser, Password: h, Backend: "echo"},
 	}
 }
@@ -82,7 +83,7 @@ func StartIn(t testing.TB, stateDir string, listeners ...model.Listener) map[str
 
 // SetUsers installs accounts on one of srv's listeners (by name; proto
 // its protocol). Keys are dropped where the protocol takes none; names
-// are written as the protocol has them (AccountName).
+// are written as the protocol has them (its account form's name check).
 func SetUsers(t testing.TB, srv *server.Server, listener, proto string, accounts []model.Account) {
 	t.Helper()
 	_, info, err := plugin.Protocols.Lookup(proto)
@@ -106,7 +107,7 @@ func SetUsers(t testing.TB, srv *server.Server, listener, proto string, accounts
 }
 
 // AccountName is the name a test account has on a protocol whose
-// account names have a form of their own (plugin.Info.AccountName): as
+// account names have a form of their own (plugin.Info.Account): as
 // the protocol stores it. On NS/VT, whose accounts are MPE users, test is
 // TEST. Other names stay.
 func AccountName(proto, name string) string {

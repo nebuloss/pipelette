@@ -33,6 +33,9 @@ type Options struct {
 //go:embed res/options.json
 var optionsJSON []byte
 
+//go:embed res/account.json
+var accountJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "socks",
@@ -46,6 +49,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
+		Account:  plugin.MustAccountForm(accountJSON, nil),
 		Server:   &plugin.ServerMeta{Title: "SOCKS proxy", Group: plugin.ServeProxy, Port: 1080},
 	}, New)
 }
@@ -151,7 +155,9 @@ func (h *handler) socks4(r *bufio.Reader, conn net.Conn) (net.Conn, error) {
 		version = "SOCKS4A"
 	}
 	reply := func(code byte) { conn.Write([]byte{0, code, hdr[1], hdr[2], hdr[3], hdr[4], hdr[5], hdr[6]}) }
-	if h.o.Auth == "password" {
+	// SOCKS4 has no password: only an account without one gets
+	// through, its name as the user id.
+	if h.o.Auth == "password" && !h.open(user) {
 		h.log().Info("Refused "+version+": this server asks for a password, which SOCKS4 cannot send", "remote", conn.RemoteAddr().String(), "user", user)
 		reply(s4Rejected)
 		return nil, nil
@@ -316,4 +322,14 @@ func pstring(r *bufio.Reader) (string, error) {
 	b := make([]byte, n)
 	_, err = io.ReadFull(r, b)
 	return string(b), err
+}
+
+// open reports an account of the server without a password (nor keys):
+// it signs in with any password, or none.
+func (h *handler) open(name string) bool {
+	if h.env.Users == nil || name == "" {
+		return false
+	}
+	u, ok := h.env.Users.Lookup(name)
+	return ok && u.Open()
 }

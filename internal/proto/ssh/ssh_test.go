@@ -107,7 +107,7 @@ func TestAuthFailures(t *testing.T) {
 	}
 }
 
-func TestGuestAndKeyboardInteractive(t *testing.T) {
+func TestNoneAndKeyboardInteractive(t *testing.T) {
 	addr := startSSH(t, map[string]any{"extra_prompt": "Verification code: "})
 	g := dial(t, addr, &xssh.ClientConfig{User: plugintest.Guest})
 	if out, _ := run(t, g, "whoami"); out != "guest\n" {
@@ -128,6 +128,47 @@ func TestGuestAndKeyboardInteractive(t *testing.T) {
 	}
 	if out, _ := run(t, c, "info"); !strings.Contains(out, "keyboard-interactive") {
 		t.Errorf("auth method not recorded:\n%s", out)
+	}
+}
+
+// An account without a password logs on with "none" (the client is
+// asked nothing), and with any password or keyboard-interactive answer;
+// one with keys and no password logs on only with a key.
+func TestNoPasswordAndKeyOnly(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	signer, _ := xssh.NewSignerFromKey(priv)
+	sshPub, _ := xssh.NewPublicKey(pub)
+	addr := plugintest.StartWith(t, func(users []model.Account) []model.Account {
+		return append(users, model.Account{Name: "keyonly", Keys: []model.Key{{Line: string(xssh.MarshalAuthorizedKey(sshPub))}}})
+	}, model.Listener{Proto: "ssh"})["ssh"]
+	ki := xssh.KeyboardInteractive(func(user, instr string, qs []string, echos []bool) ([]string, error) {
+		return make([]string, len(qs)), nil
+	})
+	for name, auth := range map[string][]xssh.AuthMethod{
+		"none":                 nil,
+		"password":             {xssh.Password("anything")},
+		"empty password":       {xssh.Password("")},
+		"keyboard-interactive": {ki},
+	} {
+		c := dial(t, addr, &xssh.ClientConfig{User: plugintest.Guest, Auth: auth})
+		if out, _ := run(t, c, "whoami"); out != "guest\n" {
+			t.Errorf("guest by %s: %q", name, out)
+		}
+	}
+	for name, auth := range map[string][]xssh.AuthMethod{
+		"none":           nil,
+		"password":       {xssh.Password("anything")},
+		"empty password": {xssh.Password("")},
+	} {
+		cfg := &xssh.ClientConfig{User: "keyonly", Auth: auth, HostKeyCallback: xssh.InsecureIgnoreHostKey(), Timeout: 10 * time.Second}
+		if c, err := xssh.Dial("tcp", addr, cfg); err == nil {
+			c.Close()
+			t.Errorf("key-only account let in by %s", name)
+		}
+	}
+	c := dial(t, addr, &xssh.ClientConfig{User: "keyonly", Auth: []xssh.AuthMethod{xssh.PublicKeys(signer)}})
+	if out, _ := run(t, c, "whoami"); out != "keyonly\n" {
+		t.Errorf("keyonly by key: %q", out)
 	}
 }
 

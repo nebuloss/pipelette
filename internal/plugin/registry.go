@@ -24,9 +24,9 @@ const (
 	Stable       Maturity = "stable"
 )
 
-// AuthMethod is a way an account signs in. Every protocol with accounts
-// also accepts open accounts (any password, or none where the protocol
-// has a way to say so).
+// AuthMethod is a way an account signs in. On every protocol with
+// accounts, one without a password (and without keys) logs on without
+// one (AccountForm).
 type AuthMethod string
 
 const (
@@ -77,14 +77,13 @@ type Info struct {
 	// options.
 	Options []Field `json:"options,omitempty"`
 	// Auth, for a protocol, is how its accounts sign in. Empty: the
-	// protocol has no accounts (the small services). Protocols with the
-	// same Name share their accounts: every SSH server knows the SSH
-	// accounts.
+	// protocol has no accounts (the small services). Each server has
+	// its own accounts.
 	Auth []AuthMethod `json:"auth,omitempty"`
-	// AccountName, for a protocol whose account names have a form of
-	// their own, says how they read and checks them (account.go). None:
-	// any name.
-	AccountName *AccountName `json:"account_name,omitempty"`
+	// Account, for a protocol with accounts (and only for one), says
+	// what its accounts are: the name's form and check, the password's
+	// wording, SSH keys where AuthPublicKey is accepted (account.go).
+	Account *AccountForm `json:"account,omitempty"`
 	// Native, for a protocol, lists the devices it carries natively
 	// beyond the stream (landing.go): "record" for a terminal that edits
 	// lines itself. A backend on another device runs on the stream, the
@@ -132,12 +131,17 @@ func (i Info) Validate() error {
 			return fmt.Errorf("%s: unknown auth method %q", i.Name, m)
 		}
 	}
-	if i.AccountName != nil {
-		if len(i.Auth) == 0 {
-			return fmt.Errorf("%s: an account name form without accounts", i.Name)
-		}
-		if err := i.AccountName.validate(); err != nil {
+	switch {
+	case i.Account == nil && len(i.Auth) > 0:
+		return fmt.Errorf("%s: accounts without an account form", i.Name)
+	case i.Account != nil && len(i.Auth) == 0:
+		return fmt.Errorf("%s: an account form without accounts", i.Name)
+	case i.Account != nil:
+		if err := i.Account.validate(); err != nil {
 			return fmt.Errorf("%s: %w", i.Name, err)
+		}
+		if (i.Account.Keys != nil) != i.HasAuth(AuthPublicKey) {
+			return fmt.Errorf("%s: the account form has keys exactly when publickey is accepted", i.Name)
 		}
 	}
 	switch i.Maturity {

@@ -24,7 +24,7 @@ import (
 // (internal/secret), and every substitute is computed from the clear
 // password, so a substitute cannot be checked against an account: the
 // plain-text form is checked like a typed password; a substitute signs
-// on only to a guest account (any password accepted), and to another
+// on only to an account without a password (any password accepted), and to another
 // account answers I906 (automatic sign-on not allowed, sign-on display
 // follows). Both seeds and the substitute are session facts, for a
 // tester to check what the client computed.
@@ -152,8 +152,8 @@ func (a *app) autoSignOn() (requested bool, code, message string) {
 		for _, n := range names {
 			if u, ok := a.env.Users.Password(n, pw); ok {
 				a.signedOn(u)
-				if u.Guest {
-					return done(codeStarted, "guest")
+				if u.Open() {
+					return done(codeStarted, "no password")
 				}
 				return done(codeStarted, "password")
 			}
@@ -164,9 +164,9 @@ func (a *app) autoSignOn() (requested bool, code, message string) {
 		u, ok := a.env.Users.Lookup(n)
 		switch {
 		case !ok:
-		case u.Guest:
+		case u.Open():
 			a.signedOn(u)
-			return done(codeStarted, "guest")
+			return done(codeStarted, "no password")
 		case u.HasPassword():
 			return done(codeNotAllowed, "not checkable")
 		}

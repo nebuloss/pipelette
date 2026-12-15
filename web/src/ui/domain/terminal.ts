@@ -35,17 +35,15 @@ export class TerminalLogin {
       ...this.accounts.map((a) => ({
         value: String(a.id),
         label: a.name,
-        // Signed in by the server, an account that cannot log in by itself
-        // still opens: said, so it is not taken for a mistake.
-        hint: a.view.can_log_in ? undefined : 'cannot log in by itself; signed in all the same',
+        hint: a.signIn.label,
       })),
       { value: ASK, label: 'Ask at login (no autologin)' },
     ]
   }
 
-  /** The first account that can log in, else asking. */
+  /** The first account, else asking. */
   get fallback(): string {
-    const a = this.accounts.find((x) => x.view.can_log_in)
+    const a = this.accounts[0]
     return a === undefined ? ASK : String(a.id)
   }
 

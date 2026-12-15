@@ -15,11 +15,11 @@ x/crypto/ssh does it.
 | RFC 4253 (transport), 4344, 4419, 5656, 6668, 8268, 8308, 8332, 8709, 8731, strict kex | version exchange, binary packets, algorithm negotiation, key exchange, key derivation, re-keying, host key signatures | delegated | `TestLegacyProfile`, all tests (every connection negotiates) |
 | RFC 9142 | key exchange recommendations: SHA-1 kex SHOULD NOT | done: not in the `modern` profile, only in `legacy` | `TestLegacyProfile` |
 | RFC 4253 4.2 | identification string | done: `server_version` option, checked to start with `SSH-2.0-` | `TestOptionErrors` |
-| RFC 4252 5.1 | methods: password, publickey, keyboard-interactive, none (guest) | done (policy callbacks) | `TestPasswordExec`, `TestPublicKeyAndAgent`, `TestGuestAndKeyboardInteractive` |
+| RFC 4252 5.1 | methods: password, publickey, keyboard-interactive, none (an account without a password nor keys; it also takes any password) | done (policy callbacks; "none" decided per user by NoClientAuthCallback) | `TestPasswordExec`, `TestPublicKeyAndAgent`, `TestNoneAndKeyboardInteractive`, `TestNoPasswordAndKeyOnly` |
 | RFC 4252 5.4 | banner message | done: `banner` option | |
 | RFC 4252 8 | password change request (SSH_MSG_USERAUTH_PASSWD_CHANGEREQ) | refused: x/crypto/ssh has no server API for it | |
 | RFC 4252 9 | host-based authentication | refused (not offered) | |
-| RFC 4256 | keyboard-interactive with several prompts | done: password, plus `extra_prompt` | `TestGuestAndKeyboardInteractive` |
+| RFC 4256 | keyboard-interactive with several prompts | done: password, plus `extra_prompt` | `TestNoneAndKeyboardInteractive` |
 | RFC 4254 5 | channels, windows, flow control | delegated | |
 | RFC 4254 6.2 | pty-req: TERM, size in characters and pixels, encoded modes | done: TERM to the session, modes to the line discipline | `TestPtyShell` |
 | RFC 4254 6.3 | x11-req | refused (no X server), recorded | |

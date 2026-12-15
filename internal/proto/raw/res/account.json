@@ -1,0 +1,8 @@
+{
+  "name": { "label": "Name", "help": "Typed at login:." },
+  "password": {
+    "label": "Password",
+    "help": "Asked at Password: after login:.",
+    "none": "No password: anyone who knows the name logs on. login: is not followed by Password:, as login(1) does for an account whose password is empty."
+  }
+}

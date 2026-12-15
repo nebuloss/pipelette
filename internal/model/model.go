@@ -115,10 +115,9 @@ type Account struct {
 	Listener int64  `json:"listener_id"`
 	Name     string `json:"name"`
 	// Password is a stored hash (package secret), never a clear-text
-	// password. Empty: no password login.
+	// password. Empty: no password; the account then logs on without one,
+	// unless it has Keys, which are then its only way in.
 	Password string `json:"-"`
-	// Guest accepts any password, or none where the protocol allows it.
-	Guest bool `json:"guest"`
 	// Keys are SSH public keys in authorized_keys format.
 	Keys []Key `json:"keys"`
 	// Backend run after login unless the listener forces one; empty means
@@ -153,10 +152,7 @@ func (a Account) Validate() error {
 	if err := checkName(a.Name); err != nil {
 		errs = append(errs, err)
 	}
-	switch {
-	case a.Guest && a.Password != "":
-		errs = append(errs, errors.New("a guest has no password"))
-	case a.Password != "":
+	if a.Password != "" {
 		if err := secret.Check(a.Password); err != nil {
 			errs = append(errs, fmt.Errorf("password: %w", err))
 		}
@@ -167,9 +163,9 @@ func (a Account) Validate() error {
 	return errors.Join(errs...)
 }
 
-// CanLogIn reports whether some login method is configured. An account
-// that cannot log in is allowed (it is being set up), but the UI says so.
-func (a Account) CanLogIn() bool { return a.Guest || a.Password != "" || len(a.Keys) > 0 }
+// Open reports an account that logs on without a password: it has
+// neither a password nor keys.
+func (a Account) Open() bool { return a.Password == "" && len(a.Keys) == 0 }
 
 func checkName(n string) error {
 	if n == "" {

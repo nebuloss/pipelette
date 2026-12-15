@@ -88,14 +88,14 @@ func TestPromptFailures(t *testing.T) {
 
 func guests(t *testing.T) *auth.Users {
 	h, _ := secret.HashIterations("pw", 10)
-	us, err := auth.New([]model.Account{{Name: "test", Password: h}, {Name: "menu", Guest: true}})
+	us, err := auth.New([]model.Account{{Name: "test", Password: h}, {Name: "menu"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return us
 }
 
-func TestPromptGuestCarriedNameNoPassword(t *testing.T) {
+func TestPromptNoPasswordCarriedName(t *testing.T) {
 	out := &syncBuf{}
 	s := session.New(session.Params{Protocol: "test", Output: out})
 	u, err := Prompt(context.Background(), s, guests(t), Options{User: "menu"})
@@ -107,7 +107,7 @@ func TestPromptGuestCarriedNameNoPassword(t *testing.T) {
 	}
 }
 
-func TestPromptGuestTypedNameNoPassword(t *testing.T) {
+func TestPromptNoPasswordTypedName(t *testing.T) {
 	out := &syncBuf{}
 	s := session.New(session.Params{Protocol: "test", Output: out})
 	feed(t, s, out, [][2]string{{"login: ", "menu\r"}})
@@ -127,5 +127,28 @@ func TestPromptUnknownNameStillAsksPassword(t *testing.T) {
 	_, err := Prompt(context.Background(), s, guests(t), Options{User: "nobody", Attempts: 1, Delay: time.Millisecond})
 	if err != ErrFailed {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCheckOff(t *testing.T) {
+	f, tr := false, true
+	for _, c := range []struct {
+		login   *bool
+		account string
+		ok      bool
+	}{{nil, "", true}, {&tr, "", true}, {&f, "a", true}, {&f, "", false}, {nil, "a", false}, {&tr, "a", false}} {
+		if err := CheckOff(c.login, c.account); (err == nil) != c.ok {
+			t.Errorf("%v %q: %v", c.login, c.account, err)
+		}
+	}
+}
+
+func TestAs(t *testing.T) {
+	s := session.New(session.Params{Protocol: "test", Output: &syncBuf{}})
+	if u, err := As(s, guests(t), "test"); err != nil || u.Name != "test" || s.User() != "test" {
+		t.Errorf("%+v %v", u, err)
+	}
+	if _, err := As(s, guests(t), "nobody"); err != ErrNoAccount {
+		t.Errorf("nobody: %v", err)
 	}
 }

@@ -24,7 +24,7 @@ type Options struct {
 	Banner string
 	// User is a name the protocol already carried (rlogin header, telnet
 	// NEW-ENVIRON USER); only the password is asked for it, and none for
-	// a guest account.
+	// an account without a password (auth.User.Open).
 	User string
 	// Attempts before giving up; 0 means 3.
 	Attempts int
@@ -72,7 +72,8 @@ func Prompt(ctx context.Context, s *session.Session, users *auth.Users, opt Opti
 				continue
 			}
 		}
-		if u, ok := users.Lookup(name); ok && u.Guest {
+		// No password: login(1) asks none when the password is empty.
+		if u, ok := users.Lookup(name); ok && u.Open() {
 			s.SetUser(u.Name)
 			return u, nil
 		}
@@ -114,4 +115,36 @@ func readLine(s *session.Session) (string, error) {
 		}
 		return line, err
 	}
+}
+
+// ErrNoAccount is returned by As when the account is gone.
+var ErrNoAccount = errors.New("login is off, and the account sessions run as is gone")
+
+// As starts a session as one of the server's accounts without asking
+// anything: the server's login is off, and its "account" option names
+// who every connection runs as. The account's emulation and TERM apply
+// as after a login.
+func As(s *session.Session, users *auth.Users, name string) (auth.User, error) {
+	u, ok := users.Lookup(name)
+	if !ok {
+		s.Log().Warn("Login is off, and its account is gone", "user", name)
+		return auth.User{}, ErrNoAccount
+	}
+	s.SetUser(u.Name) // logs "User signed in"
+	s.SetFact("login", "off")
+	return u, nil
+}
+
+// CheckOff checks a server's "login" and "account" options: the account
+// is required when login is off, and only then. Whether the server has
+// it is the admin's check (package control).
+func CheckOff(login *bool, account string) error {
+	off := login != nil && !*login
+	switch {
+	case off && account == "":
+		return errors.New(`"login": false needs "account": one of this server's accounts, that every connection runs as`)
+	case !off && account != "":
+		return errors.New(`"account" is only used with "login": false`)
+	}
+	return nil
 }

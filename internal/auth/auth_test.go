@@ -29,7 +29,7 @@ func TestPassword(t *testing.T) {
 	line, _ := newKey(t)
 	us, err := New([]model.Account{
 		{Name: "test", Password: h, Backend: "echo"},
-		{Name: "guest", Guest: true},
+		{Name: "guest"},
 		{Name: "keyonly", Keys: []model.Key{{Line: line}}},
 	})
 	if err != nil {
@@ -43,11 +43,20 @@ func TestPassword(t *testing.T) {
 			t.Errorf("%q/%q accepted", c[0], c[1])
 		}
 	}
-	if _, ok := us.Password("guest", "anything"); !ok {
-		t.Error("guest refused")
+	// No password: any password, empty included.
+	for _, pw := range []string{"anything", ""} {
+		if _, ok := us.Password("guest", pw); !ok {
+			t.Errorf("guest/%q refused", pw)
+		}
 	}
-	if u, _ := us.Lookup("keyonly"); u.HasPassword() {
-		t.Error("key-only user has a password")
+	if u, _ := us.Lookup("keyonly"); u.HasPassword() || u.Open() {
+		t.Error("key-only user has a password, or is open")
+	}
+	if u, _ := us.Lookup("guest"); u.HasPassword() || !u.Open() {
+		t.Error("guest not open")
+	}
+	if u, _ := us.Lookup("test"); !u.HasPassword() || u.Open() {
+		t.Error("test open")
 	}
 }
 
@@ -70,14 +79,14 @@ func TestPublicKey(t *testing.T) {
 }
 
 func TestReplace(t *testing.T) {
-	us, _ := New([]model.Account{{Name: "a", Guest: true}})
-	if err := us.Replace([]model.Account{{Name: "b", Guest: true}, {Name: "bad", Keys: []model.Key{{Line: "ssh-ed25519 AAAA"}}}}); err == nil {
+	us, _ := New([]model.Account{{Name: "a"}})
+	if err := us.Replace([]model.Account{{Name: "b"}, {Name: "bad", Keys: []model.Key{{Line: "ssh-ed25519 AAAA"}}}}); err == nil {
 		t.Fatal("bad key accepted")
 	}
 	if _, ok := us.Lookup("a"); !ok {
 		t.Error("a failed Replace changed the table")
 	}
-	if err := us.Replace([]model.Account{{Name: "b", Guest: true}}); err != nil {
+	if err := us.Replace([]model.Account{{Name: "b"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := us.Lookup("a"); ok {

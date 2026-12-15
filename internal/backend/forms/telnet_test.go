@@ -34,7 +34,7 @@ func TestBadOptions(t *testing.T) {
 func TestOverTelnet(t *testing.T) {
 	addr := plugintest.Start(t, model.Listener{
 		Proto: "telnet", Backend: "forms", Term: "vt100",
-		Options: json.RawMessage(`{"offer":[],"login":false,"user":"test"}`),
+		Options: json.RawMessage(`{"offer":[],"login":false,"account":"test"}`),
 	})["telnet"]
 	c := plugintest.Dial(t, addr)
 	c.Expect("PIPELETTE VT100 FORMS MENU")
@@ -94,7 +94,7 @@ func TestHPBlockOverTelnet(t *testing.T) {
 func TestHPBlockFallback(t *testing.T) {
 	addr := plugintest.Start(t, model.Listener{
 		Proto: "telnet", Backend: "forms", Term: "hp2392",
-		Options: json.RawMessage(`{"offer":[],"login":false,"user":"test"}`),
+		Options: json.RawMessage(`{"offer":[],"login":false,"account":"test"}`),
 	})["telnet"]
 	c := plugintest.Dial(t, addr)
 	c.Expect("\x1b*s^\x11")

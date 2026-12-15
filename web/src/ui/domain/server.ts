@@ -144,9 +144,10 @@ export class Server {
   }
 
   /**
-   * Whether its login prompt is switched off (telnet's and raw's `login`
-   * option): then nobody signs in, and every connection runs as `runsAs`.
-   * A protocol without the option always signs in, or has no accounts.
+   * Whether its login prompt is switched off (the `login` option of telnet,
+   * raw and NS/VT): then nobody is asked anything, and every connection runs
+   * as `runsAs`, one of its accounts. A protocol without the option always
+   * signs in, or has no accounts.
    */
   loginOff(catalog: Catalog): boolean {
     const field = loginField(catalog, this.view.proto)
@@ -155,18 +156,16 @@ export class Server {
     return (v === undefined ? field.default : v) === false
   }
 
-  /** The name connections run as with login off (the `user` option). */
-  runsAs(catalog: Catalog): string {
-    const v = this.view.options?.[USER_OPTION]
-    if (typeof v === 'string' && v !== '') return v
-    const d = catalog.extension(KIND.protocol, this.view.proto)?.info.options?.find((f) => f.name === USER_OPTION)?.default
-    return typeof d === 'string' ? d : 'guest'
+  /** The account connections run as with login off (the `account` option); '' when none is named. */
+  get runsAs(): string {
+    const v = this.view.options?.[ACCOUNT_OPTION]
+    return typeof v === 'string' ? v : ''
   }
 }
 
-/** The protocol options that switch login off, and name who runs without it. */
+/** The protocol options that switch login off, and name the account that runs without it. */
 const LOGIN_OPTION = 'login'
-const USER_OPTION = 'user'
+const ACCOUNT_OPTION = 'account'
 
 function loginField(catalog: Catalog, proto: string) {
   return catalog.extension(KIND.protocol, proto)?.info.options?.find((f) => f.name === LOGIN_OPTION && f.type === 'bool')

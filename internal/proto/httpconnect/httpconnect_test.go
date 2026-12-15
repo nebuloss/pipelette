@@ -114,3 +114,26 @@ func TestProxyAuth(t *testing.T) {
 		t.Fatalf("through the tunnel: %q %v", b, err)
 	}
 }
+
+// An account without a password gets through with any password in
+// Proxy-Authorization, empty included; without the header it is still
+// asked (407).
+func TestNoPassword(t *testing.T) {
+	addr, port := start(t, httpconnect.Options{Auth: "password"})
+	target := "h:" + strconv.Itoa(port)
+	for _, pw := range []string{"", "anything"} {
+		c, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := bufio.NewReader(c)
+		if resp := request(t, c, r, "CONNECT "+target+" HTTP/1.1\r\n\r\n"); resp.StatusCode != 407 {
+			t.Fatalf("without credentials: %s", resp.Status)
+		}
+		cred := base64.StdEncoding.EncodeToString([]byte(plugintest.Guest + ":" + pw))
+		if resp := request(t, c, r, "CONNECT "+target+" HTTP/1.1\r\nProxy-Authorization: Basic "+cred+"\r\n\r\n"); resp.StatusCode != 200 {
+			t.Fatalf("guest/%q: %s", pw, resp.Status)
+		}
+		c.Close()
+	}
+}

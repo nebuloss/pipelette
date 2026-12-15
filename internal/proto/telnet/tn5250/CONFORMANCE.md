@@ -20,7 +20,7 @@ the reason given), **delegated** (handled by another component, named),
 | RFC 4777 5 | automatic sign-on: the server seed (crypto/rand, 8 bytes) in `SEND USERVAR "IBMRSEED"<seed> USERVAR "IBMSUBSPW" USERVAR VAR`, asked once the 5250 block mode starts | done: a second SEND after the first NEW-ENVIRON exchange | `TestSeedRequest`, `TestAutoSignOnPlain` |
 | RFC 4777 5 | plain-text password (IBMRSEED empty or zeros) checked against the account; the sign-on display skipped | done | `TestAutoSignOnPlain` |
 | RFC 4777 5 | "if the password is not valid, the sign-on panel is not bypassed" | done: the sign-on display, its message giving the code | `TestAutoSignOnWrong` |
-| RFC 4777 5.1, 5.2; bis-02 5.3 | DES (8 bytes), SHA-1 (20) and PBKDF2-HMAC-SHA-512 (64) password substitutes | done: computed (crypto/des, crypto/cipher CBC, crypto/sha1, crypto/sha256, crypto/sha512, crypto/pbkdf2), every published vector; told apart by length. Checked only for guest accounts, see Deviations | `TestPasswordSubstitutes`, `TestPasswordForm`, `TestAutoSignOnSubstituteGuest`, `TestAutoSignOnSubstituteHashed` |
+| RFC 4777 5.1, 5.2; bis-02 5.3 | DES (8 bytes), SHA-1 (20) and PBKDF2-HMAC-SHA-512 (64) password substitutes | done: computed (crypto/des, crypto/cipher CBC, crypto/sha1, crypto/sha256, crypto/sha512, crypto/pbkdf2), every published vector; told apart by length. Checked only for accounts without a password, see Deviations | `TestPasswordSubstitutes`, `TestPasswordForm`, `TestAutoSignOnSubstituteGuest`, `TestAutoSignOnSubstituteHashed` |
 | RFC 4777 5, 10 | IBMSENDCONFREC=YES: Startup Response Record before the first display (I902, I906, 0004) | done | `TestStartupResponse`, `TestAutoSignOn*` |
 | RFC 2877 8, RFC 4777 9 | printer terminal types IBM-3812-1, IBM-5553-B01; BINARY, EOR and TERMINAL-TYPE | done: a printer session; another IBM type with printer USERVARs is a printer refused (8903) | `TestPrinter`, `TestIsPrinter` |
 | RFC 2877 7, RFC 4777 8 | printer USERVARs DEVNAME, IBMIGCFEAT, IBMMSGQNAME, IBMMSGQLIB, IBMFONT, IBMFORMFEED, IBMTRANSFORM, IBMMFRTYPMDL, IBMPPRSRC1/2, IBMENVELOPE, IBMASCII899, IBMWSCSTNAME, IBMWSCSTLIB | done: session facts `tn5250.printer.<name>` (the binary ones in hexadecimal), logged, shown on the test job | `TestPrinter` |
@@ -55,8 +55,9 @@ the reason given), **delegated** (handled by another component, named),
 - **Password substitutes are not checked against accounts.** pipelette
   stores PBKDF2-SHA-256 hashes (internal/secret), and every RFC 4777
   substitute is computed from the clear password, so none can be checked
-  against a stored hash. A substitute signs on to a guest account (any
-  password accepted, as typed sign-ons do); for an account with a
+  against a stored hash. A substitute signs on to an account without a
+  password (any password accepted, as typed sign-ons do; the check fact
+  is "no password"); for an account with a
   password the server answers I906 ("automatic sign-on requested, but not
   allowed; a sign-on screen will be coming") and shows the sign-on
   display. The plain-text form is checked like a typed password. The

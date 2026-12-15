@@ -69,7 +69,12 @@ func TestExtensionSwitches(t *testing.T) {
 	}
 	var sv listenerView
 	saddr := freeAddr(t)
-	c.do("POST", "/api/listeners", map[string]any{"name": "sh", "enabled": true, "proto": "raw", "addr": saddr, "backend": "shell", "options": map[string]any{"login": false}}, &sv)
+	c.do("POST", "/api/listeners", map[string]any{"name": "sh", "enabled": true, "proto": "raw", "addr": saddr, "backend": "shell"}, &sv)
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", sv.ID), map[string]any{"name": "guest"}, nil)
+	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", sv.ID), map[string]any{"name": "sh", "proto": "raw", "addr": saddr, "backend": "shell",
+		"options": map[string]any{"login": false, "account": "guest"}}, &sv); st != 200 {
+		t.Fatalf("login off: %d", st)
+	}
 	conn := plugintest.Dial(t, saddr)
 	conn.Expect("$ ")
 	conn.Send("date\r\n")

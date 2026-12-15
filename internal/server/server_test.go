@@ -39,19 +39,39 @@ func TestMaxConns(t *testing.T) {
 	third.Expect("y")
 }
 
-// Without login, a session lands in the listener's backend, else the
-// default one, as the name in "user" (default guest).
+// Without login, a session runs as the server's "account": in the
+// listener's backend, else the account's, else the default one.
 func TestNoLoginBackend(t *testing.T) {
 	f := false
 	addrs := plugintest.Start(t,
-		model.Listener{Name: "user", Proto: "raw", Backend: "echo", Options: plugintest.Options(t, map[string]any{"login": f})},
-		model.Listener{Name: "forced", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "user": "ann"})},
+		model.Listener{Name: "forced", Proto: "raw", Backend: "echo", Options: plugintest.Options(t, map[string]any{"login": f, "account": plugintest.Guest})},
+		model.Listener{Name: "test", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "account": plugintest.User})},
+		model.Listener{Name: "echo", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "account": plugintest.EchoUser})},
+		model.Listener{Name: "gone", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "account": "nobody"})},
 	)
-	c := plugintest.Dial(t, addrs["user"])
+	c := plugintest.Dial(t, addrs["forced"])
 	c.Send("ping")
 	c.Expect("ping")
-	d := plugintest.Dial(t, addrs["forced"])
-	d.Expect("ann@pipelette:/$ ")
+	d := plugintest.Dial(t, addrs["test"])
+	d.Expect("test@pipelette:/$ ")
+	e := plugintest.Dial(t, addrs["echo"])
+	e.Send("pong")
+	e.Expect("pong")
+	// An account that is not there (control keeps it from happening):
+	// the connection is closed.
+	g := plugintest.Dial(t, addrs["gone"])
+	g.ExpectClosed()
+}
+
+// The "account" option is required with login off, and only then.
+func TestNoLoginNeedsAccount(t *testing.T) {
+	f, tr := false, true
+	srv := plugintest.NewServer(t, t.TempDir())
+	for _, o := range []map[string]any{{"login": f}, {"login": tr, "account": "test"}, {"account": "test"}} {
+		if err := srv.Check(model.Listener{Name: "x", Proto: "raw", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}); err == nil {
+			t.Errorf("%v accepted", o)
+		}
+	}
 }
 
 func TestLiveOpenReplaceClose(t *testing.T) {
@@ -128,7 +148,7 @@ func TestAccountsSwapLive(t *testing.T) {
 	c.Expect("$ ")
 	c.Close()
 	// r loses "test": its next login fails; r2, another server, keeps it.
-	plugintest.SetUsers(t, srv, "r", "raw", []model.Account{{Name: "other", Guest: true}})
+	plugintest.SetUsers(t, srv, "r", "raw", []model.Account{{Name: "other"}})
 	if _, ok := srv.Users("r").Lookup(plugintest.User); ok {
 		t.Fatal("test still an account of r")
 	}
@@ -145,7 +165,7 @@ func TestAccountsSwapLive(t *testing.T) {
 	if err := srv.SetAccounts("r", "raw", []model.Account{{Name: "x", Keys: []model.Key{{Line: key}}}}); err == nil {
 		t.Error("keys on a raw server accepted")
 	}
-	if err := srv.CheckAccount("echo", model.Account{Name: "x", Guest: true}); err == nil {
+	if err := srv.CheckAccount("echo", model.Account{Name: "x"}); err == nil {
 		t.Error("account on a server type without accounts accepted")
 	}
 }
@@ -160,7 +180,7 @@ func TestLoginTimeout(t *testing.T) {
 	f := false
 	addrs := plugintest.Start(t,
 		model.Listener{Name: "login", Proto: "raw", MaxConns: 1},
-		model.Listener{Name: "open", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "user": "ann"})},
+		model.Listener{Name: "open", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "account": plugintest.User})},
 		model.Listener{Name: "echo", Proto: "echo"},
 	)
 	silent := plugintest.Dial(t, addrs["login"])
@@ -170,7 +190,7 @@ func TestLoginTimeout(t *testing.T) {
 	next.Expect("login: ")
 
 	signed := plugintest.Dial(t, addrs["open"])
-	signed.Expect("ann@pipelette:/$ ")
+	signed.Expect("test@pipelette:/$ ")
 	time.Sleep(500 * time.Millisecond)
 	signed.Send("pwd\r")
 	signed.Expect("/\r\n")

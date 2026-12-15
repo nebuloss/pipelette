@@ -79,6 +79,9 @@ var forwardedGreeting string
 //go:embed res/options.json
 var optionsJSON []byte
 
+//go:embed res/account.json
+var accountJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "ssh",
@@ -91,6 +94,7 @@ func init() {
 		Maturity: plugin.Experimental,
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword, plugin.AuthPublicKey},
+		Account:  plugin.MustAccountForm(accountJSON, nil),
 		Server:   &plugin.ServerMeta{Title: "SSH", Group: plugin.ServeTerminal, Port: 2222, Emulation: true, ReportsTerm: true},
 	}, New)
 }
@@ -178,7 +182,9 @@ func (h *handler) serverConfig() *xssh.ServerConfig {
 			return p, nil
 		},
 		NoClientAuthCallback: func(c xssh.ConnMetadata) (*xssh.Permissions, error) {
-			if u, ok := users.Lookup(c.User()); ok && u.Guest {
+			// An account without a password (nor keys) needs no
+			// authentication: "none" succeeds, per user (RFC 4252 5.2).
+			if u, ok := users.Lookup(c.User()); ok && u.Open() {
 				return perms(u, "none"), nil
 			}
 			// The admin terminal, signed in already as this account.

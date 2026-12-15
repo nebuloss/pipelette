@@ -556,7 +556,7 @@ func TestAutoSignOnWrong(t *testing.T) {
 	expect(t, cl.next(), "5250 TEST MENU")
 }
 
-// Substitutes sign on to a guest account; the seeds and the substitute
+// Substitutes sign on to an account without a password; the seeds and the substitute
 // are facts a tester can check.
 func TestAutoSignOnSubstituteGuest(t *testing.T) {
 	cs := unhex(t, "B1C806D5D377D994")
@@ -580,7 +580,7 @@ func TestAutoSignOnSubstituteGuest(t *testing.T) {
 			facts := cl.facts()
 			want := map[string]string{
 				"tn5250.auto-signon":             "I902",
-				"tn5250.auto-signon.check":       "guest",
+				"tn5250.auto-signon.check":       "no password",
 				"tn5250.auto-signon.form":        f.form,
 				"tn5250.auto-signon.user":        "GUEST",
 				"tn5250.auto-signon.server-seed": strings.ToUpper(hex.EncodeToString(seed)),

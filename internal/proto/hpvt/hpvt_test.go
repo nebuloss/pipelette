@@ -599,7 +599,7 @@ func TestClientEcho(t *testing.T) {
 
 func TestNoLoginEcho(t *testing.T) {
 	f := false
-	c := dial(t, start(t, hpvt.Options{Login: &f}, "echo"))
+	c := dial(t, start(t, hpvt.Options{Login: &f, Account: "GUEST"}, "echo"))
 	// Synchronise with the echo backend's raw mode, then: exact bytes
 	// back, an empty read as CR.
 	c.Type("x")
@@ -644,19 +644,17 @@ func TestOptionErrors(t *testing.T) {
 	f := false
 	for _, o := range []any{
 		map[string]any{"bogus": 1},
-		hpvt.Options{User: "NOBODY"},
+		hpvt.Options{Account: "GUEST"}, // an account with the logon on
+		hpvt.Options{Login: &f},        // logon off without an account
 		hpvt.Options{Echo: "both"},
-		// Without logon the user is an MPE user name, of PIPELINE.
-		hpvt.Options{Login: &f, User: "nobody.pipeline"},
-		hpvt.Options{Login: &f, User: "1A"},
-		map[string]any{"account": "SYS"},
+		map[string]any{"user": "GUEST"},
 	} {
 		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err == nil {
 			t.Errorf("options %+v accepted", o)
 		}
 	}
-	for _, o := range []hpvt.Options{{Login: &f}, {Login: &f, User: "manager"}, {Echo: "client", Break: &f}} {
+	for _, o := range []hpvt.Options{{Login: &f, Account: "GUEST"}, {Echo: "client", Break: &f}} {
 		cfg := model.Listener{Proto: "hpvt", Addr: "127.0.0.1:0", Options: plugintest.Options(t, o)}
 		if err := plugintest.Prepare(t, cfg); err != nil {
 			t.Errorf("options %+v: %v", o, err)

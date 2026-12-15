@@ -1,5 +1,5 @@
 import type {
-  AccountNameInfo,
+  AccountFormInfo,
   AuthMethod,
   CatalogKind,
   Device,
@@ -19,19 +19,6 @@ export const KIND = {
   backend: 'backend',
   terminal: 'terminal',
 } as const
-
-/**
- * What an open account asks for, by type: SSH can say "no password needed"
- * in its protocol, so it asks for none; the others prompt and take any.
- */
-const OPEN_ACCESS: Record<string, string> = {
-  ssh: 'no password asked',
-}
-
-/** "any password", or "no password asked" over SSH. */
-export function openAccessPhrase(proto: string): string {
-  return OPEN_ACCESS[proto] ?? 'any password'
-}
 
 /** The emulation (backend) an account or a server gets when it names none (model.DefaultBackend). */
 export const DEFAULT_BACKEND = 'shell'
@@ -76,12 +63,12 @@ export class Extension {
 
   /** A protocol whose servers have accounts. */
   get hasAccounts(): boolean {
-    return this.auth.length > 0
+    return this.auth.length > 0 && this.info.account != null
   }
 
-  /** A protocol whose accounts can have SSH keys. */
-  get acceptsKeys(): boolean {
-    return this.auth.includes('publickey')
+  /** What its accounts are: name, password, keys; none for a protocol without accounts. */
+  get accountForm(): AccountFormInfo | undefined {
+    return this.info.account ?? undefined
   }
 
   /** A backend's landing (title, group, device...); none from a server that does not say. */
@@ -238,16 +225,12 @@ export class Catalog {
   }
 
   /**
-   * How the accounts of a server of that type are named, when their names
-   * have a form of their own (NS/VT's: MPE users).
+   * What the accounts of a server of that type are, as the protocol says:
+   * the name's label and rules, the password's wording and what having none
+   * means, SSH keys where they sign in. None: the type has no accounts.
    */
-  accountName(proto: string): AccountNameInfo | undefined {
-    return this.accountType(proto)?.info.account_name ?? undefined
-  }
-
-  /** Whether the accounts of a server of that type can have SSH keys. */
-  acceptsKeys(proto: string): boolean {
-    return this.accountType(proto)?.acceptsKeys === true
+  accountForm(proto: string): AccountFormInfo | undefined {
+    return this.accountType(proto)?.accountForm
   }
 
   /** "Telnet", "HP NS/VT": a protocol as people name it; its name when not built in. */

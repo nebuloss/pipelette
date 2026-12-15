@@ -22,8 +22,9 @@ func TestAccountName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.AccountName == nil || info.AccountName.Example != "MANAGER" {
-		t.Fatalf("account name %+v", info.AccountName)
+	if info.Account == nil || info.Account.Name.Example != "MANAGER" || info.Account.Name.Label != "MPE user" ||
+		info.Account.Password.Label != "User password" || info.Account.Keys != nil {
+		t.Fatalf("account form %+v", info.Account)
 	}
 	if n, err := info.CheckAccountName("manager"); err != nil || n != "MANAGER" {
 		t.Errorf("manager: %q %v", n, err)

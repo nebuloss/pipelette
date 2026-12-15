@@ -22,10 +22,14 @@ import (
 )
 
 // User is an account after login.
+//
+// An account is a name and an optional password (and SSH keys where the
+// protocol takes them). One without a password and without keys is open:
+// it logs on without a password, and any password given is accepted. One
+// with keys and no password logs on only with a key.
 type User struct {
 	ID             int64
 	Name           string
-	Guest          bool
 	Keys           []string
 	Backend        string
 	BackendOptions json.RawMessage
@@ -35,8 +39,14 @@ type User struct {
 	keys [][]byte // wire form of Keys, for comparison
 }
 
-// HasPassword reports whether the user can log in with a password.
-func (u User) HasPassword() bool { return u.hash != "" || u.Guest }
+// HasPassword reports whether the account has a password of its own.
+func (u User) HasPassword() bool { return u.hash != "" }
+
+// Open reports an account that logs on without a password: no password
+// and no keys. A protocol asks it for none where it can say so (no
+// Password: prompt, SSH "none", FTP 230 after USER), and takes any
+// password where the client sends one anyway.
+func (u User) Open() bool { return u.hash == "" && len(u.keys) == 0 }
 
 // Users is the live account table.
 type Users struct {
@@ -86,7 +96,6 @@ func build(a model.Account) (User, error) {
 	u := User{
 		ID:             a.ID,
 		Name:           a.Name,
-		Guest:          a.Guest,
 		Backend:        a.Backend,
 		BackendOptions: a.BackendOptions,
 		Term:           a.Term,
@@ -118,14 +127,15 @@ func (us *Users) get(name string) (User, bool) {
 // Lookup returns a user by name.
 func (us *Users) Lookup(name string) (User, bool) { return us.get(name) }
 
-// Password checks a name and password.
+// Password checks a name and password. An open account (User.Open)
+// takes any password; one with keys and no password takes none.
 func (us *Users) Password(name, password string) (User, bool) {
 	u, ok := us.get(name)
 	switch {
 	case !ok:
 		secret.Verify(dummy(), password)
 		return User{}, false
-	case u.Guest:
+	case u.Open():
 		return u, true
 	case u.hash == "":
 		secret.Verify(dummy(), password)

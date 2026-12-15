@@ -1,0 +1,8 @@
+{
+  "name": { "label": "Name", "help": "The SOCKS5 user name (RFC 1929), or the SOCKS4 user id. Checked only when the server's sign-in is \"password\"." },
+  "password": {
+    "label": "Password",
+    "help": "The SOCKS5 password (RFC 1929).",
+    "none": "No password: anyone who knows the name gets through. SOCKS5 takes any password with it, empty included; SOCKS4, which has no password, takes the name as its user id."
+  }
+}

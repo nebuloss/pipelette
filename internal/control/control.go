@@ -33,7 +33,8 @@ import (
 )
 
 // defaults is what a new database starts with: the classic listener set
-// and a guest account, so a fresh install answers at once.
+// and a guest account without a password, so a fresh install answers at
+// once.
 //
 //go:embed res/defaults.json
 var defaults []byte
@@ -101,7 +102,7 @@ func (c *Control) Seed(ctx context.Context) error {
 			accounts++
 		}
 	}
-	c.log.Info("Created a new database with the default servers and guest accounts", "listeners", len(d.Listeners), "accounts", accounts)
+	c.log.Info("Created a new database with the default servers and their guest accounts", "listeners", len(d.Listeners), "accounts", accounts)
 	return nil
 }
 
@@ -251,7 +252,10 @@ func (c *Control) view(l model.Listener, running map[string]server.Status) Liste
 
 func (c *Control) checkListener(ctx context.Context, l *model.Listener) error {
 	l.Normalize()
-	return invalid(c.srv.Check(*l))
+	if err := invalid(c.srv.Check(*l)); err != nil {
+		return err
+	}
+	return c.checkAccountOptions(ctx, *l)
 }
 
 // CreateListener validates, stores and (if enabled) opens a listener.
@@ -377,14 +381,15 @@ func (c *Control) Session(id uint64) *session.Session { return c.srv.Session(id)
 // ---- accounts
 
 // AccountView is an account as the admin UI sees it: never the hash.
+// Without a password it logs on without one, unless it has keys (then
+// only a key signs it in).
 type AccountView struct {
 	model.Account
 	HasPassword bool `json:"has_password"`
-	CanLogIn    bool `json:"can_log_in"`
 }
 
 func accountView(a model.Account) AccountView {
-	return AccountView{Account: a, HasPassword: a.Password != "", CanLogIn: a.CanLogIn()}
+	return AccountView{Account: a, HasPassword: a.Password != ""}
 }
 
 // Accounts returns every account.
@@ -423,11 +428,11 @@ func (c *Control) Account(ctx context.Context, id int64) (AccountView, error) {
 }
 
 // NewAccount is what the admin UI sends to create an account: the
-// password in clear, hashed here.
+// password in clear, hashed here; none, the account logs on without one
+// (or, with keys, only with a key).
 type NewAccount struct {
 	Name           string          `json:"name"`
 	Password       string          `json:"password"`
-	Guest          bool            `json:"guest"`
 	Keys           []string        `json:"keys"`
 	Backend        string          `json:"backend"`
 	BackendOptions json.RawMessage `json:"backend_options"`
@@ -436,16 +441,13 @@ type NewAccount struct {
 
 // CreateAccount validates, stores and activates an account.
 func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccount) (AccountView, error) {
-	a := model.Account{Listener: listener, Name: n.Name, Guest: n.Guest, Backend: n.Backend, BackendOptions: n.BackendOptions, Term: strings.TrimSpace(n.Term)}
+	a := model.Account{Listener: listener, Name: n.Name, Backend: n.Backend, BackendOptions: n.BackendOptions, Term: strings.TrimSpace(n.Term)}
 	for _, k := range n.Keys {
 		if strings.TrimSpace(k) != "" {
 			a.Keys = append(a.Keys, model.Key{Line: k})
 		}
 	}
 	if n.Password != "" {
-		if n.Guest {
-			return AccountView{}, invalid(errors.New("a guest has no password"))
-		}
 		h, err := secret.Hash(n.Password)
 		if err != nil {
 			return AccountView{}, err
@@ -476,14 +478,13 @@ func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccoun
 // keeps its stored value, so a rename does not resend the backend.
 type AccountChange struct {
 	Name           *string          `json:"name"`
-	Guest          *bool            `json:"guest"`
 	Backend        *string          `json:"backend"`
 	BackendOptions *json.RawMessage `json:"backend_options"`
 	Term           *string          `json:"term"`
 }
 
-// UpdateAccount changes an account's name, guest flag and backend.
-// Making an account a guest removes its password.
+// UpdateAccount changes an account's name, emulation and terminal type.
+// The account a login-off server runs as keeps its name (accountInUse).
 func (c *Control) UpdateAccount(ctx context.Context, id int64, ch AccountChange) (AccountView, error) {
 	return c.changeAccount(ctx, id, func(a *model.Account) error {
 		if ch.Term != nil {
@@ -492,31 +493,18 @@ func (c *Control) UpdateAccount(ctx context.Context, id int64, ch AccountChange)
 		if ch.Name != nil {
 			a.Name = *ch.Name
 		}
-		if ch.Guest != nil {
-			a.Guest = *ch.Guest
-		}
 		if ch.Backend != nil {
 			a.Backend = *ch.Backend
 		}
 		if ch.BackendOptions != nil {
 			a.BackendOptions = *ch.BackendOptions
 		}
-		if a.Guest {
-			a.Password = ""
-		}
 		return nil
-	}, func(a model.Account) error {
-		if a.Guest {
-			if err := c.st.SetPassword(ctx, a.ID, ""); err != nil {
-				return err
-			}
-		}
-		return c.st.UpdateAccount(ctx, a)
-	})
+	}, func(a model.Account) error { return c.st.UpdateAccount(ctx, a) })
 }
 
-// SetPassword sets an account's password from clear text; "" removes
-// password login.
+// SetPassword sets an account's password from clear text; "" removes it:
+// the account then logs on without one, or, with keys, only with a key.
 func (c *Control) SetPassword(ctx context.Context, id int64, password string) (AccountView, error) {
 	var h string
 	if password != "" {
@@ -526,9 +514,6 @@ func (c *Control) SetPassword(ctx context.Context, id int64, password string) (A
 		}
 	}
 	return c.changeAccount(ctx, id, func(a *model.Account) error {
-		if a.Guest && h != "" {
-			return errors.New("a guest has no password")
-		}
 		a.Password = h
 		return nil
 	}, func(a model.Account) error { return c.st.SetPassword(ctx, a.ID, a.Password) })
@@ -567,11 +552,19 @@ func (c *Control) DeleteKey(ctx context.Context, id, key int64) (AccountView, er
 }
 
 // DeleteAccount removes an account. Sessions already logged in go on.
+// The account a login-off server runs as is not removed (accountInUse).
 func (c *Control) DeleteAccount(ctx context.Context, id int64) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, err := c.st.Account(ctx, id)
 	if err != nil {
+		return err
+	}
+	l, err := c.st.Listener(ctx, a.Listener)
+	if err != nil {
+		return err
+	}
+	if err := invalid(accountInUse(l, a.Name, "removed")); err != nil {
 		return err
 	}
 	if err := c.st.DeleteAccount(ctx, id); err != nil {
@@ -590,6 +583,7 @@ func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.
 	if err != nil {
 		return AccountView{}, err
 	}
+	before := a.Name
 	if err := edit(&a); err != nil {
 		return AccountView{}, invalid(err)
 	}
@@ -599,6 +593,11 @@ func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.
 		return AccountView{}, err
 	}
 	c.srv.NormalizeAccount(l.Proto, &a)
+	if a.Name != before {
+		if err := invalid(accountInUse(l, before, "renamed")); err != nil {
+			return AccountView{}, err
+		}
+	}
 	if err := invalid(c.srv.CheckAccount(l.Proto, a)); err != nil {
 		return AccountView{}, err
 	}

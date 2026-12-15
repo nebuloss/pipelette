@@ -75,7 +75,7 @@ type app struct {
 }
 
 func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOptions) error {
-	login, user := o.Login, o.User
+	login, user := o.Login, o.Account
 	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ftMode: o.IndFile}
 	c.Lock()
 	if e, ok := c.Handler(telnet.OptTN3270E).(*e3270); ok && e.agreed() {

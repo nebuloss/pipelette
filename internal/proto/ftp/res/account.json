@@ -1,0 +1,8 @@
+{
+  "name": { "label": "Name", "help": "Sent with USER." },
+  "password": {
+    "label": "Password",
+    "help": "Sent with PASS after USER.",
+    "none": "No password: anyone who knows the name logs on. USER is answered 230 at once (RFC 959 allows it), with no PASS asked; a PASS sent anyway is answered 202."
+  }
+}

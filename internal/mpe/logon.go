@@ -234,7 +234,8 @@ func hello(ctx context.Context, s *session.Session, users *auth.Users, rest stri
 	if _, ok := GroupDir(s.Files(), id.Home, id.Group); !ok {
 		return auth.User{}, id, Err(1436)
 	}
-	if u.Guest {
+	// MPE asks only for the passwords that are set.
+	if u.Open() {
 		return u, id, nil
 	}
 	var signed auth.User

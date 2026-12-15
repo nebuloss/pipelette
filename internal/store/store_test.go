@@ -188,10 +188,10 @@ func TestMigrateAccountsPerServer(t *testing.T) {
 		return out
 	}
 	ssh := names(10)
-	if len(ssh) != 2 || ssh["ann"].Password != "h" || ssh["ann"].Backend != "menu" || len(ssh["ann"].Keys) != 1 || !ssh["bob"].Guest {
+	if len(ssh) != 2 || ssh["ann"].Password != "h" || ssh["ann"].Backend != "menu" || len(ssh["ann"].Keys) != 1 || !ssh["bob"].Open() {
 		t.Errorf("ssh: %+v", ssh)
 	}
-	if legacy := names(11); len(legacy) != 1 || !legacy["bob"].Guest {
+	if legacy := names(11); len(legacy) != 1 || !legacy["bob"].Open() {
 		t.Errorf("ssh-legacy (only bob selected): %+v", legacy)
 	}
 	if tel := names(12); len(tel) != 1 || tel["ann"].Password != "h2" || len(tel["ann"].Keys) != 0 {
@@ -309,9 +309,9 @@ func TestMigrateMPEAccounts(t *testing.T) {
 		6: "bob", // telnet: unchanged
 	}, map[int64]string{
 		1: ``,
-		2: `{"login":false,"user":"OPS"}`,
+		2: `{"login":false,"account":"OPS"}`, // 012: the account OPS
 		3: ``,
-		4: `{"login":false}`,
+		4: `{"login":false,"account":"GUEST"}`,
 	})
 }
 
@@ -347,7 +347,7 @@ func TestMigrateMPEOneAccount(t *testing.T) {
 		13: "USER", 14: "USER", 15: "USER",
 	}, map[int64]string{
 		1:  `{"echo":"client"}`,
-		4:  `{"login":false,"user":"OPS","echo":"server"}`,
+		4:  `{"login":false,"echo":"server","account":"OPS"}`, // 012: the account OPS
 		5:  ``,
 		8:  ``,
 		10: ``,
@@ -356,5 +356,100 @@ func TestMigrateMPEOneAccount(t *testing.T) {
 	var n int
 	if err := s.db.QueryRow(`SELECT count(*) FROM pragma_table_info('accounts') WHERE name = 'attrs'`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("attrs column left: %d %v", n, err)
+	}
+}
+
+// A database of migration 011: guests become accounts without a password
+// (keys dropped); an account that could not log in gets a random
+// password; the "user" of a login-off telnet, raw or NS/VT server
+// becomes an account of that server, found or made without a password.
+// The dev container's guests (guest on ssh 1; echo, menu, shell on
+// telnet 3 and ssh 4; USER on NS/VT 8, 10, 11) stay open.
+func TestMigrateAccountsNameAndPassword(t *testing.T) {
+	ctx := context.Background()
+	const h = "pbkdf2-sha256$10$c2FsdA$aGFzaA"
+	s := openAt(t, 11,
+		`INSERT INTO listeners (id, uid, name, enabled, proto, transport, addr, backend, backend_options, term, max_conns, options) VALUES
+			(1, 'u1', 'ssh', 1, 'ssh', 'tcp', ':22', '', '', 'vt100', 32, ''),
+			(3, 'u3', 'telnet', 1, 'telnet', 'tcp', ':23', '', '', 'vt100', 32, '{"banner":"hi"}'),
+			(4, 'u4', 'ssh-legacy', 1, 'ssh', 'tcp', ':2222', '', '', 'vt100', 32, ''),
+			(8, 'u8', 'vt8', 1, 'hpvt', 'tcp', ':1570', '', '', 'hp2392', 32, ''),
+			(10, 'u10', 'vt10', 1, 'hpvt', 'tcp', ':1571', 'mpe', '', 'hp2392', 32, ''),
+			(11, 'u11', 'vt11', 1, 'hpvt', 'tcp', ':1572', 'forms', '', 'hp2392', 32, ''),
+			(20, 'u20', 'raw-menu', 1, 'raw', 'tcp', ':5002', 'menu', '', 'vt100', 32, '{"login":false}'),
+			(21, 'u21', 'raw-ann', 1, 'raw', 'tcp', ':5003', '', '', 'vt100', 32, '{"login":false,"user":"ann","echo":true}'),
+			(22, 'u22', 'tn-bad', 1, 'telnet', 'tcp', ':2323', '', '', 'vt100', 32, '{"user":"no body","login":false}'),
+			(23, 'u23', 'vt-off', 1, 'hpvt', 'tcp', ':1573', '', '', 'hp2392', 32, '{"login":false,"user":"mgr"}'),
+			(24, 'u24', 'vt-off2', 1, 'hpvt', 'tcp', ':1574', '', '', 'hp2392', 32, '{"login":false}')`,
+		`INSERT INTO accounts (id, uid, listener_id, name, password, guest, backend, backend_options) VALUES
+			(1, 'a1', 1, 'guest', '', 1, 'menu', ''),
+			(2, 'a2', 3, 'echo', '', 1, 'echo', ''),
+			(3, 'a3', 3, 'menu', '', 1, 'menu', ''),
+			(4, 'a4', 3, 'shell', '', 1, '', ''),
+			(5, 'a5', 4, 'echo', '', 1, 'echo', ''),
+			(6, 'a6', 4, 'menu', '', 1, 'menu', ''),
+			(7, 'a7', 4, 'shell', '', 1, '', ''),
+			(8, 'a8', 8, 'USER', '', 1, '', ''),
+			(9, 'a9', 10, 'USER', '', 1, '', ''),
+			(10, 'a10', 11, 'USER', '', 1, '', ''),
+			(11, 'a11', 1, 'test', '`+h+`', 0, '', ''),
+			(12, 'a12', 1, 'keys', '', 0, '', ''),
+			(13, 'a13', 1, 'nothing', '', 0, '', ''),
+			(14, 'a14', 4, 'guestkey', '', 1, '', ''),
+			(15, 'a15', 21, 'ann', '`+h+`', 0, 'echo', ''),
+			(16, 'a16', 23, 'MGR', '', 0, '', '')`,
+		`INSERT INTO account_keys (account_id, line) VALUES (12, 'ssh-ed25519 AAAA k'), (14, 'ssh-ed25519 AAAA g')`)
+	for _, id := range []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14} {
+		a, err := s.Account(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !a.Open() {
+			t.Errorf("guest %d %s: not open (password %q, %d keys)", id, a.Name, a.Password, len(a.Keys))
+		}
+	}
+	if a, _ := s.Account(ctx, 11); a.Password != h {
+		t.Errorf("test's password changed: %q", a.Password)
+	}
+	if a, _ := s.Account(ctx, 12); a.Password != "" || len(a.Keys) != 1 {
+		t.Errorf("key-only account changed: %+v", a)
+	}
+	// Could not log in: still cannot, with a real hash nobody knows.
+	for _, id := range []int64{13, 16} {
+		a, _ := s.Account(ctx, id)
+		if a.Open() || a.Password == "" || a.Password[0] == '!' {
+			t.Errorf("account %d %s opened: %q", id, a.Name, a.Password)
+		}
+		if err := a.Validate(); err != nil {
+			t.Errorf("account %d: %v", id, err)
+		}
+	}
+	checkMigrated(t, s, nil, map[int64]string{
+		1:  ``,
+		3:  `{"banner":"hi"}`,
+		20: `{"login":false,"account":"guest"}`,
+		21: `{"login":false,"echo":true,"account":"ann"}`,
+		22: `{"login":false,"account":"guest"}`,
+		23: `{"login":false,"account":"MGR"}`,
+		24: `{"login":false,"account":"GUEST"}`,
+	})
+	// The accounts the options name: found (ann, MGR, with their
+	// password) or made without a password.
+	for l, want := range map[int64]string{20: "guest", 21: "ann", 22: "guest", 23: "MGR", 24: "GUEST"} {
+		as, err := s.AccountsOf(ctx, l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(as) != 1 || as[0].Name != want || as[0].UID == "" {
+			t.Errorf("server %d: accounts %+v, want %s", l, as, want)
+			continue
+		}
+		if open := as[0].Open(); open != (want != "ann" && want != "MGR") {
+			t.Errorf("server %d: %s open %v", l, want, open)
+		}
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT count(*) FROM pragma_table_info('accounts') WHERE name = 'guest'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("guest column left: %d %v", n, err)
 	}
 }

@@ -47,14 +47,25 @@ existing extension updated, and an entry in `DECISIONS.md`.
    the admin UI offers its accounts only those methods. No `Auth`: the
    protocol's servers have no accounts.
 
-   **Account names:** a protocol whose account names have a form of
-   their own (NS/VT's are MPE users of the account PIPELINE: `MANAGER`)
-   describes it in a `res/account.json` (label, help, example, the name
-   of its own logon dialog) and passes it as
-   `AccountName: plugin.MustAccountName(accountJSON, check)`, where
-   `check(name)` validates a name and returns it as it is stored (upper
-   case, say). The admin API stores names that way and refuses others;
-   the admin UI shows the label and help where an account is named.
+   **Accounts:** an account is a name and an optional password (and SSH
+   keys where `AuthPublicKey` is accepted). Without a password it logs
+   on without one (`auth.User.Open`: ask for none where the protocol can
+   say so, take any password where the client sends one anyway); with
+   keys and no password, only a key signs it in. A protocol with `Auth`
+   describes its accounts in a `res/account.json` and passes it as
+   `Account: plugin.MustAccountForm(accountJSON, check)`: the name's
+   label, help and example; the password's label, help and `none`, what
+   an account without one does on this protocol, said plainly; `keys`
+   (label, help) exactly when it takes keys; the name of its own logon
+   dialog, if any. `check(name)` (or nil) validates a name and returns
+   it as it is stored (NS/VT: an MPE user, upper case). The admin API
+   stores names that way and refuses others; the admin UI draws an
+   account's list, page and new-account dialog from the form alone.
+   A protocol whose login can be switched off names the account its
+   connections then run as in an option of type `account`
+   (`login.CheckOff`, `login.As`): the admin refuses an account the
+   server does not have, and keeps that one from being removed or
+   renamed.
 
 3. **Options are yours.** The core passes the listener's `options`
    (`transport_options`, `backend_options`) untouched. Decode them with
@@ -96,7 +107,8 @@ existing extension updated, and an entry in `DECISIONS.md`.
 
 8. **Test with the kit** (`internal/plugintest`):
    - `plugintest.Start(t, config.Listener{...})` runs a real server on
-     loopback with the accounts `test`/`secret`, `guest`, and `echo`
+     loopback with the accounts `test`/`secret`, `guest` (no password),
+     and `echo`
      (whose backend is echo), named as the protocol stores names when
      they have a form of their own (`plugintest.AccountName`: `TEST` on
      NS/VT);

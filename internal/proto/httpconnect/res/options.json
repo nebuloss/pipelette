@@ -1,4 +1,4 @@
 [
   { "name": "auth", "label": "Sign in", "type": "choice", "choices": ["none", "password"], "default": "none",
-    "help": "none: any client is let through (Proxy-Authorization, if sent, is logged, not checked). password: Basic Proxy-Authorization checked against this server's accounts; a client without it is answered 407." }
+    "help": "none: any client is let through (Proxy-Authorization, if sent, is logged, not checked). password: Basic Proxy-Authorization checked against this server's accounts (one without a password takes any); a client without it is answered 407." }
 ]

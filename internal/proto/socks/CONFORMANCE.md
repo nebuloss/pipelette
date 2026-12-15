@@ -16,7 +16,7 @@ the reason given), **delegated** (handled by another component, named),
 | RFC 1928 4 | BIND, UDP ASSOCIATE | refused: reply X'07' command not supported (nothing is bound on the network) | `TestSOCKS5Bind` |
 | RFC 1928 5 | ATYP IPv4, DOMAINNAME, IPv6 | done (logged, the host does not pick the server); others X'08' | `TestSOCKS5` |
 | RFC 1928 6 | replies: X'00' succeeded, X'05' refused when no server listens on the port | done; BND.ADDR is 0.0.0.0:0 | `TestSOCKS5` |
-| RFC 1929 2 | VER 1, ULEN/UNAME/PLEN/PASSWD; STATUS 0 or failure, then close | done, against the server's accounts | `TestSOCKS5Password` |
+| RFC 1929 2 | VER 1, ULEN/UNAME/PLEN/PASSWD; STATUS 0 or failure, then close | done, against the server's accounts; an account without a password takes any PASSWD, empty included | `TestSOCKS5Password`, `TestNoPassword` |
 | SOCKS4 | CONNECT, USERID; reply VN 0, CD 90 granted / 91 rejected | done | `TestSOCKS4And4A` |
 | SOCKS4 | BIND | refused: CD 91 | |
 | SOCKS4 | identd check of USERID (CD 92, 93) | n/a: USERID is logged only | |
@@ -26,7 +26,9 @@ the reason given), **delegated** (handled by another component, named),
 
 - The destination host is not resolved or checked: the port picks one of
   pipelette's servers (DECISIONS.md, "Proxies: the port picks the server").
-- With `auth: password`, SOCKS4 is rejected (CD 91): it cannot carry one.
+- With `auth: password`, SOCKS4 is rejected (CD 91), as it cannot carry a
+  password, unless its USERID names an account without a password: that
+  one gets through (`TestNoPassword`).
 - A proxy is never its own target.
 
 ## Interoperability notes

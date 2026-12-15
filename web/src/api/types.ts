@@ -93,8 +93,7 @@ export interface ExtensionInfo {
   options?: FieldSpec[]
   /**
    * A protocol's ways for its accounts to sign in. Absent or empty: that
-   * server type has no accounts (the small services). Every type with
-   * accounts also takes open ones (`guest`).
+   * server type has no accounts (the small services).
    */
   auth?: AuthMethod[] | null
   /**
@@ -103,10 +102,10 @@ export interface ExtensionInfo {
    */
   native?: Device[] | null
   /**
-   * A protocol whose account names have a form of their own (plugin
-   * AccountName): NS/VT's are MPE users of the account PIPELINE.
+   * What a protocol's accounts are (plugin.AccountForm), present exactly
+   * when it has accounts: the account screens are drawn from it alone.
    */
-  account_name?: AccountNameInfo | null
+  account?: AccountFormInfo | null
   /** A protocol's servers, as a new one is offered (plugin.ServerMeta). */
   server?: ServerMetaInfo | null
   /** A backend's landing: its emulation (plugin.Landing). */
@@ -142,14 +141,29 @@ export interface LandingInfo {
   terms?: string[] | null
 }
 
-/** How a protocol's account names read (plugin.AccountName). */
-export interface AccountNameInfo {
-  /** Replaces "Name": "MPE user". */
-  label: string
-  /** What is allowed, and how the account logs on. */
-  help?: string
-  /** A name as it should be written: "MANAGER". */
-  example?: string
+/**
+ * What a protocol's accounts are (plugin.AccountForm): a name and an
+ * optional password, SSH keys where the protocol takes them.
+ */
+export interface AccountFormInfo {
+  name: {
+    /** "Name", "MPE user". */
+    label: string
+    /** What is allowed, and how the account logs on. */
+    help?: string
+    /** A name as it should be written: "MANAGER". */
+    example?: string
+  }
+  password: {
+    /** "Password", "User password". */
+    label: string
+    /** Where it is asked. */
+    help?: string
+    /** What an account without a password does on this protocol, plainly. */
+    none: string
+  }
+  /** Present only where SSH public keys sign in. */
+  keys?: { label: string; help?: string } | null
   /** Its own logon dialog: "MPE HELLO user.PIPELINE". */
   logon?: string
 }
@@ -280,12 +294,11 @@ export interface AccountView {
   /** The server it signs in to, fixed at creation. */
   listener_id: number
   name: string
-  guest: boolean
   keys: KeyView[] | null
   backend?: string
   backend_options?: Options
+  /** Without one it logs on without a password, unless it has keys: then only a key. */
   has_password: boolean
-  can_log_in: boolean
 }
 
 /**
@@ -295,8 +308,8 @@ export interface AccountView {
 export interface NewAccountBody {
   name: string
   term?: string
+  /** None: it logs on without a password (with keys, only with a key). */
   password?: string
-  guest?: boolean
   keys?: string[]
   backend?: string
   backend_options?: Options
@@ -310,8 +323,6 @@ export interface NewAccountBody {
 export interface AccountChangeBody {
   name?: string
   term?: string
-  /** true removes the password. */
-  guest?: boolean
   backend?: string
   backend_options?: Options
 }
