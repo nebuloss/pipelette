@@ -12,5 +12,7 @@
   "kf21": "Shift-F9", "kf22": "Shift-F10", "kf23": "Shift-F11", "kf24": "Shift-F12",
   "kmous": "Mouse", "kHOM": "Shift-Home", "kEND": "Shift-End", "kLFT": "Shift-Left", "kRIT": "Shift-Right",
   "kIC": "Shift-Insert", "kDC": "Shift-Delete", "kNXT": "Shift-PageDown", "kPRV": "Shift-PageUp",
-  "kind": "Shift-Down", "kri": "Shift-Up"
+  "kind": "Shift-Down", "kri": "Shift-Up",
+  "kil1": "InsertLine", "kdl1": "DeleteLine", "kclr": "Clear", "kel": "ClearToEOL", "ked": "ClearToEOS",
+  "kprt": "Print", "khlp": "Help", "kcan": "Cancel"
 }

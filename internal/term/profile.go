@@ -89,6 +89,8 @@ type meta struct {
 	UTF8     bool              `json:"utf8"`
 	Identity *identityJSON     `json:"identity"`
 	Extra    map[string]string `json:"extra"`
+	// Note says what a partial entry leaves out; it ends the summary.
+	Note string `json:"note"`
 }
 
 type identityJSON struct {
@@ -211,6 +213,9 @@ func newCapProfile(e *Entry, m meta) (*capProfile, error) {
 	if summary == "" {
 		summary = e.Names[0]
 	}
+	if m.Note != "" {
+		summary += " (" + m.Note + ")"
+	}
 	p.info = plugin.Info{Name: e.Names[0], Summary: summary, Specs: m.Specs, Maturity: m.Maturity}
 	if err := p.info.Validate(); err != nil {
 		return nil, err
@@ -270,7 +275,15 @@ func (p *capProfile) computeFeatures() map[screen.Feature]bool {
 // on DECCKM (VT100 User Guide, "Cursor Key Mode").
 func (p *capProfile) computeKeys() map[string]string {
 	keys := map[string]string{}
-	for name, seq := range p.entry.Strings {
+	// In name order, so two capabilities with one sequence always give
+	// the same name.
+	names := make([]string, 0, len(p.entry.Strings))
+	for name := range p.entry.Strings {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		seq := p.entry.Strings[name]
 		if _, ok := keyNames[name]; !ok || seq == "" {
 			continue
 		}

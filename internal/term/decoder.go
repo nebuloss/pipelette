@@ -105,9 +105,11 @@ func (d *Decoder) Flush() []Key {
 	for len(d.pending) > 0 {
 		n, k := d.next(d.pending)
 		if n == 0 {
-			// Incomplete: give it out raw, byte by byte for an ESC.
+			// Incomplete: give it out raw, byte by byte for an ESC or
+			// another control character, whole for a partial UTF-8
+			// character.
 			n = 1
-			if d.pending[0] != 0x1b {
+			if d.pending[0] >= 0x80 {
 				n = len(d.pending)
 			}
 			k = d.match(d.pending[:n])
@@ -128,9 +130,10 @@ func (d *Decoder) match(seq []byte) Key {
 
 // next decodes one key at the start of b; n is 0 when more is needed.
 func (d *Decoder) next(b []byte) (int, Key) {
-	if b[0] == 0x1b {
+	if b[0] == 0x1b || d.prefix[string(b[:1])] {
 		// The longest known key sequence wins, so VT52 keys (ESC A) and
-		// ECMA-48 ones are both found.
+		// ECMA-48 ones are both found, and so are keys that start with
+		// another control character (TeleVideo's SOH @ CR for F1).
 		for l := min(len(b), 16); l >= 2; l-- {
 			if _, ok := d.keys[string(b[:l])]; ok {
 				if l == len(b) || !d.prefix[string(b[:l+1])] {
@@ -141,6 +144,8 @@ func (d *Decoder) next(b []byte) (int, Key) {
 		if d.prefix[string(b)] {
 			return 0, Key{}
 		}
+	}
+	if b[0] == 0x1b {
 		n, kind := vtparse.Split(b)
 		if kind == vtparse.Incomplete {
 			return 0, Key{}
