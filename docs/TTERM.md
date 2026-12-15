@@ -37,7 +37,7 @@ No rlogin, SUPDUP, raw TCP, rsh, RFC 2217 or WebSocket.
 | SEND-LOCATION (RFC 779) | yes: recorded (`info`), hex or decimal IP decoded | |
 | CHARSET (RFC 2066) | yes: answered when the client asks (not offered) | |
 | Kermit | yes: the shell's `kermit -s` / `kermit -r` | checked with C-Kermit 10.0 over raw, telnet, SSH |
-| IND$FILE | yes: DFT mode, from the 3270 menu's command line | checked with s3270 |
+| IND$FILE | yes: DFT and CUT modes, from the 3270 menu's command line (telnet option `ind_file`) | checked with s3270 in both modes |
 | FTP (RFC 959) | yes: passive only, on the session's files | checked with curl and ftplib |
 | Serial | no (local port) | RFC 2217 with a virtual COM driver, already planned |
 | HP NS/VT | no | not planned: HP's own protocol, no public specification |

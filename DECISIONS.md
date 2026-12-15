@@ -707,3 +707,20 @@ not offered.
 - A terminfo field ending in `@` cancels only as `name@`: strings such as
   `ich1=\E[@` had been dropped from several ncurses entries (linux, ansi,
   xterm-256color...).
+
+## IND$FILE CUT mode (2026-12-15)
+
+CUT (frames through a 24x80 screen) is the host side of x3270's
+`ft_cut.c`, checked byte for byte against the VM/CMS host frames in
+x3270's `ft_cut.trc` (kept as test data with its BSD notice). The telnet
+option `ind_file` picks the mode: `auto` uses DFT when the terminal's
+query reply has a DDM reply, else CUT, as a real host does; `dft` and
+`cut` force one, so an unmodified emulator (whose query always has DDM,
+like s3270) can be tested in CUT. The option lives in the telnet core
+because block modes get their settings through `telnet.BlockOptions`.
+Undocumented points chosen by us: a bad frame from the terminal is
+answered with a '<' frame laid out like a data request, and after 5 tries
+the transfer aborts (8198); PF1, CLEAR and PA2 resend the current frame;
+each download frame starts with a quadrant selector so a resend decodes
+alike; a missing file gets an abort frame with TRANS34 and no start.
+The translation tables are protocol constants and stay in Go.
