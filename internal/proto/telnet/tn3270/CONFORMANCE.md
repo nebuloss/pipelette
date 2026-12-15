@@ -28,11 +28,17 @@ the reason given), **delegated** (handled by another component, named),
 | GA23-0059 | Read Modified answers (AID, cursor, SBA + data), short reads | done | `TestClassic` |
 | GA23-0059 | Read Partition Query; Query Replies (Usable Area, Color, Highlighting, Implicit Partition) | done, for -E and DYNAMIC | `TestEnhanced` |
 | CP037 | EBCDIC to Unicode | done (`cp037.txt`) | `TestEBCDIC` |
+| IND$FILE (x3270 `ft_dft.c`) | DFT structured fields D0: open FT:DATA / FT:MSG, data insert, get, close, end-of-file error | done, on the session's file system; ASCII CRLF converted on the host side, binary unchanged | `TestIndFile`, `TestParseIndFile`, s3270 |
+| IND$FILE | CUT mode (data through the screen buffer) | refused: DFT only; every emulator that queries the DDM reply takes DFT | |
 
 ## Deviations
 
 - The application uses Erase/Write Alternate for every panel, so models
   3 to 5 (and IBM-DYNAMIC's query size) get their whole screen.
+- IND$FILE has no published specification; the formats are those of
+  x3270's emulator side, the reference implementation. The command is
+  typed on the menu's Option line (TSO or CMS syntax), and file names are
+  paths in the session's file system, tried as typed, then in lower case.
 - No SNA: there is no BIND, so screen sizes come from the device type and
   the Query Replies.
 
@@ -40,5 +46,9 @@ the reason given), **delegated** (handled by another component, named),
 
 - s3270 4.3: TN3270E by default; `N:` before the host forces classic
   TN3270. In both, it sends IBM-3278-n-E and answers the query.
+  `Transfer()` in DFT mode, ASCII CRLF and binary, both directions:
+  files arrive identical (9000 random bytes, text with CRLF). x3270
+  leaves the last Close of the message channel unanswered: the host waits
+  2 s for it, no more.
 - TTerm for Linux 2.1.2: TN3270 and TN3270E with LU name, associate and
   Express Logon Feature options (docs/TTERM.md).

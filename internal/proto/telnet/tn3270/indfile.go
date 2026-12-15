@@ -169,7 +169,12 @@ func (a *app) message(ctx context.Context, text string) error {
 	if _, err := a.expect(ctx, dataInsert([]byte(text+"$")), trInsertAck); err != nil {
 		return err
 	}
-	_, err := a.expect(ctx, dftField(trCloseReq), trCloseReply)
+	// x3270 ends the transfer on the message itself and leaves this
+	// close unanswered; other emulators answer it. Wait briefly.
+	if err := a.wsf(dftField(trCloseReq)); err != nil {
+		return err
+	}
+	_, _, err := a.readTimeout(ctx, 2*time.Second)
 	return err
 }
 

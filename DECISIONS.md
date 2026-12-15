@@ -620,3 +620,14 @@ Connections and API calls were already stored.
 - Their specs cite the ncurses entry: the manuals' form numbers were not
   at hand, and none is invented. No identification query is declared:
   these terminals' answerback is not standard.
+
+## IND$FILE from x3270's emulator side (2026-12-15)
+
+IBM never published IND$FILE's DFT exchange. The host side follows
+x3270's `ft_dft.c` (the emulator side every open-source 3270 emulator
+copies): open FT:DATA, data inserts or gets until the end-of-file error,
+close, then open FT:MSG with "TRANS03 ..." for success. The command line
+is the 3270 menu's Option field, so the emulator's usual "type the
+command and press Enter" start works. CUT mode is not served: emulators
+that answer the query with a DDM reply use DFT. The files are the
+session's copy of the emulated file system, like SFTP's.
