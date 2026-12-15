@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { api, type LogQuery } from '../../api/client'
 import type { LogRecord } from '../../api/types'
 import type { Server } from '../domain/server'
 import { sameDayStamp } from '../format/time'
 import { useLoader } from '../hooks'
-import { Card, Chip, ErrorState, Freshness, Loading, Muted, SearchField, Segmented, Stack, Table, Td, Tr } from '../primitives'
+import { Card, Chip, CopyButton, ErrorState, Freshness, KeyValue, Loading, Modal, Muted, Overline, SearchField, Segmented, Stack, Table, Td, Tr } from '../primitives'
 
 type Level = NonNullable<LogQuery['level']>
 
@@ -22,16 +22,83 @@ const LIMIT = 500
 
 const toneOf = (level: string) => (level === 'ERROR' ? 'error' : level === 'WARN' ? 'warn' : level === 'INFO' ? 'ok' : 'neutral')
 
-/** The attributes that say where a record comes from, first; the rest after, by name. */
-const FIRST = ['listener', 'session', 'proto', 'remote', 'user']
+/** Where a record comes from: these fields, by these names, in this order. */
+const SOURCE: [string, string][] = [
+  ['listener', 'Server'],
+  ['session', 'Session'],
+  ['proto', 'Protocol'],
+  ['user', 'User'],
+  ['remote', 'Remote'],
+  ['terminal', 'Admin terminal'],
+]
+/** Fields that say what went wrong: shown whole, apart. */
+const PROBLEM = ['err', 'error', 'reason']
+/** Fields only the program uses. */
+const HIDDEN = ['listener_id']
 
-function attrsOf(r: LogRecord, server: boolean): [string, string][] {
-  const all = Object.entries(r.attrs ?? {}).filter(([k]) => !(server && k === 'listener'))
-  const rank = (k: string) => {
-    const i = FIRST.indexOf(k)
-    return i < 0 ? FIRST.length : i
-  }
-  return all.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+/** A short "where": server, session, who, for the table's row. */
+function whereOf(r: LogRecord, server: boolean): string {
+  const a = r.attrs ?? {}
+  return [
+    !server && a.listener,
+    a.session !== undefined && `session ${a.session}`,
+    a.user,
+    a.remote,
+  ]
+    .filter((x): x is string => typeof x === 'string' && x !== '')
+    .join(' · ')
+}
+
+/** The record as text, to paste into an issue or a message. */
+function asText(r: LogRecord): string {
+  const fields = Object.entries(r.attrs ?? {}).map(([k, v]) => `${k}=${v}`)
+  return [`${r.time} ${r.level} ${r.msg}`, ...fields].join('\n')
+}
+
+/** One log record, in full: when, where it comes from, every field. */
+function LogDetail({ record: r, onClose }: { record: LogRecord; onClose: () => void }) {
+  const a = r.attrs ?? {}
+  const source = SOURCE.filter(([k]) => a[k] !== undefined).map(([k, label]): [string, string] => [label, a[k] ?? ''])
+  const problems = PROBLEM.filter((k) => a[k] !== undefined)
+  const known = new Set([...SOURCE.map(([k]) => k), ...PROBLEM, ...HIDDEN])
+  const rest = Object.entries(a)
+    .filter(([k]) => !known.has(k))
+    .sort(([x], [y]) => x.localeCompare(y))
+  return (
+    <Modal title="Log record" onClose={onClose} size="lg">
+      <Stack>
+        <div className="flex flex-wrap items-center gap-3">
+          <Chip tone={toneOf(r.level)}>{r.level.toLowerCase()}</Chip>
+          <span className="font-medium text-on-surface">{r.msg}</span>
+          <span className="flex-grow" />
+          <CopyButton label="Copy record" value={asText(r)} />
+        </div>
+        <KeyValue
+          items={[
+            // The exact instant: what gets matched against a client's own log.
+            ['Time', <span className="tabular-nums">{r.time}</span>],
+            ...source,
+          ]}
+        />
+        {problems.map((k) => (
+          <div key={k}>
+            <Overline as="div">{k === 'reason' ? 'Reason' : 'Error'}</Overline>
+            <pre className="m-0 mt-1 whitespace-pre-wrap break-words rounded-md bg-surface-low px-3 py-2 font-mono text-xs text-on-surface">
+              {a[k]}
+            </pre>
+          </div>
+        ))}
+        {rest.length > 0 && (
+          <div>
+            <Overline as="div">Details</Overline>
+            <div className="mt-2">
+              <KeyValue items={rest.map(([k, v]): [string, ReactNode] => [k, <code className="break-all text-xs">{v}</code>])} />
+            </div>
+          </div>
+        )}
+      </Stack>
+    </Modal>
+  )
 }
 
 /**
@@ -42,6 +109,7 @@ function attrsOf(r: LogRecord, server: boolean): [string, string][] {
 export function LogsCard({ server }: { server?: Server }) {
   const [level, setLevel] = useState<Level>('info')
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState<LogRecord | null>(null)
   const query: LogQuery = { level, q: q.trim(), limit: LIMIT }
   const { data, error, loading, reload, refreshing, updatedAt } = useLoader(
     (signal) => (server !== undefined ? api.logs.of(server.uid, query, signal) : api.logs.all(query, signal)),
@@ -74,31 +142,28 @@ export function LogsCard({ server }: { server?: Server }) {
         ) : data.length === 0 ? (
           <Muted>Nothing logged{q !== '' ? ' that matches' : ''} at this level.</Muted>
         ) : (
-          <Table head={['Time', 'Level', 'Message', 'Details']} cap>
+          <Table head={['Time', 'Level', 'Message', 'Where']} cap>
             {data.map((r) => (
-              <Tr key={r.seq}>
+              <Tr key={r.seq} onClick={() => setOpen(r)} selected={open?.seq === r.seq}>
                 <Td muted nowrap mono>
                   {sameDayStamp(r.time)}
                 </Td>
                 <Td nowrap>
                   <Chip tone={toneOf(r.level)}>{r.level.toLowerCase()}</Chip>
                 </Td>
-                <Td nowrap>
-                  {r.msg}
-                  {server === undefined && r.attrs?.listener !== undefined && <Muted size="xs"> · {r.attrs.listener}</Muted>}
-                </Td>
                 <Td>
-                  <span className="font-mono text-xs break-all text-on-surface-variant">
-                    {attrsOf(r, true)
-                      .map(([k, v]) => `${k}=${v}`)
-                      .join('  ')}
-                  </span>
+                  {r.msg}
+                  {PROBLEM.some((k) => r.attrs?.[k] !== undefined) && <Muted size="xs"> · {r.attrs?.err ?? r.attrs?.error ?? r.attrs?.reason}</Muted>}
+                </Td>
+                <Td muted>
+                  <span className="text-xs">{whereOf(r, server !== undefined)}</span>
                 </Td>
               </Tr>
             ))}
           </Table>
         )}
       </Stack>
+      {open !== null && <LogDetail record={open} onClose={() => setOpen(null)} />}
     </Card>
   )
 }
