@@ -1,0 +1,43 @@
+# Written for pipelette; there is no terminfo entry for this terminal.
+# Sources: what TTerm for Linux 2.1.2 accepts in its T27 emulation (its
+# parser and key tables, read for pipelette), cross-checked with the
+# TD730/TD830 System Reference Manual (Burroughs 1093788, appendix E).
+# Character mode only: forms mode, field delimiters (FS GS RS US), pages,
+# search, the status lines and the function-key loads are left out.
+#
+# cup: ESC " column row, both + 0x20, column first. clear: FF (clear the
+# page and home). Attributes are markers that take one cell (xmc#1); each
+# one replaces the previous, so sgr picks one. TTerm maps SI to blink and
+# CAN to underline (the TD830 manual says the opposite); TTerm is
+# followed. No cr: TTerm's CR adds a line feed by default (ExpandDataCR).
+# The keyboard is local: only TRANSMIT, SPECIFY and host-loaded function
+# keys send anything, so no key capability is listed.
+t27|UNISYS-T27|UNISYS-TD830|td830|Unisys T27 (TTerm for Linux emulation),
+	cols#80,
+	lines#24,
+	xmc#1,
+	bel=^G,
+	blink=^O,
+	bold=^Z,
+	clear=^L,
+	cub1=^H,
+	cud1=\n,
+	cuf1=\EC,
+	cup=\E"%p2%' '%+%c%p1%' '%+%c,
+	cuu1=^S,
+	dch1=\E|P,
+	dl1=\EM,
+	ed=\EJ,
+	el=\EK,
+	home=^T,
+	ht=^I,
+	ich1=\E@,
+	il1=\EL,
+	invis=^Y,
+	rev=^N,
+	rmso=^W,
+	rmul=^W,
+	sgr=%?%p7%t\031%e%p1%p3%|%t\016%e%p4%t\017%e%p2%t\030%e%p6%t\032%e\027%;,
+	sgr0=^W,
+	smso=^N,
+	smul=^X,

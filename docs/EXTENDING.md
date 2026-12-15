@@ -111,10 +111,16 @@ files, terminal types and screens are files embedded at build time.
 1. Export the terminfo entry unchanged from ncurses:
    `infocmp -1 -x wy60 > internal/term/profiles/wy60.ti`, and keep the
    provenance comment the other files have.
+   No ncurses entry? Write one in terminfo source from the terminal's
+   manual or what its emulator accepts, with a header comment giving the
+   sources and what is left out (see `t27.ti`, `v103.ti`). Attributes
+   that take a screen cell are `xmc#1` with an `sgr`; check the file with
+   `tic -c` on dev-build.
 2. Add its entry to `internal/term/profiles/profiles.json`: the documents
    it follows (`specs`), `maturity`, `utf8`, its identification (`query`
-   and a regular expression for the `reply`), and `extra` capabilities for
-   features terminfo has no name for (`XDHLT`, `XDWL`, `XALN`...).
+   and a regular expression for the `reply`), `extra` capabilities for
+   features terminfo has no name for (`XDHLT`, `XDWL`, `XALN`, `XEOM`...),
+   and a `note` saying what a partial entry leaves out.
 3. `go test ./internal/term ./internal/screens`: every screen is drawn on
    every terminal type, so a broken capability shows up at once.
 

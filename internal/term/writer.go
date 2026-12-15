@@ -20,10 +20,16 @@ type capWriter struct {
 	charset    screen.Charset
 	acs        map[rune]byte
 	enacsSent  bool
+	// cookie is set for a terminal whose attributes take a screen cell
+	// (terminfo xmc, "magic cookie"); attrOn tells whether a cookie
+	// other than "normal" is in force, so a reset with nothing to
+	// reset does not cost a cell.
+	cookie bool
+	attrOn bool
 }
 
 func (p *capProfile) NewWriter(w io.Writer, cols, rows int) screen.Writer {
-	cw := &capWriter{p: p, w: w, cols: cols, rows: rows}
+	cw := &capWriter{p: p, w: w, cols: cols, rows: rows, cookie: p.entry.Number("xmc") > 0}
 	if acsc, ok := p.strs["acsc"]; ok {
 		cw.acs = map[rune]byte{}
 		for i := 0; i+1 < len(acsc); i += 2 {
@@ -36,7 +42,21 @@ func (p *capProfile) NewWriter(w io.Writer, cols, rows int) screen.Writer {
 func (c *capWriter) Name() string              { return c.p.info.Name }
 func (c *capWriter) Size() (int, int)          { return c.cols, c.rows }
 func (c *capWriter) Has(f screen.Feature) bool { return c.p.Has(f) }
+
+// Flush sends what was drawn, followed by the profile's XEOM string when
+// it has one: block-mode terminals keep their keyboard locked until the
+// host ends its message.
 func (c *capWriter) Flush() error {
+	if c.buf.Len() == 0 {
+		return nil
+	}
+	if eom, ok := c.p.strs["XEOM"]; ok {
+		c.buf.WriteString(eom)
+	}
+	return c.flush()
+}
+
+func (c *capWriter) flush() error {
 	if c.buf.Len() == 0 {
 		return nil
 	}
@@ -59,7 +79,7 @@ func (c *capWriter) put(name string, params ...any) error {
 	}
 	c.buf.WriteString(StripPadding(s))
 	if c.buf.Len() > 32<<10 {
-		return c.Flush()
+		return c.flush()
 	}
 	return nil
 }
@@ -74,7 +94,13 @@ func (c *capWriter) first(names ...string) error {
 	return fmt.Errorf("%s: %w", strings.Join(names, "/"), screen.ErrUnsupported)
 }
 
-func (c *capWriter) Clear() error      { return c.put("clear") }
+func (c *capWriter) Clear() error {
+	if c.cookie {
+		// The cookies went with the screen.
+		c.attrOn = false
+	}
+	return c.put("clear")
+}
 func (c *capWriter) ClearToEOL() error { return c.put("el") }
 func (c *capWriter) ClearToEOS() error { return c.put("ed") }
 
@@ -114,10 +140,20 @@ func (c *capWriter) Text(s string) error {
 }
 
 func (c *capWriter) ResetAttr() error {
+	if c.cookie && !c.attrOn {
+		// Nothing to end, and a "normal" cookie would take a cell.
+		return nil
+	}
 	if err := c.put("sgr0"); err != nil {
 		return err
 	}
-	// sgr0 may also switch the character set back (xterm's does).
+	c.attrOn = false
+	return c.keepCharset()
+}
+
+// keepCharset sends smacs again after a capability that may have switched
+// the character set back (xterm's sgr0 does).
+func (c *capWriter) keepCharset() error {
 	if c.charset == screen.LineDrawing {
 		c.charset = screen.ASCII
 		return c.SetCharset(screen.LineDrawing)
@@ -125,23 +161,87 @@ func (c *capWriter) ResetAttr() error {
 	return nil
 }
 
+// sgrParams are the attributes in the order of the sgr capability's
+// parameters (terminfo(5), "Highlighting, Underlining, and Visible
+// Bells"): standout, underline, reverse, blink, dim, bold, invisible.
+var sgrParams = []struct {
+	cap   string
+	param int
+	on    func(screen.Attr) bool
+}{
+	{"smul", 2, func(a screen.Attr) bool { return a.Underline }},
+	{"rev", 3, func(a screen.Attr) bool { return a.Reverse }},
+	{"blink", 4, func(a screen.Attr) bool { return a.Blink }},
+	{"dim", 5, func(a screen.Attr) bool { return a.Dim }},
+	{"bold", 6, func(a screen.Attr) bool { return a.Bold }},
+	{"invis", 7, func(a screen.Attr) bool { return a.Invisible }},
+}
+
+// SetAttr sets the attributes. One attribute goes out as sgr0 and its own
+// capability. Several go out as one sgr when the terminal has it, since
+// separate capabilities need not combine (a TeleVideo-style ESC G n
+// replaces the previous one). On a terminal whose attributes take a cell
+// (xmc), sgr is always used, without a reset first, so a change costs one
+// cell; the text after it shifts right by that cell, as on the terminal.
 func (c *capWriter) SetAttr(a screen.Attr) error {
-	if err := c.ResetAttr(); err != nil {
-		return err
+	var params [9]any
+	for i := range params {
+		params[i] = 0
 	}
 	var unsupported []string
+	n := 0
+	for _, x := range sgrParams {
+		if !x.on(a) {
+			continue
+		}
+		if !c.p.has(x.cap) {
+			unsupported = append(unsupported, x.cap)
+			continue
+		}
+		params[x.param-1] = 1
+		n++
+	}
+	_, hasSGR := c.p.strs["sgr"]
+	switch {
+	case n == 0 && c.cookie:
+		if err := c.ResetAttr(); err != nil {
+			return err
+		}
+	case hasSGR && (n > 1 || c.cookie):
+		if c.charset == screen.LineDrawing {
+			params[8] = 1
+		}
+		if err := c.put("sgr", params[:]...); err != nil {
+			return err
+		}
+		c.attrOn = true
+		if err := c.keepCharset(); err != nil {
+			return err
+		}
+	default:
+		if err := c.ResetAttr(); err != nil {
+			return err
+		}
+		for _, x := range sgrParams {
+			if params[x.param-1] == 1 {
+				if err := c.put(x.cap); err != nil {
+					return err
+				}
+				c.attrOn = true
+			}
+		}
+	}
 	for _, x := range []struct {
 		on  bool
 		cap string
-	}{
-		{a.Bold, "bold"}, {a.Dim, "dim"}, {a.Italic, "sitm"}, {a.Underline, "smul"},
-		{a.Blink, "blink"}, {a.Reverse, "rev"}, {a.Invisible, "invis"}, {a.Strike, "smxx"},
-	} {
+	}{{a.Italic, "sitm"}, {a.Strike, "smxx"}} {
 		if !x.on {
 			continue
 		}
 		if err := c.put(x.cap); err != nil {
 			unsupported = append(unsupported, x.cap)
+		} else {
+			c.attrOn = true
 		}
 	}
 	if err := c.color(a.Fg, "setaf", "setf", "setrgbf"); err != nil {

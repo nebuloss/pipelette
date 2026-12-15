@@ -76,7 +76,7 @@ func TestParseSource(t *testing.T) {
 demo|demo-alias|A demo terminal,
 	am, cols#80, it#0x8,
 	cup=\E[%i%p1%d;%p2%dH, el=\E[K$<3>,
-	comma=a\,b, gone@,
+	comma=a\,b, gone@, ich1=\E[@, xmc@,
 	use=other, use=more,
 next|second entry,
 	bel=^G,
@@ -95,6 +95,12 @@ next|second entry,
 	}
 	if v, _ := e.String("comma"); v != "a,b" {
 		t.Errorf("comma %q", v)
+	}
+	if _, ok := e.String("gone"); ok || e.Number("xmc") != -1 {
+		t.Error("cancelled capability present")
+	}
+	if v, _ := e.String("ich1"); v != "\x1b[@" {
+		t.Errorf("a value ending with @ taken for a cancellation: %q", v)
 	}
 	if v, _ := e.String("use"); v != "other,more" {
 		t.Errorf("use %q", v)

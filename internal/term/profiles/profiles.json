@@ -1,5 +1,5 @@
 {
-  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names).",
+  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names); XEOM: sent after each block of output, for block-mode terminals whose keyboard stays locked until the host ends its message. note: what a partial entry leaves out, shown in its summary. Entries without an ncurses source (t27, vip7800, 97801, v103, v105, mcdp12, freedom100, icl7561, wang2110) are written for pipelette from TTerm for Linux's emulation tables.",
   "ansi": {
     "specs": [
       {
@@ -375,5 +375,185 @@
       }
     ],
     "maturity": "experimental"
+  },
+  "t27": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's Unisys T27 emulation tables"
+      },
+      {
+        "id": "Unisys 1196904",
+        "title": "T27 Programming Reference Manual (1987)",
+        "url": "https://archive.decromancer.ca/bitsavers.org/pdf/burroughs/Terminal/T27/1196904_T27_Programming_Reference_Manual_198708.pdf"
+      },
+      {
+        "id": "Burroughs 1093788",
+        "title": "TD730/TD830 System Reference Manual (1979), appendix E",
+        "url": "https://archive.decromancer.ca/bitsavers.org/pdf/burroughs/terminal/TD83x/1093788_TD730_TD830_System_Reference_Manual_Nov79.pdf"
+      }
+    ],
+    "maturity": "experimental",
+    "note": "character mode only: no forms mode, pages or function-key loads; the keyboard is local",
+    "extra": {
+      "XEOM": "^C"
+    }
+  },
+  "vip7800": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's Bull VIP7800 emulation tables"
+      },
+      {
+        "id": "ncurses vip",
+        "title": "Bull Questar 3155-7800 (the ncurses terminfo entry, used to cross-check: no public VIP7800 manual)"
+      }
+    ],
+    "maturity": "experimental",
+    "note": "character mode only: no form or text mode, field types or status line"
+  },
+  "97801": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's Siemens 97801 emulation tables"
+      },
+      {
+        "id": "Terms 97801 terminfo",
+        "title": "97801-Siemens-Terminal (SINIX), the terminfo entry Terms publishes",
+        "url": "http://www.terms.de/knowhow/3.htm"
+      },
+      {
+        "id": "DEC EK-VT220-RM-002",
+        "title": "VT220 Programmer Reference Manual"
+      }
+    ],
+    "maturity": "experimental",
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8"
+    }
+  },
+  "v103": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's Stratus V103 emulation tables"
+      },
+      {
+        "id": "Stratus R242-00",
+        "title": "V103 Terminal Programmer's Guide (1990)",
+        "url": "https://invisible-island.net/archives/shuford/terminal/r242-00_v103_prog.pdf.gz"
+      },
+      {
+        "id": "ncurses tvi955",
+        "title": "TeleVideo 955 (the ncurses terminfo entry, used to cross-check)"
+      }
+    ],
+    "maturity": "experimental",
+    "identity": {
+      "query": "\\EM",
+      "reply": "^V10[23] "
+    }
+  },
+  "v105": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's Stratus V105 emulation tables"
+      },
+      {
+        "id": "DEC EK-VT220-RM-002",
+        "title": "VT220 Programmer Reference Manual"
+      }
+    ],
+    "maturity": "experimental",
+    "extra": {
+      "XALN": "\\E#8"
+    }
+  },
+  "mcdp12": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's McDonnell Douglas P12 emulation tables"
+      },
+      {
+        "id": "ncurses p12-m",
+        "title": "MDC Prism-12 in MDC emulation mode (the ncurses terminfo entry, used to cross-check: no public P12 manual)"
+      }
+    ],
+    "maturity": "experimental",
+    "note": "MCDP mode only: no ANSI or MF40 personality, message line or protected fields",
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[<1[0-3](;[0-9]+)*c$"
+    }
+  },
+  "freedom100": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's Liberty Freedom One emulation tables"
+      },
+      {
+        "id": "Liberty LIT001-01-1",
+        "title": "Freedom ONE Series User's Guide (1987)",
+        "url": "https://archive.decromancer.ca/bitsavers.org/pdf/libertyElectronics/freedom_one/LIT001-01-1_Freedom_ONE_Series_Users_Guide_1987.pdf"
+      },
+      {
+        "id": "ncurses f100",
+        "title": "Liberty Freedom model 100 (the ncurses terminfo entry, used to cross-check)"
+      }
+    ],
+    "maturity": "experimental",
+    "note": "no line drawing",
+    "identity": {
+      "query": "\\EM",
+      "reply": "^FRONE,"
+    }
+  },
+  "icl7561": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's ICL 7561 emulation tables"
+      }
+    ],
+    "maturity": "experimental",
+    "note": "partial: a forms terminal; no erase, insert or delete, scrolling, line drawing or identification, and only SEND transmits",
+    "extra": {
+      "XEOM": "^C"
+    }
+  },
+  "wang2110": {
+    "specs": [
+      {
+        "id": "TTerm 2.1.2",
+        "title": "recovered from TTerm for Linux's Wang 2110 emulation tables"
+      },
+      {
+        "id": "DEC EK-VT220-RM-002",
+        "title": "VT220 Programmer Reference Manual"
+      }
+    ],
+    "maturity": "experimental",
+    "note": "partial: VT220 base only; no Wang native modes, status line or Wang private key set",
+    "identity": {
+      "query": "\\E[c",
+      "reply": "^\\x1b\\[\\?77(;[0-9]+)*c$"
+    },
+    "extra": {
+      "XDHLT": "\\E#3",
+      "XDHLB": "\\E#4",
+      "XDWL": "\\E#6",
+      "XSWL": "\\E#5",
+      "XALN": "\\E#8",
+      "XDA2": "\\E[>c"
+    }
   }
 }

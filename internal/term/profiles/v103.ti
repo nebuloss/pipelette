@@ -1,0 +1,92 @@
+# Written for pipelette; FTX's v103 terminfo is not public and ncurses has
+# none. Sources: what TTerm for Linux 2.1.2 accepts in its Stratus V103
+# emulation (its parser and key tables, read for pipelette), cross-checked
+# with ncurses' tvi955 (the V102/V103 screen side is essentially a
+# TeleVideo 955, vt100.net/shuford). The V103 Terminal Programmer's
+# Guide (Stratus R242-00) is the terminal's manual; it was not checked
+# line by line.
+# Left out: pages, protect mode, block mode, the user and status lines,
+# monitor mode, printing and key programming.
+#
+# cup: ESC = row column, both + 0x20, row first; column 80 and beyond is
+# ESC = row ~ (column - 0x30). Attributes (ESC G code) take one cell by
+# default, which is TTerm's default (ESC F 0): xmc#1, and sgr builds the
+# one code (1 invisible, 2 blink, 4 reverse, 8 underline). Half intensity
+# is ESC ) ... ESC ( and takes no cell. Line drawing: ESC $ ... ESC %,
+# the TeleVideo letters ncurses' tvi955 uses.
+# Keys are the V103's (Up ^P, F1 ^A space CR); TTerm's V102 also
+# announces v103 but has the TVI955 keyboard, so its arrows will show as
+# control characters.
+v103|STRATUS-V103|v102|Stratus V103 (TTerm for Linux emulation),
+	cols#80,
+	lines#24,
+	xmc#1,
+	acsc=0_`RjHkGlFmEnIqKtMuLvOwNxJ,
+	bel=^G,
+	blink=\EG2,
+	cbt=\EI,
+	clear=\E*,
+	cr=\r,
+	csr=\E[%i%p1%d;%p2%dr,
+	cub1=^H,
+	cud1=^V,
+	cuf1=^L,
+	cup=\E=%p1%' '%+%c%?%p2%{79}%>%t~%p2%{48}%-%c%e%p2%' '%+%c%;,
+	cuu1=^K,
+	dch1=\EW,
+	dim=\E),
+	dl1=\ER,
+	ed=\EY,
+	el=\ET,
+	home=^^,
+	ht=^I,
+	ich1=\EQ,
+	il1=\EE,
+	invis=\EG1,
+	kbs=^H,
+	kcbt=\EI,
+	kcub1=^B,
+	kcud1=^N,
+	kcuf1=^F,
+	kcuu1=^P,
+	kdch1=^?,
+	kf1=^A\s\r,
+	kf2=^AA\r,
+	kf3=^AB\r,
+	kf4=^AC\r,
+	kf5=^AD\r,
+	kf6=^AE\r,
+	kf7=^AF\r,
+	kf8=^AG\r,
+	kf9=^AH\r,
+	kf10=^AI\r,
+	kf11=^AJ\r,
+	kf12=^AK\r,
+	kf13=^A`\r,
+	kf14=^Aa\r,
+	kf15=^Ab\r,
+	kf16=^Ac\r,
+	kf17=^Ad\r,
+	kf18=^Ae\r,
+	kf19=^Af\r,
+	kf20=^Ag\r,
+	kf21=^Ah\r,
+	kf22=^Ai\r,
+	kf23=^Aj\r,
+	kf24=^Ak\r,
+	khome=^^,
+	kind=\En,
+	knp=\E[6~,
+	kpp=\E[5~,
+	kprt=\EP,
+	kri=\Ep,
+	rev=\EG4,
+	ri=\Ej,
+	rmacs=\E%,
+	rmso=\EG0,
+	rmul=\EG0,
+	sgr=\EG%{48}%?%p7%t%{1}%|%;%?%p4%t%{2}%|%;%?%p1%p3%|%t%{4}%|%;%?%p2%t%{8}%|%;%c%?%p5%t\E)%e\E(%;,
+	sgr0=\EG0\E(,
+	smacs=\E$,
+	smso=\EG4,
+	smul=\EG8,
