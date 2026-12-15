@@ -23,9 +23,18 @@ type BlockMode struct {
 	// state (TN3270E). Called with the negotiation lock held.
 	Match func(c *Conn) bool
 	// Serve runs the connection. Signing in is its own business: a 3270
-	// has no line to type a password on. login is the listener's setting:
-	// false means run as user without asking.
-	Serve func(ctx context.Context, c *Conn, env plugin.Env, login bool, user string) error
+	// has no line to type a password on.
+	Serve func(ctx context.Context, c *Conn, env plugin.Env, o BlockOptions) error
+}
+
+// BlockOptions are the listener's settings a block mode uses.
+type BlockOptions struct {
+	// Login is the listener's setting: false means run as User without
+	// asking.
+	Login bool
+	User  string
+	// IndFile is the 3270 file transfer mode: "auto", "dft" or "cut".
+	IndFile string
 }
 
 // BlockModes is the registry of block modes, listed with the other

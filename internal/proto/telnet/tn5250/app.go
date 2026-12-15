@@ -61,7 +61,8 @@ type app struct {
 	keys       []string
 }
 
-func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, login bool, user string) error {
+func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOptions) error {
+	login, user := o.Login, o.User
 	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ttype: strings.ToUpper(c.Session().RequestedTerm()), rows: 24, cols: 80}
 	if wideRE.MatchString(a.ttype) {
 		a.rows, a.cols = 27, 132

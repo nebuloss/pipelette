@@ -1,6 +1,9 @@
 package tn3270
 
-import "sort"
+import (
+	"sort"
+	"time"
+)
 
 // PanelNames lists the panels, for tests.
 func PanelNames() []string {
@@ -28,4 +31,21 @@ type Transfer struct {
 func ParseIndFile(cmd string) (Transfer, bool, error) {
 	t, ok, err := parseIndFile(cmd)
 	return Transfer{Get: t.get, ASCII: t.ascii, CRLF: t.crlf, Name: t.name}, ok, err
+}
+
+// SetCutTimeout shortens the CUT wait for the terminal; the returned
+// function puts it back.
+func SetCutTimeout(d time.Duration) func() {
+	old := cutTimeout
+	cutTimeout = d
+	return func() { cutTimeout = old }
+}
+
+// CutTables are the CUT translation's alphabet and, per quadrant, the
+// selector and the bytes the alphabet stands for: for a test emulator.
+func CutTables() (alphabet string, sel [4]byte, val [4][77]byte) {
+	for q, t := range cutQuadrants {
+		sel[q], val[q] = t.sel, t.val
+	}
+	return cutAlphabet, sel, val
 }

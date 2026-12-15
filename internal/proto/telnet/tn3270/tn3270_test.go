@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"net"
 	"strings"
@@ -54,6 +55,7 @@ type client struct {
 	ftMsg    string
 	ftMsgCh  bool
 	recnum   uint32
+	cut      cutEmu
 }
 
 func dial(t *testing.T, addr string, e bool, device, lu string, fns []byte) *client {
@@ -174,6 +176,10 @@ func (cl *client) next() []byte {
 					cl.t.Fatalf("short TN3270E record % x", rec)
 				}
 				rec = rec[5:]
+			}
+			if scr, ok := cutScreen(rec); ok {
+				cl.cutFrame(scr)
+				continue
 			}
 			if len(rec) > 3 && rec[0] == tn3270.CmdWriteStructure && rec[3] == 0xD0 {
 				cl.dft(rec[1:])
@@ -483,6 +489,7 @@ func (cl *client) dft(f []byte) {
 // missing file is reported on the message channel.
 func TestIndFile(t *testing.T) {
 	cl := dial(t, telnetServer(t), true, "IBM-3278-2-E", "", []byte{2})
+	cl.replies = ddmReply
 	_, in := screen(t, cl.next(), 80)
 	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
 	_, in = screen(t, cl.next(), 80)
@@ -520,6 +527,9 @@ func TestIndFile(t *testing.T) {
 	if !strings.Contains(cl.ftMsg, "not found") {
 		t.Errorf("message %q", cl.ftMsg)
 	}
+	if cl.cut.frames != 0 {
+		t.Errorf("%d CUT frames to a terminal with DFT", cl.cut.frames)
+	}
 }
 
 func TestParseIndFile(t *testing.T) {
@@ -540,5 +550,323 @@ func TestParseIndFile(t *testing.T) {
 	}
 	if _, ok, _ := tn3270.ParseIndFile("1"); ok {
 		t.Error("an option taken for IND$FILE")
+	}
+}
+
+// ddmReply is a DDM query reply (flags, INLIM 4096, OUTLIM 4096): the
+// terminal can do DFT.
+var ddmReply = []byte{0, 10, 0x81, 0x95, 0, 0, 0x10, 0x00, 0x10, 0x00}
+
+// cutEmu is a CUT-mode emulator, as x3270's ft_cut.c: frames are
+// screens with a skip field at 1919; it answers ENTER, and PF1 or PF2
+// when told to.
+type cutEmu struct {
+	up      []byte // PUT: screen text still to send, translated at the start
+	last    int    // characters of up in the last answer
+	q       int    // GET: the quadrant of the text received
+	down    []byte // GET: what arrived
+	result  string // "complete" or "abort"
+	msg     string // the control frame's message
+	data    int    // data frames and requests in this transfer
+	frames  int    // every frame seen
+	retrans int    // frames asked again (PF1) or asked again of us ('<')
+	// Faults.
+	badSum  int  // answers still to send with a wrong checksum
+	refuse  int  // data frames still to answer PF1
+	abortAt int  // the data frame or request to answer PF2, 0 none
+	stall   bool // stop answering data frames
+}
+
+const cutSixChars = "abcdefghijklmnopqrstuvwxyz&-.,:+ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
+
+func six(v int) byte { return tn3270.Encode(string(cutSixChars[v&0x3F]))[0] }
+
+func unsix(c byte) int { return strings.IndexByte(cutSixChars, tn3270.Decode([]byte{c})[0]) }
+
+// cutScreen reads an Erase/Write into a 24x80 buffer; ok if it is a CUT
+// frame (a protected, numeric field attribute at 1919).
+func cutScreen(rec []byte) ([1920]byte, bool) {
+	var cells [1920]byte
+	if len(rec) < 2 || (rec[0] != tn3270.CmdEraseWrite && rec[0] != tn3270.CmdEraseWriteAlt) {
+		return cells, false
+	}
+	marker := false
+	addr := 0
+	put := func(b byte) {
+		if addr < len(cells) {
+			cells[addr] = b
+		}
+		addr++
+	}
+	b := rec[2:]
+	for i := 0; i < len(b); i++ {
+		switch b[i] {
+		case tn3270.OrdSBA:
+			addr = tn3270.DecodeAddr(b[i+1], b[i+2])
+			i += 2
+		case tn3270.OrdSF:
+			marker = marker || (addr == 1919 && b[i+1]&0x30 == 0x30)
+			put(0)
+			i++
+		case tn3270.OrdSFE:
+			put(0)
+			i += 1 + 2*int(b[i+1])
+		case tn3270.OrdRA:
+			i += 3
+		case tn3270.OrdSA, tn3270.OrdEUA:
+			i += 2
+		case tn3270.OrdIC:
+		default:
+			put(b[i])
+		}
+	}
+	return cells, marker && rec[0] == tn3270.CmdEraseWrite
+}
+
+// cutTranslate is the PUT side: bytes to screen text, the quadrant kept
+// from byte to byte; NUL always in the controls quadrant.
+func cutTranslate(data []byte) []byte {
+	alpha, sel, val := tn3270.CutTables()
+	ebc := tn3270.Encode(alpha)
+	var out []byte
+	q := -1
+	find := func(q int, b byte) int {
+		for i, v := range val[q] {
+			if v == b && (b != 0 || (q == 2 && i == 1)) {
+				return i
+			}
+		}
+		return -1
+	}
+	for _, b := range data {
+		if q >= 0 {
+			if i := find(q, b); i >= 0 {
+				out = append(out, ebc[i])
+				continue
+			}
+		}
+		for n := 0; n < 4; n++ {
+			if i := find(n, b); i >= 0 {
+				q = n
+				out = append(out, sel[n], ebc[i])
+				break
+			}
+		}
+	}
+	return out
+}
+
+// cutUntranslate is the GET side, the quadrant kept across frames.
+func (e *cutEmu) cutUntranslate(text []byte) error {
+	alpha, sel, val := tn3270.CutTables()
+	ebc := tn3270.Encode(alpha)
+next:
+	for _, c := range text {
+		for n := range sel {
+			if c == sel[n] {
+				e.q = n
+				continue next
+			}
+		}
+		i := bytes.IndexByte(ebc, c)
+		if e.q < 0 || i < 0 || (val[e.q][i] == 0 && !(e.q == 2 && i == 1)) {
+			return fmt.Errorf("character %02X in quadrant %d", c, e.q)
+		}
+		e.down = append(e.down, val[e.q][i])
+	}
+	return nil
+}
+
+func cutSum(b []byte) int {
+	var x byte
+	for _, c := range b {
+		x ^= c
+	}
+	return int(x & 0x3F)
+}
+
+// cutAnswer sends an AID with the cursor and one field's data.
+func (cl *client) cutAnswer(aid byte, cursor, addr int, data []byte) {
+	c, a := tn3270.EncodeAddr(cursor), tn3270.EncodeAddr(addr)
+	cl.send(append([]byte{aid, c[0], c[1], tn3270.OrdSBA, a[0], a[1]}, data...))
+}
+
+func (cl *client) cutFrame(s [1920]byte) {
+	e := &cl.cut
+	e.frames++
+	abort := func(at int, seq byte) {
+		cl.cutAnswer(0xF2, at, at, []byte{0xC3, seq, 0x81, 0x94})
+	}
+	switch s[0] {
+	case 0xC3: // control
+		code := int(s[2])<<8 | int(s[3])
+		text := strings.TrimRight(tn3270.Decode(bytes.TrimRight(s[4:84], "\x00")), " ")
+		switch code {
+		case 0x8181:
+			*e = cutEmu{up: cutTranslate(cl.upload), q: -1, frames: e.frames,
+				badSum: e.badSum, refuse: e.refuse, abortAt: e.abortAt, stall: e.stall}
+			cl.upload = nil
+		case 0x8189:
+			e.result, e.msg = "complete", text
+		case 0x8194, 0x8198:
+			e.result, e.msg = "abort", text
+		default:
+			cl.t.Errorf("control code %04X", code)
+		}
+		cl.cutAnswer(tn3270.AIDEnter, 1915, 1915, nil)
+	case 0xC2, 0x4C: // data request, or the same again
+		if s[0] == 0x4C {
+			e.retrans++
+		} else {
+			e.up = e.up[e.last:]
+			e.data++
+		}
+		if e.data == e.abortAt {
+			abort(2, s[3])
+			return
+		}
+		e.last = min(len(e.up), 1912)
+		text := e.up[:e.last]
+		if len(text) == 0 {
+			text = []byte{0x5C, 0xA9}
+		}
+		sum := cutSum(text)
+		if e.badSum > 0 {
+			e.badSum--
+			sum++
+		}
+		ans := append([]byte{s[2], s[3], six(sum), six(len(text) >> 6), six(len(text))}, text...)
+		cl.cutAnswer(tn3270.AIDEnter, 4, 2, ans)
+	case 0xC1: // data
+		e.data++
+		if e.stall {
+			return
+		}
+		if e.data == e.abortAt {
+			abort(1915, s[1])
+			return
+		}
+		n := unsix(s[3])<<6 | unsix(s[4])
+		text := s[5 : 5+n]
+		if unsix(s[2]) != cutSum(text) || e.refuse > 0 {
+			e.refuse = max(e.refuse-1, 0)
+			e.retrans++
+			cl.cutAnswer(0xF1, 1915, 1915, nil)
+			return
+		}
+		if !bytes.Equal(text, []byte{0x5C, 0xA9}) {
+			if err := e.cutUntranslate(text); err != nil {
+				cl.t.Errorf("data frame %d: %v", e.data, err)
+			}
+		}
+		cl.cutAnswer(tn3270.AIDEnter, 1915, 1915, nil)
+	default:
+		cl.t.Errorf("CUT frame type %02X", s[0])
+	}
+}
+
+// signedOn dials, signs on and returns the client and the menu's
+// option field.
+func signedOn(t *testing.T, addr string, replies []byte) (*client, int) {
+	cl := dial(t, addr, true, "IBM-3278-2-E", "", []byte{2})
+	cl.replies = replies
+	_, in := screen(t, cl.next(), 80)
+	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	_, in = screen(t, cl.next(), 80)
+	return cl, in[0]
+}
+
+// IND$FILE in CUT mode, chosen because the terminal has no DDM reply:
+// ASCII CRLF and binary both ways, every byte value over several
+// frames, a bad checksum each way, an abort each way, a missing file.
+func TestIndFileCut(t *testing.T) {
+	cl, opt := signedOn(t, telnetServer(t), nil)
+	run := func(cmd string) string {
+		t.Helper()
+		cl.cut.result, cl.cut.msg = "", ""
+		cl.key(tn3270.AIDEnter, map[int]string{opt: cmd})
+		text, _ := screen(t, cl.next(), 80)
+		return text
+	}
+	cl.upload = []byte("hello\r\nworld\r\n\x1a")
+	expect(t, run("IND$FILE PUT notes.txt ASCII CRLF"), "/notes.txt, 12 bytes")
+	if cl.cut.result != "complete" || !strings.HasPrefix(cl.cut.msg, "TRANS03") {
+		t.Errorf("PUT ended %s %q", cl.cut.result, cl.cut.msg)
+	}
+	expect(t, run("IND$FILE GET NOTES.TXT ASCII CRLF"), "/notes.txt")
+	if string(cl.cut.down) != "hello\r\nworld\r\n" || cl.cut.result != "complete" {
+		t.Errorf("GET %q, %s", cl.cut.down, cl.cut.result)
+	}
+
+	var all []byte
+	for i := 0; i < 20; i++ {
+		for b := 0; b < 256; b++ {
+			all = append(all, byte(b))
+		}
+	}
+	// One answer with a bad checksum: the host asks for it again.
+	cl.upload, cl.cut.badSum = append([]byte(nil), all...), 1
+	expect(t, run("IND$FILE PUT 'bin.dat'"), "/bin.dat, 5120 bytes")
+	if cl.cut.retrans != 1 || cl.cut.data < 4 {
+		t.Errorf("PUT: %d retransmissions, %d requests", cl.cut.retrans, cl.cut.data)
+	}
+	// One data frame refused with PF1: the host sends it again.
+	cl.cut.refuse = 1
+	expect(t, run("IND$FILE GET bin.dat"), "/bin.dat, 5120 bytes")
+	if !bytes.Equal(cl.cut.down, all) || cl.cut.retrans != 1 {
+		t.Errorf("binary round trip: %d bytes back, want %d; %d retransmissions", len(cl.cut.down), len(all), cl.cut.retrans)
+	}
+
+	// PF2 on the second frame, each way.
+	cl.cut.abortAt = 2
+	cl.upload = append([]byte(nil), all...)
+	expect(t, run("IND$FILE PUT other.dat"), "IND$FILE failed", "canceled")
+	if cl.cut.result != "abort" {
+		t.Errorf("PUT abort ended %s %q", cl.cut.result, cl.cut.msg)
+	}
+	expect(t, run("IND$FILE GET bin.dat"), "IND$FILE failed", "canceled")
+	if cl.cut.result != "abort" {
+		t.Errorf("GET abort ended %s %q", cl.cut.result, cl.cut.msg)
+	}
+	cl.cut.abortAt = 0
+	expect(t, run("IND$FILE GET other.dat"), "IND$FILE failed")
+	if cl.cut.result != "abort" || !strings.Contains(cl.cut.msg, "not found") {
+		t.Errorf("missing file: %s %q", cl.cut.result, cl.cut.msg)
+	}
+}
+
+// A terminal that stops answering ends the transfer: back to the menu.
+func TestIndFileCutStall(t *testing.T) {
+	t.Cleanup(tn3270.SetCutTimeout(300 * time.Millisecond))
+	cl, opt := signedOn(t, telnetServer(t), nil)
+	cl.upload = []byte("abc")
+	cl.key(tn3270.AIDEnter, map[int]string{opt: "IND$FILE PUT abc"})
+	text, _ := screen(t, cl.next(), 80)
+	expect(t, text, "/abc, 3 bytes")
+	cl.cut.stall = true
+	cl.key(tn3270.AIDEnter, map[int]string{opt: "IND$FILE GET abc"})
+	text, _ = screen(t, cl.next(), 80)
+	expect(t, text, "3270 TEST MENU", "IND$FILE failed", "stopped answering")
+}
+
+// ind_file forces a mode: CUT with a DDM reply, DFT without.
+func TestIndFileMode(t *testing.T) {
+	for _, c := range []struct {
+		mode    string
+		replies []byte
+		cut     bool
+	}{{"cut", ddmReply, true}, {"dft", nil, false}, {"auto", ddmReply, false}} {
+		addr := plugintest.Start(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"ind_file":"` + c.mode + `"}`)})["telnet"]
+		cl, opt := signedOn(t, addr, c.replies)
+		cl.upload = []byte("x")
+		cl.key(tn3270.AIDEnter, map[int]string{opt: "IND$FILE PUT x"})
+		text, _ := screen(t, cl.next(), 80)
+		expect(t, text, "/x, 1 bytes")
+		if got := cl.cut.frames > 0; got != c.cut {
+			t.Errorf("%s: CUT %v", c.mode, got)
+		}
+	}
+	if err := plugintest.Prepare(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"ind_file":"fast"}`)}); err == nil {
+		t.Error("ind_file fast accepted")
 	}
 }

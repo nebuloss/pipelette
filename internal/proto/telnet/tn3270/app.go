@@ -72,10 +72,12 @@ type app struct {
 	lastPF3 bool
 	keys    []string
 	files   *vfs.FS // IND$FILE's, made on first use
+	ftMode  string  // IND$FILE: auto, dft or cut
 }
 
-func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, login bool, user string) error {
-	a := &app{c: c, s: c.Session(), env: env, log: c.Log()}
+func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOptions) error {
+	login, user := o.Login, o.User
+	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ftMode: o.IndFile}
 	c.Lock()
 	if e, ok := c.Handler(telnet.OptTN3270E).(*e3270); ok && e.agreed() {
 		a.e, a.device, a.lu = e, e.device, e.name

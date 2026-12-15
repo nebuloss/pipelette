@@ -11,12 +11,12 @@ import (
 	"time"
 )
 
-// IND$FILE, the host side of IBM's 3270 file transfer in DFT mode (Data
-// Transfer structured fields, ID D0): the emulator types
-// "IND$FILE GET name [ASCII CRLF]" (download to the PC) or "IND$FILE PUT
-// name ..." (upload) on the command line; the host then drives the
-// transfer with Write Structured Field records and the emulator answers
-// with AID 88 records. The layouts are x3270's (its ft_dft.c and
+// IND$FILE, the host side of IBM's 3270 file transfer. The emulator
+// types "IND$FILE GET name [ASCII CRLF]" (download to the PC) or
+// "IND$FILE PUT name ..." (upload) on the command line. In DFT mode (Data
+// Transfer structured fields, ID D0; CUT mode is in cut.go) the host then
+// drives the transfer with Write Structured Field records and the
+// emulator answers with AID 88 records. The layouts are x3270's (its ft_dft.c and
 // ft_dft_ds.h, the reference emulator side); the file is the session's
 // copy of the emulated file system.
 
@@ -49,6 +49,7 @@ type transfer struct {
 	name  string
 	ascii bool
 	crlf  bool
+	cut   bool // CUT mode, else DFT (chosen by the host, not typed)
 }
 
 // parseIndFile reads "IND$FILE GET|PUT name [opts] / (opts" (TSO or CMS
@@ -208,6 +209,15 @@ func (a *app) indFile(ctx context.Context, t transfer) string {
 	if t.ascii {
 		how = "ASCII"
 	}
+	t.cut = a.useCut()
+	mode := "DFT"
+	if t.cut {
+		mode = "CUT"
+		if err := a.cutScreenOK(); err != nil {
+			a.log.Info("An IND$FILE transfer failed", "file", p, "get", t.get, "err", err)
+			return msg("ft-failed", "err", err.Error())
+		}
+	}
 	var err error
 	var n int
 	if t.get {
@@ -216,13 +226,13 @@ func (a *app) indFile(ctx context.Context, t transfer) string {
 		n, err = a.upload(ctx, p, t)
 	}
 	if err != nil {
-		a.log.Info("An IND$FILE transfer failed", "file", p, "get", t.get, "err", err)
+		a.log.Info("An IND$FILE transfer failed", "file", p, "get", t.get, "transfer", mode, "err", err)
 		return msg("ft-failed", "err", err.Error())
 	}
 	if t.get {
-		a.log.Info("Sent a file with IND$FILE", "file", p, "bytes", n, "mode", how)
+		a.log.Info("Sent a file with IND$FILE", "file", p, "bytes", n, "mode", how, "transfer", mode)
 	} else {
-		a.log.Info("Received a file with IND$FILE", "file", p, "bytes", n, "mode", how)
+		a.log.Info("Received a file with IND$FILE", "file", p, "bytes", n, "mode", how, "transfer", mode)
 	}
 	return msg("ft-done", "file", p, "bytes", fmt.Sprint(n))
 }
@@ -230,11 +240,19 @@ func (a *app) indFile(ctx context.Context, t transfer) string {
 func (a *app) download(ctx context.Context, p string, t transfer) (int, error) {
 	data, err := a.files.ReadFile(p, maxUpload)
 	if err != nil {
+		if t.cut {
+			x := &cutXfer{a: a}
+			return 0, x.fail(ctx, ccAbortFile, msg("ft-notfound", "file", t.name), err)
+		}
 		a.message(ctx, msg("ft-notfound", "file", t.name))
 		return 0, err
 	}
 	if t.crlf {
 		data = bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n"))
+	}
+	if t.cut {
+		x := &cutXfer{a: a}
+		return len(data), x.get(ctx, data)
 	}
 	if _, err := a.expect(ctx, openReq("FT:DATA"), trOpenAck); err != nil {
 		return 0, err
@@ -268,6 +286,18 @@ func (a *app) send2(ctx context.Context, field []byte) (uint16, []byte, error) {
 }
 
 func (a *app) upload(ctx context.Context, p string, t transfer) (int, error) {
+	if t.cut {
+		x := &cutXfer{a: a}
+		data, err := x.put(ctx)
+		if err != nil {
+			return len(data), err
+		}
+		data, err = a.store(p, data, t)
+		if err != nil {
+			return len(data), x.fail(ctx, ccAbortFile, msg("ft-writefail", "err", err.Error()), err)
+		}
+		return len(data), x.control(ctx, ccComplete, msg("ft-complete"))
+	}
 	if _, err := a.expect(ctx, openReq("FT:DATA"), trOpenAck); err != nil {
 		return 0, err
 	}
@@ -302,15 +332,22 @@ func (a *app) upload(ctx context.Context, p string, t transfer) (int, error) {
 	if _, err := a.expect(ctx, dftField(trCloseReq), trCloseReply); err != nil {
 		return len(data), err
 	}
+	data, err := a.store(p, data, t)
+	if err != nil {
+		a.message(ctx, msg("ft-writefail", "err", err.Error()))
+		return len(data), err
+	}
+	return len(data), a.message(ctx, msg("ft-complete"))
+}
+
+// store writes an uploaded file: CRLF back to LF and the ASCII end of
+// file (^Z) dropped when asked.
+func (a *app) store(p string, data []byte, t transfer) ([]byte, error) {
 	if t.crlf {
 		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
 	}
 	if t.ascii {
 		data = bytes.TrimRight(data, "\x1a")
 	}
-	if err := a.files.WriteFile(p, data, 0o644); err != nil {
-		a.message(ctx, msg("ft-writefail", "err", err.Error()))
-		return len(data), err
-	}
-	return len(data), a.message(ctx, msg("ft-complete"))
+	return data, a.files.WriteFile(p, data, 0o644)
 }
