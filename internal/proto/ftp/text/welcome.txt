@@ -1,0 +1,5 @@
+Welcome to pipelette's FTP test server.
+Everything here is emulated: the files live in memory, each session has
+its own copy, and nothing you upload outlives the connection.
+Data connections are passive only (PASV, EPSV).
+pipelette FTP server ready.
