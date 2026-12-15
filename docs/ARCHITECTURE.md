@@ -164,7 +164,16 @@ types it suits. The Backends registry refuses a backend without one, so
 a new emulation appears in the admin UI with no UI change. A protocol
 lists in `Info.Native` the devices it carries natively beyond the
 stream; any other device the server emulates on the stream
-(`termio.Stream`, `form/charmode`), and the admin UI says which.
+(`termio.Stream`, `form/charmode`).
+
+The admin UI calls the backend chosen for a session its emulation. It
+states only what a protocol does natively, by what the user observes:
+"Lines edited by the terminal (HP NS/VT)" for a record device the
+protocol lists in `Native`, "Native block mode" for a form device;
+everything else is pipelette's and goes unsaid. Every terminal type has
+a family (`plugin.TerminalFamilies`, a fixed ordered set, given in
+`profiles.json`). Emulations (by group) and terminal types (by family)
+are chosen in one modal picker, `CatalogPicker`.
 
 ## Logon
 

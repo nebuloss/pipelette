@@ -871,3 +871,14 @@ also tried in lower case. A protocol runs an application by name
   the shell's command texts became a catalog.
 - Known difference: freevt3k echoes CR LF after a read ended by its count
   or terminator, where MPE does not; noted in hpvt CONFORMANCE.md.
+
+## Emulation wording and terminal families (2026-12-15)
+
+The UI calls the backend a session runs its emulation ("Emulation", not
+"Lands in") and states only native facts, since everything behind the
+protocol is emulated. Terminal types are grouped by maker or lineage, a
+fixed ordered set in `plugin.TerminalFamilies`, required in
+`profiles.json` like the landing groups: 36 types are too many for a
+flat list, and the family is what people look for. Both choices are a
+modal picker with groups, search and a details pane. Items turned off
+in Settings are always listed, disabled with the reason.

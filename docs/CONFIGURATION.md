@@ -282,7 +282,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | sign in and out |
 | `GET /api`, `GET /api/openapi.json` | the API described (OpenAPI 3.1), without signing in; `GET /llms.txt` a short guide for agents |
 | `GET /api/overview` | counts by state, open connections, live sessions, version; `process`: memory resident and its limit (GOMEMLIMIT or cgroup), Go heap, goroutines, collections, CPUs, Go version, free disk of the state directory |
-| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices |
+| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices; the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features` |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |
@@ -292,7 +292,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/tokens`, `POST /api/tokens` `{name, scope}`, `DELETE /api/tokens/{id}` | API tokens (signed in only); the secret is in the POST's answer, once |
 | `GET /api/interfaces` | the machine's network interfaces and their addresses, for the server editor's interface choice |
 | (any `{id}`) | a server or account is named by its UUID (`uid`) or its number |
-| `POST /api/listeners/{id}/terminals` | open a terminal session on a running server, made inside the process: `{"account": id or UID, "backend", "backend_options", "term", "cols", "rows"}`, all optional (`backend`: where it lands instead of the account's choice; `term`: the TERM it announces, default xterm-256color); with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md); 409 when the server is off or full, or 32 sessions are open |
+| `POST /api/listeners/{id}/terminals` | open a terminal session on a running server, made inside the process: `{"account": id or UID, "backend", "backend_options", "term", "cols", "rows"}`, all optional (`backend`: its emulation instead of the account's choice; `term`: the TERM it announces, default xterm-256color); with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md); 409 when the server is off or full, or 32 sessions are open |
 | `GET /api/listeners/{id}/terminals`, `GET /api/terminals` | a server's open admin terminals, or all; an ended one is gone |
 | `GET /api/listeners/{id}/sessions` | every live session on a running server, clients' and admin terminals' (`terminal`: its id) |
 | `GET /api/sessions/{sid}`, `DELETE /api/sessions/{sid}` | one live session; close it (the client is disconnected) |
