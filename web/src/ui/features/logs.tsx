@@ -36,19 +36,6 @@ const PROBLEM = ['err', 'error', 'reason']
 /** Fields only the program uses. */
 const HIDDEN = ['listener_id']
 
-/** A short "where": server, session, who, for the table's row. */
-function whereOf(r: LogRecord, server: boolean): string {
-  const a = r.attrs ?? {}
-  return [
-    !server && a.listener,
-    a.session !== undefined && `session ${a.session}`,
-    a.user,
-    a.remote,
-  ]
-    .filter((x): x is string => typeof x === 'string' && x !== '')
-    .join(' · ')
-}
-
 /** The record as text, to paste into an issue or a message. */
 function asText(r: LogRecord): string {
   const fields = Object.entries(r.attrs ?? {}).map(([k, v]) => `${k}=${v}`)
@@ -142,7 +129,7 @@ export function LogsCard({ server }: { server?: Server }) {
         ) : data.length === 0 ? (
           <Muted>Nothing logged{q !== '' ? ' that matches' : ''} at this level.</Muted>
         ) : (
-          <Table head={['Time', 'Level', 'Message', 'Where']} cap>
+          <Table head={['Time', 'Level', 'Message']} cap>
             {data.map((r) => (
               <Tr key={r.seq} onClick={() => setOpen(r)} selected={open?.seq === r.seq}>
                 <Td muted nowrap mono>
@@ -153,10 +140,8 @@ export function LogsCard({ server }: { server?: Server }) {
                 </Td>
                 <Td>
                   {r.msg}
+                  {server === undefined && r.attrs?.listener !== undefined && <Muted size="xs"> · {r.attrs.listener}</Muted>}
                   {PROBLEM.some((k) => r.attrs?.[k] !== undefined) && <Muted size="xs"> · {r.attrs?.err ?? r.attrs?.error ?? r.attrs?.reason}</Muted>}
-                </Td>
-                <Td muted>
-                  <span className="text-xs">{whereOf(r, server !== undefined)}</span>
                 </Td>
               </Tr>
             ))}
