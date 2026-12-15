@@ -1,4 +1,13 @@
-import type { AuthMethod, CatalogKind, Device, ExtensionInfo, LandingGroupInfo, LandingInfo, Spec } from '../../api/client'
+import type {
+  AuthMethod,
+  CatalogKind,
+  Device,
+  ExtensionInfo,
+  LandingGroupInfo,
+  LandingInfo,
+  Spec,
+  TerminalFamilyInfo,
+} from '../../api/client'
 
 /** The registries a server or an account picks its extensions from. */
 export const KIND = {
@@ -41,7 +50,7 @@ export function openAccessPhrase(proto: string): string {
   return OPEN_ACCESS[proto] ?? 'any password'
 }
 
-/** The backend an account or a server lands in when it names none (model.DefaultBackend). */
+/** The emulation (backend) an account or a server gets when it names none (model.DefaultBackend). */
 export const DEFAULT_BACKEND = 'shell'
 
 /** One registered extension, with what the screens ask of it. */
@@ -102,9 +111,19 @@ export class Extension {
     return this.landing?.title ?? this.name
   }
 
-  /** "the test menu": how "lands in ..." ends. */
-  get phrase(): string {
-    return this.landing?.phrase ?? this.name
+  /** A terminal type's family id; '' from a server that does not say. */
+  get family(): string {
+    return this.info.family ?? ''
+  }
+
+  /** A terminal type's other TERM values. */
+  get aliases(): string[] {
+    return this.info.aliases ?? []
+  }
+
+  /** What a terminal type can draw (screen.Features names). */
+  get features(): string[] {
+    return this.info.features ?? []
   }
 
   /** Whether a protocol carries a device itself; the stream always. */
@@ -127,6 +146,25 @@ export class Extension {
 
 /** What a choice says of an extension turned off in Settings that is still the one chosen. */
 export const OFF_HINT = 'turned off in Settings'
+
+/** Why a picker lists an extension it does not let you choose. */
+export const OFF_REASON = 'Turned off in Settings: turn it on there to choose it.'
+export const UNKNOWN_REASON = 'Not built into this pipelette: still the one set, but refused where it is used.'
+
+/**
+ * One entry of a catalog choice (an emulation, a terminal type) as a
+ * picker lists it (primitives' PickerItem): the domain orders them, those
+ * without a group first.
+ */
+export interface CatalogItem {
+  value: string
+  title: string
+  line?: string
+  group?: string
+  disabled?: boolean
+  reason?: string
+  keywords?: string[]
+}
 
 /**
  * Everything built into this pipelette (GET /api/catalog), and which of it
@@ -211,13 +249,17 @@ export class Catalog {
     return this.extension(KIND.backend, backend)?.title ?? backend
   }
 
-  /** "the test menu": how "lands in ..." ends; '' is the default backend. */
-  landingPhrase(backend: string): string {
-    const b = backend === '' ? DEFAULT_BACKEND : backend
-    return this.extension(KIND.backend, b)?.phrase ?? b
+  /** "Shell": a backend as a choice names it, '' being the default backend. */
+  emulationTitle(backend: string): string {
+    return this.landingTitle(backend === '' ? DEFAULT_BACKEND : backend)
   }
 
   get terminals(): Extension[] {
     return this.kind(KIND.terminal)
+  }
+
+  /** The headings terminal types are listed under, in the server's order. */
+  get terminalFamilies(): TerminalFamilyInfo[] {
+    return this.kinds.find((k) => k.kind === KIND.terminal)?.families ?? []
   }
 }

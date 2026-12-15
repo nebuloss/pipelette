@@ -82,7 +82,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
                     ) : (
                       <>
                         {s.where}
-                        {s.forcedBackend !== '' && <> · everyone lands in {catalog.landingPhrase(s.forcedBackend)}</>}
+                        {s.forcedBackend !== '' && <> · emulation: {catalog.emulationTitle(s.forcedBackend)} for everyone</>}
                       </>
                     )
                   }

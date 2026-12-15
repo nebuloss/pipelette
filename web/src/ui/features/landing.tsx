@@ -1,19 +1,23 @@
-import { KIND, OFF_HINT, type Catalog } from '../domain/catalog'
-import { LandingMenu, type LandingNone } from '../domain/landing'
+import type { ReactNode } from 'react'
+import { KIND, OFF_HINT, typeLabel, type Catalog, type Extension } from '../domain/catalog'
+import { LandingMenu, type LandingItem, type LandingNone } from '../domain/landing'
 import { settingsHref } from '../route'
-import { Button, Chip, InlineLink, Note, Select } from '../primitives'
+import { Button, CatalogPicker, Chip, InlineLink, KeyValue, Note } from '../primitives'
 import { SpecChips } from './options'
 
 /**
- * Where a session lands: the '' entry (the account's own, the default),
- * then the backends under their group's heading, each with its title,
- * summary and facts (what it emulates, its own logon, whether the server's
- * protocol carries its device). Under the choice, the chosen one's summary
- * and facts, and, when it suits some terminal types and the type set is
- * the default, a button to use the first one.
+ * A session's emulation: the field shows the one chosen (its title and
+ * summary) and "Select emulation" opens the picker: the '' entry (the
+ * account's own, the default) first, then the backends under their group's
+ * heading, with a details pane (what it emulates, its logon, what the
+ * server's protocol does natively for it, the terminal types it suits).
+ * Under the field, the chosen one's facts, and, when it suits some
+ * terminal types and the type set is the default, a button to use the
+ * first one.
  *
- * The one choice of a landing, on a server's Session card and on an
- * account; LandingMenu decides what is listed.
+ * The one choice of an emulation, on a server's Session card, on an
+ * account and in the new-account and new-session dialogs; LandingMenu
+ * decides what is listed.
  */
 export function LandingPicker({
   catalog,
@@ -29,12 +33,13 @@ export function LandingPicker({
   onChange: (backend: string) => void
   /** What '' means here. */
   none: LandingNone
-  /** The server's protocol: says whether a record or form device is native. */
+  /** The server's protocol: says whether it carries a record or form device natively. */
   proto?: string
   /**
-   * The terminal type where this landing applies (value: the one in force,
-   * the default's when isDefault): when it is the default, the chosen
-   * landing's own is offered, set by `use`; never changed without a click.
+   * The terminal type where this emulation applies (value: the one in
+   * force, the default's when isDefault): when it is the default, the
+   * chosen emulation's own is offered, set by `use`; never changed
+   * without a click.
    */
   term?: {
     value: string
@@ -47,21 +52,27 @@ export function LandingPicker({
 }) {
   const menu = new LandingMenu(catalog, value, none, proto)
   const chosen = menu.chosen
-  const facts = chosen?.facts(menu.protocol) ?? []
+  const protocol = menu.protocol
+  const facts = chosen?.facts(protocol) ?? []
   const suggestion = term === undefined ? undefined : chosen?.suggestedTerm(catalog, term.value, term.isDefault)
   return (
     <div className="flex flex-col gap-2">
-      <Select label="Lands in" value={value} onChange={onChange} options={menu.options} disabled={disabled} width="fixed" />
-      {chosen !== undefined && (
-        <div className="flex flex-col gap-1.5 px-4">
-          <span className="text-sm text-on-surface-variant">{chosen.summary}</span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {facts.map((f) => (
-              <Chip key={f}>{f}</Chip>
-            ))}
-            {chosen.suitsLine !== '' && <Chip>{chosen.suitsLine}</Chip>}
-            <SpecChips ext={chosen.ext} />
-          </div>
+      <CatalogPicker
+        label="Emulation"
+        action="Select emulation"
+        searchLabel="Find an emulation"
+        items={menu.items}
+        value={value}
+        onChange={onChange}
+        details={(it) => <EmulationDetails item={it} protocol={protocol} />}
+        disabled={disabled}
+      />
+      {chosen !== undefined && (facts.length > 0 || chosen.suitsLine !== '') && (
+        <div className="flex flex-wrap items-center gap-1.5 px-4">
+          {facts.map((f) => (
+            <Chip key={f}>{f}</Chip>
+          ))}
+          {chosen.suitsLine !== '' && <Chip>{chosen.suitsLine}</Chip>}
         </div>
       )}
       {suggestion !== undefined && term !== undefined && (
@@ -84,4 +95,24 @@ export function LandingPicker({
       )}
     </div>
   )
+}
+
+/** The details pane of one emulation: what it emulates, its logon, its device, what it suits. */
+function EmulationDetails({ item, protocol }: { item: LandingItem; protocol?: Extension }) {
+  const l = item.landing
+  if (l === undefined) return null
+  const native = l.nativeFact(protocol)
+  const rows: [string, ReactNode][] = [
+    ['Emulates', l.emulates !== '' ? l.emulates : 'Nothing: a test tool'],
+    [
+      'Logon',
+      l.logon !== ''
+        ? `Its own: ${l.logon}`
+        : `The ${protocol !== undefined ? `${typeLabel(protocol.name)} ` : ''}sign-in or the login prompt`,
+    ],
+  ]
+  if (native !== '') rows.push(['Terminal', native])
+  rows.push(['Suits', l.terms.length > 0 ? <span className="font-mono">{l.terms.join(', ')}</span> : 'Any terminal type'])
+  rows.push(['Follows', <SpecChips ext={l.ext} />])
+  return <KeyValue items={rows} />
 }

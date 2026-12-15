@@ -472,6 +472,55 @@ func TestCatalogLandings(t *testing.T) {
 	}
 }
 
+// The terminal types carry their family, and their kind the families'
+// headings in order; no other kind has families.
+func TestCatalogFamilies(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var kinds []struct {
+		Kind       string `json:"kind"`
+		Extensions []struct {
+			Name     string   `json:"name"`
+			Family   string   `json:"family"`
+			Aliases  []string `json:"aliases"`
+			Features []string `json:"features"`
+		} `json:"extensions"`
+		Families []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"families"`
+	}
+	c.do("GET", "/api/catalog", nil, &kinds)
+	seen := false
+	for _, k := range kinds {
+		if k.Kind != "terminal" {
+			if len(k.Families) > 0 {
+				t.Errorf("%s: families %v", k.Kind, k.Families)
+			}
+			continue
+		}
+		seen = true
+		families := map[string]bool{}
+		for _, f := range k.Families {
+			families[f.ID] = f.Title != ""
+		}
+		if len(k.Families) == 0 || k.Families[0].ID != "dec" || k.Families[len(k.Families)-1].ID != "other" {
+			t.Errorf("terminal families %+v", k.Families)
+		}
+		for _, e := range k.Extensions {
+			if !families[e.Family] {
+				t.Errorf("terminal %s: family %q", e.Name, e.Family)
+			}
+			if e.Name == "vt220" && (len(e.Aliases) == 0 || e.Aliases[0] != "vt200" || len(e.Features) == 0) {
+				t.Errorf("vt220: aliases %v features %v", e.Aliases, e.Features)
+			}
+		}
+	}
+	if !seen {
+		t.Error("no terminal kind in the catalog")
+	}
+}
+
 func TestUINotBuilt(t *testing.T) {
 	c, _ := setup(t)
 	resp, err := c.http.Get(c.base + "/servers")

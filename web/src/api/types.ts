@@ -102,8 +102,14 @@ export interface ExtensionInfo {
    * Native). A backend on another device runs with the server emulating it.
    */
   native?: Device[] | null
-  /** A backend's landing: what a session lands in (plugin.Landing). */
+  /** A backend's landing: its emulation (plugin.Landing). */
   landing?: LandingInfo | null
+  /** A terminal type's family: one of the terminal kind's families. */
+  family?: string
+  /** A terminal type's other TERM values. */
+  aliases?: string[] | null
+  /** What a terminal type can draw (screen.Features): "colors-256", "line-drawing"... */
+  features?: string[] | null
 }
 
 /** A way an account signs in (plugin.AuthMethod). */
@@ -112,7 +118,7 @@ export type AuthMethod = 'password' | 'publickey'
 /** What an application sees of the terminal (plugin.Device, docs/ARCHITECTURE.md). */
 export type Device = 'stream' | 'record' | 'form'
 
-/** What a backend lands a session in (plugin.Landing). */
+/** A backend's emulation, as the admin UI shows it (plugin.Landing). */
 export interface LandingInfo {
   /** As a choice: "Test menu". */
   title: string
@@ -144,6 +150,15 @@ export interface CatalogKind {
   off?: string[] | null
   /** For the backends: the groups their landings are listed under, in order. */
   groups?: LandingGroupInfo[] | null
+  /** For the terminal types: the families they are listed under, in order. */
+  families?: TerminalFamilyInfo[] | null
+}
+
+/** A heading terminal types are listed under (plugin.FamilyInfo), in display order. */
+export interface TerminalFamilyInfo {
+  id: string
+  title: string
+  summary: string
 }
 
 /** A JSON object of an extension's options, as stored. */

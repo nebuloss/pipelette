@@ -117,7 +117,9 @@ files, terminal types and screens are files embedded at build time.
    that take a screen cell are `xmc#1` with an `sgr`; check the file with
    `tic -c` on dev-build.
 2. Add its entry to `internal/term/res/profiles/profiles.json`: the documents
-   it follows (`specs`), `maturity`, `utf8`, its identification (`query`
+   it follows (`specs`), `maturity`, its `family` (required: one of
+   `plugin.TerminalFamilies`, the heading the admin UI lists it under;
+   `other` when no maker's fits), `utf8`, its identification (`query`
    and a regular expression for the `reply`), `extra` capabilities for
    features terminfo has no name for (`XDHLT`, `XDWL`, `XALN`, `XEOM`...),
    and a `note` saying what a partial entry leaves out.

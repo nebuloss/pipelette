@@ -1,15 +1,16 @@
 import { api } from '../../../api/client'
 import type { NetInterface } from '../../../api/types'
-import { OFF_HINT, type Catalog } from '../../domain/catalog'
+import type { Catalog } from '../../domain/catalog'
 import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
 import { Card, Field, Muted, Note, Select, type SelectOption, Stack } from '../../primitives'
 import { LandingPicker } from '../landing'
 import { OptionsForm } from '../options'
+import { TerminalPicker } from '../terminal-type'
 
 /**
  * A server's settings, as cards, in two parts: on its Overview its address
- * and the session it opens (where it lands, its TERM); on its Settings its
+ * and the session it opens (its emulation, its TERM); on its Settings its
  * protocol's own settings and the connections (max at once, transport). Every change
  * goes through the draft (ServerDraft), which the page saves.
  */
@@ -26,7 +27,7 @@ export function ServerEditor({
   accounts: readonly string[]
   /**
    * Which cards: the everyday ones on the server's Overview (its address,
-   * where sessions land, TERM), the rest on its Settings (the protocol's
+   * the sessions' emulation, TERM), the rest on its Settings (the protocol's
    * own settings, max connections, the transport).
    */
   part: 'overview' | 'settings'
@@ -36,27 +37,8 @@ export function ServerEditor({
   const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
   const addrProblem = draft.plain.port === '' ? '' : addr.problem()
   // The client's offer first (the default), then a specific one, which every
-  // session gets. Those turned off in Settings are not offered; still the
-  // one set, listed and disabled.
+  // session gets.
   const forced = draft.plain.termForce ? draft.plain.term : ''
-  const terminals: SelectOption[] = [
-    {
-      value: '',
-      label: "Client's offer",
-      hint: `what the client asks for (telnet TTYPE, SSH pty); ${draft.plain.termForce ? SERVER_DEFAULTS.term : draft.plain.term} when it sends none`,
-    },
-  ]
-  terminals.push(...catalog.terminals
-    .filter((t) => t.on || t.name === forced)
-    .map((t) => ({
-      value: t.name,
-      label: t.name,
-      hint: t.off ? OFF_HINT : t.summary,
-      disabled: t.off,
-    })))
-  if (!terminals.some((t) => t.value === forced)) {
-    terminals.push({ value: forced, label: `${forced} (not built in)`, disabled: true })
-  }
 
   return (
     <>
@@ -98,7 +80,7 @@ export function ServerEditor({
 
       <Card
         title="Session"
-        info={<p>Where a connection lands once signed in (its backend), where the protocol has a session.</p>}
+        info={<p>The emulation a connection gets once signed in (its backend), where the protocol has a session.</p>}
       >
         <Stack gap={4}>
           <LandingPicker
@@ -107,7 +89,7 @@ export function ServerEditor({
             onChange={(name) => onChange(draft.withBackend(name, catalog))}
             none={{
               label: "Account's own",
-              hint: `where each account lands (${catalog.landingPhrase('')} unless it says otherwise)`,
+              hint: `each account's emulation (${catalog.emulationTitle('').toLowerCase()} unless it says otherwise)`,
             }}
             proto={draft.proto}
             term={{
@@ -131,13 +113,16 @@ export function ServerEditor({
           )}
           <div className="flex flex-wrap gap-4">
             <div className="min-w-0 flex-1 basis-64">
-              <Select
-                label="Terminal type"
+              <TerminalPicker
+                catalog={catalog}
                 value={forced}
                 onChange={(t) =>
                   onChange(draft.with(t === '' ? { term: SERVER_DEFAULTS.term, termForce: false } : { term: t, termForce: true }))
                 }
-                options={terminals}
+                none={{
+                  label: "Client's offer",
+                  hint: `what the client asks for (telnet TTYPE, SSH pty); ${draft.plain.termForce ? SERVER_DEFAULTS.term : draft.plain.term} when it sends none`,
+                }}
               />
               <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
                 {draft.plain.termForce

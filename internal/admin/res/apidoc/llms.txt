@@ -23,7 +23,9 @@
   GET /api/catalog. A backend's `landing` says what a session lands in
   (title, group, what it emulates, its device, its own logon, the
   terminal types it suits); a protocol's `native` lists the devices it
-  carries without the server emulating them.
+  carries without the server emulating them. A terminal type's `family`
+  is the heading it is listed under (the kind's `families`, in order),
+  with its `aliases` and the `features` it can draw.
 - Servers: GET /api/listeners; POST /api/listeners
   `{"name","proto","addr":":2323","enabled":true}`; PUT /api/listeners/{id}/enabled
   `{"enabled":false}`; DELETE /api/listeners/{id}

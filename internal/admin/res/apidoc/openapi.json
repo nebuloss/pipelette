@@ -2132,6 +2132,39 @@
           "group",
           "device"
          ]
+        },
+        "family": {
+         "type": "string",
+         "enum": [
+          "dec",
+          "pc",
+          "wyse",
+          "hp",
+          "ibm",
+          "dg",
+          "unisys",
+          "bull",
+          "siemens",
+          "stratus",
+          "icl",
+          "wang",
+          "other"
+         ],
+         "description": "A terminal type's family: the heading it is listed under (the kind's families). Every terminal type has one."
+        },
+        "aliases": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "A terminal type's other TERM values."
+        },
+        "features": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "What a terminal type can draw: colors-8, colors-16, colors-256, truecolor, bold, underline, blink, reverse, dim, italic, line-drawing, line-size, scroll-region, insert-delete, utf-8, alignment, national-charsets, soft-labels."
         }
        }
       }
@@ -2146,6 +2179,24 @@
      "groups": {
       "type": "array",
       "description": "For the backend kind: the landing groups, in display order.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "title": {
+         "type": "string"
+        },
+        "summary": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "families": {
+      "type": "array",
+      "description": "For the terminal kind: the terminal families, in display order.",
       "items": {
        "type": "object",
        "properties": {

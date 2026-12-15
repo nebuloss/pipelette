@@ -1,8 +1,9 @@
 import type { Account, LandingDraft, SignInMethod } from '../../domain/account'
-import { DEFAULT_BACKEND, OFF_HINT, openAccessPhrase, type Catalog } from '../../domain/catalog'
-import { Chip, Overline, Select, type SelectOption } from '../../primitives'
+import { DEFAULT_BACKEND, openAccessPhrase, type Catalog } from '../../domain/catalog'
+import { Chip, Overline } from '../../primitives'
 import { LandingPicker } from '../landing'
 import { OptionsForm } from '../options'
+import { TerminalPicker } from '../terminal-type'
 
 /** How an account signs in on a server of `proto`, as one chip: amber when it cannot. */
 export function SignInChip({ account: a, proto }: { account: Account; proto: string }) {
@@ -78,9 +79,9 @@ export function SignInChoice({
 }
 
 /**
- * Where a session lands once signed in: the default or one of the
+ * A session's emulation once signed in: the default or one of the
  * backends (LandingPicker, grouped, with what each emulates), the terminal
- * type, then the chosen backend's settings.
+ * type (TerminalPicker, by family), then the chosen backend's settings.
  */
 export function LandingChoice({
   catalog,
@@ -126,13 +127,12 @@ export function LandingChoice({
           now: defaultTerm.label.charAt(0).toLowerCase() + defaultTerm.label.slice(1),
         }}
       />
-      <Select
-        label="Terminal type"
+      <TerminalPicker
+        catalog={catalog}
         value={draft.term}
         onChange={(t) => onChange(draft.withTerm(t))}
-        options={terminalOptions(catalog, draft.term, defaultTerm)}
+        none={defaultTerm}
         disabled={disabled}
-        width="fixed"
       />
       {value !== '' && (
         <div className="border-l-2 border-outline-variant pl-4">
@@ -145,19 +145,4 @@ export function LandingChoice({
       )}
     </div>
   )
-}
-
-/**
- * The terminal types to choose from: the default ('' — what it means here),
- * then those built in and on; one set but off or unknown stays listed.
- */
-export function terminalOptions(catalog: Catalog, value: string, none: { label: string; hint: string }): SelectOption[] {
-  const out: SelectOption[] = [
-    { value: '', ...none },
-    ...catalog.terminals
-      .filter((t) => t.on || t.name === value)
-      .map((t) => ({ value: t.name, label: t.name, hint: t.off ? OFF_HINT : t.summary, disabled: t.off })),
-  ]
-  if (value !== '' && !out.some((o) => o.value === value)) out.push({ value, label: `${value} (not built in)`, disabled: true })
-  return out
 }

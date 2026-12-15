@@ -36,7 +36,7 @@ import { NewAccount } from './new-account'
  * The people who sign in on a server: its own accounts, made here and gone
  * with it. Nobody for a type without accounts, or with its login off.
  * Otherwise one row per account, each a link to its own page
- * (/servers/<uid>/accounts/<account-uid>): name, sign-in, landing.
+ * (/servers/<uid>/accounts/<account-uid>): name, sign-in, emulation.
  */
 export function AccountsCard({
   server: s,
@@ -68,8 +68,8 @@ export function AccountsCard({
       <Card title="Accounts">
         <Note>
           <p>
-            Login is off: every connection runs as <span className="font-mono">{s.runsAs(catalog)}</span> and lands in{' '}
-            {catalog.landingPhrase(s.forcedBackend)}.
+            Login is off: every connection runs as <span className="font-mono">{s.runsAs(catalog)}</span>. Emulation:{' '}
+            {catalog.emulationTitle(s.forcedBackend)}.
           </p>
           <p>
             Switch the login prompt on in the {proto} settings (<InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>) to use accounts
@@ -105,7 +105,7 @@ export function AccountsCard({
       <Stack gap={4}>
         {s.forcedBackend !== '' && (
           <Note>
-            This server sends every session to {catalog.landingPhrase(s.forcedBackend)}, whatever each account says it lands in.
+            Emulation: {catalog.emulationTitle(s.forcedBackend)} for every session on this server, whatever each account says.
           </Note>
         )}
         <ErrorBanner error={error} />
@@ -130,10 +130,10 @@ export function AccountsCard({
   )
 }
 
-/** One account: its name, how it signs in and where it lands; a link to its page. */
+/** One account: its name, how it signs in and its emulation; a link to its page. */
 function AccountRow({ account: a, server: s }: { account: Account; server: Server }) {
   const catalog = useCatalog()
-  const landing = s.forcedBackend !== '' ? `lands in ${catalog.landingPhrase(s.forcedBackend)} (this server's choice)` : a.landing(catalog)
+  const landing = s.forcedBackend !== '' ? `Emulation: ${catalog.emulationTitle(s.forcedBackend)} (this server's choice)` : a.landing(catalog)
   const href = accountHref(s.uid, a.uid)
   return (
     <li className={tile}>
@@ -223,7 +223,7 @@ function AccountEditor({ account: a, server: s, onChanged }: { account: Account;
       )}
       {/* The choice carries its own label, "Signs in with". */}
       <SignInPart account={a} server={s} onChanged={onChanged} />
-      <Section title="Lands in">
+      <Section title="Emulation">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
       <RemovePart account={a} server={s} onChanged={onChanged} />
@@ -482,7 +482,7 @@ function KeysPart({
   )
 }
 
-/** Where a session lands once signed in: the backend and its settings. */
+/** A session's emulation once signed in: the backend and its settings. */
 function LandingPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
   const catalog = useCatalog()
   const [base, setBase] = useState(() => a.landingDraft(catalog))
@@ -524,7 +524,7 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
   return (
     <Stack gap={4}>
       {s.forcedBackend !== '' && (
-        <Muted>Kept with the account; this server sends every session to {catalog.landingPhrase(s.forcedBackend)} instead.</Muted>
+        <Muted>Kept with the account; this server&rsquo;s emulation, {catalog.emulationTitle(s.forcedBackend)}, applies to every session instead.</Muted>
       )}
       <LandingChoice
         catalog={catalog}

@@ -89,6 +89,14 @@ type Info struct {
 	// Landing, for a backend, says what a session lands in: required in
 	// the Backends registry.
 	Landing *Landing `json:"landing,omitempty"`
+	// Family, for a terminal type, is the heading it is listed under
+	// (TerminalFamilies).
+	Family Family `json:"family,omitempty"`
+	// Aliases, for a terminal type, are the other TERM values it answers.
+	Aliases []string `json:"aliases,omitempty"`
+	// Features, for a terminal type, are what it can draw
+	// (screen.Features: "colors-8", "line-drawing", "soft-labels"...).
+	Features []string `json:"features,omitempty"`
 }
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)

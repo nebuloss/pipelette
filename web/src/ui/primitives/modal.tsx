@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeKey } from '../hooks'
 import { Button, IconButton } from './button'
@@ -6,6 +6,12 @@ import { Button, IconButton } from './button'
 /** Everything inside a dialog that can hold focus. */
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/**
+ * The dialogs open now, innermost last: Escape closes only the innermost, so
+ * a picker opened from a dialog closes alone.
+ */
+const openDialogs: object[] = []
 
 /**
  * A modal dialog. `aria-modal` is a claim about behaviour, not an
@@ -18,7 +24,8 @@ const FOCUSABLE =
  * confirmation — an API key is 40-odd monospace characters and wrapping it
  * makes it harder to check what was copied. `sheet` is a panel along the
  * right edge, the window's height, for a list read beside the page it
- * leads to: the notification centre.
+ * leads to: the notification centre. `xl` is for a list beside the
+ * details of the item highlighted in it (CatalogPicker).
  */
 export function Modal({
   title,
@@ -29,9 +36,19 @@ export function Modal({
   title: string
   children: ReactNode
   onClose: () => void
-  size?: 'md' | 'lg' | 'sheet'
+  size?: 'md' | 'lg' | 'xl' | 'sheet'
 }) {
-  useEscapeKey(onClose)
+  const [token] = useState(() => ({}))
+  useEffect(() => {
+    openDialogs.push(token)
+    return () => {
+      const i = openDialogs.lastIndexOf(token)
+      if (i >= 0) openDialogs.splice(i, 1)
+    }
+  }, [token])
+  useEscapeKey(() => {
+    if (openDialogs[openDialogs.length - 1] === token) onClose()
+  })
   const sheet = size === 'sheet'
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -90,7 +107,7 @@ export function Modal({
           sheet
             ? 'animate-sheet-in relative flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-l-md3-xl bg-surface-high p-6 shadow-xl outline-none'
             : `relative my-auto w-full ${
-                size === 'lg' ? 'max-w-xl' : 'max-w-md'
+                size === 'xl' ? 'max-w-4xl' : size === 'lg' ? 'max-w-xl' : 'max-w-md'
               } rounded-md3-xl bg-surface-high p-6 shadow-xl outline-none`
         }
       >

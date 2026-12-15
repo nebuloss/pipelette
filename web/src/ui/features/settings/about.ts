@@ -4,7 +4,7 @@
  */
 export const KIND_ABOUT: Record<string, string> = {
   protocol: 'What a server speaks: its type.',
-  backend: 'What a session gets once logged in: where it lands.',
+  backend: 'What a session gets once logged in: its emulation.',
   terminal: 'The terminals the test screens know how to draw for.',
   'telnet option': 'The options the telnet server negotiates.',
   'telnet block mode': 'The IBM block-mode terminals the telnet server recognises (3270, 5250) and serves their own screens.',

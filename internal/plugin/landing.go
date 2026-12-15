@@ -128,6 +128,11 @@ func (i Info) validateKinds() error {
 			return err
 		}
 	}
+	if i.Family != "" {
+		if err := ValidateFamily(i.Family); err != nil {
+			return err
+		}
+	}
 	for _, d := range i.Native {
 		// The stream goes without saying: every protocol with a session
 		// carries it.

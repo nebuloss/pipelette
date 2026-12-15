@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react'
+import type { Catalog } from '../domain/catalog'
+import { TerminalMenu, type TerminalItem, type TerminalNone } from '../domain/terminal-type'
+import { CatalogPicker, Chip, KeyValue } from '../primitives'
+import { SpecChips } from './options'
+
+/**
+ * A terminal type: the field shows the one chosen (its name and summary)
+ * and "Select terminal type" opens the picker: the '' entry (`none`: the
+ * client's offer, the server's) first, then the types under their
+ * family's heading, with a details pane (names and aliases, family, what
+ * it draws, specifications and maturity). TerminalMenu decides what is
+ * listed.
+ */
+export function TerminalPicker({
+  catalog,
+  value,
+  onChange,
+  none,
+  disabled,
+}: {
+  catalog: Catalog
+  value: string
+  onChange: (term: string) => void
+  /** What '' means here. */
+  none: TerminalNone
+  disabled?: boolean
+}) {
+  const menu = new TerminalMenu(catalog, value, none)
+  return (
+    <CatalogPicker
+      label="Terminal type"
+      action="Select terminal type"
+      searchLabel="Find a terminal type"
+      items={menu.items}
+      value={value}
+      onChange={onChange}
+      details={(it) => <TerminalDetails item={it} />}
+      disabled={disabled}
+    />
+  )
+}
+
+/** The details pane of one terminal type. */
+function TerminalDetails({ item }: { item: TerminalItem }) {
+  const t = item.terminal
+  if (t === undefined) return null
+  const rows: [string, ReactNode][] = [
+    [
+      'TERM',
+      <span className="font-mono">
+        {t.name}
+        {t.aliases.length > 0 && <span className="text-on-surface-variant">{`, ${t.aliases.join(', ')}`}</span>}
+      </span>,
+    ],
+    ['Family', t.familyTitle],
+    [
+      'Draws',
+      <span className="flex flex-wrap gap-1">
+        {t.features.map((f) => (
+          <Chip key={f}>{f}</Chip>
+        ))}
+      </span>,
+    ],
+    ['Follows', <SpecChips ext={t.ext} />],
+    ['Maturity', t.ext.experimental ? 'Experimental' : 'Stable'],
+  ]
+  return <KeyValue items={rows} />
+}

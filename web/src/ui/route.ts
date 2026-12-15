@@ -95,7 +95,7 @@ export const trafficHref = (page: TrafficPageId = '', query = '') =>
 
 /**
  * The extension kinds Settings has a page for, in the order its rail lists
- * them: what a server is made of first (what it speaks, where it lands,
+ * them: what a server is made of first (what it speaks, its emulation,
  * the shell and telnet details, what the screens draw). The kinds come from
  * the catalog; a kind not listed here still gets a page, after these, named
  * after itself, except those in NO_SWITCH.

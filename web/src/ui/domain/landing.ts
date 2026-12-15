@@ -1,35 +1,34 @@
 import type { Device } from '../../api/client'
-import { KIND, OFF_HINT, typeLabel, type Catalog, type Extension } from './catalog'
+import { KIND, OFF_REASON, UNKNOWN_REASON, typeLabel, type Catalog, type CatalogItem, type Extension } from './catalog'
 
-/** What the '' choice means where the landing is picked: "Account's own", "Default (shell)". */
+/** What the '' choice means where the emulation is picked: "Account's own", "Default (shell)". */
 export interface LandingNone {
   label: string
   hint: string
 }
 
-/** One entry of the landing choice; a Select option, with its facts as tags. */
-export interface LandingOption {
-  value: string
-  label: string
-  hint?: string
-  group?: string
-  disabled?: boolean
-  tags?: string[]
+/** One entry of the emulation choice; the backend's Landing, when it is one built in. */
+export interface LandingItem extends CatalogItem {
+  landing?: Landing
 }
 
 /** The heading of backends whose group this UI does not know (a newer server). */
 const OTHER_GROUP = 'Other'
 
-/** A device other than the stream, as a fact when the protocol is not known. */
-const DEVICE_FACTS: Record<Device, string> = {
-  stream: '',
-  record: 'Record I/O',
-  form: 'Form terminal',
+/**
+ * What a protocol that carries a device itself makes observable, said by
+ * what the user sees; nothing is said of a device the server provides on
+ * the stream, as everything behind the protocol is pipelette's anyway.
+ */
+const NATIVE_FACTS: Record<Device, (protocol: string) => string> = {
+  stream: () => '',
+  record: (p) => `Lines edited by the terminal (${p})`,
+  form: (p) => `Native block mode (${p})`,
 }
 
 /**
- * One backend as a landing: what it is called, what it imitates, what it
- * needs of the terminal, said as short facts.
+ * One backend as an emulation: what it is called, what it imitates, what
+ * it needs of the terminal, said as short facts.
  */
 export class Landing {
   constructor(readonly ext: Extension) {}
@@ -46,6 +45,15 @@ export class Landing {
     return this.ext.summary
   }
 
+  get emulates(): string {
+    return this.ext.landing?.emulates ?? ''
+  }
+
+  /** Its own logon dialog ("MPE HELLO"); '' for the protocol's or the login prompt. */
+  get logon(): string {
+    return this.ext.landing?.logon ?? ''
+  }
+
   get device(): Device {
     return this.ext.landing?.device ?? 'stream'
   }
@@ -56,20 +64,23 @@ export class Landing {
   }
 
   /**
-   * "Emulates HP 3000 MPE/iX", "Own logon: MPE HELLO", and, for a record or
-   * form device on a known protocol, "Native on HP NS/VT" or "Emulated by
-   * the server".
+   * What the protocol does natively for its device, by what the user
+   * observes: "Lines edited by the terminal (HP NS/VT)", "Native block mode
+   * (Telnet)"; '' on the stream, when the protocol is unknown or does not
+   * carry the device itself.
    */
+  nativeFact(protocol?: Extension): string {
+    if (protocol === undefined || this.device === 'stream' || !protocol.carries(this.device)) return ''
+    return NATIVE_FACTS[this.device](typeLabel(protocol.name))
+  }
+
+  /** "Emulates HP 3000 MPE/iX", "Own logon: MPE HELLO", and the native fact if any. */
   facts(protocol?: Extension): string[] {
-    const l = this.ext.landing
     const out: string[] = []
-    if (l?.emulates) out.push(`Emulates ${l.emulates}`)
-    if (l?.logon) out.push(`Own logon: ${l.logon}`)
-    if (this.device !== 'stream') {
-      if (protocol === undefined) out.push(DEVICE_FACTS[this.device])
-      else if (protocol.carries(this.device)) out.push(`Native on ${typeLabel(protocol.name)}`)
-      else out.push('Emulated by the server')
-    }
+    if (this.emulates !== '') out.push(`Emulates ${this.emulates}`)
+    if (this.logon !== '') out.push(`Own logon: ${this.logon}`)
+    const native = this.nativeFact(protocol)
+    if (native !== '') out.push(native)
     return out
   }
 
@@ -90,17 +101,17 @@ export class Landing {
 }
 
 /**
- * The landing choice: the '' entry first, then the backends under their
+ * The emulation choice: the '' entry first, then every backend under its
  * group's heading, in the server's group order and by title within one.
- * Those turned off in Settings are not offered; still the one set, it is
- * listed and disabled, and one not built in is listed as such.
+ * Those turned off in Settings are listed, disabled, with the reason; one
+ * set that is not built in is listed as such.
  */
 export class LandingMenu {
   constructor(
     private readonly catalog: Catalog,
     readonly value: string,
     private readonly none: LandingNone,
-    /** The server's protocol, when known: the device facts depend on it. */
+    /** The server's protocol, when known: the native facts depend on it. */
     private readonly proto?: string,
   ) {}
 
@@ -114,30 +125,30 @@ export class LandingMenu {
     return e === undefined ? undefined : new Landing(e)
   }
 
-  get options(): LandingOption[] {
+  get items(): LandingItem[] {
     const groups = this.catalog.landingGroups
     const order = (e: Extension) => {
       const i = groups.findIndex((g) => g.id === e.landing?.group)
       return i < 0 ? groups.length : i
     }
     const heading = (e: Extension) => groups.find((g) => g.id === e.landing?.group)?.title ?? OTHER_GROUP
-    const protocol = this.protocol
-    const out: LandingOption[] = [{ value: '', ...this.none }]
-    const shown = this.catalog.backends
-      .filter((b) => b.on || b.name === this.value)
-      .sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title))
-    for (const b of shown) {
+    const out: LandingItem[] = [{ value: '', title: this.none.label, line: this.none.hint }]
+    const all = [...this.catalog.backends].sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title))
+    for (const b of all) {
+      const landing = new Landing(b)
       out.push({
         value: b.name,
-        label: b.title,
-        hint: b.off ? OFF_HINT : b.summary,
+        title: b.title,
+        line: b.summary,
         group: heading(b),
         disabled: b.off,
-        tags: b.off ? [] : new Landing(b).facts(protocol),
+        reason: b.off ? OFF_REASON : undefined,
+        keywords: [b.name, landing.emulates, landing.logon],
+        landing,
       })
     }
     if (this.value !== '' && !out.some((o) => o.value === this.value)) {
-      out.push({ value: this.value, label: this.value, hint: 'not built into this pipelette', disabled: true })
+      out.push({ value: this.value, title: this.value, line: 'not built into this pipelette', disabled: true, reason: UNKNOWN_REASON })
     }
     return out
   }

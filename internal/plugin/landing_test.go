@@ -94,3 +94,26 @@ func TestLandingJSON(t *testing.T) {
 		t.Errorf("JSON %s, want %s", b, want)
 	}
 }
+
+func TestTerminalFamilies(t *testing.T) {
+	seen := map[Family]bool{}
+	for _, f := range TerminalFamilies {
+		if seen[f.ID] || f.Title == "" || f.Summary == "" {
+			t.Errorf("family %+v: duplicate or incomplete", f)
+		}
+		seen[f.ID] = true
+	}
+	if last := TerminalFamilies[len(TerminalFamilies)-1].ID; last != FamilyOther {
+		t.Errorf("last family %q, want other", last)
+	}
+	base := Info{Name: "t", Summary: "T", Reference: "x", Maturity: Stable}
+	i := base
+	i.Family = FamilyHP
+	if err := i.Validate(); err != nil {
+		t.Errorf("hp: %v", err)
+	}
+	i.Family = "acme"
+	if i.Validate() == nil {
+		t.Error("unknown family accepted")
+	}
+}

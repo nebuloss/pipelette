@@ -100,9 +100,9 @@ export class Account {
     return this.view.backend ?? ''
   }
 
-  /** "lands in the test menu". */
+  /** "Emulation: Test menu". */
   landing(catalog: Catalog): string {
-    return `lands in ${catalog.landingPhrase(this.backend)}`
+    return `Emulation: ${catalog.emulationTitle(this.backend)}`
   }
 
   /** How it signs in on a server of `proto`, in plain words: "password or key", "open access: any password"… */
@@ -120,7 +120,7 @@ export class Account {
     return this.view.can_log_in
   }
 
-  /** Where it lands, as it is now, for editing. */
+  /** Its emulation, as it is now, for editing. */
   landingDraft(catalog: Catalog): LandingDraft {
     return LandingDraft.of(this.backend, this.view.backend_options, catalog, this.view.term ?? '')
   }
@@ -132,7 +132,7 @@ function backendOptions(catalog: Catalog, backend: string, values?: Record<strin
 }
 
 /**
- * Where a session lands, being edited: a backend and its options, and the
+ * A session's emulation, being edited: a backend and its options, and the
  * terminal type it gets. The name, sign-in, password and keys have calls
  * of their own.
  */
@@ -198,8 +198,8 @@ type NewPlain = {
 }
 
 /**
- * An account being added to a server: its name, how it signs in, and where
- * it lands. `keys` says whether the server's type takes SSH keys.
+ * An account being added to a server: its name, how it signs in, and its
+ * emulation. `keys` says whether the server's type takes SSH keys.
  */
 export class NewAccountDraft {
   private constructor(

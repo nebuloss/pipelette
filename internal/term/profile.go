@@ -84,8 +84,11 @@ var resources embed.FS
 
 // meta is one profile's entry in profiles.json.
 type meta struct {
-	Specs    []plugin.Spec     `json:"specs"`
-	Maturity plugin.Maturity   `json:"maturity"`
+	Specs    []plugin.Spec   `json:"specs"`
+	Maturity plugin.Maturity `json:"maturity"`
+	// Family is the heading the admin UI lists it under
+	// (plugin.TerminalFamilies); required.
+	Family   plugin.Family     `json:"family"`
 	UTF8     bool              `json:"utf8"`
 	Identity *identityJSON     `json:"identity"`
 	Extra    map[string]string `json:"extra"`
@@ -216,9 +219,12 @@ func newCapProfile(e *Entry, m meta) (*capProfile, error) {
 	if m.Note != "" {
 		summary += " (" + m.Note + ")"
 	}
-	p.info = plugin.Info{Name: e.Names[0], Summary: summary, Specs: m.Specs, Maturity: m.Maturity}
-	if err := p.info.Validate(); err != nil {
-		return nil, err
+	if m.Family == "" {
+		return nil, fmt.Errorf("no family in profiles.json")
+	}
+	p.info = plugin.Info{Name: e.Names[0], Summary: summary, Specs: m.Specs, Maturity: m.Maturity, Family: m.Family}
+	if len(e.Names) > 1 {
+		p.info.Aliases = append([]string(nil), e.Names[1:]...)
 	}
 	if m.Identity != nil {
 		q, err := Unescape(m.Identity.Query)
@@ -232,6 +238,14 @@ func newCapProfile(e *Entry, m meta) (*capProfile, error) {
 		p.identity = Identity{Query: q, Reply: re}
 	}
 	p.features = p.computeFeatures()
+	for _, f := range screen.Features {
+		if p.features[f] {
+			p.info.Features = append(p.info.Features, string(f))
+		}
+	}
+	if err := p.info.Validate(); err != nil {
+		return nil, err
+	}
 	p.keys = p.computeKeys()
 	return p, nil
 }

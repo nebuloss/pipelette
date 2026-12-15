@@ -10,7 +10,7 @@ import { LandingChoice, SignInChoice } from './account-parts'
 /**
  * Adding an account to one server: its name, how it signs in (a password,
  * an SSH key where the server's type takes keys, or open access: one of
- * them), and where it lands. The name is the server's own: another server may have the same.
+ * them), and its emulation. The name is the server's own: another server may have the same.
  */
 export function NewAccount({
   server: s,
@@ -96,8 +96,8 @@ export function NewAccount({
             />
             <p className="m-0 px-1 text-xs text-on-surface-variant">
               {s.forcedBackend !== ''
-                ? 'Kept with the account, but this server sends every session to its own choice.'
-                : 'Where a session goes once signed in.'}
+                ? 'Kept with the account, but this server gives every session its own emulation.'
+                : 'What a session gets once signed in.'}
             </p>
           </div>
 

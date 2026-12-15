@@ -1,5 +1,5 @@
 {
-  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names); XEOM: sent after each block of output, for block-mode terminals whose keyboard stays locked until the host ends its message. XACSL (present, empty): the line-drawing set ends at the end of each line and at each attribute change (HP), so it is selected again after a cursor move or an attribute. note: what a partial entry leaves out, shown in its summary. Entries without an ncurses source (t27, vip7800, 97801, v103, v105, mcdp12, freedom100, icl7561, wang2110) are written for pipelette from the manuals, terminfo entries and open-source emulators in their specs, in that order; TTerm for Linux is a client they are tested with, and the only source of the parts their specs and .ti headers say so (most of icl7561 and the Wang-specific part of wang2110).",
+  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its family (the heading the admin UI lists it under, one of plugin.TerminalFamilies), its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names); XEOM: sent after each block of output, for block-mode terminals whose keyboard stays locked until the host ends its message. XACSL (present, empty): the line-drawing set ends at the end of each line and at each attribute change (HP), so it is selected again after a cursor move or an attribute. note: what a partial entry leaves out, shown in its summary. Entries without an ncurses source (t27, vip7800, 97801, v103, v105, mcdp12, freedom100, icl7561, wang2110) are written for pipelette from the manuals, terminfo entries and open-source emulators in their specs, in that order; TTerm for Linux is a client they are tested with, and the only source of the parts their specs and .ti headers say so (most of icl7561 and the Wang-specific part of wang2110).",
   "ansi": {
     "specs": [
       {
@@ -11,7 +11,8 @@
         "title": "Additional Controls for Use with ASCII"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "dec"
   },
   "vt52": {
     "specs": [
@@ -21,6 +22,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "dec",
     "identity": {
       "query": "\\EZ",
       "reply": "^\\x1b/[A-Z]$"
@@ -34,6 +36,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "dec",
     "identity": {
       "query": "\\E[c",
       "reply": "^\\x1b\\[\\?1;[0-7]c$"
@@ -56,6 +59,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "dec",
     "identity": {
       "query": "\\E[c",
       "reply": "^\\x1b\\[\\?6c$"
@@ -82,6 +86,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "dec",
     "identity": {
       "query": "\\E[c",
       "reply": "^\\x1b\\[\\?62(;[0-9]+)*c$"
@@ -106,6 +111,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "pc",
     "utf8": true,
     "identity": {
       "query": "\\E[c",
@@ -133,6 +139,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "pc",
     "utf8": true,
     "identity": {
       "query": "\\E[c",
@@ -160,6 +167,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "pc",
     "utf8": true,
     "identity": {
       "query": "\\E[c",
@@ -187,6 +195,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "pc",
     "utf8": true,
     "identity": {
       "query": "\\E[c",
@@ -213,6 +222,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "pc",
     "utf8": true,
     "identity": {
       "query": "\\E[c",
@@ -230,7 +240,8 @@
         "title": "Wyse 50 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "wyse"
   },
   "wy60": {
     "specs": [
@@ -239,7 +250,8 @@
         "title": "Wyse 60 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "wyse"
   },
   "wy160": {
     "specs": [
@@ -248,7 +260,8 @@
         "title": "Wyse 160 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "wyse"
   },
   "wyse-vp": {
     "specs": [
@@ -257,7 +270,8 @@
         "title": "Wyse 50 in ADDS Viewpoint emulation mode with \"enhance\" on (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "wyse"
   },
   "hp2392": {
     "specs": [
@@ -277,6 +291,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "hp",
     "identity": {
       "query": "\\E*s\\^\\021",
       "reply": "^(2392A|7009[24])[\\r\\n]*$"
@@ -292,7 +307,8 @@
         "title": "IBM 3151 display (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "ibm"
   },
   "ibm3164": {
     "specs": [
@@ -301,7 +317,8 @@
         "title": "IBM 3164 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "ibm"
   },
   "tvi955": {
     "specs": [
@@ -310,7 +327,8 @@
         "title": "TeleVideo 955 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "wyse"
   },
   "adm11": {
     "specs": [
@@ -319,7 +337,8 @@
         "title": "LSI ADM-11 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "wyse"
   },
   "d210": {
     "specs": [
@@ -328,7 +347,8 @@
         "title": "Data General DASHER D210 series (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "dg"
   },
   "d211": {
     "specs": [
@@ -337,7 +357,8 @@
         "title": "Data General DASHER D211 series (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "dg"
   },
   "att6386": {
     "specs": [
@@ -346,7 +367,8 @@
         "title": "AT&T WGS 6386 console (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "pc"
   },
   "scoansi": {
     "specs": [
@@ -355,7 +377,8 @@
         "title": "SCO Extended ANSI standard crt (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "pc"
   },
   "qnx": {
     "specs": [
@@ -364,7 +387,8 @@
         "title": "QNX console (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "pc"
   },
   "pt250": {
     "specs": [
@@ -373,7 +397,8 @@
         "title": "Prime PT250 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "other"
   },
   "tandem653": {
     "specs": [
@@ -382,7 +407,8 @@
         "title": "Tandem 653x multipage terminal (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "other"
   },
   "vp60": {
     "specs": [
@@ -391,7 +417,8 @@
         "title": "ADDS Viewpoint60 (the ncurses terminfo entry: no public manual was at hand)"
       }
     ],
-    "maturity": "experimental"
+    "maturity": "experimental",
+    "family": "wyse"
   },
   "t27": {
     "specs": [
@@ -411,6 +438,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "unisys",
     "note": "character mode only: no forms mode, pages or function-key loads; the keyboard is local",
     "extra": {
       "XEOM": "^C"
@@ -434,6 +462,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "bull",
     "note": "character mode only: no form or text mode, field types or status line"
   },
   "97801": {
@@ -458,6 +487,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "siemens",
     "extra": {
       "XDHLT": "\\E#3",
       "XDHLB": "\\E#4",
@@ -483,6 +513,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "stratus",
     "identity": {
       "query": "\\EM",
       "reply": "^V10[23] "
@@ -509,6 +540,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "stratus",
     "extra": {
       "XALN": "\\E#8"
     }
@@ -526,6 +558,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "other",
     "note": "MCDP mode only: no ANSI or MF40 personality, message line or protected fields",
     "identity": {
       "query": "\\E[c",
@@ -549,6 +582,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "wyse",
     "note": "no line drawing",
     "identity": {
       "query": "\\EM",
@@ -568,6 +602,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "icl",
     "note": "partial: from TTerm only; a forms terminal, with no erase, insert or delete, scrolling, line drawing or identification, and only SEND transmits",
     "extra": {
       "XEOM": "^C"
@@ -590,6 +625,7 @@
       }
     ],
     "maturity": "experimental",
+    "family": "wang",
     "note": "partial: VT220 base; the Wang parts come from TTerm only; no other Wang modes, status line or Wang private key set",
     "identity": {
       "query": "\\E[c",

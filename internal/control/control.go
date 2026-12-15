@@ -29,6 +29,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/server"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/store"
+	"github.com/nebuloss/pipelette/internal/term"
 )
 
 // defaults is what a new database starts with: the classic listener set
@@ -620,6 +621,9 @@ type Kind struct {
 	// Groups, for the backends, are the headings their landings are
 	// listed under, in display order (plugin.LandingGroups).
 	Groups []plugin.GroupInfo `json:"groups,omitempty"`
+	// Families, for the terminal types, are the headings they are listed
+	// under, in display order (plugin.TerminalFamilies).
+	Families []plugin.FamilyInfo `json:"families,omitempty"`
 }
 
 // Catalog lists every registry: what can be chosen in a listener or an
@@ -630,6 +634,9 @@ func (c *Control) Catalog() []Kind {
 		k := Kind{Kind: l.Kind(), Extensions: l.Infos(), Off: l.Off()}
 		if l.Kind() == plugin.Backends.Kind() {
 			k.Groups = plugin.LandingGroups
+		}
+		if l.Kind() == term.Profiles.Kind() {
+			k.Families = plugin.TerminalFamilies
 		}
 		out = append(out, k)
 	}

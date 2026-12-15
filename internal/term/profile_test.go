@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
 
@@ -199,15 +200,49 @@ func TestLoadProfilesErrors(t *testing.T) {
 		"bad field":   {"d/demo.ti": {Data: []byte(ti)}, "d/profiles.json": {Data: []byte(`{"demo":{"specs":[{"id":"x"}],"maturity":"stable","bogus":1}}`)}},
 		"bad regexp":  {"d/demo.ti": {Data: []byte(ti)}, "d/profiles.json": {Data: []byte(`{"demo":{"specs":[{"id":"x"}],"maturity":"stable","identity":{"query":"x","reply":"("}}}`)}},
 		"no spec":     {"d/demo.ti": {Data: []byte(ti)}, "d/profiles.json": {Data: []byte(`{"demo":{"maturity":"stable"}}`)}},
+		"no family":   {"d/demo.ti": {Data: []byte(ti)}, "d/profiles.json": {Data: []byte(`{"demo":{"specs":[{"id":"x"}],"maturity":"stable"}}`)}},
+		"bad family":  {"d/demo.ti": {Data: []byte(ti)}, "d/profiles.json": {Data: []byte(`{"demo":{"specs":[{"id":"x"}],"maturity":"stable","family":"acme"}}`)}},
 	}
 	for name, fsys := range cases {
 		if _, err := LoadProfiles(fsys, "d"); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	ok := fstest.MapFS{"d/demo.ti": {Data: []byte(ti)}, "d/profiles.json": {Data: []byte(`{"demo":{"specs":[{"id":"x"}],"maturity":"stable"}}`)}}
+	ok := fstest.MapFS{"d/demo.ti": {Data: []byte(ti)}, "d/profiles.json": {Data: []byte(`{"demo":{"specs":[{"id":"x"}],"maturity":"stable","family":"other"}}`)}}
 	if ps, err := LoadProfiles(ok, "d"); err != nil || len(ps) != 1 {
 		t.Errorf("valid: %v %v", ps, err)
+	}
+}
+
+// Every terminal type has a family of the fixed set, its aliases and
+// what it can draw in its catalog entry.
+func TestProfileFamilies(t *testing.T) {
+	want := map[string]plugin.Family{"vt100": plugin.FamilyDEC, "xterm": plugin.FamilyPC, "wy60": plugin.FamilyWyse,
+		"hp2392": plugin.FamilyHP, "ibm3151": plugin.FamilyIBM, "d210": plugin.FamilyDG, "t27": plugin.FamilyUnisys,
+		"vip7800": plugin.FamilyBull, "97801": plugin.FamilySiemens, "v105": plugin.FamilyStratus, "icl7561": plugin.FamilyICL,
+		"wang2110": plugin.FamilyWang, "pt250": plugin.FamilyOther}
+	used := map[plugin.Family]bool{}
+	for _, i := range Profiles.Infos() {
+		if err := plugin.ValidateFamily(i.Family); err != nil {
+			t.Errorf("%s: %v", i.Name, err)
+		}
+		used[i.Family] = true
+		if f, ok := want[i.Name]; ok && i.Family != f {
+			t.Errorf("%s: family %q, want %q", i.Name, i.Family, f)
+		}
+	}
+	for _, f := range plugin.TerminalFamilies {
+		if !used[f.ID] {
+			t.Errorf("family %q has no terminal type", f.ID)
+		}
+	}
+	hp, _, _ := Profiles.Lookup("hp2392")
+	i := hp.Info()
+	if strings.Join(i.Aliases, " ") != "hp2392a hp70092 hp70092a" {
+		t.Errorf("hp2392 aliases %v", i.Aliases)
+	}
+	if !strings.Contains(" "+strings.Join(i.Features, " ")+" ", " soft-labels ") {
+		t.Errorf("hp2392 features %v", i.Features)
 	}
 }
 

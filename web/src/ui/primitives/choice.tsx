@@ -118,7 +118,7 @@ export function SubNav<T extends string>({
 /**
  * One of a few, as cards: a title and a line saying what it means, which a
  * select's menu hides until it is opened. For a choice the reader has to
- * understand to make (how an account signs in, where a session lands), not
+ * understand to make (how an account signs in, a session's emulation), not
  * for one picked from a long list.
  *
  * A radio group: the selected card takes the secondary container and a

@@ -37,7 +37,8 @@ import {
   useConfirm,
 } from '../../primitives'
 import { copyText } from '../../primitives/copy'
-import { LandingChoice, terminalOptions } from './account-parts'
+import { LandingChoice } from './account-parts'
+import { TerminalPicker } from '../terminal-type'
 import { POLL_MS } from './parts'
 
 /** A glyph inside an IconButton. */
@@ -221,7 +222,7 @@ function NewSession({
   const [choice, choose] = useLoginChoice(server.id, login)
   const { pending, error, setError, run } = useAction()
   const ssh = server.view.proto === 'ssh'
-  // Where it lands: '' for the account's own choice.
+  // Its emulation: '' for the account's own choice.
   const [landing, setLanding] = useState(() => LandingDraft.of('', undefined, catalog))
 
   const open = (go: boolean) => {
@@ -263,13 +264,12 @@ function NewSession({
           <Muted>{hint}</Muted>
           {server.forcedBackend !== '' ? (
             <>
-              <Muted>Lands in {catalog.landingPhrase(server.forcedBackend)}: this server sends every session there.</Muted>
-              <Select
-                label="Terminal type"
+              <Muted>Emulation: {catalog.emulationTitle(server.forcedBackend)}, this server&rsquo;s choice for every session.</Muted>
+              <TerminalPicker
+                catalog={catalog}
                 value={landing.term}
                 onChange={(t) => setLanding(landing.withTerm(t))}
-                options={terminalOptions(catalog, landing.term, TERMINAL_DEFAULT)}
-                width="fixed"
+                none={TERMINAL_DEFAULT}
               />
             </>
           ) : (
@@ -281,8 +281,8 @@ function NewSession({
               defaultTerm={TERMINAL_DEFAULT}
               defaultOption={
                 login !== null && login.account(choice) !== undefined
-                  ? { label: `${login.account(choice)!.name}'s choice`, hint: 'where the account lands' }
-                  : { label: 'The account\'s choice', hint: 'where the account signed in lands; the shell for none' }
+                  ? { label: `${login.account(choice)!.name}'s choice`, hint: 'the account\'s own emulation' }
+                  : { label: 'The account\'s choice', hint: 'the emulation of the account signed in; the shell for none' }
               }
             />
           )}

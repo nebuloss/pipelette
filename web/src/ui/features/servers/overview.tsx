@@ -48,7 +48,7 @@ function StatusCard({ server: s }: { server: Server }) {
         <Stat label="Open" value={v.conns} hint={`of ${v.max_conns} at most`} dense />
         <Stat label="Accepted" value={v.total} hint="since it started" dense />
         <Stat label="Refused" value={v.refused} hint="over the limit" tone={v.refused > 0 ? 'warn' : undefined} dense />
-        <Stat label="Lands in" value={<span className="text-base">{s.forcedBackend !== '' ? catalog.landingTitle(s.forcedBackend) : "account's own"}</span>} hint={`TERM ${v.term}${v.term_force ? ' (forced)' : ''}`} dense />
+        <Stat label="Emulation" value={<span className="text-base">{s.forcedBackend !== '' ? catalog.landingTitle(s.forcedBackend) : "Account's own"}</span>} hint={`TERM ${v.term}${v.term_force ? ' (forced)' : ''}`} dense />
       </StatGrid>
     </Card>
   )
