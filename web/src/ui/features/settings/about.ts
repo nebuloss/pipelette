@@ -7,6 +7,7 @@ export const KIND_ABOUT: Record<string, string> = {
   backend: 'What a session gets once logged in: where it lands.',
   terminal: 'The terminals the test screens know how to draw for.',
   'telnet option': 'The options the telnet server negotiates.',
+  'telnet block mode': 'The IBM block-mode terminals the telnet server recognises (3270, 5250) and serves their own screens.',
   'shell command': 'The commands of the emulated shell.',
   'test screen': 'The screens of the test menu.',
 }

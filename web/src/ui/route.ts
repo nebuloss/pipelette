@@ -105,13 +105,15 @@ const SETTINGS_KINDS: { kind: string; id: string; label: string; icon: IconName 
   { kind: 'backend', id: 'backends', label: 'Backends', icon: 'backends' },
   { kind: 'shell command', id: 'shell-commands', label: 'Shell commands', icon: 'commands' },
   { kind: 'telnet option', id: 'telnet-options', label: 'Telnet options', icon: 'telnetOptions' },
+  { kind: 'telnet block mode', id: 'block-modes', label: 'IBM block modes', icon: 'telnetOptions' },
   { kind: 'terminal', id: 'terminals', label: 'Terminal types', icon: 'terminals' },
   { kind: 'test screen', id: 'screens', label: 'Test screens', icon: 'screens' },
 ]
 
 /**
- * Kinds with no Settings page: the transport (plain TCP is the only one,
- * and turning it off would only stop every server).
+ * Kinds with no Settings page: the transport (each server picks its own
+ * when it is made, and turning plain TCP off would only stop nearly every
+ * server).
  */
 export const NO_SWITCH: readonly string[] = ['transport']
 

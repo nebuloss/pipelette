@@ -26,7 +26,16 @@ import (
 )
 
 func init() {
-	telnet.RegisterBlockMode(telnet.BlockMode{Name: "tn3270", Match: match, Serve: serve})
+	telnet.RegisterBlockMode(plugin.Info{
+		Name:    "tn3270",
+		Summary: "IBM 3270 terminals (IBM-327x types, TN3270E): sign-on, test panels, IND$FILE",
+		Specs: []plugin.Spec{
+			{ID: "RFC 1576", Title: "TN3270 Current Practices"},
+			{ID: "RFC 2355", Title: "TN3270 Enhancements"},
+			{ID: "GA23-0059", Title: "IBM 3270 Data Stream Programmer's Reference"},
+		},
+		Maturity: plugin.Experimental,
+	}, telnet.BlockMode{Match: match, Serve: serve})
 }
 
 // termRE: the terminal types of RFC 1576 (and IBM-DYNAMIC).

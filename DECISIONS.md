@@ -660,3 +660,11 @@ input) and type-ahead kept by the line editor (C-Kermit's `send` types
 `kermit -ir` and the first packet in one burst; pasted lines are no longer
 lost either). The sender waits 1 s before the first packet, like C-Kermit's
 SET DELAY.
+
+## Block modes are a registry (2026-12-15)
+
+TN3270 and TN5250 were registered in a private map of the telnet package,
+so neither the admin's catalog nor `pipelette list` showed them. They are
+now a registry of their own, kind "telnet block mode", with summaries and
+specifications; Settings can turn one off, and a turned-off mode is not
+taken (the terminal then gets the ordinary line-mode session).

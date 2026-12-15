@@ -17,6 +17,9 @@ const TYPE_LABELS: Record<string, string> = {
   telnet: 'Telnet',
   raw: 'Raw TCP',
   rlogin: 'rlogin',
+  ftp: 'FTP',
+  socks: 'SOCKS',
+  httpconnect: 'HTTP CONNECT',
 }
 
 /** "SSH", "Telnet", "Raw TCP": a server type as people say it. */

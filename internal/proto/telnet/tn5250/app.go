@@ -25,7 +25,16 @@ import (
 )
 
 func init() {
-	telnet.RegisterBlockMode(telnet.BlockMode{Name: "tn5250", Match: match, Serve: serve})
+	telnet.RegisterBlockMode(plugin.Info{
+		Name:    "tn5250",
+		Summary: "IBM 5250 terminals (IBM-5555, 3477, 3180... types): sign-on and test panels",
+		Specs: []plugin.Spec{
+			{ID: "RFC 1205", Title: "5250 Telnet Interface"},
+			{ID: "RFC 4777", Title: "IBM's iSeries Telnet Enhancements"},
+			{ID: "SC30-3533", Title: "IBM 5250 Functions Reference"},
+		},
+		Maturity: plugin.Experimental,
+	}, telnet.BlockMode{Match: match, Serve: serve})
 }
 
 // termRE: the 5250 terminal types of RFC 1205, RFC 2877 and RFC 4777.

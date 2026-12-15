@@ -18,8 +18,6 @@ import (
 
 // BlockMode is a record-mode application, registered by its package.
 type BlockMode struct {
-	// Name is how the logs and the session facts call it ("tn3270").
-	Name string
 	// Match reports, once negotiation has settled, whether the
 	// connection is for this mode: its terminal type, or an option's
 	// state (TN3270E). Called with the negotiation lock held.
@@ -30,39 +28,33 @@ type BlockMode struct {
 	Serve func(ctx context.Context, c *Conn, env plugin.Env, login bool, user string) error
 }
 
-var (
-	blockMu    sync.Mutex
-	blockModes = map[string]BlockMode{}
-)
+// BlockModes is the registry of block modes, listed with the other
+// extensions (the admin's catalog, `pipelette list`); one turned off in
+// Settings is not taken.
+var BlockModes = plugin.NewRegistry[BlockMode]("telnet block mode")
+
+func init() { plugin.AddLister(BlockModes) }
 
 // RegisterBlockMode adds a block mode; it panics on a duplicate name.
-func RegisterBlockMode(m BlockMode) {
-	blockMu.Lock()
-	defer blockMu.Unlock()
-	if _, dup := blockModes[m.Name]; dup {
-		panic("telnet: block mode " + m.Name + " registered twice")
-	}
-	blockModes[m.Name] = m
-}
+func RegisterBlockMode(info plugin.Info, m BlockMode) { BlockModes.Register(info, m) }
 
-// blockMode is the mode this connection matches, if any.
-func (c *Conn) blockMode() (BlockMode, bool) {
-	blockMu.Lock()
-	names := make([]string, 0, len(blockModes))
-	for n := range blockModes {
-		names = append(names, n)
+// blockMode is the mode this connection matches, if any, and its name.
+func (c *Conn) blockMode() (string, BlockMode, bool) {
+	infos := BlockModes.Infos()
+	names := make([]string, 0, len(infos))
+	for _, i := range infos {
+		names = append(names, i.Name)
 	}
-	modes := blockModes
-	blockMu.Unlock()
 	sort.Strings(names)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, n := range names {
-		if m := modes[n]; m.Match(c) {
-			return m, true
+		m, _, err := BlockModes.Lookup(n)
+		if err == nil && m.Match(c) {
+			return n, m, true
 		}
 	}
-	return BlockMode{}, false
+	return "", BlockMode{}, false
 }
 
 // records is the record-mode state: data gathered until IAC EOR.
