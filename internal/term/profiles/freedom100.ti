@@ -1,26 +1,42 @@
 # Written for pipelette; ncurses has entries for the earlier Liberty
-# Freedom 100/110/200, not the Freedom ONE that TTerm emulates.
-# Sources: what TTerm for Linux 2.1.2 accepts in its Freedom One
-# emulation (its parser and key tables, read for pipelette), cross-checked
-# with ncurses f100 (same cup, clears, insert/delete, cursor and function
-# keys). The Freedom ONE Series User's Guide (Liberty LIT001-01-1) is the
-# manual; it was not checked line by line.
-# Left out: line drawing (TTerm's ESC $ graphics set has no glyph table
-# we could recover), protect and block modes, the status line, the
-# 132-column switch and key programming.
+# Freedom 100/110/200, not the Freedom ONE. Sources, in order: the Freedom
+# ONE Series User's Guide (Liberty LIT001-01-1, 1987: appendix A, the
+# native command list; appendix H, the set-up), then ncurses' f100, f110
+# and f200 for what the guide leaves to its Programmer's Manual, which is
+# not public (the ESC G codes and the cursor styles). TTerm for Linux
+# 2.1.2 is a client this entry is tested with; the parts below marked
+# "TTerm only" have no other source.
+# Left out: line drawing (the guide has ESC $ / ESC % but no glyph table),
+# protect, block and local modes, the user and status lines, the
+# scrolling region, the 132-column switch and key programming.
 #
-# cup: ESC = row column, both + 0x20, row first. Attributes (ESC G code)
-# take no cell in TTerm's Freedom One; each code replaces the previous,
-# so sgr builds one: 1 invisible, 2 underline, 4 reverse, 8 blink. ncurses
-# f100 (a TeleVideo-style Freedom 100) has 8 for underline; TTerm is
-# followed. Left Arrow is CAN (^X) in TTerm's table, where f100 has ^H.
-freedom100|FREEDOM-100|freedom-one|Liberty Freedom One (TTerm for Linux emulation),
+# cup: ESC = row column, each + 0x20, row first (guide, f100); ESC ] col
+# and ESC [ row set one coordinate. clear: ESC * (clear all to nulls).
+# Attributes (ESC G code) are ORed into one code, so sgr builds it: 1
+# invisible, 2 blink, 4 reverse, 8 underline (f110, f200: the TeleVideo
+# convention the guide's ESC G column shares), and '@'..'O' add low
+# intensity (f110 and f200 dim=ESC G @). They take no cell. Cursor:
+# ESC . 0 off, ESC . 1 on (f200).
+# Modes the guide names, none of them sent: ESC k / ESC l local edit on /
+# off, ESC N / ESC O page / line edit, ESC q / ESC r insert mode on / off,
+# ESC c local, ESC B block, ESC C conversational, ESC n / ESC o screen on /
+# off.
+# Keys: F1 ^A @ CR (f100), shifted ^A ` CR; the rest, Left included, is
+# TTerm only: the guide has no key table.
+#
+# TTerm quirks: TTerm's Left Arrow sends CAN (f100's is BS) and its parser
+# has no CAN, so a host that echoes it sees no movement; ESC d (normal
+# video) is a no-op and ESC b (reverse video) does not reverse the
+# screen. Whether TTerm shows '@'..'O' dim was not checked.
+freedom100|FREEDOM-100|freedom-one|Liberty Freedom One,
 	cols#80,
 	lines#24,
 	bel=^G,
-	blink=\EG8,
+	blink=\EG2,
 	cbt=\EI,
+	civis=\E.0,
 	clear=\E*,
+	cnorm=\E.1,
 	cr=\r,
 	cub1=^H,
 	cud1=^V,
@@ -28,6 +44,7 @@ freedom100|FREEDOM-100|freedom-one|Liberty Freedom One (TTerm for Linux emulatio
 	cup=\E=%p1%' '%+%c%p2%' '%+%c,
 	cuu1=^K,
 	dch1=\EW,
+	dim=\EG@,
 	dl1=\ER,
 	ed=\EY,
 	el=\ET,
@@ -80,8 +97,8 @@ freedom100|FREEDOM-100|freedom-one|Liberty Freedom One (TTerm for Linux emulatio
 	ri=\Ej,
 	rmso=\EG0,
 	rmul=\EG0,
-	sgr=\EG%{48}%?%p7%t%{1}%|%;%?%p2%t%{2}%|%;%?%p1%p3%|%t%{4}%|%;%?%p4%t%{8}%|%;%c,
+	sgr=\EG%?%p5%t%{64}%e%{48}%;%?%p7%t%{1}%|%;%?%p4%t%{2}%|%;%?%p1%p3%|%t%{4}%|%;%?%p2%t%{8}%|%;%c,
 	sgr0=\EG0,
 	smso=\EG4,
-	smul=\EG2,
+	smul=\EG8,
 	vpa=\E[%p1%' '%+%c,

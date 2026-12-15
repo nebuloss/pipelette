@@ -1,14 +1,21 @@
-# Written for pipelette; there is no terminfo entry for this terminal.
-# Source: what TTerm for Linux 2.1.2 accepts in its Wang 2110 emulation
-# (its parser and key tables, read for pipelette): a VT220 engine with
-# Wang additions. No public Wang 2110 manual was found.
-# Partial: the Wang native modes (CSI > Ps h/l), REP, the status line and
-# the Wang private key set (F1 = ESC [ 1 p ...) are left out; the keys
-# are TTerm's default VT220-style set.
+# Written for pipelette; there is no terminfo entry for this terminal and
+# no programmer's reference is public. Public sources: the Wang 2110A
+# Terminal Maintenance Manual (741-1740, section 9.6: the 2110A, 2110 and
+# VT-102 operating modes, 24 or 25 lines, 80 or 132 columns, cursor and
+# auto-wrap set-up) and, for the ANSI side, the DEC VT220 Programmer
+# Reference Manual. The Wang-specific parts below are from TTerm for
+# Linux 2.1.2's Wang 2110 emulation only, the client this entry is tested
+# with, so the entry stays partial and experimental.
+# Left out: the other Wang modes (CSI > Ps h/l), REP, the status line and
+# the Wang private key set (F1 = ESC [ 1 p ...); the keys are TTerm's
+# default VT220-style set (TTerm only).
 #
-# Attributes are VT220 SGR and take no cell; line drawing is the DEC
-# Special Graphics set. F5 sends CSI 16 ~ here, not a VT220's nothing.
-wang2110|WANG-2110A|WANG-2110|Wang 2110 (TTerm for Linux emulation),
+# Attributes are SGR and take no cell; line drawing is the DEC Special
+# Graphics set. civis and cnorm are the Wang mode CSI > 5 h / l (TTerm
+# only): TTerm's Wang ignores DEC's CSI ? 25 l, which a VT-102, the
+# Wang's DEC mode, does not have either. F5 sends CSI 16 ~ here, not a
+# VT220's nothing (TTerm only).
+wang2110|WANG-2110A|WANG-2110|Wang 2110,
 	am,
 	msgr,
 	xenl,
@@ -20,9 +27,9 @@ wang2110|WANG-2110A|WANG-2110|Wang 2110 (TTerm for Linux emulation),
 	blink=\E[5m,
 	bold=\E[1m,
 	cbt=\E[Z,
-	civis=\E[?25l,
+	civis=\E[>5h,
 	clear=\E[H\E[J,
-	cnorm=\E[?25h,
+	cnorm=\E[>5l,
 	cr=\r,
 	csr=\E[%i%p1%d;%p2%dr,
 	cub1=^H,

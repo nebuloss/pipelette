@@ -1,17 +1,21 @@
-# Written for pipelette; there is no terminfo entry for this terminal.
-# Source: what TTerm for Linux 2.1.2 accepts in its Stratus V105
-# emulation (its parser and key tables, read for pipelette): a DEC VT220
-# engine with the Stratus keyboard; Stratus describes the V105 as "very
-# similar to a DEC VT320" (vt100.net/shuford, stratus_terminal_news).
+# Written for pipelette; there is no terminfo entry for this terminal and
+# no V105 manual was found. Sources, in order: the DEC VT220 Programmer
+# Reference Manual for the screen side, since Stratus describes the V105
+# as "very similar to a DEC VT320" (Stratus terminal news, vt100.net
+# shuford archive); the V103 Terminal Programmer's Guide (Stratus R242-00,
+# table 2-1) for the Stratus keys the two share (Shift-arrows ESC p n b f).
+# The rest of the key map (F5 CSI M, Shift-F1..F12 CSI 112~..124~,
+# Shift-Home ESC a, Shift-End ESC e) comes from TTerm for Linux 2.1.2
+# only, the client this entry is tested with.
 # TTerm announces this emulation as vt220 (then DEC-VT220), never as
 # v105, so a TTerm connection gets the vt220 profile: this entry is for
 # clients that send v105, and for the V105 key names.
 #
 # Attributes are SGR and take no cell; line drawing is the DEC Special
-# Graphics set. TTerm ignores the DEC line sizes on a V105. Keys: F5 is
-# CSI M, Shift-F1..F12 are CSI 112~..124~, the shifted arrows ESC p n b f;
-# F13-F20 and the shifted F13-F20 are not listed.
-v105|STRATUS-V105|Stratus V105 (TTerm for Linux emulation),
+# Graphics set. F13-F20 and the shifted F13-F20 are not listed.
+#
+# TTerm quirk: TTerm ignores the DEC line sizes (ESC # 3..6) on a V105.
+v105|STRATUS-V105|Stratus V105,
 	am,
 	msgr,
 	xenl,

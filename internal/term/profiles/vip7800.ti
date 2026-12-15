@@ -1,31 +1,42 @@
-# Written for pipelette; ncurses' vip entry describes the Questar 3155 in
-# VIP mode, not TTerm's emulation, so this one is our own.
-# Sources: what TTerm for Linux 2.1.2 accepts in its VIP7800 emulation
-# (its parser and key tables, read for pipelette), cross-checked with the
-# ncurses vip / vip7800-w entries (same clear, erase, insert/delete, line
-# drawing letters and function keys, F3 = ESC 6 included).
-# Character mode only: form and text modes, field types, the status line,
-# transmit and the enquiry reply are left out.
+# Written for pipelette from ncurses' vip entry (Bull Questar 3155-7800,
+# whose header lists the VIP7800 command set) and the Datapro report on
+# the Honeywell VIP terminals (C25-480: attributes are stored apart from
+# the data and take no cell). No VIP7800 programmer's manual is public.
+# TTerm for Linux 2.1.2 is a client this entry is tested with, not a
+# source.
+# Character mode only: form and text modes, field types, partitions
+# (ESC [ ... u), the status line, transmit and the enquiry reply are left
+# out.
 #
-# cup: ESC f column row, both + 0x20, column first (ncurses uses the
-# equivalent ESC [ rrr ccc f). Attributes (ESC s letter) open a field at
-# the cursor without taking a cell; ESC s R ESC s U ends them. TTerm maps
-# B to underline and _ to blink, ncurses the opposite; TTerm is followed.
-# Line drawing is TTerm's graphics mode (ESC G ... ESC F), letters a-k.
-vip7800|VIP7800|Bull VIP7800 (TTerm for Linux emulation),
+# cup: ESC [ row column f, three decimal digits each, 1-based (ncurses).
+# Attributes (ESC s letter) open a field at the cursor without taking a
+# cell: B blink, _ underline, I inverse, L low intensity, H hidden;
+# ESC s R ESC s U ends them (ncurses' sgr0, without its ESC F: pipelette
+# leaves line drawing itself). Line drawing is ESC G ... ESC F with
+# ncurses' letters, p being the solid block.
+# Function keys are ncurses' F1-F12 (F3 is ESC 6) and its shifted
+# F21-F32, listed as kf13-kf24, the names pipelette shows for
+# Shift-F1..F12. Shift-Left and Shift-Right are ncurses' kLFT and kRIT.
+#
+# TTerm quirks (ncurses is followed): TTerm reads ESC [ row ; column H
+# with no -1, so a 1-based 24;80 puts it in its error state; cup uses the
+# ESC [ rrr ccc f form only, which TTerm reads 1-based. TTerm draws the
+# block p as a space.
+vip7800|VIP7800|Bull VIP7800,
 	am,
+	msgr,
 	cols#80,
 	lines#24,
-	acsc=jdkblamcnkqitgufvhwexj,
+	acsc=0pjdkblamcnkqitgufvhwexj,
 	bel=^G,
-	blink=\Es_,
+	blink=\EsB,
 	cbt=\E[Z,
 	clear=\E`,
 	cr=\r,
-	cub1=\ED,
-	cud1=\EB,
+	cub1=^H,
+	cud1=\n,
 	cuf1=\EC,
-	cup=\Ef%p2%' '%+%c%p1%' '%+%c,
+	cup=\E[%i%p1%03d%p2%03df,
 	cuu1=\EA,
 	dch1=\E[P,
 	dim=\EsL,
@@ -37,6 +48,8 @@ vip7800|VIP7800|Bull VIP7800 (TTerm for Linux emulation),
 	hts=\Ep,
 	il1=\E[L,
 	invis=\EsH,
+	kLFT=\Eo,
+	kRIT=\Eu,
 	kbs=^H,
 	kcbt=\E[Z,
 	kclr=\E`,
@@ -81,9 +94,9 @@ vip7800|VIP7800|Bull VIP7800 (TTerm for Linux emulation),
 	rmir=\E[J,
 	rmso=\EsR\EsU,
 	rmul=\EsR\EsU,
-	sgr=\EsR\EsU%?%p1%p3%|%t\EsI%;%?%p2%t\EsB%;%?%p4%t\Es_%;%?%p5%t\EsL%;%?%p7%t\EsH%;,
+	sgr=\EsR\EsU%?%p1%p3%|%t\EsI%;%?%p2%t\Es_%;%?%p4%t\EsB%;%?%p5%t\EsL%;%?%p7%t\EsH%;,
 	sgr0=\EsR\EsU,
 	smacs=\EG,
 	smir=\E[I,
 	smso=\EsI,
-	smul=\EsB,
+	smul=\Es_,

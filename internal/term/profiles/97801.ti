@@ -1,51 +1,60 @@
-# Written for pipelette; ncurses has no entry for this terminal.
-# Sources: what TTerm for Linux 2.1.2 accepts in its 97801 emulation (its
-# parser and key tables, read for pipelette: a VT220 engine plus Siemens
-# additions), cross-checked with the 97801 terminfo Terms publishes
-# (http://www.terms.de/knowhow/3.htm: same cup, SGR, F1 = ESC @ ...).
+# Written for pipelette from the 97801 terminfo entry Terms publishes
+# (97801-Siemens-Terminal (SINIX), http://www.terms.de/knowhow/3.htm) and
+# C-Kermit for Windows' 97801 emulation (ckwin, ckoco3.c and ckcuni.c),
+# both built on the DEC VT220 base. No 97801 programmer's manual is
+# public. TTerm for Linux 2.1.2 is a client this entry is tested with,
+# not a source.
 # Left out: the Siemens erase variants (CSI 3..17 J/K), FS row column
-# addressing (TTerm accepts it; cup uses CSI H), screen resizing, the
-# national sets, the status line and the host-loadable function keys.
+# addressing, the status line (CUP to line 25 in 24-line mode), the
+# national sets, the CSI n p/q/s/t/u/v/w/y controls other than the
+# cursor's, and the host-loaded keys (ESC R, a PU2 string).
 #
-# Attributes are VT220 SGR and take no cell. Line drawing is the DEC
-# Special Graphics set, as in TTerm (Terms' entry uses a Siemens G1 set).
-# Function keys: F1-F12 are kf1-kf12 and Shift-F1..F12 kf13-kf24, the
-# names pipelette displays; F13-F22 (ESC M ... ESC X) are not listed.
-97801|sni-97801|Siemens 97801 (TTerm for Linux emulation),
+# Attributes are SGR and take no cell. Terms' entry has no bold (its sgr
+# shows bold as reverse), so none is listed. Line drawing is the Siemens
+# set, which is in G1 by default: SO and SI switch to it and back (Terms'
+# smacs and rmacs), with Terms' acsc, which matches ckwin's table of that
+# set; enacs designates it into G1 explicitly with ESC ) w, its final in
+# ckwin. civis and cnorm are CSI 6 p and CSI 7 p (Terms and ckwin); ind
+# and ri are SU and SD (CSI S, CSI T), as in Terms' entry.
+# sc and rc are DEC's ESC 7 and ESC 8. Terms' entry has CSI s and CSI u,
+# but ckwin reads CSI 0 s as "key repeat off" and CSI 0 u as "25-line
+# mode", so the bare forms are ambiguous.
+# Function keys are Terms' and ckwin's: F1-F12 are kf1-kf12 and
+# Shift-F1..F12 kf13-kf24, the names pipelette displays (Terms numbers
+# them kf1-kf22 and kf23-kf44); F13-F22 (ESC M ... ESC X) are not listed.
+#
+# TTerm quirks: TTerm answers CSI c with a DA string, where ckwin resets
+# the terminal, so CSI c is never sent; TTerm's DA parameters
+# (?62;1;2;6;7;8;9) differ from ckwin's (?62;1;2;6;8;9;15;44).
+97801|sni-97801|Siemens 97801,
 	am,
-	msgr,
-	xenl,
 	cols#80,
-	it#8,
 	lines#24,
-	acsc=``aaffggjjkkllmmnnooppqqrrssttuuvvwwxxyyzz{{||}}~~,
+	acsc=+K\,L-M.Nf?jEkClBmDnJqAtFuGvIwHx@~\,,
 	bel=^G,
 	blink=\E[5m,
-	bold=\E[1m,
 	cbt=\E[Z,
-	civis=\E[?25l,
-	clear=\E[H\E[J,
-	cnorm=\E[?25h,
+	civis=\E[6p,
+	clear=\E[H\E[2J,
+	cnorm=\E[7p,
 	cr=\r,
 	csr=\E[%i%p1%d;%p2%dr,
 	cub1=^H,
-	cud1=\n,
+	cud1=\E[B,
 	cuf1=\E[C,
 	cup=\E[%i%p1%d;%p2%dH,
 	cuu1=\E[A,
 	dch1=\E[P,
 	dim=\E[2m,
 	dl1=\E[M,
-	ech=\E[%p1%dX,
 	ed=\E[J,
 	el=\E[K,
-	enacs=\E)0,
+	enacs=\E)w,
 	home=\E[H,
 	ht=^I,
-	hts=\EH,
 	ich1=\E[@,
 	il1=\E[L,
-	ind=\ED,
+	ind=\E[S,
 	invis=\E[8m,
 	kbs=^H,
 	kcbt=\E[Z,
@@ -86,14 +95,13 @@
 	kprt=\Eg,
 	rc=\E8,
 	rev=\E[7m,
-	ri=\EM,
+	ri=\E[T,
 	rmacs=^O,
-	rmso=\E[27m,
-	rmul=\E[24m,
+	rmso=\E[0m,
+	rmul=\E[0m,
 	sc=\E7,
-	sgr=\E[0%?%p6%t;1%;%?%p5%t;2%;%?%p2%t;4%;%?%p4%t;5%;%?%p1%p3%|%t;7%;%?%p7%t;8%;m,
-	sgr0=\E[m,
+	sgr=\E[0%?%p2%t;4%;%?%p1%p3%|%t;7%;%?%p4%t;5%;%?%p5%t;2%;%?%p7%t;8%;m%?%p9%t\016%e\017%;,
+	sgr0=\E[0m\017,
 	smacs=^N,
 	smso=\E[7m,
 	smul=\E[4m,
-	tbc=\E[3g,
