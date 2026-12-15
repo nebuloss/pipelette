@@ -48,9 +48,10 @@ export type Status = { label: string; tone: Tone }
 
 /**
  * An account of one server: a name and an optional password, SSH keys where
- * the protocol takes them, and its emulation. Without a password it logs on
- * without one, unless it has keys: then only a key signs it in. What that
- * means on the server's protocol is the protocol's to say (its account form).
+ * the protocol takes them, and its emulation. The screens show one way in at
+ * a time (its method): a password, SSH keys, or open (neither: anyone who
+ * knows the name logs on). What that means on the server's protocol is the
+ * protocol's to say (its account form).
  */
 export class Account {
   readonly keys: SshKey[]
@@ -82,6 +83,17 @@ export class Account {
     return !this.hasPassword && this.keys.length === 0
   }
 
+  /**
+   * Its one way to sign in, as the screens show it: a password, keys (with
+   * no password), or open (neither). One with both a password and keys
+   * (from before, or from the API) reads as password.
+   */
+  get method(): SignInMethod {
+    if (this.hasPassword) return 'password'
+    if (this.keys.length > 0) return 'key'
+    return 'open'
+  }
+
   get hasPassword(): boolean {
     return this.view.has_password
   }
@@ -95,14 +107,14 @@ export class Account {
     return `Emulation: ${catalog.emulationTitle(this.backend)}`
   }
 
-  /** How it signs in, in words: "password", "no password", "SSH key", "password or SSH key". */
+  /** How it signs in, in words: "password", "password or SSH key", "SSH key", "open: no password". */
   get signIn(): Status {
     const pw = this.hasPassword
     const keys = this.keys.length > 0
     if (pw && keys) return { label: 'password or SSH key', tone: 'neutral' }
     if (keys) return { label: 'SSH key', tone: 'neutral' }
     if (pw) return { label: 'password', tone: 'neutral' }
-    return { label: 'no password', tone: 'ok' }
+    return { label: 'open: no password', tone: 'ok' }
   }
 
   /** Its emulation, as it is now, for editing. */
@@ -178,19 +190,23 @@ export class LandingDraft {
   }
 }
 
+/** How an account signs in: one way at a time, chosen from a list. */
+export type SignInMethod = 'password' | 'key' | 'open'
+
 /** The fields of a new account that `with` changes. */
 type NewPlain = {
   name: string
-  /** Optional: none, the account logs on without one. */
+  method: SignInMethod
   password: string
   repeat: string
-  /** One authorized_keys line, optional, for a server whose type takes keys. */
+  /** One authorized_keys line, for a server whose type takes keys. */
   key: string
 }
 
 /**
- * An account being added to a server: its name, an optional password, an
- * optional SSH key where the server's type takes keys, and its emulation.
+ * An account being added to a server: its name, how it signs in (a
+ * password, an SSH key where the server's type takes keys, or open: neither),
+ * and its emulation. `keys` says whether the server's type takes SSH keys.
  */
 export class NewAccountDraft {
   private constructor(
@@ -200,7 +216,11 @@ export class NewAccountDraft {
   ) {}
 
   static blank(keys: boolean, catalog: Catalog): NewAccountDraft {
-    return new NewAccountDraft(keys, { name: '', password: '', repeat: '', key: '' }, LandingDraft.of('', undefined, catalog))
+    return new NewAccountDraft(
+      keys,
+      { name: '', method: 'password', password: '', repeat: '', key: '' },
+      LandingDraft.of('', undefined, catalog),
+    )
   }
 
   with(patch: Partial<NewPlain>): NewAccountDraft {
@@ -212,30 +232,30 @@ export class NewAccountDraft {
   }
 
   get key(): string {
-    return this.keys ? this.plain.key.trim() : ''
-  }
-
-  /** Neither a password nor a key: it will log on without a password. */
-  get open(): boolean {
-    return this.plain.password === '' && this.key === ''
+    return this.plain.key.trim()
   }
 
   /** Everything that stops a create, in the order of the form. */
-  errors(nameProblem: string): string[] {
+  errors(nameProblem: string, passwordLabel = 'password'): string[] {
     const out: string[] = []
     if (nameProblem !== '') out.push(nameProblem)
-    if (this.plain.password !== this.plain.repeat) out.push('The two passwords do not match.')
+    if (this.plain.method === 'password') {
+      if (this.plain.password === '') out.push(`Type a ${passwordLabel.toLowerCase()}.`)
+      else if (this.plain.password !== this.plain.repeat) out.push('The two passwords do not match.')
+    }
+    if (this.plain.method === 'key' && this.key === '') out.push('Paste a public key: one line of authorized_keys.')
     out.push(...this.landing.errors())
     return out
   }
 
-  /** What POST /api/listeners/{id}/accounts takes. */
+  /** What POST /api/listeners/{id}/accounts takes: open is neither a password nor keys. */
   toWire(): NewAccountBody {
+    const m = this.plain.method
     const b = this.landing.backend
     return {
       name: this.plain.name.trim(),
-      password: this.plain.password === '' ? undefined : this.plain.password,
-      keys: this.key === '' ? undefined : [this.key],
+      password: m === 'password' ? this.plain.password : undefined,
+      keys: m === 'key' && this.keys ? [this.key] : undefined,
       backend: b === '' ? undefined : b,
       backend_options: b === '' ? undefined : this.landing.options.toWire(),
       term: this.landing.term === '' ? undefined : this.landing.term,

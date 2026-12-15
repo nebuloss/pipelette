@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, api, type AccountFormInfo } from '../../../api/client'
 import { useCatalog } from '../../catalog'
-import type { Account, SshKey } from '../../domain/account'
+import type { Account, SignInMethod, SshKey } from '../../domain/account'
 import type { Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { nameItem } from '../../names'
@@ -29,7 +29,7 @@ import {
   useConfirm,
 } from '../../primitives'
 import { EmulationModal, EmulationSummary } from '../emulation'
-import { SignInChip, accountPlace, accountTermNote, noPasswordMeans } from './account-parts'
+import { SignInChip, SignInChoice, accountPlace, accountTermNote } from './account-parts'
 import { NewAccount } from './new-account'
 
 /**
@@ -75,7 +75,7 @@ export function AccountsCard({
       info={
         <>
           <p>Who signs in on this server. They are its own: removing the server removes them.</p>
-          <p>An account is a name and an optional password{form.keys != null ? ', and SSH keys' : ''}. Without a password, anyone who knows the name logs on.</p>
+          <p>Each account signs in one way: with a password{form.keys != null ? ', with an SSH key' : ''}, or open: no password, anyone who knows the name logs on.</p>
           <p>Changes apply to the next sign-in; sessions already open go on.</p>
         </>
       }
@@ -216,11 +216,7 @@ export function AccountPage({
   )
 }
 
-/**
- * Everything about one account but its name (the card's title), each part
- * saved on its own, in the order of the protocol's account form: the
- * password, the SSH keys where the protocol takes keys, the emulation.
- */
+/** Everything about one account but its name (the card's title), each part saved on its own. */
 function AccountEditor({
   account: a,
   server: s,
@@ -234,14 +230,8 @@ function AccountEditor({
 }) {
   return (
     <Stack gap={6}>
-      <Section title={form.password.label}>
-        <PasswordPart account={a} form={form} onChanged={onChanged} />
-      </Section>
-      {form.keys != null && (
-        <Section title={form.keys.label}>
-          <KeysPart account={a} form={form} onChanged={onChanged} />
-        </Section>
-      )}
+      {/* The choice carries its own label, "Signs in with". */}
+      <SignInPart account={a} form={form} onChanged={onChanged} />
       <Section title="Emulation">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
@@ -250,25 +240,128 @@ function AccountEditor({
   )
 }
 
+/** "its password", "its 2 SSH keys", "its password and its SSH key": what open removes. */
+function whatOpenRemoves(a: Account, form: AccountFormInfo): string {
+  const parts: string[] = []
+  if (a.hasPassword) parts.push(`its ${form.password.label.toLowerCase()}`)
+  const n = a.keys.length
+  if (n > 0) parts.push(n === 1 ? 'its SSH key' : `its ${n} SSH keys`)
+  return parts.join(' and ')
+}
+
 /**
- * The password: set, changed or removed. Without one, what that means on
- * this protocol is said plainly (the protocol's words).
+ * How it signs in, one way at a time: the list, then the chosen way's own
+ * form. Choosing only shows the form; saving it (a password set, a key
+ * added, open confirmed) makes it the account's one way in, and the others
+ * are removed: after the new way is saved, so the account is never open in
+ * between.
  */
-function PasswordPart({ account: a, form, onChanged }: { account: Account; form: AccountFormInfo; onChanged: () => void }) {
+function SignInPart({ account: a, form, onChanged }: { account: Account; form: AccountFormInfo; onChanged: () => void }) {
   const confirm = useConfirm()
-  const [editing, setEditing] = useState(false)
+  const { busy, error } = useAction()
+  const [method, setMethod] = useState<SignInMethod>(a.method)
+  useEffect(() => setMethod(a.method), [a.method])
+
+  const dropKeys = async () => {
+    for (const k of a.keys) await api.accounts.removeKey(a.uid, k.id)
+  }
+  const removed = whatOpenRemoves(a, form)
+  const makeOpen = () =>
+    void confirm({
+      title: `Make ${a.name} open?`,
+      body: (
+        <>
+          <p>Anyone who knows the name then signs in as {a.name}, with no password.</p>
+          {removed !== '' && (
+            <p>
+              This removes {removed}; {a.keys.length > 0 ? 'they are' : 'it is'} not kept.
+            </p>
+          )}
+          <p>{form.password.none}</p>
+        </>
+      ),
+      confirmLabel: 'Make it open',
+      tone: removed !== '' ? 'danger' : undefined,
+      action: async () => {
+        if (a.hasPassword) await api.accounts.setPassword(a.uid, '')
+        await dropKeys()
+        onChanged()
+      },
+    })
+
+  const keysGo = a.keys.length === 1 ? 'its SSH key is removed' : `its ${a.keys.length} SSH keys are removed`
+  return (
+    <Stack gap={4}>
+      <SignInChoice form={form} value={method} onChange={setMethod} disabled={busy !== ''} />
+      <ErrorBanner error={error} />
+      {method === 'password' && (
+        <PasswordForm account={a} form={form} onChanged={onChanged} after={dropKeys} />
+      )}
+      {method === 'password' && a.keys.length > 0 && (
+        <Muted>
+          {a.hasPassword
+            ? `It has SSH keys too, which also sign it in; once the ${form.password.label.toLowerCase()} is changed, ${keysGo}: one way in at a time.`
+            : `Once a ${form.password.label.toLowerCase()} is set, ${keysGo}: one way in at a time.`}
+        </Muted>
+      )}
+      {method === 'key' && (
+        <KeysPart
+          account={a}
+          onChanged={onChanged}
+          after={async () => {
+            if (a.hasPassword) await api.accounts.setPassword(a.uid, '')
+          }}
+        />
+      )}
+      {method === 'key' && a.hasPassword && (
+        <Muted>Once a key is added, its {form.password.label.toLowerCase()} is removed: one way in at a time.</Muted>
+      )}
+      {method === 'open' &&
+        (a.open ? (
+          <Muted>{form.password.none}</Muted>
+        ) : (
+          <Actions>
+            <Button variant="tonal" onClick={makeOpen} busy={busy !== ''}>
+              Make it open
+            </Button>
+            <Muted>Until then it signs in as before.</Muted>
+          </Actions>
+        ))}
+      {method !== a.method && method !== 'open' && <Muted>Until you save it, {a.name} signs in as before.</Muted>}
+    </Stack>
+  )
+}
+
+/** Setting, changing or removing the password, in the protocol's words ("User password"). */
+function PasswordForm({
+  account: a,
+  form,
+  onChanged,
+  after,
+}: {
+  account: Account
+  form: AccountFormInfo
+  onChanged: () => void
+  /** Run once the password is set: what makes it the one way in. */
+  after: () => Promise<void>
+}) {
+  const confirm = useConfirm()
+  const [editing, setEditing] = useState(!a.hasPassword)
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const { pending, error, setError, run } = useAction()
   const label = form.password.label
   const lower = label.toLowerCase()
-  useEffect(() => setEditing(false), [a.hasPassword])
+  useEffect(() => setEditing(!a.hasPassword), [a.hasPassword])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (password === '') return setError(`Type the new ${lower}.`)
     if (password !== repeat) return setError('The two passwords do not match.')
-    const ok = await run('set', () => api.accounts.setPassword(a.uid, password))
+    const ok = await run('set', async () => {
+      await api.accounts.setPassword(a.uid, password)
+      await after()
+    })
     if (ok) {
       setPassword('')
       setRepeat('')
@@ -279,7 +372,15 @@ function PasswordPart({ account: a, form, onChanged }: { account: Account; form:
   const remove = () =>
     void confirm({
       title: `Remove the ${lower}?`,
-      body: <p>{noPasswordMeans(form, a.keys.length)}</p>,
+      body:
+        a.keys.length > 0 ? (
+          <p>{a.name} then signs in only with its SSH keys.</p>
+        ) : (
+          <>
+            <p>{a.name} is then open: anyone who knows the name signs in, with no password.</p>
+            <p>{form.password.none}</p>
+          </>
+        ),
       confirmLabel: `Remove ${lower}`,
       tone: 'danger',
       action: async () => {
@@ -288,56 +389,69 @@ function PasswordPart({ account: a, form, onChanged }: { account: Account; form:
       },
     })
 
-  return (
-    <Stack gap={3}>
-      {!editing && (
+  const help = (form.password.help ?? '') !== '' && <Muted size="xs">{form.password.help}</Muted>
+  if (!editing) {
+    return (
+      <Stack gap={2}>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex-1 basis-64 text-sm text-on-surface">
-            {a.hasPassword ? `${label} set.` : noPasswordMeans(form, a.keys.length)}
-          </span>
+          <span className="flex-1 text-sm text-on-surface">{label} set.</span>
           <Button variant="tonal" onClick={() => setEditing(true)}>
-            {a.hasPassword ? `Change ${lower}` : `Set ${lower}`}
+            Change {lower}
           </Button>
+          <Button variant="outlined" tone="error" onClick={remove}>
+            Remove
+          </Button>
+        </div>
+        {help}
+      </Stack>
+    )
+  }
+  return (
+    <form onSubmit={(e) => void submit(e)}>
+      <Stack gap={3}>
+        {!a.hasPassword && <Muted>No {lower} yet: it does not sign in with one.</Muted>}
+        <div className="flex flex-wrap gap-4">
+          <Field label={`New ${lower}`} type="password" value={password} onChange={setPassword} autoComplete="new-password" grow />
+          <Field label={`Repeat ${lower}`} type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" grow />
+        </div>
+        {help}
+        <ErrorBanner error={error} />
+        <Actions end>
           {a.hasPassword && (
-            <Button variant="outlined" tone="error" onClick={remove}>
-              Remove
+            <Button variant="outlined" onClick={() => setEditing(false)} disabled={pending}>
+              Cancel
             </Button>
           )}
-        </div>
-      )}
-      {(form.password.help ?? '') !== '' && <Muted size="xs">{form.password.help}</Muted>}
-      {editing && (
-        <form onSubmit={(e) => void submit(e)}>
-          <Stack gap={3}>
-            <div className="flex flex-wrap gap-4">
-              <Field label={`New ${lower}`} type="password" value={password} onChange={setPassword} autoComplete="new-password" autoFocus grow />
-              <Field label={`Repeat ${lower}`} type="password" value={repeat} onChange={setRepeat} autoComplete="new-password" grow />
-            </div>
-            <ErrorBanner error={error} />
-            <Actions end>
-              <Button variant="outlined" onClick={() => setEditing(false)} disabled={pending}>
-                Cancel
-              </Button>
-              <Button type="submit" busy={pending}>
-                {a.hasPassword ? `Change ${lower}` : `Set ${lower}`}
-              </Button>
-            </Actions>
-          </Stack>
-        </form>
-      )}
-    </Stack>
+          <Button type="submit" busy={pending}>
+            {a.hasPassword ? `Change ${lower}` : `Set ${lower}`}
+          </Button>
+        </Actions>
+      </Stack>
+    </form>
   )
 }
 
 /** The SSH public keys it signs in with: each removable, and one more pasted in. */
-function KeysPart({ account: a, form, onChanged }: { account: Account; form: AccountFormInfo; onChanged: () => void }) {
+function KeysPart({
+  account: a,
+  onChanged,
+  after,
+}: {
+  account: Account
+  onChanged: () => void
+  /** Run once a key is added: what makes keys the one way in. */
+  after: () => Promise<void>
+}) {
   const confirm = useConfirm()
   const [line, setLine] = useState('')
   const { pending, error, setError, run } = useAction()
   const add = async (e: FormEvent) => {
     e.preventDefault()
     if (line.trim() === '') return setError('Paste a public key: one line of authorized_keys.')
-    const ok = await run('add', () => api.accounts.addKey(a.uid, line.trim()))
+    const ok = await run('add', async () => {
+      await api.accounts.addKey(a.uid, line.trim())
+      await after()
+    })
     if (ok) {
       setLine('')
       onChanged()
@@ -347,10 +461,14 @@ function KeysPart({ account: a, form, onChanged }: { account: Account; form: Acc
     void confirm({
       title: 'Remove this key?',
       body: (
-        <p>
-          {k.shortType} {k.comment !== '' ? `“${k.comment}”` : k.excerpt} no longer signs in as {a.name}.
-          {a.keys.length === 1 && !a.hasPassword ? ` ${form.password.none}` : ''}
-        </p>
+        <>
+          <p>
+            {k.shortType} {k.comment !== '' ? `“${k.comment}”` : k.excerpt} no longer signs in as {a.name}.
+          </p>
+          {a.keys.length === 1 && !a.hasPassword && (
+            <p>It is its last key: {a.name} is then open, anyone who knows the name signs in with no password.</p>
+          )}
+        </>
       ),
       confirmLabel: 'Remove key',
       tone: 'danger',
@@ -362,7 +480,6 @@ function KeysPart({ account: a, form, onChanged }: { account: Account; form: Acc
 
   return (
     <Stack gap={3}>
-      {(form.keys?.help ?? '') !== '' && <Muted size="xs">{form.keys?.help}</Muted>}
       {a.keys.length === 0 ? (
         <Muted>No keys.</Muted>
       ) : (

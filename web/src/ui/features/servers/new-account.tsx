@@ -6,13 +6,13 @@ import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { Actions, Banner, Button, Field, Modal, Muted, Stack, TextArea } from '../../primitives'
 import { EmulationSections } from '../emulation'
-import { NameHelp, accountPlace, accountTermNote, noPasswordMeans } from './account-parts'
+import { NameHelp, SignInChoice, accountPlace, accountTermNote } from './account-parts'
 
 /**
  * Adding an account to one server, as its protocol describes its accounts
- * (the catalog's account form): the name, an optional password, an optional
- * SSH key where the protocol takes keys, then the emulation. The name is the
- * server's own: another server may have the same.
+ * (the catalog's account form): its name, how it signs in (a password, an
+ * SSH key where the protocol takes keys, or open: one of them), and its
+ * emulation. The name is the server's own: another server may have the same.
  */
 export function NewAccount({
   server: s,
@@ -34,7 +34,7 @@ export function NewAccount({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const problems = draft.errors(nameProblem(p.name, { required: true }))
+    const problems = draft.errors(nameProblem(p.name, { required: true }), form.password.label)
     if (problems.length > 0) return setError(problems.join(' '))
     await run('create', async () => {
       try {
@@ -59,43 +59,44 @@ export function NewAccount({
             <NameHelp form={form} />
           </div>
 
-          <div>
-            <div className="flex flex-wrap gap-4">
-              <Field
-                label={`${form.password.label} (optional)`}
-                type="password"
-                value={p.password}
-                onChange={(password) => setDraft(draft.with({ password }))}
-                autoComplete="new-password"
-                grow
-              />
-              <Field
-                label={`Repeat ${form.password.label.toLowerCase()}`}
-                type="password"
-                value={p.repeat}
-                onChange={(repeat) => setDraft(draft.with({ repeat }))}
-                autoComplete="new-password"
-                grow
-              />
+          <SignInChoice form={form} value={p.method} onChange={(method) => setDraft(draft.with({ method }))} />
+          {p.method === 'password' && (
+            <div>
+              <div className="flex flex-wrap gap-4">
+                <Field
+                  label={form.password.label}
+                  type="password"
+                  value={p.password}
+                  onChange={(password) => setDraft(draft.with({ password }))}
+                  autoComplete="new-password"
+                  grow
+                />
+                <Field
+                  label={`Repeat ${form.password.label.toLowerCase()}`}
+                  type="password"
+                  value={p.repeat}
+                  onChange={(repeat) => setDraft(draft.with({ repeat }))}
+                  autoComplete="new-password"
+                  grow
+                />
+              </div>
+              {(form.password.help ?? '') !== '' && <Muted size="xs">{form.password.help}</Muted>}
             </div>
-            <Muted size="xs">
-              {p.password === '' ? noPasswordMeans(form, draft.key === '' ? 0 : 1) : (form.password.help ?? '')}
-            </Muted>
-          </div>
-
-          {form.keys != null && (
+          )}
+          {p.method === 'key' && (
             <div>
               <TextArea
-                label={`${form.keys.label} (optional)`}
+                label="SSH public key"
                 value={p.key}
                 onChange={(key) => setDraft(draft.with({ key }))}
                 rows={2}
                 mono
                 placeholder="ssh-ed25519 AAAA… me@laptop"
               />
-              {(form.keys.help ?? '') !== '' && <Muted size="xs">{form.keys.help}</Muted>}
+              {(form.keys?.help ?? '') !== '' && <Muted size="xs">{form.keys?.help}</Muted>}
             </div>
           )}
+          {p.method === 'open' && <Muted>{form.password.none}</Muted>}
 
           <EmulationSections
             catalog={catalog}
