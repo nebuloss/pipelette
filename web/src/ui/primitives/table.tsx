@@ -110,8 +110,11 @@ export function Td({
   title,
   align,
   colSpan,
+  truncate = false,
 }: {
   children?: ReactNode
+  /** One line, cut with an ellipsis: the column takes the room the others leave. */
+  truncate?: boolean
   muted?: boolean
   nums?: boolean
   nowrap?: boolean
@@ -125,10 +128,16 @@ export function Td({
       colSpan={colSpan}
       className={`px-3 py-2.5 first:pl-5 last:pr-5 ${muted ? 'text-on-surface-variant' : ''} ${nums ? 'tabular-nums' : ''} ${
         nowrap ? 'whitespace-nowrap' : ''
-      } ${align === 'end' ? 'text-right' : ''}`}
+      } ${align === 'end' ? 'text-right' : ''} ${truncate ? 'w-full max-w-0' : ''}`}
     >
       <Tip tip={title} block>
-        {mono ? <span className="font-mono text-xs">{children}</span> : children}
+        {truncate ? (
+          <div className={`truncate ${mono ? 'font-mono text-xs' : ''}`}>{children}</div>
+        ) : mono ? (
+          <span className="font-mono text-xs">{children}</span>
+        ) : (
+          children
+        )}
       </Tip>
     </td>
   )

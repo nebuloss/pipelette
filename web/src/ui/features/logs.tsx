@@ -140,8 +140,8 @@ export function LogsCard({ server }: { server?: Server }) {
                   {/* As a log file prints it: the word, coloured, every row as tall as a line. */}
                   <span className={`font-mono text-xs font-semibold ${r.level === 'DEBUG' ? 'text-on-surface-variant' : toneInk[toneOf(r.level)]}`}>{r.level}</span>
                 </Td>
-                <Td>
-                  <span className="break-words">{r.msg}</span>
+                <Td truncate>
+                  {r.msg}
                   {server === undefined && r.attrs?.listener !== undefined && <Muted size="xs"> · {r.attrs.listener}</Muted>}
                   {PROBLEM.some((k) => r.attrs?.[k] !== undefined) && <Muted size="xs"> · {r.attrs?.err ?? r.attrs?.error ?? r.attrs?.reason}</Muted>}
                 </Td>
