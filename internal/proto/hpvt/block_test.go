@@ -36,9 +36,7 @@ func TestFormsBlockMode(t *testing.T) {
 	c.hello()
 	// The terminal ID: an unedited read ended by CR, timed.
 	c.Expect("\x1b*s^\x11")
-	c.waitPending()
-	last, _ := c.lastRead()
-	r := parseRead(last)
+	r := parseRead(c.readAfterSeen())
 	if r.timeout != 2 || r.flags != 0xa000 {
 		t.Errorf("ID read %+v", r)
 	}

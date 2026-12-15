@@ -40,6 +40,7 @@ type client struct {
 	readTO     int      // the read's timeout, seconds
 	line       []byte   // the record read's data so far
 	reads      [][]byte // every read request, in order
+	readAt     []int    // the screen's length when each read came
 	echo       byte     // driver control: 1 off, 3 on
 	edit       byte     // 1 edited, 2 unedited
 	binary     bool
@@ -200,6 +201,7 @@ func (c *client) handle(m []byte) {
 			c.unexpected = append(c.unexpected, "read "+hex.EncodeToString(m))
 		}
 		c.reads = append(c.reads, m)
+		c.readAt = append(c.readAt, c.screen.Len())
 		c.readID = append([]byte(nil), id...)
 		c.readCount = int(binary.BigEndian.Uint16(m[10:]))
 		c.readFlags, c.readTO, c.line = flags, int(timeout), nil
@@ -397,6 +399,27 @@ func (c *client) waitRead(n int) []byte {
 	defer c.mu.Unlock()
 	c.wait("a read request", func() bool { return len(c.reads) > n })
 	return c.reads[len(c.reads)-1]
+}
+
+// readAfterSeen waits for the first read request that came after what
+// the last Expect saw: the host writes a prompt before it sends the
+// read, so a read that came earlier (the character read armed after
+// the logon, the line's own read) is not the prompt's.
+func (c *client) readAfterSeen() []byte {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var r []byte
+	c.wait("a read after the screen seen", func() bool {
+		for i, at := range c.readAt {
+			if at >= c.seen {
+				r = c.reads[i]
+				return true
+			}
+		}
+		return false
+	})
+	return r
 }
 
 // wait waits for cond (c.mu held when called) and fails after the kit's

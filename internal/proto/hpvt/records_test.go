@@ -75,12 +75,9 @@ func (c *client) waitPending() {
 // readTest runs TESTREAD;PARM=n up to its read and returns the read.
 func readTest(t *testing.T, c *client, n int, prompt string) readReq {
 	t.Helper()
-	c.waitPending()
-	_, k := c.lastRead()
 	c.Type("RUN TESTREAD;PARM=" + string(rune('0'+n)) + "\r")
 	c.Expect(prompt)
-	r := c.waitRead(k)
-	return parseRead(r)
+	return parseRead(c.readAfterSeen())
 }
 
 func TestMPERecordReads(t *testing.T) {
