@@ -7,6 +7,7 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/termio"
 	"github.com/nebuloss/pipelette/internal/vfs"
 )
 
@@ -97,6 +99,10 @@ type Params struct {
 	// the start.
 	TermForced    bool
 	TermRequested string
+	// Driver, if set, serves ReadRecord and WriteRecord: the protocol
+	// reads records natively (NS/VT). Else termio.Stream does, on the
+	// line discipline.
+	Driver termio.Driver
 }
 
 var lastID atomic.Uint64
@@ -110,6 +116,7 @@ type Session struct {
 	log     *slog.Logger
 	events  chan Event
 	mirror  *mirror
+	stream  *termio.Stream
 
 	mu      sync.Mutex
 	user    string
@@ -171,6 +178,7 @@ func New(p Params) *Session {
 	s.ld = ldisc.New(s.mirror, modes, func(sig ldisc.Signal) {
 		s.post(Event{Kind: EventSignal, Name: string(sig)})
 	})
+	s.stream = &termio.Stream{LD: s.ld, Out: s.mirror}
 	return s
 }
 
@@ -330,11 +338,39 @@ func (s *Session) Env() map[string]string {
 	return maps.Clone(s.env)
 }
 
-// Break reports a BREAK from the client.
+// Break reports a BREAK from the client. It also ends a record read in
+// progress on the stream (ReadRecord without a driver).
 func (s *Session) Break() {
 	s.log.Info("Received a break")
 	s.post(Event{Kind: EventBreak})
+	s.stream.Break()
 }
+
+// ReadRecord reads one record (docs/ARCHITECTURE.md, "The stream
+// device"): with the protocol's driver when it has one, else on the line
+// discipline. One reader at a time, and not while another goroutine
+// reads the session as a stream.
+func (s *Session) ReadRecord(ctx context.Context, o termio.ReadOpts) (termio.Record, error) {
+	if s.p.Driver != nil {
+		return s.p.Driver.ReadRecord(ctx, o)
+	}
+	return s.stream.ReadRecord(ctx, o)
+}
+
+// WriteRecord displays one record with MPE carriage control.
+func (s *Session) WriteRecord(data []byte, cc termio.CarriageControl) error {
+	if s.p.Driver != nil {
+		if err := s.p.Driver.WriteRecord(data, cc); err != nil {
+			return err
+		}
+		s.mirror.observe(cc.Frame(data))
+		return nil
+	}
+	return s.stream.WriteRecord(data, cc)
+}
+
+// RecordDriver reports whether the protocol reads records itself.
+func (s *Session) RecordDriver() bool { return s.p.Driver != nil }
 
 // Signal reports a signal the protocol carried (SSH "signal", telnet IP).
 func (s *Session) Signal(name string) {
@@ -348,6 +384,13 @@ func (s *Session) SetFact(key, value string) {
 	s.mu.Lock()
 	s.facts[key] = value
 	s.mu.Unlock()
+}
+
+// Fact returns one negotiated item, "" when absent.
+func (s *Session) Fact(key string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.facts[key]
 }
 
 // Fact is one negotiated item.

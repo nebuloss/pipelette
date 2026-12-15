@@ -1,0 +1,62 @@
+# The built-in commands' help: "<name>.summary" (help's list) and
+# "<name>.usage" (the argument synopsis). See internal/catalog.
+
+help.summary: list commands, or describe one
+help.usage: [command]
+
+exit.summary: end the session
+exit.usage: [status]
+
+logout.summary: end the session
+logout.usage:
+
+info.summary: what the session negotiated: protocol, terminal, size, ...
+info.usage:
+
+whoami.summary: the account you logged in with
+whoami.usage:
+
+env.summary: variables the client sent
+env.usage:
+
+stty.summary: show or change the line discipline (POSIX termios)
+stty.usage: [-a] [sane|raw|cooked] [[-]flag...] [char value...]
+
+echo.summary: print the arguments
+echo.usage: [word...]
+
+date.summary: the server's date and time
+date.usage:
+
+sleep.summary: wait (interruptible), e.g. to test keepalives
+sleep.usage: seconds
+
+pwd.summary: current directory
+pwd.usage:
+
+cd.summary: change directory
+cd.usage: [dir]
+
+ls.summary: list files
+ls.usage: [-l] [-a] [path...]
+
+cat.summary: print files (interruptible)
+cat.usage: file...
+
+mkdir.summary: create directories
+mkdir.usage: dir...
+
+rm.summary: remove files or empty directories
+rm.usage: path...
+
+mv.summary: rename or move
+mv.usage: from to
+
+chargen.summary: RFC 864 character pattern; endless until ^C without a count
+chargen.usage: [lines]
+
+keys.summary: show the bytes each key sends; 'q' alone quits
+keys.usage:
+
+kermit.summary: Kermit file transfer with your terminal's Kermit
+kermit.usage: -s file... [-a name] | -r | -h

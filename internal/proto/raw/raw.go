@@ -91,7 +91,7 @@ func (h *handler) Serve(ctx context.Context, conn net.Conn) error {
 	var u auth.User
 	if h.o.Login == nil || *h.o.Login {
 		var err error
-		u, err = login.Prompt(ctx, s, h.env.Users, login.Options{Banner: h.o.Banner})
+		u, err = h.env.Logon(ctx, s, login.Options{Banner: h.o.Banner})
 		if err != nil {
 			return err
 		}

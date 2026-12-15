@@ -21,22 +21,28 @@ type mirror struct {
 func (m *mirror) Write(p []byte) (int, error) {
 	n, err := m.out.Write(p)
 	if n > 0 {
-		m.mu.Lock()
-		m.buf = append(m.buf, p[:n]...)
-		if len(m.buf) > mirrorKeep {
-			m.buf = append([]byte(nil), m.buf[len(m.buf)-mirrorKeep:]...)
-		}
-		for w := range m.watchers {
-			select {
-			case w <- append([]byte(nil), p[:n]...):
-			default: // too slow: let go, it may watch again
-				delete(m.watchers, w)
-				close(w)
-			}
-		}
-		m.mu.Unlock()
+		m.observe(p[:n])
 	}
 	return n, err
+}
+
+// observe copies to the watchers what reached the client another way
+// (a protocol's driver writing records).
+func (m *mirror) observe(p []byte) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.buf = append(m.buf, p...)
+	if len(m.buf) > mirrorKeep {
+		m.buf = append([]byte(nil), m.buf[len(m.buf)-mirrorKeep:]...)
+	}
+	for w := range m.watchers {
+		select {
+		case w <- append([]byte(nil), p...):
+		default: // too slow: let go, it may watch again
+			delete(m.watchers, w)
+			close(w)
+		}
+	}
 }
 
 func (m *mirror) close() {

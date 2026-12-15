@@ -1,0 +1,47 @@
+# The test programs' texts.
+
+testcc.page: TESTCC: THIS PAGE BEGAN WITH %61 "1" PRESPACE (PAGE EJECT: A FORM FEED)
+testcc.single: %40 " " SINGLE SPACE: THE NEXT LINE FOLLOWS RIGHT BELOW
+testcc.double: %60 "0" DOUBLE SPACE: ONE BLANK LINE FOLLOWS
+testcc.after-double: (AFTER DOUBLE SPACE)
+testcc.triple: %55 "-" TRIPLE SPACE: TWO BLANK LINES FOLLOW
+testcc.after-triple: (AFTER TRIPLE SPACE)
+testcc.skip0: %200 SKIP 0 (CR ONLY): THIS LINE IS OVERWRITTEN ... WRONG
+testcc.skip0-over: %200 SKIP 0 (CR ONLY): THIS LINE IS OVERWRITTEN ... RIGHT
+testcc.nospace: %53 "+" NO SPACE: THE NEXT LINE OVERPRINTS ... WRONG
+testcc.nospace-over: %53 "+" NO SPACE: THE NEXT LINE OVERPRINTS ... RIGHT
+testcc.skip2: %202 SKIP 2 LINES: ONE BLANK LINE FOLLOWS
+testcc.after-skip2: (AFTER SKIP 2)
+testcc.prompt: %320 NO SPACE, NO RETURN: [A][B][C] ON THIS LINE:
+testcc.pre-double: %60 PRESPACE: ONE BLANK LINE BEFORE THIS ONE
+testcc.pre-skip3: %203 PRESPACE: TWO BLANK LINES BEFORE THIS ONE
+testcc.zero: CONTROL CODE 0: FULL RECORD, SINGLE SPACED
+testcc.other: %104 (ANY OTHER CODE): SINGLE SPACE
+testcc.end: END OF TESTCC
+
+testread.title: TESTREAD: TERMINAL READS. BREAK SUSPENDS THE PROGRAM; RESUME READS AGAIN.
+testread.heading: TEST {n}: {title}
+testread.result: READ {n} BYTES, ENDED BY {reason}, AFTER {time} S
+testread.hex: HEX:  {hex}
+testread.text: TEXT: "{text}"
+testread.end: END OF TESTREAD
+
+testread.timed.title: TIMED READ (FCONTROL 4), 10 SECONDS: TYPE A LINE, OR WAIT
+testread.timed.prompt: WITHIN 10 SECONDS>
+testread.noecho.title: ECHO OFF (FCONTROL 13): NOTHING YOU TYPE SHOULD SHOW
+testread.noecho.prompt: PASSWORD>
+testread.binary.title: BINARY READ (FCONTROL 27) OF 8 BYTES: RETURN, BACKSPACE AND ^Y ARE DATA (60 SECONDS)
+testread.binary.prompt: 8 BYTES>
+testread.terminator.title: ALTERNATE TERMINATOR (FCONTROL 25): ";" ENDS THE READ AND IS DATA
+testread.terminator.prompt: END WITH ;>
+testread.count.title: COUNTED READ OF 5 BYTES: THE READ ENDS AT THE FIFTH CHARACTER
+testread.count.prompt: 5 BYTES>
+testread.unedited.title: UNEDITED READ (FCONTROL 41): BACKSPACE IS DATA, RETURN ENDS THE READ
+testread.unedited.prompt: UNEDITED>
+
+reason.cr: RETURN (END OF RECORD)
+reason.terminator: THE TERMINATOR
+reason.count: THE COUNT
+reason.timeout: THE TIMEOUT
+reason.break: BREAK
+reason.eof: END OF FILE

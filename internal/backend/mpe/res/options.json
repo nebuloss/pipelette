@@ -1,0 +1,4 @@
+[
+  { "name": "account", "label": "Account", "type": "string", "default": "PIPELINE", "help": "The MPE account every user of this server belongs to: HELLO USER.PIPELINE. One to eight letters and digits, a letter first. The user names are this server's accounts, in upper case." },
+  { "name": "group", "label": "Home group", "type": "string", "default": "PUB", "help": "The users' home group, the session's root directory. The other groups are the top-level directories (BIG, NAMES...). LISTF and PRINT name files FILE.GROUP.ACCOUNT." }
+]

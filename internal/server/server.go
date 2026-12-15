@@ -256,10 +256,15 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 	if err != nil {
 		return nil, err
 	}
+	var greeter plugin.Greeter
 	if lc.Backend != "" {
-		if _, err := s.backend(lc.Backend, lc.BackendOptions); err != nil {
+		b, err := s.backend(lc.Backend, lc.BackendOptions)
+		if err != nil {
 			return nil, err
 		}
+		// A backend with its own logon dialog runs it on the protocols
+		// that have none (plugin.Env.Logon).
+		greeter, _ = b.(plugin.Greeter)
 	}
 	// listener_id, not the name, says whose a record is: a rename does not
 	// cut a server from its logs.
@@ -272,6 +277,7 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 		StateDir:   s.opt.StateDir,
 		NewFiles:   func() *vfs.FS { return s.seed.Clone(s.opt.QuotaBytes) },
 		RunBackend: s.runBackend(lc),
+		Greeter:    greeter,
 	}
 	l := &listener{cfg: lc, transport: tr, log: log, slots: make(chan struct{}, lc.MaxConns), onConn: s.opt.OnConn, open: map[net.Addr]*liveConn{}}
 	l.name.Store(&lc.Name)

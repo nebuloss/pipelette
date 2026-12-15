@@ -193,7 +193,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		var err error
 		// RFC 1572 USER: only the password is asked.
 		name := strings.TrimSpace(s.Env()["USER"])
-		u, err = login.Prompt(ctx, s, h.env.Users, login.Options{Banner: h.cfg.Banner, User: name})
+		u, err = h.env.Logon(ctx, s, login.Options{Banner: h.cfg.Banner, User: name})
 		if err != nil {
 			return err
 		}

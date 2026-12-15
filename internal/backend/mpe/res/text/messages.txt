@@ -1,0 +1,50 @@
+# The interpreter's texts. Layouts follow the MPE/iX Commands Reference
+# Manual (32650-90003): HELLO, BYE, SHOWME, SHOWJOB, LISTF, RESUME.
+
+# Logon (HELLO; the password prompt as the Getting Started manual shows
+# it; CIERR 1408 has no number).
+logon.prompt: MPE XL:
+logon.password: ENTER USER PASSWORD:
+logon.disconnected: TOO MANY FAILED ATTEMPTS, THIS DEVICE IS NOW DISCONNECTED.
+
+# The banner after HELLO: HP's layout; the system is pipelette's.
+banner: HP3000 Release: {release} User Version: {version} {date}
+  MPE/iX HP31900 {release} emulated by pipelette. Not an HP system.
+
+bye: CPU={cpu}. CONNECT={connect}. {date}
+
+showtime: {date}
+
+showme.user: USER: {job},{user}.{account},{group}       ({state})
+showme.not-in-break: NOT IN BREAK
+showme.in-break: IN BREAK
+showme.release: RELEASE: {release}  MPE/iX  HP31900 {release}  USER VERSION: {version}
+showme.current: CURRENT: {date}
+showme.logon: LOGON:   {date}
+showme.cpu: CPU SECONDS: {cpu}        CONNECT MINUTES: {connect}
+showme.ldev: $STDIN LDEV: {ldev}        $STDLIST LDEV: {ldev}
+
+showjob.header: JOBNUM  STATE  IPRI JIN  JLIST    INTRODUCED  JOB NAME
+showjob.exec-state: EXEC
+showjob.jobs: {n} JOBS:
+showjob.intro: INTRO
+showjob.wait: WAIT; INCL {deferred} DEFERRED
+showjob.exec: EXEC; INCL {sessions} SESSIONS
+showjob.susp: SUSP
+showjob.limits: JOBFENCE= 0; JLIMIT= 3; SLIMIT= 16
+
+listf.header: ACCOUNT=  {account}      GROUP=  {group}
+listf.names: FILENAME
+listf.title: FILENAME  CODE  ------------LOGICAL RECORD-----------
+listf.columns: SIZE  TYP         EOF       LIMIT
+listf.title.space: ----SPACE----
+listf.columns.space: R/B  SECTORS #X MX
+
+# BREAK (RESUME, ABORT).
+break.read-pending: READ PENDING
+break.abort-prompt: ABORT? (YES/NO)
+
+help.intro: COMMANDS (HELP command FOR ITS SYNTAX; HELP CIERR n FOR AN ERROR):
+help.programs: TEST PROGRAMS (RUN name): {names}
+help.syntax: SYNTAX: {usage}
+help.none: NO HELP AVAILABLE FOR {topic}.

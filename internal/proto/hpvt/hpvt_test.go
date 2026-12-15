@@ -17,11 +17,14 @@ import (
 	"github.com/nebuloss/pipelette/internal/proto/hpvt"
 )
 
-// client is a scripted NS/VT terminal that answers as TTerm for Linux
-// does: it replies to the negotiation with the worked
-// exchange's bytes, shows write requests, and answers read requests from
-// the keys typed, one completion per read. It is written from the wire
-// bytes, independently of the package's own encoder.
+// client is a scripted NS/VT terminal: it replies to the negotiation
+// with the worked exchange's bytes, shows write requests (with their
+// carriage control), and answers read requests from the keys typed, one
+// completion per read. Character reads (count 1) complete key by key;
+// record reads (type-ahead flag) are edited as freevt3k's terminal
+// driver does: echo, BS and ^X in edited mode, the terminator, binary,
+// the count, the timeout. It is written from the wire bytes,
+// independently of the package's own encoder.
 type client struct {
 	t  testing.TB
 	nc net.Conn
@@ -33,6 +36,14 @@ type client struct {
 	keys       []byte // typed, not yet sent
 	readID     []byte // the pending read's id, nil when none
 	readCount  int
+	readFlags  uint16
+	readTO     int      // the read's timeout, seconds
+	line       []byte   // the record read's data so far
+	reads      [][]byte // every read request, in order
+	echo       byte     // driver control: 1 off, 3 on
+	edit       byte     // 1 edited, 2 unedited
+	binary     bool
+	term       byte
 	myID       uint16
 	am         []byte   // the AM negotiation request
 	tmReply    []byte   // the host's TM negotiation reply
@@ -124,6 +135,25 @@ func (c *client) handle(m []byte) {
 		if typ == 0 && m[8] == 1 {
 			c.breakOn = m[9] != 0
 		}
+		if typ == 1 {
+			mask := binary.BigEndian.Uint16(m[8:])
+			if mask&0x8000 != 0 {
+				c.echo = m[10]
+			}
+			if mask&0x4000 != 0 {
+				switch m[11] {
+				case 1, 2:
+					c.edit = m[11]
+				case 3:
+					c.binary = true
+				case 4:
+					c.binary = false
+				}
+			}
+			if mask&0x1000 != 0 {
+				c.term = m[14]
+			}
+		}
 		r := []byte{0, 10, 2, 5, b4, typ, id[0], id[1], 0x80, 0}
 		if typ == 1 {
 			r = append(r, 0x80, 0)
@@ -133,16 +163,46 @@ func (c *client) handle(m []byte) {
 	case cls == 2 && typ == 1: // write
 		flags := binary.BigEndian.Uint16(m[14:])
 		n := int(binary.BigEndian.Uint16(m[16:]))
-		if flags != 0 || n != len(m)-18 {
+		if flags&^0xc000 != 0 || n != len(m)-18 {
 			c.unexpected = append(c.unexpected, "write "+hex.EncodeToString(m[:18]))
 		}
-		c.screen.Write(m[18:])
+		data := m[18:]
+		if flags&0x8000 == 0 {
+			c.screen.Write(data)
+			break
+		}
+		// Carriage control: the first byte (Intrinsics manual, table
+		// 4-10), before the data with prespace (0x4000), after it
+		// otherwise.
+		move := cctl(data[0])
+		if flags&0x4000 != 0 {
+			c.screen.WriteString(move)
+			c.screen.Write(data[1:])
+		} else {
+			c.screen.Write(data[1:])
+			c.screen.WriteString(move)
+		}
 	case cls == 2 && typ == 0: // read
-		if flags, timeout := binary.BigEndian.Uint16(m[8:]), binary.BigEndian.Uint16(m[12:]); flags != 0x2000 || timeout != 0 {
+		// Character reads: no CR LF echo, no timeout. Record reads:
+		// type-ahead (never flags 0 with a timeout, TTerm's trap).
+		flags, timeout := binary.BigEndian.Uint16(m[8:]), binary.BigEndian.Uint16(m[12:])
+		if flags&^0xa000 != 0 || (flags&0x8000 == 0 && (flags != 0x2000 || timeout != 0)) {
 			c.unexpected = append(c.unexpected, "read "+hex.EncodeToString(m))
 		}
+		c.reads = append(c.reads, m)
 		c.readID = append([]byte(nil), id...)
 		c.readCount = int(binary.BigEndian.Uint16(m[10:]))
+		c.readFlags, c.readTO, c.line = flags, int(timeout), nil
+		if timeout > 0 {
+			rid := binary.BigEndian.Uint16(id)
+			time.AfterFunc(time.Duration(timeout)*time.Second, func() {
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				if c.readID != nil && binary.BigEndian.Uint16(c.readID) == rid {
+					c.complete(0x0800, c.line)
+				}
+			})
+		}
 		c.flush()
 	case cls == 0 && typ == 2: // terminate: reply, then disconnect as TTerm does
 		c.terminate = m
@@ -153,10 +213,104 @@ func (c *client) handle(m []byte) {
 	}
 }
 
+// cctl is the movement of a carriage-control code, as freevt3k's
+// terminal does it.
+func cctl(cc byte) string {
+	switch {
+	case cc == 0o320 || (cc >= 0o100 && cc <= 0o103):
+		return ""
+	case cc == 0o53:
+		return "\r"
+	case cc == 0o60:
+		return "\r\n\n"
+	case cc == 0o55:
+		return "\r\n\n\n"
+	case cc == 0o61 || cc == 0o300:
+		return "\r\f"
+	case cc >= 0o200 && cc < 0o300:
+		return "\r" + strings.Repeat("\n", int(cc-0o200))
+	}
+	return "\r\n"
+}
+
+// complete sends the pending read's completion (c.mu held).
+func (c *client) complete(mask uint16, data []byte) {
+	c.completeID(c.readID, mask, data)
+	c.readID, c.line = nil, nil
+}
+
+// completeID sends a read completion for read id (c.mu held).
+func (c *client) completeID(id []byte, mask uint16, data []byte) {
+	r := []byte{0, 0, 2, 3, 0, 0, id[0], id[1], 0x80, 0, byte(mask >> 8), byte(mask), 0, 0}
+	binary.BigEndian.PutUint16(r[12:], uint16(len(data)))
+	r = append(r, data...)
+	binary.BigEndian.PutUint16(r, uint16(len(r)))
+	c.send(r)
+}
+
+// Completion masks.
+const (
+	compSuccess    = 0x8000
+	compBreakRead  = 0x0008
+	compTimeout    = 0x0800
+	readTypeAhead  = 0x8000
+	readNoCRLFFlag = 0x2000
+)
+
+// echoed shows what the client's driver echoes (c.mu held).
+func (c *client) echoed(s string) {
+	if c.echo == 3 {
+		c.screen.WriteString(s)
+	}
+}
+
+// recordKeys edits a record read from the keys typed (c.mu held).
+func (c *client) recordKeys() {
+	for c.readID != nil && len(c.keys) > 0 {
+		k := c.keys[0]
+		c.keys = c.keys[1:]
+		switch {
+		case c.binary:
+			c.line = append(c.line, k)
+		case c.edit == 1 && k == '\r', c.edit != 1 && k == c.term:
+			if c.readFlags&readNoCRLFFlag == 0 {
+				c.screen.WriteString("\r\n")
+			}
+			c.complete(compSuccess, c.line)
+			continue
+		case c.edit == 1 && c.term != 0 && k == c.term:
+			c.echoed(string(k))
+			c.screen.WriteString("\r")
+			c.complete(compBreakRead, append(c.line, k))
+			continue
+		case c.edit == 1 && (k == 0x08 || k == 0x7f):
+			if len(c.line) > 0 {
+				c.line = c.line[:len(c.line)-1]
+				c.echoed("\b \b")
+			}
+			continue
+		case c.edit == 1 && k == 0x18:
+			c.line = nil
+			c.echoed("!!!\r\n")
+			continue
+		default:
+			c.line = append(c.line, k)
+			c.echoed(string(k))
+		}
+		if len(c.line) >= c.readCount {
+			c.complete(compSuccess, c.line)
+		}
+	}
+}
+
 // flush answers the pending read with the next key, if any (c.mu held).
 // A CR ends the line and is not sent: an empty completion.
 func (c *client) flush() {
 	if c.readID == nil || len(c.keys) == 0 {
+		return
+	}
+	if c.readFlags&readTypeAhead != 0 {
+		c.recordKeys()
 		return
 	}
 	if c.readCount != 1 {
@@ -190,6 +344,27 @@ func (c *client) Break() {
 	}
 	c.myID++
 	c.send([]byte{0, 10, 2, 6, 0, 0, byte(c.myID >> 8), byte(c.myID), 0, 1})
+	// freevt3k's break ends the read in progress: the host asks again.
+	c.readID, c.line = nil, nil
+}
+
+// lastRead returns the last read request and how many there were.
+func (c *client) lastRead() ([]byte, int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.reads) == 0 {
+		return nil, 0
+	}
+	return c.reads[len(c.reads)-1], len(c.reads)
+}
+
+// waitRead waits for a read request after the n-th and returns it.
+func (c *client) waitRead(n int) []byte {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.wait("a read request", func() bool { return len(c.reads) > n })
+	return c.reads[len(c.reads)-1]
 }
 
 // wait waits for cond (c.mu held when called) and fails after the kit's
@@ -275,9 +450,10 @@ func TestNegotiation(t *testing.T) {
 	c.mu.Lock()
 	am, tm, control := c.am, c.tmReply, c.control
 	c.mu.Unlock()
-	// The host spoke first; what TTerm reads of it: echo off, no delete
-	// keys, a safe delete echo style, no line-delete echo string.
-	if len(am) < 42 || am[16] != 0 || am[18] != 0 || am[19] >= 4 || am[20] != 0 || am[40] != 0 || am[41] != 0 {
+	// The host spoke first; what TTerm reads of it: echo off, the
+	// delete keys BS and ^X, a safe delete echo style, a line-delete
+	// echo string of 5 bytes.
+	if len(am) < 42 || am[16] != 0 || am[18] != 0x08 || am[19] >= 4 || am[20] != 0x18 || am[40] != 0 || am[41] != 5 {
 		t.Errorf("AM negotiation request: % x", am)
 	}
 	// The TM negotiation reply accepts the client's request (its id 1).

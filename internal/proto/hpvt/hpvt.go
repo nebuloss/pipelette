@@ -8,13 +8,16 @@
 // layouts follow HP's manual) and TTerm for Linux (a working client).
 // CONFORMANCE.md has the details.
 //
-// Bridge to the session: NS/VT terminals edit lines locally and the host
-// reads lines, while pipelette's backends read a character stream through
-// the line discipline. The host therefore keeps a read of count 1 pending
-// at all times, with the client's local echo and line editing off: each
-// key comes back on its own and is fed to the session as typed, and the
-// server's echo is what shows. A bare CR comes back as an empty read and
-// becomes CR. The client's Break (and ^Y) becomes the session's interrupt.
+// Bridge to the session, in two modes (records.go). NS/VT terminals edit
+// lines locally and the host reads lines; most of pipelette's backends
+// read a character stream through the line discipline. For those, the
+// host keeps a read of count 1 pending, with the client's local echo and
+// line editing off: each key comes back on its own and is fed to the
+// session as typed, and the server's echo is what shows. A bare CR comes
+// back as an empty read and becomes CR. The client's Break (and ^Y)
+// becomes the session's interrupt. A backend that reads records
+// (session.ReadRecord: the MPE interpreter) gets the host's real reads
+// instead: the conn is the session's termio.Driver.
 package hpvt
 
 import (
@@ -52,11 +55,14 @@ var optionsJSON []byte
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:      "hpvt",
-		Summary:   "HP NS/VT host (HP 3000 Network Services Virtual Terminal), character at a time",
+		Summary:   "HP NS/VT host (HP 3000 Network Services Virtual Terminal): character at a time, or records the terminal edits",
 		Reference: "no public specification: freevt3k's layouts (from HP's manual), checked with freevt3k and TTerm; see CONFORMANCE.md",
 		Maturity:  plugin.Experimental,
 		Options:   plugin.MustFields(optionsJSON),
 		Auth:      []plugin.AuthMethod{plugin.AuthPassword},
+		// Record reads and writes go through the client's own driver
+		// (records.go).
+		Native: []plugin.Device{plugin.DeviceRecord},
 	}, New)
 }
 
@@ -103,11 +109,13 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 		return err
 	}
 
+	c.setupReads(clientEcho)
 	s := h.env.NewSession(session.Params{
 		Protocol: "hpvt",
 		Local:    nc.LocalAddr(),
 		Remote:   nc.RemoteAddr(),
 		Output:   c.writer(),
+		Driver:   c,
 		// TERM is not negotiated: the listener's term setting stays.
 	})
 	defer s.Close("backend ended")
@@ -122,14 +130,13 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 	s.SetFact("hpvt.break", fmt.Sprint(breaks))
 	c.log.Info("Negotiated an NS/VT session", "node", node, "echo", h.o.Echo, "break", breaks)
 
+	// The first read is asked for by the first reader: the line
+	// discipline's (character mode) or ReadRecord's.
 	go c.read()
-	if err := c.requestRead(); err != nil {
-		return err
-	}
 
 	var u auth.User
 	if h.o.Login == nil || *h.o.Login {
-		u, err = login.Prompt(ctx, s, h.env.Users, login.Options{})
+		u, err = h.env.Logon(ctx, s, login.Options{})
 		if err != nil {
 			// Wrong passwords, or the login timeout: VT 32 names both
 			// ("the logon timed out"). A host stopping: a control request.

@@ -490,6 +490,22 @@ func (l *Discipline) Read(p []byte) (int, error) {
 	return n, nil
 }
 
+// Drain removes and returns the input not read yet: what is queued and
+// the line being edited. A program that stops reading the stream to read
+// otherwise (a protocol's own records) takes the keys typed ahead with
+// it.
+func (l *Discipline) Drain() []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []byte
+	for _, c := range l.queue {
+		out = append(out, c.data...)
+	}
+	out = append(out, l.line...)
+	l.queue, l.queued, l.line = nil, 0, nil
+	return out
+}
+
 // SetReadDeadline makes Read return os.ErrDeadlineExceeded, as a
 // net.Conn's does, when nothing is queued at t or after it: what
 // VMIN = 0 / VTIME, or select(2) with a timeout, give a program that

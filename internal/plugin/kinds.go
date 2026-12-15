@@ -7,6 +7,7 @@ import (
 	"net"
 
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/vfs"
@@ -49,6 +50,16 @@ type Backend interface {
 	Run(ctx context.Context, s *session.Session) error
 }
 
+// Greeter is a backend that runs the logon dialog of the host it
+// emulates (docs/ARCHITECTURE.md, "Logon"): the MPE interpreter's
+// "MPE XL:" and HELLO. When the listener's backend is one, protocols
+// without authentication of their own let it sign the user in instead
+// of login.Prompt (Env.Logon). Logon records the user on the session
+// (SetUser) and returns it.
+type Greeter interface {
+	Logon(ctx context.Context, s *session.Session, users *auth.Users) (auth.User, error)
+}
+
 // BackendFactory builds a backend from "backend_options".
 type BackendFactory func(opts json.RawMessage) (Backend, error)
 
@@ -65,6 +76,9 @@ type Env struct {
 	// RunBackend runs the backend chosen for the session's user: the
 	// listener's backend if set, else the user's, else "shell".
 	RunBackend func(ctx context.Context, s *session.Session, u auth.User) error
+	// Greeter is the listener's backend when it runs its own logon
+	// dialog; nil otherwise. Protocols use it through Logon.
+	Greeter Greeter
 	// SignedIn, if set, is told who signed in on the connection from
 	// remote (the connection log); NewSession wires it to the session.
 	SignedIn func(remote net.Addr, user string)
@@ -76,6 +90,29 @@ type Env struct {
 	// a proxy protocol's tunnel. remote is the client it is for; name is
 	// the server reached. Not this listener itself.
 	Reach func(port int, remote net.Addr) (c net.Conn, name string, err error)
+}
+
+// Logon signs a user in on a protocol without authentication of its
+// own (telnet, raw TCP, NS/VT): the listener's backend's dialog when it
+// is a Greeter, else login.Prompt with opt. The admin terminal, already
+// signed in, gets no dialog either way.
+func (e Env) Logon(ctx context.Context, s *session.Session, opt login.Options) (auth.User, error) {
+	if e.Greeter == nil {
+		return login.Prompt(ctx, s, e.Users, opt)
+	}
+	if name, ok := auth.SignedIn(s.Remote()); ok {
+		if u, ok := e.Users.Lookup(name); ok {
+			s.SetUser(u.Name)
+			s.Log().Info("User signed in", "user", u.Name, "method", "admin")
+			return u, nil
+		}
+	}
+	if opt.Banner != "" {
+		if _, err := s.Write([]byte(opt.Banner)); err != nil {
+			return auth.User{}, err
+		}
+	}
+	return e.Greeter.Logon(ctx, s, e.Users)
 }
 
 // NewSession creates a session with the listener's defaults filled in.

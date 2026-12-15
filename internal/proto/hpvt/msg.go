@@ -51,17 +51,35 @@ const (
 	statusSuccess = 0x8000
 )
 
-// Read request flags, completion reasons, driver control.
+// Read and write request flags, completion reasons, driver control.
 const (
+	readTypeAhead = 0x8000 // type-ahead allowed; any flag avoids TTerm's "terminal status" trap
 	readNoCRLF    = 0x2000 // the client does not echo LF after the CR ending a read
-	reasonTimeout = 0x0800
-	reasonAborted = 0x0400
+	writeCCTL     = 0x8000 // the first data byte is MPE carriage control
+	writePrespace = 0x4000 // the movement comes before the text
+
+	reasonSuccess   = 0x8000
+	reasonTimeout   = 0x0800
+	reasonAborted   = 0x0400
+	reasonBreakRead = 0x0008 // freevt3k: ended by the alternate terminator (AEOR)
 
 	driverEcho     = 0x8000 // mask bits of a terminal driver request
 	driverEditMode = 0x4000
+	driverTermChar = 0x1000
 	echoOff        = 1 // TTerm: 0-1 off, 2-3 on; freevt3k: 1 off all, 3 on all
 	echoOn         = 3
+	editEdited     = 1 // the client edits the line (delete keys of the AM negotiation)
 	editUnedited   = 2 // TTerm: edit mode off; freevt3k: unedited
+	editBinary     = 3 // freevt3k: binary on (TTerm: no LF echo only)
+	editNoBinary   = 4 // freevt3k: binary off
+
+	// The client's line editing in edited reads, MPE's keys: Backspace
+	// erases (echoed BS SP BS), ^X cancels the line (echoed "!!!" and a
+	// new line, FCONTROL 34).
+	charDelete     = 0x08
+	charDeleteEcho = 3
+	lineDelete     = 0x18
+	lineDeleteEcho = "!!!\r\n"
 
 	breakSystem = 1 // set break index: TTerm's Break and ^Y; freevt3k's Break
 
@@ -194,7 +212,11 @@ func amNegotiation(id uint16, clientEcho, breaks bool) msg {
 		body[17-headerLen] = 1 // freevt3k: "don't allow" echo
 	}
 	// 18-21: character delete, its echo style, line delete, no-break
-	// read: all 0. The keys reach the host unedited (see driverControl).
+	// read. The clients use them only in edited reads (record reads);
+	// character mode is unedited (see driverControl).
+	body[18-headerLen] = charDelete
+	body[19-headerLen] = charDeleteEcho
+	body[20-headerLen] = lineDelete
 	if breaks {
 		// freevt3k takes its break state and its ^Y character from this
 		// block; TTerm does not read it (Set Break does that). freevt3k
@@ -207,6 +229,11 @@ func amNegotiation(id uint16, clientEcho, breaks bool) msg {
 		body = binary.BigEndian.AppendUint16(body, 0)      // system break character
 		body = binary.BigEndian.AppendUint16(body, 0x19)   // subsystem: ^Y
 	}
+	// The line-delete echo string, in the variable area (TTerm: 7
+	// bytes at most).
+	put(38, uint16(headerLen+len(body)))
+	put(40, uint16(len(lineDeleteEcho)))
+	body = append(body, lineDeleteEcho...)
 	return msg{cls: clsEnvReq, typ: typAMNeg, id: id, body: body}
 }
 
@@ -231,31 +258,55 @@ func setBreak(id uint16, index byte, on bool) msg {
 // character-delete key (and DEL, which freevt3k always takes for one) as
 // typed; byte 14, freevt3k's unedited line terminator, stays CR.
 func driverControl(id uint16, clientEcho bool) msg {
-	body := make([]byte, 20-headerLen)
-	binary.BigEndian.PutUint16(body, driverEcho|driverEditMode)
-	body[10-headerLen] = echoOff
+	echo := byte(echoOff)
 	if clientEcho {
-		body[10-headerLen] = echoOn
+		echo = echoOn
 	}
-	body[11-headerLen] = editUnedited
-	body[14-headerLen] = '\r'
+	return driverRequest(id, driverEcho|driverEditMode, echo, editUnedited, '\r')
+}
+
+// driverRequest is a terminal driver control request with its mask:
+// echo (byte 10), edit mode (11), line terminator (14). In an edited
+// read freevt3k takes byte 14 as the alternate terminator (with
+// driverTermChar), in an unedited one as the line terminator (with
+// driverEditMode).
+func driverRequest(id, mask uint16, echo, edit, term byte) msg {
+	body := make([]byte, 20-headerLen)
+	binary.BigEndian.PutUint16(body, mask)
+	body[10-headerLen] = echo
+	body[11-headerLen] = edit
+	body[14-headerLen] = term
 	return msg{cls: clsTermReq, typ: typDriverCtl, id: id, body: body}
 }
 
 // readRequest asks for at most count bytes (class 2 type 0, 18 bytes),
-// with no timeout: a timeout with flags 0 would hit TTerm's "terminal
-// status read" path.
+// with no timeout: the character-mode read. A timeout with flags 0
+// would hit TTerm's "terminal status read" path.
 func readRequest(id uint16, count uint16) msg {
+	return readRequestFull(id, readNoCRLF, count, 0)
+}
+
+// readRequestFull is a read request with its flags and a timeout in
+// seconds (0: none).
+func readRequestFull(id, flags, count, timeout uint16) msg {
 	body := make([]byte, 18-headerLen)
-	binary.BigEndian.PutUint16(body[0:], readNoCRLF)
+	binary.BigEndian.PutUint16(body[0:], flags)
 	binary.BigEndian.PutUint16(body[2:], count)
+	binary.BigEndian.PutUint16(body[4:], timeout)
 	return msg{cls: clsIOReq, typ: typRead, id: id, body: body}
 }
 
 // writeRequest displays data as it is (class 2 type 1): write flags 0,
 // so no carriage control is added and no completion is asked for.
 func writeRequest(id uint16, data []byte) msg {
+	return writeRequestFlags(id, 0, data)
+}
+
+// writeRequestFlags is a write request with its flags; with writeCCTL
+// the data starts with the carriage-control byte.
+func writeRequestFlags(id, flags uint16, data []byte) msg {
 	body := make([]byte, 18-headerLen, 18-headerLen+len(data))
+	binary.BigEndian.PutUint16(body[14-headerLen:], flags)
 	binary.BigEndian.PutUint16(body[16-headerLen:], uint16(len(data)))
 	return msg{cls: clsIOReq, typ: typWrite, id: id, body: append(body, data...)}
 }
@@ -275,15 +326,15 @@ type completion struct {
 }
 
 // readCompletion decodes a read completion: status, reason, count, data.
-// The count is capped by what the message holds, and an aborted or timed
-// out read carries no data (TTerm leaves the count of an aborted read
-// uninitialised).
+// The count is capped by what the message holds, and an aborted read
+// carries no data (TTerm leaves its count uninitialised). A timed out
+// read carries what was typed (freevt3k sends it; TTerm sends none).
 func readCompletion(m msg) (completion, error) {
 	if len(m.body) < 6 {
 		return completion{}, fmt.Errorf("hpvt: read completion of %d bytes", headerLen+len(m.body))
 	}
 	c := completion{status: m.u16(8), reason: m.u16(10)}
-	if c.reason&(reasonAborted|reasonTimeout) != 0 {
+	if c.reason&reasonAborted != 0 {
 		return c, nil
 	}
 	n := int(m.u16(12))

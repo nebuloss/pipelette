@@ -112,11 +112,15 @@ func TestAMNegotiation(t *testing.T) {
 		clientEcho, breaks bool
 		want               string
 	}{
-		{false, true, "00 36 02 00 00 01 00 01  00 00 00 00 1f 40 00 00  00 01 00 00 00 00 00 00" +
-			"  00 00 00 2e 00 02 00 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00" +
-			"  01 01 01 01 00 00 00 19"},
-		{true, false, "00 2e 02 00 00 01 00 01  00 00 00 00 1f 40 00 00  01 02 00 00 00 00 00 00" +
-			"  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00"},
+		// Echo off; the delete keys BS (echoed BS SP BS, style 3) and
+		// ^X; the break block at 46 (offset at 27); the line-delete
+		// echo "!!!" CR LF at 54, its offset at 38 and length at 40.
+		{false, true, "00 3b 02 00 00 01 00 01  00 00 00 00 1f 40 00 00  00 01 08 03 18 00 00 00" +
+			"  00 00 00 2e 00 02 00 00  00 00 00 00 00 00 00 36  00 05 00 00 00 00" +
+			"  01 01 01 01 00 00 00 19  21 21 21 0d 0a"},
+		{true, false, "00 33 02 00 00 01 00 01  00 00 00 00 1f 40 00 00  01 02 08 03 18 00 00 00" +
+			"  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 2e  00 05 00 00 00 00" +
+			"  21 21 21 0d 0a"},
 	} {
 		b := amNegotiation(1, tc.clientEcho, tc.breaks).encode()
 		same(t, "AM negotiation", b, tc.want)

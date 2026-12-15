@@ -24,6 +24,7 @@ import (
 	_ "github.com/nebuloss/pipelette/internal/backend/echo"
 	_ "github.com/nebuloss/pipelette/internal/backend/forms"
 	_ "github.com/nebuloss/pipelette/internal/backend/menu"
+	_ "github.com/nebuloss/pipelette/internal/backend/mpe"
 	_ "github.com/nebuloss/pipelette/internal/backend/shell"
 
 	// Terminal profiles and test screens (data, embedded).

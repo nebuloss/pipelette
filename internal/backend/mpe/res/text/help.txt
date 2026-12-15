@@ -1,0 +1,43 @@
+# HELP command: "cmd.<name>.usage" (the syntax, as the Commands
+# Reference Manual gives it) and "cmd.<name>.summary".
+
+cmd.abort.usage: ABORT
+cmd.abort.summary: Aborts the program suspended by BREAK.
+cmd.bye.usage: BYE
+cmd.bye.summary: Ends the session, showing its CPU and connect time.
+cmd.deletevar.usage: DELETEVAR varid[,varid]...
+cmd.deletevar.summary: Deletes variables you set (@, # and ? select several).
+cmd.do.usage: DO [n | -n | text]
+cmd.do.summary: Runs a command of the history again (LISTREDO lists it).
+cmd.echo.usage: ECHO [text]
+cmd.echo.summary: Displays the text, !variables replaced by their values.
+cmd.exit.usage: EXIT
+cmd.exit.summary: Ends the command interpreter, here the session (as BYE).
+cmd.hello.usage: HELLO [sessionname,]username[/userpass].acctname[,groupname][;TERM=termtype]
+cmd.hello.summary: Ends this session and starts another one.
+cmd.help.usage: HELP [command | program | CIERR n | CIWARN n]
+cmd.help.summary: Lists the commands, or shows a command's syntax or an error's text.
+cmd.listf.usage: LISTF [fileset][,listlevel][;listfile]
+cmd.listf.summary: Lists files (levels 0 to 2). fileset is file[.group[.account]]; @, # and ? are wildcards.
+cmd.listredo.usage: LISTREDO
+cmd.listredo.summary: Lists the commands typed in this session.
+cmd.print.usage: PRINT filereference[;START=n][;END=n]
+cmd.print.summary: Displays a file's lines.
+cmd.resume.usage: RESUME
+cmd.resume.summary: Resumes the program suspended by BREAK (a pending read says READ PENDING).
+cmd.run.usage: RUN progfile[;PARM=n]
+cmd.run.summary: Runs a test program: TESTCC (carriage control) or TESTREAD (reads; PARM=n runs test n).
+cmd.setvar.usage: SETVAR varname expression
+cmd.setvar.summary: Sets a variable to a string ("..."), an integer, TRUE or FALSE, or another variable's value.
+cmd.showjob.usage: SHOWJOB [STATUS | @ | #Snnn]
+cmd.showjob.summary: Shows this session's job line and the job counts.
+cmd.showme.usage: SHOWME
+cmd.showme.summary: Shows the session's status: user, release, times, devices.
+cmd.showtime.usage: SHOWTIME
+cmd.showtime.summary: Shows the date and time.
+cmd.showvar.usage: SHOWVAR [varid][,varid]...
+cmd.showvar.summary: Shows variables: yours, or those named (@ for all, predefined ones included).
+cmd.testcc.usage: RUN TESTCC
+cmd.testcc.summary: A page of FWRITE carriage control: spacing, skips, overprint, prompt, prespace, page eject.
+cmd.testread.usage: RUN TESTREAD[;PARM=n]
+cmd.testread.summary: Read tests: 1 timed, 2 echo off, 3 binary, 4 terminator, 5 count, 6 unedited.

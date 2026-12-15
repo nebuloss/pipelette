@@ -25,9 +25,6 @@ import (
 // A session without echo (SSH exec, a pipe) keeps reading lines in
 // canonical mode: there is no terminal to edit on.
 
-// maxHistory is how many lines a shell remembers.
-const maxHistory = 200
-
 // readLine reads one command line, edited in place when the session
 // echoes (it has a terminal), else in canonical mode.
 func (sh *Shell) readLine(prompt string) (string, error) {
@@ -40,7 +37,7 @@ func (sh *Shell) readLine(prompt string) (string, error) {
 	// while the line is typed stays changed.
 	ld.SetRawInput(true)
 	defer ld.SetRawInput(false)
-	e := &editor{sh: sh, prompt: prompt, hist: len(sh.history)}
+	e := &editor{sh: sh, prompt: prompt, hist: sh.history.Len()}
 	return e.run()
 }
 
@@ -304,33 +301,24 @@ func (e *editor) redraw() {
 	}
 }
 
-func (e *editor) remember(line string) {
-	h := &e.sh.history
-	if strings.TrimSpace(line) == "" || (len(*h) > 0 && (*h)[len(*h)-1] == line) {
-		return
-	}
-	*h = append(*h, line)
-	if len(*h) > maxHistory {
-		*h = (*h)[len(*h)-maxHistory:]
-	}
-}
+func (e *editor) remember(line string) { e.sh.history.Add(line) }
 
 // browse moves in the history by d, keeping the line being typed.
 func (e *editor) browse(d int) {
-	h := e.sh.history
+	h := &e.sh.history
 	i := e.hist + d
-	if i < 0 || i > len(h) {
+	if i < 0 || i > h.Len() {
 		e.out("\a")
 		return
 	}
-	if e.hist == len(h) {
+	if e.hist == h.Len() {
 		e.draft = append([]rune{}, e.line...)
 	}
 	e.hist = i
-	if i == len(h) {
+	if i == h.Len() {
 		e.line = append([]rune{}, e.draft...)
 	} else {
-		e.line = []rune(h[i])
+		e.line = []rune(h.At(i))
 	}
 	e.pos = len(e.line)
 	e.redraw()
@@ -350,10 +338,8 @@ func (e *editor) complete() bool {
 	first := strings.TrimSpace(string(e.line[:start])) == ""
 	var cands []string
 	if first && !strings.Contains(word, "/") {
-		for _, n := range Commands.Names() {
-			if strings.HasPrefix(n, word) {
-				cands = append(cands, n+" ")
-			}
+		for _, n := range table().Complete(word) {
+			cands = append(cands, n+" ")
 		}
 	} else {
 		cands = e.paths(word)

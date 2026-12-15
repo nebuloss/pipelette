@@ -39,19 +39,23 @@ type conn struct {
 	terminated chan struct{} // the client answered Terminate
 	termOnce   sync.Once
 	done       chan struct{} // the reader stopped: the client is gone
+
+	reads reads // the read the client holds, character or record mode
 }
 
 func newConn(nc net.Conn, log *slog.Logger) *conn {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &conn{
+	c := &conn{
 		nc:         nc,
 		r:          bufio.NewReader(nc),
 		log:        log.With("proto", "hpvt", "remote", nc.RemoteAddr().String()),
 		terminated: make(chan struct{}),
 		done:       make(chan struct{}),
 	}
+	c.reads.counts = map[uint16]int{}
+	return c
 }
 
 // nextID numbers a host request.
@@ -117,10 +121,12 @@ func (c *conn) negotiate(ctx context.Context, clientEcho, breaks bool) (string, 
 	}
 }
 
-// attach starts the session part: the reader feeds s.
+// attach starts the session part: the reader feeds s, and a stream
+// reader waiting on the line discipline gets a character-mode read.
 func (c *conn) attach(s *session.Session) {
 	c.s = s
 	c.log = s.Log()
+	s.LD().OnIdle(c.armChar)
 }
 
 // writer is the session's output: write requests of at most maxWriteData
@@ -142,11 +148,6 @@ func (c *conn) write(p []byte) (int, error) {
 		p = p[k:]
 	}
 	return n, nil
-}
-
-// requestRead asks for the next key: a read of count 1.
-func (c *conn) requestRead() error {
-	return c.send(readRequest(c.nextID(), 1))
 }
 
 // read handles the client's messages until it goes away.
@@ -200,36 +201,19 @@ func (c *conn) read() {
 	}
 }
 
-// completed feeds a read completion to the session and asks for the
-// next key.
-func (c *conn) completed(m msg) {
-	rc, err := readCompletion(m)
-	if err != nil {
-		c.log.Info("The NS/VT client sent a malformed read completion", "err", err)
-	}
-	if err := c.requestRead(); err != nil {
-		return
-	}
-	if err != nil || rc.reason&(reasonAborted|reasonTimeout) != 0 {
-		return
-	}
-	data := rc.data
-	if len(data) == 0 {
-		// The CR that ends a line is not in the data: a key alone is
-		// an empty read.
-		data = []byte{'\r'}
-	}
-	c.s.Input(data)
-}
-
-// brk handles the client's break (class 6): the Break key, or ^Y.
+// brk handles the client's break (class 6): the Break key, or ^Y. In
+// character mode it is the session's interrupt and a new read follows
+// (freevt3k ends its read with the break; TTerm takes the new one in
+// place of the pending one). A record read in progress ends with
+// termio.ReasonBreak.
 func (c *conn) brk(m msg) {
 	c.log.Info("The NS/VT client sent a break", "index", m.u16(8))
+	char := c.breakReads()
 	c.s.Break()
-	c.s.LD().Special(ldisc.VINTR)
-	// freevt3k ends its read with the break; TTerm takes a new read
-	// in place of the pending one.
-	c.requestRead()
+	if char {
+		c.s.LD().Special(ldisc.VINTR)
+		c.armChar()
+	}
 }
 
 // terminate ends the session: a Terminate request, then the client's

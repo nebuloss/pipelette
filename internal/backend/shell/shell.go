@@ -5,13 +5,15 @@ package shell
 
 import (
 	"context"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
 
+	"github.com/nebuloss/pipelette/internal/catalog"
+	"github.com/nebuloss/pipelette/internal/cli"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -30,36 +32,32 @@ type Command struct {
 var Commands = plugin.NewRegistry[Command]("shell command")
 
 // The texts users see (welcome text, command summaries and usage) are
-// resources, embedded from text/.
+// resources, embedded from res/text/.
 //
 //go:embed res/text/motd.txt
 var motd string
 
-//go:embed res/text/commands.json
-var commandsJSON []byte
-
 //go:embed res/text/keys.txt
 var keysIntro string
 
-type commandText struct {
-	Summary string `json:"summary"`
-	Usage   string `json:"usage"`
-}
+//go:embed res/text/commands.txt
+var textFS embed.FS
 
-var commandTexts = func() map[string]commandText {
-	var m map[string]commandText
-	if err := json.Unmarshal(commandsJSON, &m); err != nil {
-		panic("shell: text/commands.json: " + err.Error())
-	}
-	return m
-}()
+// commandTexts is the commands' help (cli.HelpOf).
+var commandTexts = catalog.MustLoad(textFS, "res/text/commands.txt")
+
+// extraTexts are the texts of commands defined outside this package.
+var extraTexts = map[string]cli.Help{}
 
 // Register adds a built-in command; its summary and usage come from
-// text/commands.json (or an extension's own call to RegisterText).
+// res/text/commands.txt (or an extension's own call to RegisterText).
 func Register(name string, run func(c *Context) int) {
-	t, ok := commandTexts[name]
+	t, ok := extraTexts[name]
 	if !ok {
-		panic("shell: no text for command " + name + " in text/commands.json")
+		if !commandTexts.Has(name + ".summary") {
+			panic("shell: no text for command " + name + " in res/text/commands.txt")
+		}
+		t = cli.HelpOf(commandTexts, "", name)
 	}
 	Commands.Register(plugin.Info{
 		Name: name, Summary: t.Summary, Reference: "built-in command", Maturity: plugin.Stable,
@@ -69,7 +67,7 @@ func Register(name string, run func(c *Context) int) {
 // RegisterText adds the texts of a command defined outside this package,
 // before its Register call.
 func RegisterText(name, summary, usage string) {
-	commandTexts[name] = commandText{Summary: summary, Usage: usage}
+	extraTexts[name] = cli.Help{Summary: summary, Usage: usage}
 }
 
 // Options are "backend_options".
@@ -122,9 +120,9 @@ type Shell struct {
 	Hostname string
 	exit     bool
 	status   int
-	history  []string // the lines typed, for ↑ and ↓
-	afterCR  bool     // the last key was CR: an LF next is the same Enter
-	ahead    []byte   // read after the Enter that ended a line: typed ahead
+	history  cli.History // the lines typed, for ↑ and ↓
+	afterCR  bool        // the last key was CR: an LF next is the same Enter
+	ahead    []byte      // read after the Enter that ended a line: typed ahead
 }
 
 // Context is what a command receives.
@@ -237,7 +235,7 @@ func (sh *Shell) Exec(ctx context.Context, line string) int {
 	if len(args) == 0 {
 		return sh.status
 	}
-	cmd, _, err := Commands.Lookup(args[0])
+	_, cmd, err := table().Lookup(args[0])
 	if err != nil {
 		fmt.Fprintf(sh.S, "pipelette: %s: command not found (try 'help')\n", args[0])
 		sh.status = 127
@@ -254,63 +252,16 @@ func (sh *Shell) Exit(status int) {
 	sh.status = status
 }
 
-// Split cuts a command line into words: blanks separate words, single
-// quotes keep everything, double quotes allow \" \\ \$ \`, a backslash
-// outside quotes escapes the next character.
-func Split(line string) ([]string, error) {
-	var (
-		words []string
-		cur   strings.Builder
-		in    bool
-		quote rune
-		esc   bool
-	)
-	for _, r := range line {
-		switch {
-		case esc:
-			if quote == '"' && !strings.ContainsRune("\"\\$`", r) {
-				cur.WriteRune('\\')
-			}
-			cur.WriteRune(r)
-			esc = false
-		case quote == '\'':
-			if r == '\'' {
-				quote = 0
-			} else {
-				cur.WriteRune(r)
-			}
-		case quote == '"':
-			switch r {
-			case '"':
-				quote = 0
-			case '\\':
-				esc = true
-			default:
-				cur.WriteRune(r)
-			}
-		case r == '\\':
-			esc, in = true, true
-		case r == '\'' || r == '"':
-			quote, in = r, true
-		case r == ' ' || r == '\t' || r == '\n' || r == '\r':
-			if in {
-				words = append(words, cur.String())
-				cur.Reset()
-				in = false
-			}
-		default:
-			cur.WriteRune(r)
-			in = true
+// table is the command table: the commands turned on, whole names only.
+func table() *cli.Table[Command] {
+	t := &cli.Table[Command]{}
+	for _, n := range Commands.Names() {
+		if cmd, _, err := Commands.Lookup(n); err == nil {
+			t.Add(n, 0, cmd)
 		}
 	}
-	if quote != 0 {
-		return nil, errors.New("unterminated quote")
-	}
-	if esc {
-		return nil, errors.New("trailing backslash")
-	}
-	if in {
-		words = append(words, cur.String())
-	}
-	return words, nil
+	return t
 }
+
+// Split cuts a command line into words as sh does (cli.Split).
+func Split(line string) ([]string, error) { return cli.Split(line) }
