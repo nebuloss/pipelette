@@ -357,10 +357,29 @@ func TestStorRetr(t *testing.T) {
 	if got := string(c.get(c.pasv, "RETR fresh.txt")); got != "fresh\n" {
 		t.Errorf("APPE to a new file: %q", got)
 	}
+	c.pasv()
 	c.do(550, "STOR /readonly/x")
 	c.do(550, "STOR /big/10MiB.bin")
 	c.do(550, "STOR /upload")
 	c.do(213, "MDTM text.txt")
+}
+
+// Without a data port, STOR, APPE and REST + STOR answer 425 and leave
+// the file as it was (RFC 959: the file is not touched on a 425).
+func TestStorWithoutDataPort(t *testing.T) {
+	addr := start(t, ftp.Options{})
+	c := signIn(t, addr)
+	c.do(250, "CWD /upload")
+	c.do(200, "TYPE I")
+	c.put(c.pasv, "STOR keep.txt", []byte("keep me\n"))
+	c.do(425, "STOR keep.txt")
+	c.do(350, "REST 2")
+	c.do(425, "STOR keep.txt")
+	c.do(425, "APPE new.txt")
+	if got := string(c.get(c.pasv, "RETR keep.txt")); got != "keep me\n" {
+		t.Errorf("after the refused uploads: %q", got)
+	}
+	c.do(550, "SIZE new.txt")
 }
 
 // REST STREAM (RFC 3659 5): the marker is a byte count on the wire.

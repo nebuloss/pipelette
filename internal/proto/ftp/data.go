@@ -373,10 +373,12 @@ func (c *conn) cmdStore(arg string, appendMode bool) {
 		return
 	}
 	var off int64
+	create, truncate := false, false
+	err = nil
 	switch {
 	case appendMode:
 		if !exists {
-			err = c.fs.WriteFile(p, nil, 0o644)
+			create = true
 		} else {
 			off = st.Size()
 		}
@@ -393,12 +395,22 @@ func (c *conn) cmdStore(arg string, appendMode bool) {
 			c.reply(554, "Restart point beyond the end of the file.")
 			return
 		}
-		if err == nil {
-			// The resumed upload is the rest of the file.
-			err = c.fs.Truncate(p, off)
-		}
+		// The resumed upload is the rest of the file.
+		truncate = true
 	default:
+		create = true
+	}
+	if err == nil && c.pasv == nil {
+		// Before the file is touched: a 425 leaves it as it was.
+		c.reply(425, "Use PASV or EPSV first.")
+		return
+	}
+	switch {
+	case err != nil:
+	case create:
 		err = c.fs.WriteFile(p, nil, 0o644)
+	case truncate:
+		err = c.fs.Truncate(p, off)
 	}
 	if err == nil {
 		// Write access, checked before the data connection.
