@@ -110,7 +110,7 @@ export function CardTitle({
       {/* Wraps rather than squeezing: on a phone a toolbar of an aside goes
           under the title instead of beside it. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        {heading ?? <h2 className="text-xl leading-7 font-normal text-on-surface">{children}</h2>}
+        {heading ?? <h2 className="min-w-0 text-xl leading-7 font-normal break-words text-on-surface">{children}</h2>}
         {aside}
       </div>
       {info !== undefined && <Help>{info}</Help>}

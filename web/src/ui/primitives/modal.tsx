@@ -32,11 +32,18 @@ export function Modal({
   children,
   onClose,
   size = 'md',
+  backdropCloses = true,
 }: {
   title: string
   children: ReactNode
   onClose: () => void
   size?: 'md' | 'lg' | 'xl' | 'sheet'
+  /**
+   * False for a dialog whose content is lost once closed (a secret shown
+   * once): a stray click beside it does not close it; its buttons and
+   * Escape still do.
+   */
+  backdropCloses?: boolean
 }) {
   const [token] = useState(() => ({}))
   useEffect(() => {
@@ -95,7 +102,7 @@ export function Modal({
         sheet ? 'justify-end' : 'items-center justify-center overflow-y-auto p-4'
       }`}
     >
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={backdropCloses ? onClose : undefined} />
       <div
         ref={panel}
         role="dialog"

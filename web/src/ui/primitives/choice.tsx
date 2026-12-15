@@ -36,6 +36,9 @@ export function Segmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={value === o.id}
+            // An option drawn as a glyph (the theme's) is named by its label;
+            // one drawn as words is read as it shows.
+            aria-label={typeof o.content === 'string' ? undefined : o.label}
             onClick={() => onChange(o.id)}
             className={`state-layer grid ${size === 'md' ? 'h-10 min-w-10' : 'h-8 min-w-8'} place-items-center px-3 text-xs font-medium ${
               i > 0 ? 'border-l border-outline' : ''

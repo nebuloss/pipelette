@@ -224,7 +224,7 @@ function NewKey({ taken, onClose, onMade }: { taken: string[]; onClose: () => vo
 /** The secret, this once, with a copy button and the example filled in. */
 function Secret({ token, onClose }: { token: NewApiToken; onClose: () => void }) {
   return (
-    <Modal title={`Key ${token.name} created`} onClose={onClose} size="lg">
+    <Modal title={`Key ${token.name} created`} onClose={onClose} size="lg" backdropCloses={false}>
       <Stack gap={4}>
         <Note tone="warn">Copy the secret now: it is shown only this once. Lost, revoke the key and make another.</Note>
         <div className="flex items-center gap-2 rounded-md3-m bg-surface-highest px-3 py-2">
