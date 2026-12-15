@@ -181,7 +181,13 @@ protocol lists in `Native`, "Native block mode" for a form device;
 everything else is pipelette's and goes unsaid. Every terminal type has
 a family (`plugin.TerminalFamilies`, a fixed ordered set, given in
 `profiles.json`). Emulations (by group) and terminal types (by family)
-are chosen in one modal picker, `CatalogPicker`.
+are chosen in one modal picker, `CatalogPicker`. A server's and an
+account's emulation are changed in one dialog, Emulation settings
+(`EmulationModal`): emulation, its settings, terminal type (for a
+server, used when the client sends none or forced for every session),
+saved at once. The server's Overview and the account's page show it
+read only (`EmulationSummary`); the new-account and new-session dialogs
+use the same sections (`EmulationSections`).
 
 ## Logon
 

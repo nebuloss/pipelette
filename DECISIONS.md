@@ -465,16 +465,19 @@ only, like the sessions.
 
 An admin terminal may also land elsewhere than its account's choice
 (`backend` when it is opened, carried on `auth.SignedInAddr`); a server
-that sends every session to one backend still does. An account's "Lands
-in" saves as it is chosen, without a Save button.
+that sends every session to one backend still does. An account's
+emulation is saved from the Emulation settings dialog, Save closing it.
 
 Traffic is called Monitor (`/monitor`): connections, API calls and logs.
 Old `/traffic` links are not redirected.
 
-A server's everyday settings — its address, where sessions land, its
-terminal type and max connections — are on its Overview, under its
-status; its Settings page keeps the protocol's own settings, the
-transport and removing it. Both edit one draft, saved by one bar.
+A server's Overview shows its status (live figures only: the header has
+the address and state) and its emulation, read only; the emulation and
+terminal type are changed in the Emulation settings dialog, saved on
+their own (the server restarts, closing its connections). Its Settings
+page has a one-line emulation summary with the same button, then the
+address, the protocol's settings, the connections and removing it,
+edited as one draft saved by one bar.
 
 ## Health on the overview
 
