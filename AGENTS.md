@@ -117,7 +117,7 @@ deployment").
 | `internal/proto/raw`, `internal/proto/smallsvc` | raw TCP; echo, discard, chargen, daytime, time |
 | `internal/proto/telnet`, `.../telnet/opts` | telnet core (RFC 854/855, Q method RFC 1143) and one file per option, option registry; record mode and block modes |
 | `.../telnet/tn3270`, `.../telnet/tn5250` | 3270 (TN3270, TN3270E) and 5250 block modes: data streams, sign-on, test panels |
-| `internal/form`, `form/fieldedit`, `form/charmode` | the form terminal: panels as ISPF-style files with family overrides, keys, Terminal; fields edited on the server; character-mode forms over any stream session |
+| `internal/form`, `form/fieldedit`, `form/charmode`, `form/hpblock` | the form terminal: panels as ISPF-style files with family overrides, keys, Terminal; fields edited on the server; character-mode forms over any stream session; HP block-mode forms (format mode, DC1/DC2/DC1) |
 | `internal/backend/forms` | the forms application (sign-on, menu, test panels), run by tn3270 and tn5250 and as the backend "forms" |
 | `internal/ibm/ebcdic`, `internal/ibm/scs` | EBCDIC code page 037; SCS printer data stream (write and decode) |
 | `internal/proto/ssh` | SSH-2 policy and connection layer on x/crypto/ssh: profiles, host keys, auth, pty, exec, forwarding, agent |

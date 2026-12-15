@@ -882,3 +882,25 @@ fixed ordered set in `plugin.TerminalFamilies`, required in
 flat list, and the family is what people look for. Both choices are a
 modal picker with groups, search and a details pane. Items turned off
 in Settings are always listed, disabled with the reason.
+
+## HP block-mode forms (2026-12-15)
+
+- The forms run on `form/hpblock` when the terminal profile has
+  `XHPBLOCK` (hp2392 and its aliases), else on `form/charmode`; the
+  choice lives only in `backend/forms`. A refusal (an NS/VT driver-mode
+  reply other than 0x8000, or keys where DC2 was expected on a stream)
+  switches to character mode for the session, shown on the Terminal
+  panel.
+- On NS/VT the block read is the client's: driver mode 2, edited, RS as
+  alternate terminator (freevt3k ends a read on it only in edited mode);
+  the client does the DC1/DC2/DC1 handshake with its terminal.
+- A block starting with ESC is a function key with no fields: the
+  terminal manuals do not say whether fields come along; VPLUS ("data is
+  not transferred when a function key is pressed") and xhpterm decide.
+  GS and US are both accepted as field separators (xhpterm and VPLUS use
+  GS, the 2392A manual's default is US).
+- Field types (`ESC & e`) go only to terminals that answer 2394A or
+  70094 to the terminal ID: a 2392A has none, and xhpterm prints them.
+  Host-side field checks with a VPLUS error line are not done.
+- The forms backend is a Greeter: its sign-on panel is the logon, so
+  there is no getty login before it.

@@ -230,8 +230,12 @@ terminal's own (record mode); elsewhere the server emulates them.
 ### `forms`
 
 The forms test application (sign-on panel, menu, fields, colours, keys,
-terminal, screen) in character mode, for a user the protocol's login
-already signed on. 3270 and 5250 terminals get the same application in
+terminal, screen). On an `hp2392` terminal type it runs in HP block mode
+(format mode, f1–f8 labelled, Enter sends the fields), natively on
+NS/VT and with the DC1/DC2/DC1 handshake elsewhere, falling back to
+character mode if the terminal refuses; otherwise in character mode. On
+protocols without their own authentication the sign-on panel is the
+logon. 3270 and 5250 terminals get the same application in
 their own data streams, whatever the server's landing. Keys the
 terminal lacks: ESC then 1..9 0 - = for PF1..PF12, Ctrl-F then two
 digits for PF1..PF24, Ctrl-P then 1 2 3 for PA1..PA3, Ctrl-L for Clear;

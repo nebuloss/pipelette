@@ -110,6 +110,14 @@ TESTREAD` and its six reads, each showing what came back and how the
 read ended; ^Y or Break during a read, then SHOWME (IN BREAK) and RESUME
 (READ PENDING); `BYE` ends the session cleanly.
 
+HP block-mode forms: a server `hpvt` landing in `forms`. In TTerm (HP
+700/92 or 2392): the sign-on panel is the logon; Tab moves between
+fields, Enter sends them, f1–f8 show their labels, f3 goes back; the
+Terminal panel says the NS/VT client's block driver mode is in use. Not
+yet seen with TTerm: whether it accepts driver mode 2, which field
+separator it sends. A telnet session with TERM hp2392 on a non-HP
+terminal falls back to character mode at the first key.
+
 HP terminal features (any protocol, TERM `hp2392`): menu → Identify sends
 `ESC * s ^` DC1 and expects `2392A` (or `70092`/`70094`); the
 soft-labels screen shows SOFTKEY / LABEL n on the eight labels; the

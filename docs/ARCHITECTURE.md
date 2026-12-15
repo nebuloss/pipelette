@@ -55,7 +55,9 @@ type ReadOpts struct {
 	Terminator byte          // 0: CR ends an edited line
 	Timeout    time.Duration // 0: none
 	Binary     bool          // no special character at all (FCONTROL 27)
-	Block      bool          // a block-mode read (whole screen, DC1/DC2 handshake)
+	Block      bool          // a block-mode read: DC1/DC2/DC1 (2392A table 6-3), ends at
+	                         // Terminator (RS, kept in the data); ErrBlockRefused if the
+	                         // terminal does not take it
 }
 
 // Driver is what a protocol that reads records natively provides.
@@ -124,7 +126,13 @@ Implementations:
 
 The forms application (`backend/forms`: sign-on, menu, fields, colours,
 keys, terminal, screen panels) is written once against `form.Terminal`.
-Applications register with `form.RegisterApp`; a protocol runs one by
+Panels may name key labels (`key PF3 Exit`), which HP terminals show on
+their soft keys. A terminal whose kind changes mid-session (an HP
+terminal refusing block mode) returns `form.ErrChanged` from Read, and
+the application lays out and shows the panel again. Which form terminal
+a stream session gets is decided in one place, `backend/forms`:
+`form/hpblock` when the terminal profile has the `XHPBLOCK` extra, else
+`form/charmode`. Applications register with `form.RegisterApp`; a protocol runs one by
 name (`form.Run(ctx, "forms", t, form.Session{...})`), so it never
 imports a backend. Wire-specific features hook in without the
 application knowing the wire: `form.Hooks{Command}` lets 3270 add
@@ -142,7 +150,7 @@ copied and never imported sideways from one emulation into another:
 | Library | What | Used by |
 |---|---|---|
 | `form` | panel files, layout, variables, abstract attributes and keys | every form terminal, the forms application |
-| `form/fieldedit` | a screen of fields edited on the server: cursor moves between fields, insert/delete, typed-character rules (numeric, length) | `form/charmode`; the key handling `form/hpblock` falls back to when the client refuses block reads |
+| `form/fieldedit` | a screen of fields edited on the server: cursor moves between fields, insert/delete, typed-character rules (numeric, length) | `form/charmode`, which `form/hpblock` falls back to when the terminal refuses block reads |
 | `catalog` | message catalogs in `res/text/`: keys, `{name}` arguments, a test that every key used exists and every key defined is used | every package with user-visible text |
 | `cli` | a command interpreter's skeleton: command table with abbreviations, argument splitting, help from the catalog, history | `backend/shell`, `backend/mpe` |
 | `termio` | record reads and carriage control over a stream | MPE interpreter, `form/hpblock`, any protocol with native reads |
