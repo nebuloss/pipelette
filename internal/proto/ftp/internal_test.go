@@ -3,6 +3,8 @@ package ftp
 import (
 	"bufio"
 	"bytes"
+	"io"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -174,4 +176,43 @@ func TestReadLine(t *testing.T) {
 	if len(refused) != 1 || refused[0] != [2]byte{will, 0x18} {
 		t.Errorf("negotiation seen: %v", refused)
 	}
+}
+
+// Commands sent during a transfer wait in memory up to maxPending; the
+// others wait in the connection.
+func TestPendingBounded(t *testing.T) {
+	ctl, peer := net.Pipe()
+	defer ctl.Close()
+	defer peer.Close()
+	go io.Copy(io.Discard, peer)
+	dc, dpeer := net.Pipe()
+	defer dpeer.Close()
+	c := &conn{c: ctl, lines: make(chan line, 16), pasv: &passive{ch: make(chan accepted, 1)}}
+	c.pasv.ch <- accepted{c: dc}
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		for range 10 * maxPending {
+			c.lines <- line{text: "NOOP"}
+		}
+	}()
+	release := make(chan struct{})
+	go func() {
+		select {
+		case <-sent:
+		case <-time.After(500 * time.Millisecond):
+		}
+		close(release)
+	}()
+	c.transfer("mark", func(io.ReadWriter, *transfer) error {
+		<-release
+		return nil
+	})
+	if len(c.pending) > maxPending {
+		t.Errorf("%d commands kept during the transfer, more than %d", len(c.pending), maxPending)
+	}
+	go func() {
+		for range c.lines {
+		}
+	}()
 }

@@ -209,6 +209,9 @@ func (c idleConn) Write(p []byte) (int, error) {
 	return c.Conn.Write(p)
 }
 
+// maxPending bounds the commands kept while a transfer runs.
+const maxPending = 64
+
 // transfer runs fn on the data connection: 150, then the transfer, then
 // its reply. Meanwhile ABOR aborts it (426 then 226, RFC 959 4.1.3),
 // STAT reports progress, QUIT waits for the end, and other commands wait
@@ -245,6 +248,12 @@ func (c *conn) transfer(mark string, fn func(dc io.ReadWriter, t *transfer) erro
 	}()
 	quit := false
 	for {
+		lines := c.lines
+		if len(c.pending) >= maxPending {
+			// Enough waiting: the client's next commands wait in the
+			// connection, not in memory.
+			lines = nil
+		}
 		select {
 		case err := <-t.done:
 			c.replyTransfer(err)
@@ -252,7 +261,7 @@ func (c *conn) transfer(mark string, fn func(dc io.ReadWriter, t *transfer) erro
 				c.cmdQuit("")
 			}
 			return t.n.Load(), err
-		case l, ok := <-c.lines:
+		case l, ok := <-lines:
 			if !ok {
 				t.abort()
 				<-t.done
