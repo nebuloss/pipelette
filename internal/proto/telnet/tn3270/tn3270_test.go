@@ -54,6 +54,7 @@ type client struct {
 	download []byte
 	ftMsg    string
 	ftMsgCh  bool
+	dftEmpty bool // answer the transfer's open with an empty record
 	recnum   uint32
 	cut      cutEmu
 }
@@ -455,6 +456,10 @@ func (cl *client) dft(f []byte) {
 		cl.recnum++
 		return b
 	}
+	if cl.dftEmpty {
+		cl.send(nil)
+		return
+	}
 	switch code {
 	case 0x0012: // open: the name at 28, 7 bytes
 		cl.ftMsgCh = string(f[28:35]) == "FT:MSG "
@@ -832,6 +837,26 @@ func TestIndFileCut(t *testing.T) {
 	expect(t, run("IND$FILE GET other.dat"), "IND$FILE failed")
 	if cl.cut.result != "abort" || !strings.Contains(cl.cut.msg, "not found") {
 		t.Errorf("missing file: %s %q", cl.cut.result, cl.cut.msg)
+	}
+}
+
+// An empty record where a transfer reply is due ends the transfer, in
+// both framings.
+func TestIndFileEmptyReply(t *testing.T) {
+	for _, e := range []bool{false, true} {
+		device := "IBM-3278-2"
+		if e {
+			device += "-E"
+		}
+		cl := dial(t, telnetServer(t), e, device, "", []byte{2})
+		cl.replies = ddmReply
+		_, in := screen(t, cl.next(), 80)
+		cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+		_, in = screen(t, cl.next(), 80)
+		cl.dftEmpty = true
+		cl.key(tn3270.AIDEnter, map[int]string{in[0]: "IND$FILE GET x"})
+		text, _ := screen(t, cl.next(), 80)
+		expect(t, text, "IND$FILE failed")
 	}
 }
 

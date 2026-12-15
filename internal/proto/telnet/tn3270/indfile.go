@@ -133,6 +133,9 @@ func (a *app) dftReply(ctx context.Context) (uint16, []byte, error) {
 		if !ok {
 			return 0, nil, errors.New("the emulator stopped answering")
 		}
+		if len(rec) == 0 {
+			return 0, nil, errors.New("the emulator sent an empty record instead of a transfer reply")
+		}
 		if len(rec) < 6 || rec[0] != AIDQuery || rec[3] != sfDFT {
 			// A key pressed meanwhile (an emulator that has no DFT
 			// types on the screen instead): the transfer is off.
