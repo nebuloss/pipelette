@@ -220,14 +220,14 @@ it runs the dialog (the forms sign-on panel); otherwise `login.Prompt`
 (`internal/mpe`, shared with the mpe backend), whatever the emulation:
 the identity reaches the backend as `mpe.*` session facts.
 
-A protocol may describe its accounts (`Info.Account`, from
-`res/account.json`): the name's form and attributes as `plugin.Field`s,
-a `secret` type stored hashed and never returned, validated by the
-protocol's own check. NS/VT's accounts are MPE users, `USER.ACCOUNT`,
-with a home group and an account password. The
-one path is `plugin.Env.Logon`, which every protocol without
-authentication calls. The identity reaches the backend's Run as session
-facts, since Run gets a fresh backend instance.
+A protocol whose account names have a form of their own says so
+(`Info.AccountName`, from `res/account.json`: label, help, example, its
+logon) with a check that returns the name as stored. NS/VT's accounts
+are plain accounts whose name is an MPE user (stored upper case) of the
+host's one account, PIPELINE, group PUB. The one path is
+`plugin.Env.Logon`, which every protocol without authentication calls.
+The identity reaches the backend's Run as session facts, since Run gets
+a fresh backend instance.
 
 On NS/VT, the host keeps at most one read open and never aborts one: a
 new request replaces it, and a late completion's keys become type-ahead,

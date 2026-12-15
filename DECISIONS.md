@@ -937,16 +937,20 @@ admin terminal's client.
 
 ## MPE accounts (2026-12-15)
 
-On an HP 3000 the accounting structure and the logon belong to the host,
-not to the command interpreter: NS/VT servers now own them. A protocol
-may describe its accounts' name and attributes (`res/account.json`,
-`plugin.Field`s, a `secret` type hashed with `internal/secret` and never
-returned); NS/VT accounts are `USER.ACCOUNT` with a home group and an
-account password. The logon (`internal/mpe`) runs on NS/VT whatever the
-emulation, with the release 3.0+ password prompts ("ENTER ACCOUNT (SYS)
-PASSWORD:"). The mpe backend lost its `account` and `group` options and
-its own logon; on other protocols its identity comes from the account
-name. Group passwords are not modelled (HELLO's entry: not needed for
-the home group). The account password is kept per user, not shared by
-an account's users. Migration 010 turns existing hpvt accounts into
-USER.ACCOUNT (`test` → `TEST.PIPELINE`).
+On an HP 3000 the logon belongs to the host, not to the command
+interpreter: NS/VT servers own it (`internal/mpe`), whatever the
+emulation, with HP's CIERR texts and the release 3.0+ prompt ("ENTER
+USER (MANAGER) PASSWORD:"). The accounting structure is MPE's at its
+simplest: one account, PIPELINE, without a password, whose users are the
+server's accounts, group PUB. An account stays a name and a password; on
+NS/VT the name is an MPE user name, stored upper case
+(`plugin.AccountName`). HELLO naming another account is CIERR 1437. A
+first version (3766c71) had USER.ACCOUNT names, per-user attributes
+(home group, account password) and a generic secret field type; the
+owner chose the simpler binding ("an account is a username and a
+password so we can simply bind account to mpe and pipeline"), and it was
+removed. The mpe backend has no account or group options; on other
+protocols its identity is the account's name, of PIPELINE. Migration 010
+made hpvt accounts USER.ACCOUNT; 011 makes them USER (duplicates Un),
+drops the attrs column and turns the hpvt `user` option into the user
+alone.

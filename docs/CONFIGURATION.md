@@ -160,20 +160,15 @@ if wanted. TERM is not negotiated: set the server's `term` (the new
 server dialog picks hp2392). Input is one key per read, echoed by the
 server.
 
-Its accounts are MPE users named `USER.ACCOUNT` (1-8 letters and digits
-each, a letter first, stored upper case: `MANAGER.SYS` and
-`MANAGER.PIPELINE` are two accounts). The account's password is the user
-password; its attributes (`attrs`):
-
-| Attribute | Default | Meaning |
-|---|---|---|
-| `home_group` | `PUB` | the group HELLO logs on to when it names none: the session's root directory |
-| `account_password` | none | asked before the user password when set; a secret: stored hashed, never returned (`secrets_set` names it when set) |
+Its accounts are MPE users of the account PIPELINE: the name is the
+user (1-8 letters and digits, a letter first, stored upper case: `test`
+is `TEST`), the password the user password. There are no other accounts,
+no account or group passwords, and the home group is PUB.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `login` | true | MPE's logon, whatever the emulation: `MPE XL:`, `HELLO user.account`, the account password if set, then the user password (echo off); three failed HELLOs end the session (Terminate reason 6) |
-| `user` | `GUEST.PIPELINE` | with `login: false`: the USER.ACCOUNT sessions run as; no account needed |
+| `login` | true | MPE's logon, whatever the emulation: `MPE XL:`, `HELLO user.PIPELINE`, the user password (echo off); another account is CIERR 1437; three failed HELLOs end the session (Terminate reason 6) |
+| `user` | `GUEST` | with `login: false`: the MPE user (of PIPELINE) sessions run as; no account needed |
 | `echo` | server | `server`: the terminal's local echo is off and pipelette echoes; `client`: the terminal echoes each key itself (the shell's editor still redraws its line) |
 | `break` | true | enable the terminal's Break (and ^Y on TTerm): an interrupt, like ^C; off: the terminal sends nothing for Break |
 
@@ -227,9 +222,10 @@ No options. RFC 862, 863, 864, 867 and 868 over TCP.
 
 An HP 3000 MPE/iX command interpreter, with no options. On NS/VT the
 protocol runs MPE's logon and the session starts logged on as
-USER.ACCOUNT,GROUP; elsewhere the protocol's own sign-in applies, and the
-identity is the account's name if it reads USER.ACCOUNT, otherwise a user
-of the account PIPELINE, groups PUB. Then the `:` prompt,
+USER.PIPELINE,PUB; elsewhere the protocol's own sign-in applies, and the
+identity is the account's name upper case if it is an MPE user name,
+otherwise the user its letters and digits make, of the account PIPELINE,
+group PUB. Then the `:` prompt,
 SHOWME, SHOWJOB, LISTF, PRINT, SETVAR/SHOWVAR/DELETEVAR, ECHO, HELP, BYE,
 errors as `(CIERR nnn)`, Break with RESUME/ABORT, and the test programs
 `RUN TESTCC` (carriage control) and `RUN TESTREAD` (timed, echo-off,
@@ -298,7 +294,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | sign in and out |
 | `GET /api`, `GET /api/openapi.json` | the API described (OpenAPI 3.1), without signing in; `GET /llms.txt` a short guide for agents |
 | `GET /api/overview` | counts by state, open connections, live sessions, version; `process`: memory resident and its limit (GOMEMLIMIT or cgroup), Go heap, goroutines, collections, CPUs, Go version, free disk of the state directory |
-| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices; the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features`; a protocol's `server` (`title`, `group` from the kind's `server_groups`, usual `port`, `emulation`, `reports_term`, starting `term`) |
+| `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices, a protocol's `account_name` (label, help, example, logon) when its account names have a form of their own; the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features`; a protocol's `server` (`title`, `group` from the kind's `server_groups`, usual `port`, `emulation`, `reports_term`, starting `term`) |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |
