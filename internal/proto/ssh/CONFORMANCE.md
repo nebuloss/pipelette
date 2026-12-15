@@ -23,7 +23,7 @@ x/crypto/ssh does it.
 | RFC 4254 5 | channels, windows, flow control | delegated | |
 | RFC 4254 6.2 | pty-req: TERM, size in characters and pixels, encoded modes | done: TERM to the session, modes to the line discipline | `TestPtyShell` |
 | RFC 4254 6.3 | x11-req | refused (no X server), recorded | |
-| RFC 4254 6.4 | env | done: session environment | |
+| RFC 4254 6.4 | env | done: session environment, at most 64 a channel (more are refused) | `TestEnvBounded` |
 | RFC 4254 6.5 | shell, exec, subsystem | done: backend, emulated shell commands, "sftp" | `TestPtyShell`, `TestPasswordExec` |
 | RFC 4254 6.7 | window-change | done | `TestPtyShell` |
 | RFC 4254 6.8 | xon-xoff | recorded (client side flow control is the client's) | |

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -463,5 +464,30 @@ func TestRequestsAfterExit(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the connection froze")
+	}
+}
+
+// "env" requests are bounded per channel: the ones past the limit are
+// refused, not kept.
+func TestEnvBounded(t *testing.T) {
+	c := dial(t, startSSH(t, nil), password())
+	ch, reqs, err := c.OpenChannel("session", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ch.Close()
+	go xssh.DiscardRequests(reqs)
+	refused := 0
+	for i := range 100 {
+		ok, err := ch.SendRequest("env", true, xssh.Marshal(struct{ Name, Value string }{fmt.Sprintf("V%d", i), "x"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			refused++
+		}
+	}
+	if refused != 100-64 {
+		t.Errorf("%d env requests refused, want %d", refused, 100-64)
 	}
 }

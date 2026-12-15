@@ -117,6 +117,10 @@ func (st *chanState) current() *session.Session {
 	return st.sess
 }
 
+// maxEnvVars bounds the "env" requests one channel takes (telnet's
+// NEW-ENVIRON has the same bound).
+const maxEnvVars = 64
+
 // request handles one channel request and reports success.
 func (c *conn) request(ch xssh.Channel, st *chanState, r *xssh.Request, finish func(uint32)) bool {
 	log := c.log.With("request", r.Type)
@@ -142,6 +146,11 @@ func (c *conn) request(ch xssh.Channel, st *chanState, r *xssh.Request, finish f
 			return false
 		}
 		st.mu.Lock()
+		if len(st.env) >= maxEnvVars {
+			st.mu.Unlock()
+			log.Warn("Refused an SSH environment variable past the limit", "name", e.Name)
+			return false
+		}
 		st.env = append(st.env, [2]string{e.Name, e.Value})
 		s := st.sess
 		st.mu.Unlock()
