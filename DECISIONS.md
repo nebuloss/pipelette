@@ -919,3 +919,18 @@ name was the character generator, never what anyone wanted. The
 terminal type is chosen first as the client's or a fixed one, the
 picker shown only for a fixed type; servers whose clients never say
 (NS/VT, raw) have no such choice.
+
+## The admin terminal on every protocol (2026-12-15)
+
+The NS/VT wire format is `internal/proto/hpvt/vtwire`, shared by the
+host and the admin terminal's NS/VT client (termclient/hpvt.go), which
+behaves as freevt3k for a terminal that is not an HP block-mode
+terminal: block mode refused (forms fall back to character mode),
+Ctrl-Y the break, Backspace BS, no window size. `auth.SignedInAddr`
+carries the connection's hints, `User` and now `Term`;
+`plugin.Env.NewSession` takes `Term` as the client's own when the
+protocol sent none, `term_force` winning: the same rule as a telnet
+TTYPE. The admin terminal opens only on telnet, ssh, raw and hpvt;
+other protocols get 400 and the UI does not offer them. A matrix test
+runs every one of those protocols with every emulation through the
+admin terminal's client.

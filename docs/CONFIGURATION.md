@@ -88,6 +88,8 @@ reason, and retried when it is saved again or at the next start.
 | Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
 | Transport | `transport`, `transport_options` | `tcp` (default), `tls` |
 
+The admin terminal always announces its TERM (xterm-256color unless another is chosen); on raw and NS/VT, which negotiate none, it replaces `term` unless `term_force` is set.
+
 The forms in the UI are drawn from each extension's `options.json`
 (`internal/**/res/options.json`); the tables below say the same.
 
