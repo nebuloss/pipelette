@@ -134,6 +134,19 @@ func run(args []string) error {
 		return err
 	}
 	defer st.Close()
+	// The log goes on from the last run's: its records back in the ring,
+	// and every new one stored (after the servers stop, before the
+	// database closes: defers run last first).
+	if old, err := st.Logs(ctx, store.KeepLogs); err != nil {
+		log.Warn("Could not read the stored log", "err", err)
+	} else {
+		write, stopLogs := st.LogWriter()
+		defer stopLogs()
+		for _, r := range logs.Restore(old) {
+			write(r)
+		}
+		logs.SetSink(write)
+	}
 	srv := server.New(log, server.Options{StateDir: cfg.StateDir, QuotaBytes: cfg.Files.QuotaBytes})
 	defer srv.Shutdown()
 	ctl := control.New(st, srv, log)
@@ -232,7 +245,7 @@ func checkConfig(args []string) error {
 }
 
 // logRecords is how many log records the admin UI's Logs pages can show.
-const logRecords = 5000
+const logRecords = store.KeepLogs
 
 func newLogger(c config.Log) (*slog.Logger, func(), error) {
 	var w io.Writer = os.Stderr

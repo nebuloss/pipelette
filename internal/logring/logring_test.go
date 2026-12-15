@@ -39,3 +39,34 @@ func TestTee(t *testing.T) {
 		t.Errorf("full: %+v", all)
 	}
 }
+
+// Restore puts the last run's records first and numbers this run's after
+// them; the sink is told every new record.
+func TestRestoreAndSink(t *testing.T) {
+	r := New(4)
+	l := slog.New(Tee(slog.DiscardHandler, r))
+	l.Info("early")
+	old := []Record{{Seq: 10, Msg: "a"}, {Seq: 11, Msg: "b"}, {Seq: 12, Msg: "c"}}
+	cur := r.Restore(old)
+	if len(cur) != 1 || cur[0].Seq != 13 || cur[0].Msg != "early" {
+		t.Fatalf("renumbered %+v", cur)
+	}
+	var got []Record
+	r.SetSink(func(rec Record) { got = append(got, rec) })
+	l.Info("late")
+	if len(got) != 1 || got[0].Seq != 14 {
+		t.Fatalf("sink %+v", got)
+	}
+	all := r.Records(Filter{Min: slog.LevelDebug})
+	var msgs []string
+	for _, rec := range all {
+		msgs = append(msgs, rec.Msg)
+	}
+	// Four kept, newest first: the oldest one restored is gone.
+	if strings.Join(msgs, ",") != "late,early,c,b" {
+		t.Errorf("records %v", msgs)
+	}
+	if after := r.Records(Filter{Min: slog.LevelDebug, After: 12}); len(after) != 2 {
+		t.Errorf("after 12: %+v", after)
+	}
+}

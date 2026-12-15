@@ -28,6 +28,50 @@ type Ring struct {
 	next int
 	full bool
 	seq  uint64
+	sink func(Record) // SetSink: told every new record
+}
+
+// SetSink has f told every record added from now on, with its sequence
+// number: the state database keeps them across restarts. f must not block.
+func (r *Ring) SetSink(f func(Record)) {
+	r.mu.Lock()
+	r.sink = f
+	r.mu.Unlock()
+}
+
+// Restore puts back old records (oldest first, from the last run) before
+// those logged since this run started, which are numbered after them. It
+// returns the latter, renumbered, for the caller to keep too.
+func (r *Ring) Restore(old []Record) []Record {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cur := r.ordered()
+	var last uint64
+	if len(old) > 0 {
+		last = old[len(old)-1].Seq
+	}
+	for i := range cur {
+		last++
+		cur[i].Seq = last
+	}
+	all := append(append([]Record(nil), old...), cur...)
+	if len(all) > len(r.buf) {
+		all = all[len(all)-len(r.buf):]
+	}
+	clear(r.buf)
+	copy(r.buf, all)
+	r.next = len(all) % len(r.buf)
+	r.full = len(all) == len(r.buf)
+	r.seq = last
+	return cur
+}
+
+// ordered is every record held, oldest first.
+func (r *Ring) ordered() []Record {
+	if !r.full {
+		return append([]Record(nil), r.buf[:r.next]...)
+	}
+	return append(append([]Record(nil), r.buf[r.next:]...), r.buf[:r.next]...)
 }
 
 // New keeps the latest n records.
@@ -35,13 +79,17 @@ func New(n int) *Ring { return &Ring{buf: make([]Record, n)} }
 
 func (r *Ring) add(rec Record) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.seq++
 	rec.Seq = r.seq
 	r.buf[r.next] = rec
 	r.next = (r.next + 1) % len(r.buf)
 	if r.next == 0 {
 		r.full = true
+	}
+	sink := r.sink
+	r.mu.Unlock()
+	if sink != nil {
+		sink(rec)
 	}
 }
 

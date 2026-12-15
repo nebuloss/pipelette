@@ -1382,7 +1382,7 @@
   },
   "/api/logs": {
    "get": {
-    "summary": "pipelette's latest log records (5000 kept in memory, debug included), newest first.",
+    "summary": "pipelette's latest log records (5000 kept, debug included, across restarts in the state database), newest first.",
     "tags": [
      "monitor"
     ],

@@ -517,3 +517,12 @@ then the specific types, choosing one forcing it.
   stored settings are put back: what is stored is what runs. A settings
   save leaves the on/off switch as stored, read under the same lock.
 - The shell's line editor stops at ldisc.MaxLine, with a bell.
+
+## The log survives a restart
+
+The latest 5000 log records, debug included, are stored in the state
+database (`logs`, migration 009) as well as kept in memory, and put back
+in the ring at start, numbered on from the last run's. A goroutine writes
+them in batches (every second, or 500 at a time); logging never waits on
+the disk, and drops records rather than block when it falls 4096 behind.
+Connections and API calls were already stored.

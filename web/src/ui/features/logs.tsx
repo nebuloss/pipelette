@@ -117,7 +117,7 @@ export function LogsCard({ server }: { server?: Server }) {
             sign-ins, protocol negotiation (at debug), sessions and their end, errors. Newest first; the latest {LIMIT} that
             match.
           </p>
-          <p>Kept in memory, the latest 5000 records, debug included; a restart empties it.</p>
+          <p>The latest 5000 records, debug included, kept in the state database: a restart keeps them.</p>
         </>
       }
     >

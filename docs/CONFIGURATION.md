@@ -192,7 +192,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/listeners/{id}/sessions` | every live session on a running server, clients' and admin terminals' (`terminal`: its id) |
 | `GET /api/sessions/{sid}`, `DELETE /api/sessions/{sid}` | one live session; close it (the client is disconnected) |
 | `GET /api/sessions/{sid}/watch` | WebSocket, read only: what the session showed its client lately (64 KiB), then what it shows |
-| `GET /api/logs`, `GET /api/listeners/{id}/logs` | the latest log records (5000 kept in memory, debug included), newest first; `?level=debug\|info\|warn\|error`, `?q=` text, `?limit=` (500), `?after=` a `seq` |
+| `GET /api/logs`, `GET /api/listeners/{id}/logs` | the latest log records (5000 kept, debug included, across restarts in the state database), newest first; `?level=debug\|info\|warn\|error`, `?q=` text, `?limit=` (500), `?after=` a `seq` |
 | `GET /api/terminals/{tid}` | one session: server, account, started, ended and why, tabs attached, size |
 | `DELETE /api/terminals/{tid}` | close an admin terminal |
 | `GET /api/terminals/{tid}/attach` | WebSocket: the session's last 256 KiB of output, then its output; text frames `{"t":"d","d":…}` type, `{"t":"r","cols","rows"}` resize |
