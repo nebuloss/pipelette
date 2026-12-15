@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 
@@ -64,6 +65,7 @@ func (c *conn) session(nch xssh.NewChannel) {
 	}
 	defer ch.Close()
 	st := &chanState{}
+	defer func() { c.dropSession(st.current()) }()
 	done := make(chan struct{})
 	var once sync.Once
 	finish := func(status uint32) {
@@ -96,6 +98,17 @@ func (c *conn) session(nch xssh.NewChannel) {
 			r.Reply(ok, nil)
 		}
 	}
+}
+
+// dropSession forgets a channel's session once the channel ended, so a
+// long connection opening channel after channel does not keep them all.
+func (c *conn) dropSession(s *session.Session) {
+	if s == nil {
+		return
+	}
+	c.mu.Lock()
+	c.sessions = slices.DeleteFunc(c.sessions, func(x *session.Session) bool { return x == s })
+	c.mu.Unlock()
 }
 
 func (st *chanState) current() *session.Session {
