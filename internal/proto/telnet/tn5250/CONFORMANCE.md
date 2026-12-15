@@ -43,6 +43,15 @@ the reason given), **delegated** (handled by another component, named),
 
 ## Deviations
 
+- What a display shows is the forms application (internal/backend/forms),
+  shared with the 3270 and with character terminals: this package is its
+  form terminal (`form.Terminal`: panels rendered as Write To Display,
+  AIDs and the Attention and System Request flags read back as keys and
+  named fields). Automatic sign-on stays here and runs first; the
+  application starts with the user signed on, or shows its sign-on
+  display with the RFC 4777 message. The 5250's own panels are
+  `internal/backend/forms/res/panels/5250/`. F3 and F12 leave a display;
+  on the menu, 90 (or X) signs off.
 - **Password substitutes are not checked against accounts.** pipelette
   stores PBKDF2-SHA-256 hashes (internal/secret), and every RFC 4777
   substitute is computed from the clear password, so none can be checked

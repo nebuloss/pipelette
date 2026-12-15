@@ -1,0 +1,26 @@
+# Messages of the forms application: key: text, {name} replaced.
+# A key prefixed with a terminal family ("5250.signon-refused") is that
+# family's own version (form.Msg).
+signon-refused: Sign-on refused: wrong user ID or password.
+signon-empty: Type a user ID and a password.
+signon-locked: Too many attempts: disconnected.
+option-unknown: Option {opt} is not on the menu.
+colours-ext: Colour and highlighting in use (the terminal profile has them).
+colours-basic: The terminal profile has no colour: the highlights only.
+none: none
+received-field: {name} = "{text}"
+received-none: no field came back
+cursor: row {row}, column {col}
+screen-size: {rows} rows x {cols} columns
+screen-back: {row} {key} back
+
+3270.colours-ext: Extended colour and highlighting in use (the terminal says it has them).
+3270.colours-basic: The terminal did not say it has colour: basic attributes only.
+3270.cursor: row {row}, column {col} (address {addr})
+
+5250.signon-refused: CPF1120 User or password not correct.
+5250.signon-empty: CPF1107 Type a user and a password.
+5250.option-unknown: Selection {opt} is not on the menu.
+5250.colours-ext: A colour display shows each line in its colour; a monochrome one shows highlights only.
+5250.colours-basic: A colour display shows each line in its colour; a monochrome one shows highlights only.
+5250.screen-back: {row} {key}=Exit

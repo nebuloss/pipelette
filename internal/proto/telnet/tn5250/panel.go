@@ -3,17 +3,18 @@ package tn5250
 import (
 	"embed"
 
-	"github.com/nebuloss/pipelette/internal/proto/telnet/blockpanel"
+	"github.com/nebuloss/pipelette/internal/catalog"
+	"github.com/nebuloss/pipelette/internal/form"
 )
 
-// The 5250 panels and messages (blockpanel's format).
+// The 5250 display's messages; the panels are the forms application's.
 //
-//go:embed res/panels
-var panelFS embed.FS
+//go:embed res/text
+var textFS embed.FS
 
-var set = blockpanel.MustLoad(panelFS, "res/panels")
+var cat = catalog.MustLoad(textFS, "res/text/*.txt")
 
-func msg(key string, args ...string) string { return set.Msg(key, args...) }
+func msg(key string, args ...string) string { return cat.Msg(key, args...) }
 
 type field struct {
 	Name     string
@@ -27,7 +28,7 @@ var colours = map[string]byte{
 }
 
 // attr is the 5250 display attribute of a panel attribute.
-func attr(a *blockpanel.Attr) byte {
+func attr(a *form.Attr) byte {
 	if a.Hidden {
 		return AttrHidden
 	}
@@ -49,7 +50,7 @@ func attr(a *blockpanel.Attr) byte {
 	return b
 }
 
-func ffw(a *blockpanel.Attr) uint16 {
+func ffw(a *form.Attr) uint16 {
 	w := FFWInput
 	if a.Numeric {
 		w |= FFWNumeric
@@ -60,16 +61,13 @@ func ffw(a *blockpanel.Attr) uint16 {
 	return w
 }
 
-// render lays a panel out as a Put/Get record's data: clear, write, read.
-func render(p *blockpanel.Panel, rows, cols int, vars map[string]string) ([]byte, []field, error) {
-	pieces, err := p.Layout(rows, cols, vars)
-	if err != nil {
-		return nil, nil, err
-	}
+// render writes a laid out screen as a Put/Get record's data: clear,
+// write, read.
+func render(p *form.Screen, rows, cols int) ([]byte, []field) {
 	s := (&Stream{}).Clear(cols > 80).Write(0x00, 0x00, rows)
 	var fields []field
 	cur := -1
-	for _, x := range pieces {
+	for _, x := range p.Pieces {
 		s.At(x.Row, x.Col)
 		if a := x.Attr; a != nil {
 			if a.Input {
@@ -87,10 +85,13 @@ func render(p *blockpanel.Panel, rows, cols int, vars map[string]string) ([]byte
 			s.Text(x.Text)
 		}
 	}
+	if cur < 0 && len(fields) > 0 {
+		cur = 0
+	}
 	if cur >= 0 {
 		s.Cursor(fields[cur].Row, fields[cur].Col)
 	}
-	return s.ReadMDT().Bytes(), fields, nil
+	return s.ReadMDT().Bytes(), fields
 }
 
 func values(in Input, fields []field) map[string]string {

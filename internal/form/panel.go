@@ -1,7 +1,17 @@
-// Package blockpanel reads the panels block-mode applications (3270,
-// 5250) show: text files in the manner of ISPF panels. Each body line is
-// a screen row, and an attribute character starts a field on the cell it
-// stands on, as both terminals' attribute bytes do. The attribute
+package form
+
+import (
+	"fmt"
+	"io/fs"
+	"path"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Panel files are text in the manner of ISPF panels. Each body line is
+// a screen row, and an attribute character starts a field on the cell
+// it stands on, as the 3270 and 5250 attribute bytes do. The attribute
 // characters are declared in the set's attrs.txt and in the panel's own
 // header:
 //
@@ -15,30 +25,32 @@
 // written in the field itself; the field runs to the next attribute
 // character on the row, which must exist. &NAME in text is replaced by
 // a variable's value, after the row is split at its attribute
-// characters: a value cannot make a field. Each terminal renders the
-// layout (Pieces) in its own data stream.
-package blockpanel
+// characters: a value cannot make a field.
 
-import (
-	"fmt"
-	"io/fs"
-	"path"
-	"regexp"
-	"strings"
-)
-
-// Attr is one attribute character's meaning.
+// Attr is one attribute character's meaning: abstract attributes each
+// terminal maps to what it has.
 type Attr struct {
 	Input     bool
 	High      bool
 	Hidden    bool
 	Numeric   bool
 	MDT       bool   // sent back even when untouched
-	Color     string // "" or blue, red, pink, green, turquoise, yellow, white
+	Color     string // "" or one of Colors
 	Highlight string // "" or blink, reverse, underline
 }
 
-var colors = map[string]bool{"blue": true, "red": true, "pink": true, "green": true, "turquoise": true, "yellow": true, "white": true}
+// Colors are the colour names a panel may use: the seven of the 3270
+// and 5250.
+var Colors = []string{"blue", "red", "pink", "green", "turquoise", "yellow", "white"}
+
+func isColor(w string) bool {
+	for _, c := range Colors {
+		if c == w {
+			return true
+		}
+	}
+	return false
+}
 
 // Panel is a parsed panel file.
 type Panel struct {
@@ -87,7 +99,7 @@ func parseAttr(words []string) (rune, Attr, error) {
 			a.MDT = true
 		case w == "blink" || w == "reverse" || w == "underline":
 			a.Highlight = w
-		case colors[w]:
+		case isColor(w):
 			a.Color = w
 		default:
 			return 0, a, fmt.Errorf("attr %c: unknown word %q", ch, w)
@@ -195,71 +207,161 @@ func (p *Panel) Layout(rows, cols int, vars map[string]string) ([]Piece, error) 
 	return out, nil
 }
 
-// Set is a directory of panels: attrs.txt (the shared attributes),
-// messages.txt ("key: text" lines) and one file per panel.
+// Set is a directory of panels: attrs.txt (the shared attributes) and
+// one file per panel. A subdirectory is a terminal family's overrides
+// (panels/5250/menu.txt is used before panels/menu.txt on a 5250); its
+// own attrs.txt, if any, adds to and replaces the shared attributes for
+// that family.
 type Set struct {
-	Panels   map[string]*Panel
-	messages map[string]string
+	panels map[string]map[string]*Panel // family ("" for none) -> name
 }
 
 // Load reads a set from dir in fsys.
 func Load(fsys fs.FS, dir string) (*Set, error) {
-	s := &Set{Panels: map[string]*Panel{}, messages: map[string]string{}}
+	base, err := loadAttrs(fsys, dir, nil)
+	if err != nil {
+		return nil, err
+	}
+	s := &Set{panels: map[string]map[string]*Panel{}}
+	generic, fams, err := readDir(fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	if s.panels[""], err = parseAll(fsys, dir, generic, base); err != nil {
+		return nil, err
+	}
+	for _, fam := range fams {
+		fdir := path.Join(dir, fam)
+		attrs, err := loadAttrs(fsys, fdir, base)
+		if err != nil {
+			return nil, err
+		}
+		own, sub, err := readDir(fsys, fdir)
+		if err != nil {
+			return nil, err
+		}
+		if len(sub) > 0 {
+			return nil, fmt.Errorf("%s: a family has no subdirectory", fdir)
+		}
+		// The shared panels again with the family's attributes, then
+		// its own.
+		all, err := parseAll(fsys, dir, generic, attrs)
+		if err != nil {
+			return nil, err
+		}
+		mine, err := parseAll(fsys, fdir, own, attrs)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range mine {
+			all[k] = v
+		}
+		s.panels[fam] = all
+	}
+	return s, nil
+}
+
+// loadAttrs reads dir/attrs.txt over base; the file is required when
+// base is nil (the set's own).
+func loadAttrs(fsys fs.FS, dir string, base map[rune]Attr) (map[rune]Attr, error) {
 	b, err := fs.ReadFile(fsys, path.Join(dir, "attrs.txt"))
 	if err != nil {
+		if base != nil {
+			return base, nil
+		}
 		return nil, err
 	}
-	base, err := Parse("attrs.txt", string(b), nil)
+	p, err := Parse(path.Join(dir, "attrs.txt"), string(b), nil)
 	if err != nil {
 		return nil, err
 	}
+	out := map[rune]Attr{}
+	for k, v := range base {
+		out[k] = v
+	}
+	for k, v := range p.Attrs {
+		out[k] = v
+	}
+	return out, nil
+}
+
+// readDir lists a directory's panel files and subdirectories.
+func readDir(fsys fs.FS, dir string) (files, dirs []string, err error) {
 	ents, err := fs.ReadDir(fsys, dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, e := range ents {
-		n := e.Name()
-		if n == "attrs.txt" || !strings.HasSuffix(n, ".txt") {
-			continue
+		switch n := e.Name(); {
+		case e.IsDir():
+			dirs = append(dirs, n)
+		case n != "attrs.txt" && strings.HasSuffix(n, ".txt"):
+			files = append(files, n)
 		}
+	}
+	return files, dirs, nil
+}
+
+func parseAll(fsys fs.FS, dir string, files []string, attrs map[rune]Attr) (map[string]*Panel, error) {
+	out := map[string]*Panel{}
+	for _, n := range files {
 		b, err := fs.ReadFile(fsys, path.Join(dir, n))
 		if err != nil {
 			return nil, err
 		}
-		if n == "messages.txt" {
-			for _, l := range strings.Split(string(b), "\n") {
-				if k, v, ok := strings.Cut(l, ":"); ok && !strings.HasPrefix(l, "#") {
-					s.messages[strings.TrimSpace(k)] = strings.TrimSpace(v)
-				}
-			}
-			continue
-		}
-		p, err := Parse(n, string(b), base.Attrs)
+		p, err := Parse(path.Join(dir, n), string(b), attrs)
 		if err != nil {
 			return nil, err
 		}
-		s.Panels[strings.TrimSuffix(n, ".txt")] = p
+		name := strings.TrimSuffix(n, ".txt")
+		p.Name = name
+		out[name] = p
 	}
-	return s, nil
+	return out, nil
 }
 
 // MustLoad is Load for embedded sets: a bad file is a programming error.
 func MustLoad(fsys fs.FS, dir string) *Set {
 	s, err := Load(fsys, dir)
 	if err != nil {
-		panic("blockpanel: " + err.Error())
+		panic("form: " + err.Error())
 	}
 	return s
 }
 
-// Msg is a message, with {name} replaced from name, value pairs.
-func (s *Set) Msg(key string, args ...string) string {
-	m, ok := s.messages[key]
+// Panel returns the panel name as a terminal of family shows it: the
+// family's own if it has one, else the shared one.
+func (s *Set) Panel(family, name string) (*Panel, bool) {
+	if ps, ok := s.panels[family]; ok {
+		p, ok := ps[name]
+		return p, ok
+	}
+	p, ok := s.panels[""][name]
+	return p, ok
+}
+
+// Families lists the families with overrides, sorted.
+func (s *Set) Families() []string {
+	var out []string
+	for f := range s.panels {
+		if f != "" {
+			out = append(out, f)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Names lists the panels a family sees, sorted.
+func (s *Set) Names(family string) []string {
+	ps, ok := s.panels[family]
 	if !ok {
-		return key
+		ps = s.panels[""]
 	}
-	for i := 0; i+1 < len(args); i += 2 {
-		m = strings.ReplaceAll(m, "{"+args[i]+"}", args[i+1])
+	var out []string
+	for n := range ps {
+		out = append(out, n)
 	}
-	return m
+	sort.Strings(out)
+	return out
 }

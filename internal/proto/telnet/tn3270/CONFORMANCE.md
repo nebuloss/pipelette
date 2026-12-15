@@ -36,6 +36,13 @@ the reason given), **delegated** (handled by another component, named),
 
 ## Deviations
 
+- What a display shows is the forms application (internal/backend/forms),
+  shared with the 5250 and with character terminals: this package is its
+  form terminal (`form.Terminal`: panels rendered in the 3270 data
+  stream, AIDs read back as keys and named fields) and adds IND$FILE to
+  its command line (`form.Hooks.Command`). The 3270's own panels are
+  `internal/backend/forms/res/panels/3270/`. PF3 leaves a panel, PF12
+  (Cancel) too; on the menu, X or 90 signs off.
 - The application uses Erase/Write Alternate for every panel, so models
   3 to 5 (and IBM-DYNAMIC's query size) get their whole screen.
 - IND$FILE has no published specification; the formats are those of

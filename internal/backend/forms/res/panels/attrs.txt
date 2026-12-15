@@ -1,7 +1,9 @@
 # The attribute characters every panel has. Each takes one screen cell,
-# as the 3270 attribute byte it becomes.
+# as the 3270 attribute byte it becomes (a blank cell on a character
+# terminal). A family's own attrs.txt (5250/attrs.txt) replaces some.
 attr % text high white
 attr + text turquoise
+attr ` text green
 attr ~ text high red
 attr _ input green underline
 attr @ input high white underline

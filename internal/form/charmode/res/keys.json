@@ -1,0 +1,47 @@
+{
+  "_comment": [
+    "How a character terminal's keys become a form terminal's keys (ENTER, PF1..PF24, PA1..PA3, CLEAR...) and field editing operations (fieldedit's tab, backtab, left...).",
+    "caps: a terminfo key capability of the session's profile. sequences: what the keyboard sends, in terminfo notation (\\E is ESC, ^X a control character), matched over several key presses, so Ctrl-F then 1 then 3 is PF13; tried when no capability matched.",
+    "The fallbacks (in the manner of the BSD tn3270's map3270): ESC then 1..9, 0, -, = for PF1..PF12; Ctrl-F then two digits for PF1..PF24; Ctrl-P then 1, 2, 3 for PA1..PA3; Ctrl-P then A, S, H, P for Attention, System Request, Help, Print; Ctrl-L for CLEAR.",
+    "labels: what the panels call a key (&PF3); fallback_labels when the profile has no capability for it, so the label is one the keyboard can send."
+  ],
+  "caps": {
+    "kf1": "PF1", "kf2": "PF2", "kf3": "PF3", "kf4": "PF4", "kf5": "PF5", "kf6": "PF6",
+    "kf7": "PF7", "kf8": "PF8", "kf9": "PF9", "kf10": "PF10", "kf11": "PF11", "kf12": "PF12",
+    "kf13": "PF13", "kf14": "PF14", "kf15": "PF15", "kf16": "PF16", "kf17": "PF17", "kf18": "PF18",
+    "kf19": "PF19", "kf20": "PF20", "kf21": "PF21", "kf22": "PF22", "kf23": "PF23", "kf24": "PF24",
+    "kent": "ENTER", "kpp": "ROLLDOWN", "knp": "ROLLUP", "khlp": "HELP", "kprt": "PRINT", "kclr": "CLEAR",
+    "kcuu1": "up", "kcud1": "down", "kcub1": "left", "kcuf1": "right",
+    "khome": "home", "kend": "end", "kbs": "backspace", "kdch1": "delete", "kich1": "insert",
+    "kcbt": "backtab", "kel": "eraseeof"
+  },
+  "sequences": {
+    "^M": "ENTER", "^I": "tab", "^H": "backspace", "^?": "backspace",
+    "^A": "home", "^E": "end", "^K": "eraseeof", "^L": "CLEAR",
+    "\\E1": "PF1", "\\E2": "PF2", "\\E3": "PF3", "\\E4": "PF4", "\\E5": "PF5", "\\E6": "PF6",
+    "\\E7": "PF7", "\\E8": "PF8", "\\E9": "PF9", "\\E0": "PF10", "\\E-": "PF11", "\\E=": "PF12",
+    "^F01": "PF1", "^F02": "PF2", "^F03": "PF3", "^F04": "PF4", "^F05": "PF5", "^F06": "PF6",
+    "^F07": "PF7", "^F08": "PF8", "^F09": "PF9", "^F10": "PF10", "^F11": "PF11", "^F12": "PF12",
+    "^F13": "PF13", "^F14": "PF14", "^F15": "PF15", "^F16": "PF16", "^F17": "PF17", "^F18": "PF18",
+    "^F19": "PF19", "^F20": "PF20", "^F21": "PF21", "^F22": "PF22", "^F23": "PF23", "^F24": "PF24",
+    "^P1": "PA1", "^P2": "PA2", "^P3": "PA3",
+    "^Pa": "ATTN", "^PA": "ATTN", "^Ps": "SYSREQ", "^PS": "SYSREQ",
+    "^Ph": "HELP", "^PH": "HELP", "^Pp": "PRINT", "^PP": "PRINT"
+  },
+  "labels": {
+    "ENTER": "Return", "CLEAR": "Ctrl-L", "PA1": "Ctrl-P 1", "PA2": "Ctrl-P 2", "PA3": "Ctrl-P 3",
+    "ATTN": "Ctrl-P A", "SYSREQ": "Ctrl-P S", "HELP": "Help", "PRINT": "Print",
+    "ROLLUP": "PageDown", "ROLLDOWN": "PageUp",
+    "PF1": "F1", "PF2": "F2", "PF3": "F3", "PF4": "F4", "PF5": "F5", "PF6": "F6",
+    "PF7": "F7", "PF8": "F8", "PF9": "F9", "PF10": "F10", "PF11": "F11", "PF12": "F12",
+    "PF13": "Shift-F1", "PF14": "Shift-F2", "PF15": "Shift-F3", "PF16": "Shift-F4", "PF17": "Shift-F5", "PF18": "Shift-F6",
+    "PF19": "Shift-F7", "PF20": "Shift-F8", "PF21": "Shift-F9", "PF22": "Shift-F10", "PF23": "Shift-F11", "PF24": "Shift-F12"
+  },
+  "fallback_labels": {
+    "HELP": "Ctrl-P H", "PRINT": "Ctrl-P P",
+    "PF1": "Esc 1", "PF2": "Esc 2", "PF3": "Esc 3", "PF4": "Esc 4", "PF5": "Esc 5", "PF6": "Esc 6",
+    "PF7": "Esc 7", "PF8": "Esc 8", "PF9": "Esc 9", "PF10": "Esc 0", "PF11": "Esc -", "PF12": "Esc =",
+    "PF13": "Ctrl-F 13", "PF14": "Ctrl-F 14", "PF15": "Ctrl-F 15", "PF16": "Ctrl-F 16", "PF17": "Ctrl-F 17", "PF18": "Ctrl-F 18",
+    "PF19": "Ctrl-F 19", "PF20": "Ctrl-F 20", "PF21": "Ctrl-F 21", "PF22": "Ctrl-F 22", "PF23": "Ctrl-F 23", "PF24": "Ctrl-F 24"
+  }
+}

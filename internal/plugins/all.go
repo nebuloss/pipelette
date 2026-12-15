@@ -22,6 +22,7 @@ import (
 
 	// Backends.
 	_ "github.com/nebuloss/pipelette/internal/backend/echo"
+	_ "github.com/nebuloss/pipelette/internal/backend/forms"
 	_ "github.com/nebuloss/pipelette/internal/backend/menu"
 	_ "github.com/nebuloss/pipelette/internal/backend/shell"
 

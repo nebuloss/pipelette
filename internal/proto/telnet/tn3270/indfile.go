@@ -183,8 +183,8 @@ func (a *app) message(ctx context.Context, text string) error {
 // (from the DDM query reply) less the headers, or a size every emulator
 // takes.
 func (a *app) chunk() int {
-	if a.caps.DFTBuffer > 64 {
-		return a.caps.DFTBuffer - 32
+	if a.qr.DFTBuffer > 64 {
+		return a.qr.DFTBuffer - 32
 	}
 	return 2016
 }
