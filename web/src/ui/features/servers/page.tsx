@@ -144,7 +144,7 @@ function ExistingServer({
         />
       )}
       <ErrorBanner error={error} />
-      {edit.dirty && page !== 'settings' && page !== '' && (
+      {edit.dirty && page !== 'settings' && (
         <Banner tone="warn">
           Its settings have unsaved changes: <InlineLink href={serverHref(server.uid, 'settings')}>back to Settings</InlineLink> to
           save or discard them.
@@ -152,20 +152,14 @@ function ExistingServer({
       )}
 
       {page === '' && (
-        <>
-          <ServerOverview server={server} />
-          <ServerSettings
-            part="overview"
-            server={server}
-            catalog={catalog}
-            edit={edit}
-            accounts={namesOf(accounts)}
-            onSaved={() => {
-              setLoadError('')
-              void reload()
-            }}
-          />
-        </>
+        <ServerOverview
+          server={server}
+          accounts={namesOf(accounts)}
+          onSaved={() => {
+            setLoadError('')
+            void reload()
+          }}
+        />
       )}
       {page === 'accounts' &&
         (account === null ? (

@@ -1,9 +1,8 @@
-import type { Account, LandingDraft, SignInMethod } from '../../domain/account'
-import { DEFAULT_BACKEND, openAccessPhrase, type Catalog } from '../../domain/catalog'
+import type { Account, SignInMethod } from '../../domain/account'
+import { openAccessPhrase, type Catalog } from '../../domain/catalog'
+import type { Server } from '../../domain/server'
 import { Chip, Overline } from '../../primitives'
-import { LandingPicker } from '../landing'
-import { OptionsForm } from '../options'
-import { TerminalPicker } from '../terminal-type'
+import type { EmulationPlace } from '../emulation'
 
 /** How an account signs in on a server of `proto`, as one chip: amber when it cannot. */
 export function SignInChip({ account: a, proto }: { account: Account; proto: string }) {
@@ -79,70 +78,27 @@ export function SignInChoice({
 }
 
 /**
- * A session's emulation once signed in: the default or one of the
- * backends (LandingPicker, grouped, with what each emulates), the terminal
- * type (TerminalPicker, by family), then the chosen backend's settings.
+ * An account's place: '' is the default backend, its '' terminal type the
+ * server's; an account never forces one.
  */
-export function LandingChoice({
-  catalog,
-  draft,
-  onChange,
-  proto,
-  disabled,
-  defaultOption,
-  defaultTerm,
-}: {
-  catalog: Catalog
-  draft: LandingDraft
-  onChange: (d: LandingDraft) => void
-  /** The server's protocol: whether it carries the landing's device itself. */
-  proto: string
-  disabled?: boolean
-  /** What the '' choice means here, in place of the default backend. */
-  defaultOption?: { label: string; hint: string }
-  /**
-   * What the '' terminal type means here: the server's, the terminal's
-   * own; value is the type it stands for.
-   */
-  defaultTerm: { label: string; hint: string; value: string }
-}) {
-  const value = draft.backend
-  const none = defaultOption ?? {
-    label: `Default (${catalog.landingTitle(DEFAULT_BACKEND).toLowerCase()})`,
-    hint: 'what a session that names nothing else gets',
+export function accountPlace(server: Server, catalog: Catalog): EmulationPlace {
+  return {
+    proto: server.view.proto,
+    none: {
+      label: `Default (${catalog.emulationTitle('').toLowerCase()})`,
+      hint: 'what a session that names nothing else gets',
+    },
+    termNone: {
+      label: `The server's (${server.view.term})`,
+      hint: 'the type the server gives when the client sends none',
+      value: server.view.term,
+    },
   }
-  return (
-    <div className="flex flex-col gap-4">
-      <LandingPicker
-        catalog={catalog}
-        value={value}
-        onChange={(b) => onChange(draft.withBackend(b, catalog))}
-        none={none}
-        proto={proto}
-        disabled={disabled}
-        term={{
-          value: draft.term === '' ? defaultTerm.value : draft.term,
-          isDefault: draft.term === '',
-          use: (t) => onChange(draft.withTerm(t)),
-          now: defaultTerm.label.charAt(0).toLowerCase() + defaultTerm.label.slice(1),
-        }}
-      />
-      <TerminalPicker
-        catalog={catalog}
-        value={draft.term}
-        onChange={(t) => onChange(draft.withTerm(t))}
-        none={defaultTerm}
-        disabled={disabled}
-      />
-      {value !== '' && (
-        <div className="border-l-2 border-outline-variant pl-4">
-          <OptionsForm
-            model={draft.options}
-            onChange={(m) => onChange(draft.withOptions(m))}
-            empty={`${catalog.landingTitle(value)} has no settings.`}
-          />
-        </div>
-      )}
-    </div>
-  )
+}
+
+/** Under an account's terminal type: when it applies, or that the server's is forced. */
+export function accountTermNote(server: Server): string {
+  return server.view.term_force === true
+    ? `This server forces ${server.view.term} for every session.`
+    : 'Used when the client sends none.'
 }

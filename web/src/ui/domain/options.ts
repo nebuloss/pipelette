@@ -289,8 +289,24 @@ export class OptionsModel {
     return Object.keys(out).length === 0 ? undefined : out
   }
 
+  /**
+   * The fields that differ from their default, as label and value said
+   * shortly ("Banner: off"): what a summary lists of the settings.
+   */
+  get changes(): [string, string][] {
+    return Object.entries(this.toWire() ?? {}).map(([name, v]) => [this.field(name)?.label ?? name, sayValue(v)])
+  }
+
   /** How many fields differ from their default: for a folded section's title. */
   get changedCount(): number {
     return Object.keys(this.toWire() ?? {}).length
   }
+}
+
+/** A value in a few words: on/off, a list joined, JSON for anything else. */
+function sayValue(v: unknown): string {
+  if (typeof v === 'boolean') return v ? 'on' : 'off'
+  if (Array.isArray(v)) return v.length === 0 ? 'none' : v.map(String).join(', ')
+  if (typeof v === 'string' || typeof v === 'number') return String(v)
+  return JSON.stringify(v)
 }

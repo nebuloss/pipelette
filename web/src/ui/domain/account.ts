@@ -133,34 +133,42 @@ function backendOptions(catalog: Catalog, backend: string, values?: Record<strin
 
 /**
  * A session's emulation, being edited: a backend and its options, and the
- * terminal type it gets. The name, sign-in, password and keys have calls
- * of their own.
+ * terminal type it gets. Where it is a server's, `force` says whether that
+ * type is every session's or only the one used when the client sends none;
+ * an account's or a session's never forces. The name, sign-in, password and
+ * keys have calls of their own.
  */
 export class LandingDraft {
   private constructor(
     /** '' for the default backend. */
     readonly backend: string,
     readonly options: OptionsModel,
-    /** '' for the default TERM (the server's, or the terminal's own). */
+    /** '' for the default TERM (the server's, or the terminal's own); a server's is always set. */
     readonly term: string,
+    /** A server's: term for every session, whatever the client asks for. */
+    readonly force: boolean,
   ) {}
 
-  static of(backend: string, values: Record<string, unknown> | undefined, catalog: Catalog, term = ''): LandingDraft {
-    return new LandingDraft(backend, backendOptions(catalog, backend, values), term)
+  static of(backend: string, values: Record<string, unknown> | undefined, catalog: Catalog, term = '', force = false): LandingDraft {
+    return new LandingDraft(backend, backendOptions(catalog, backend, values), term, force)
   }
 
   /** Another backend starts its options afresh. */
   withBackend(name: string, catalog: Catalog): LandingDraft {
     if (name === this.backend) return this
-    return new LandingDraft(name, backendOptions(catalog, name), this.term)
+    return new LandingDraft(name, backendOptions(catalog, name), this.term, this.force)
   }
 
   withOptions(o: OptionsModel): LandingDraft {
-    return new LandingDraft(this.backend, o, this.term)
+    return new LandingDraft(this.backend, o, this.term, this.force)
   }
 
   withTerm(term: string): LandingDraft {
-    return new LandingDraft(this.backend, this.options, term)
+    return new LandingDraft(this.backend, this.options, term, this.force)
+  }
+
+  withForce(force: boolean): LandingDraft {
+    return new LandingDraft(this.backend, this.options, this.term, force)
   }
 
   errors(): string[] {
@@ -168,8 +176,9 @@ export class LandingDraft {
   }
 
   /**
-   * The PUT body for the landing alone. `{}` rather than null clears the
-   * options: the PUT is partial, and null would keep the old backend's.
+   * An account's PUT body for the landing alone. `{}` rather than null
+   * clears the options: the PUT is partial, and null would keep the old
+   * backend's.
    */
   toWire(): AccountChangeBody {
     return {
@@ -180,7 +189,7 @@ export class LandingDraft {
   }
 
   sameAs(other: LandingDraft): boolean {
-    return JSON.stringify(this.toWire()) === JSON.stringify(other.toWire())
+    return JSON.stringify(this.toWire()) === JSON.stringify(other.toWire()) && this.force === other.force
   }
 }
 

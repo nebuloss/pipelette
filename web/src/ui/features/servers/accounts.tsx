@@ -29,7 +29,8 @@ import {
   follow,
   useConfirm,
 } from '../../primitives'
-import { LandingChoice, SignInChip, SignInChoice } from './account-parts'
+import { EmulationModal, EmulationSummary } from '../emulation'
+import { SignInChip, SignInChoice, accountPlace, accountTermNote } from './account-parts'
 import { NewAccount } from './new-account'
 
 /**
@@ -482,60 +483,40 @@ function KeysPart({
   )
 }
 
-/** A session's emulation once signed in: the backend and its settings. */
+/**
+ * Its emulation once signed in, read only, and "Emulation settings"
+ * opening the dialog that changes it; saved there, for the next sign-in.
+ */
 function LandingPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
   const catalog = useCatalog()
-  const [base, setBase] = useState(() => a.landingDraft(catalog))
-  const [draft, setDraft] = useState(base)
-  const { pending, error, run } = useAction()
-  const [saved, setSaved] = useState(false)
-  const dirty = !draft.sameAs(base)
-  const problems = draft.errors()
-
-  // Follow the account as it is read again while nothing is changed here.
-  useEffect(() => {
-    const next = a.landingDraft(catalog)
-    if (draft.sameAs(base)) setDraft(next)
-    setBase(next)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [a.view, catalog])
-
-  // Saved as it is chosen, no button: a moment after the last change, so
-  // typing in one of its settings is one save, and only once it is valid.
-  useEffect(() => {
-    if (!dirty || problems.length > 0) return
-    const timer = window.setTimeout(() => {
-      void run('save', () => api.accounts.update(a.uid, draft.toWire())).then((ok) => {
-        if (!ok) return
-        setBase(draft)
-        setSaved(true)
-        onChanged()
-      })
-    }, 600)
-    return () => window.clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft])
-  useEffect(() => {
-    if (!saved) return
-    const timer = window.setTimeout(() => setSaved(false), 2000)
-    return () => window.clearTimeout(timer)
-  }, [saved])
-
+  const [open, setOpen] = useState(false)
+  const place = accountPlace(s, catalog)
+  const draft = a.landingDraft(catalog)
   return (
-    <Stack gap={4}>
+    <Stack gap={3}>
       {s.forcedBackend !== '' && (
         <Muted>Kept with the account; this server&rsquo;s emulation, {catalog.emulationTitle(s.forcedBackend)}, applies to every session instead.</Muted>
       )}
-      <LandingChoice
-        catalog={catalog}
-        draft={draft}
-        onChange={setDraft}
-        proto={s.view.proto}
-        defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none', value: s.view.term }}
-      />
-      {dirty && problems.length > 0 && <Muted size="xs">{problems.join(' ')}</Muted>}
-      <ErrorBanner error={error} />
-      {(pending || saved) && <Muted size="xs">{pending ? 'Saving…' : 'Saved'}</Muted>}
+      <EmulationSummary catalog={catalog} place={place} draft={draft} />
+      <Actions>
+        <Button variant="tonal" icon="advanced" onClick={() => setOpen(true)}>
+          Emulation settings
+        </Button>
+      </Actions>
+      {open && (
+        <EmulationModal
+          catalog={catalog}
+          place={place}
+          initial={draft}
+          termNote={accountTermNote(s)}
+          onClose={() => setOpen(false)}
+          onSave={async (d) => {
+            await api.accounts.update(a.uid, d.toWire())
+            onChanged()
+          }}
+          saveNote="Applies to the next sign-in."
+        />
+      )}
     </Stack>
   )
 }

@@ -87,7 +87,8 @@ export class TerminalMenu {
   constructor(
     private readonly catalog: Catalog,
     readonly value: string,
-    private readonly none: TerminalNone,
+    /** What '' means here; none: '' is not a choice (a server's type, always set). */
+    private readonly none?: TerminalNone,
   ) {}
 
   private familyTitle(e: Extension): string {
@@ -106,7 +107,7 @@ export class TerminalMenu {
       const i = families.findIndex((f) => f.id === e.family)
       return i < 0 ? families.length : i
     }
-    const out: TerminalItem[] = [{ value: '', title: this.none.label, line: this.none.hint }]
+    const out: TerminalItem[] = this.none === undefined ? [] : [{ value: '', title: this.none.label, line: this.none.hint }]
     const all = [...this.catalog.terminals].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, undefined, { numeric: true }))
     for (const t of all) {
       const terminal = new TerminalType(t, this.familyTitle(t))

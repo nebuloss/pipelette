@@ -5,7 +5,8 @@ import { NewAccountDraft } from '../../domain/account'
 import { nameProblem, type Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { Actions, Banner, Button, Field, Modal, Muted, Stack, TextArea } from '../../primitives'
-import { LandingChoice, SignInChoice } from './account-parts'
+import { EmulationSections } from '../emulation'
+import { SignInChoice, accountPlace, accountTermNote } from './account-parts'
 
 /**
  * Adding an account to one server: its name, how it signs in (a password,
@@ -86,20 +87,16 @@ export function NewAccount({
           )}
           {p.method === 'open' && <Muted>No password: anyone may sign in as {p.name.trim() || 'this name'}.</Muted>}
 
-          <div className="flex flex-col gap-2">
-            <LandingChoice
-              catalog={catalog}
-              draft={draft.landing}
-              onChange={(l) => setDraft(draft.withLanding(l))}
-              proto={s.view.proto}
-              defaultTerm={{ label: `The server's (${s.view.term})`, hint: 'the TERM a session gets when its client sends none', value: s.view.term }}
-            />
-            <p className="m-0 px-1 text-xs text-on-surface-variant">
-              {s.forcedBackend !== ''
-                ? 'Kept with the account, but this server gives every session its own emulation.'
-                : 'What a session gets once signed in.'}
-            </p>
-          </div>
+          <EmulationSections
+            catalog={catalog}
+            place={accountPlace(s, catalog)}
+            draft={draft.landing}
+            onChange={(l) => setDraft(draft.withLanding(l))}
+            termNote={accountTermNote(s)}
+          />
+          {s.forcedBackend !== '' && (
+            <Muted size="xs">Kept with the account, but this server gives every session its own emulation.</Muted>
+          )}
 
           {error !== '' && <Banner tone="error">{error}</Banner>}
           <Actions end>

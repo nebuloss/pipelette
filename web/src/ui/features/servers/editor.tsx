@@ -4,46 +4,32 @@ import type { Catalog } from '../../domain/catalog'
 import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
 import { Card, Field, Muted, Note, Select, type SelectOption, Stack } from '../../primitives'
-import { LandingPicker } from '../landing'
 import { OptionsForm } from '../options'
-import { TerminalPicker } from '../terminal-type'
 
 /**
- * A server's settings, as cards, in two parts: on its Overview its address
- * and the session it opens (its emulation, its TERM); on its Settings its
- * protocol's own settings and the connections (max at once, transport). Every change
- * goes through the draft (ServerDraft), which the page saves.
+ * A server's settings, as cards: its address, its protocol's own settings
+ * and its connections (max at once, the transport's settings). Every
+ * change goes through the draft (ServerDraft), which the page saves. Its
+ * emulation is not here: the emulation settings dialog changes it.
  */
 export function ServerEditor({
   draft,
   onChange,
   catalog,
   accounts,
-  part,
 }: {
   draft: ServerDraft
   onChange: (d: ServerDraft) => void
   catalog: Catalog
   accounts: readonly string[]
-  /**
-   * Which cards: the everyday ones on the server's Overview (its address,
-   * the sessions' emulation, TERM), the rest on its Settings (the protocol's
-   * own settings, max connections, the transport).
-   */
-  part: 'overview' | 'settings'
 }) {
   const proto = draft.protocol(catalog)
   const addr = draft.address
   const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
   const addrProblem = draft.plain.port === '' ? '' : addr.problem()
-  // The client's offer first (the default), then a specific one, which every
-  // session gets.
-  const forced = draft.plain.termForce ? draft.plain.term : ''
 
   return (
     <>
-      {part === 'overview' && (
-        <>
       <Card title="Address">
         <Stack gap={4}>
           {/* No name here: it is renamed in the page's header, where it is read. */}
@@ -76,69 +62,6 @@ export function ServerEditor({
           )}
         </Stack>
       </Card>
-
-
-      <Card
-        title="Session"
-        info={<p>The emulation a connection gets once signed in (its backend), where the protocol has a session.</p>}
-      >
-        <Stack gap={4}>
-          <LandingPicker
-            catalog={catalog}
-            value={draft.backend}
-            onChange={(name) => onChange(draft.withBackend(name, catalog))}
-            none={{
-              label: "Account's own",
-              hint: `each account's emulation (${catalog.emulationTitle('').toLowerCase()} unless it says otherwise)`,
-            }}
-            proto={draft.proto}
-            term={{
-              // Not forced: the client's offer, and the type set for a
-              // client that sends none, which the suggestion sets.
-              value: draft.plain.term,
-              isDefault: !draft.plain.termForce,
-              use: (term) => onChange(draft.with({ term, termForce: false })),
-              now: `the client's offer, ${draft.plain.term} when it sends none`,
-            }}
-          />
-          {draft.backend !== '' && (
-            <div className="border-l-2 border-outline-variant pl-4">
-              <OptionsForm
-                model={draft.backendOptions}
-                onChange={(m) => onChange(draft.withBackendOptions(m))}
-                accounts={accounts}
-                empty={`${catalog.landingTitle(draft.backend)} has no settings.`}
-              />
-            </div>
-          )}
-          <div className="flex flex-wrap gap-4">
-            <div className="min-w-0 flex-1 basis-64">
-              <TerminalPicker
-                catalog={catalog}
-                value={forced}
-                onChange={(t) =>
-                  onChange(draft.with(t === '' ? { term: SERVER_DEFAULTS.term, termForce: false } : { term: t, termForce: true }))
-                }
-                none={{
-                  label: "Client's offer",
-                  hint: `what the client asks for (telnet TTYPE, SSH pty); ${draft.plain.termForce ? SERVER_DEFAULTS.term : draft.plain.term} when it sends none`,
-                }}
-              />
-              <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-                {draft.plain.termForce
-                  ? 'Every session gets this one, whatever the client asks for; what it asked for shows in Sessions.'
-                  : 'What the client asks for; an account may set the one used when it sends none.'}
-              </p>
-            </div>
-          </div>
-        </Stack>
-      </Card>
-
-        </>
-      )}
-
-      {part === 'settings' && (
-        <>
       <Card title={`${proto?.name ?? draft.proto} settings`}>
         <OptionsForm
           model={draft.protoOptions}
@@ -166,8 +89,6 @@ export function ServerEditor({
           <OptionsForm model={draft.transportOptions} onChange={(m) => onChange(draft.withTransportOptions(m))} />
         </Stack>
       </Card>
-        </>
-      )}
     </>
   )
 }

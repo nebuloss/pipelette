@@ -37,8 +37,7 @@ import {
   useConfirm,
 } from '../../primitives'
 import { copyText } from '../../primitives/copy'
-import { LandingChoice } from './account-parts'
-import { TerminalPicker } from '../terminal-type'
+import { EmulationSections } from '../emulation'
 import { POLL_MS } from './parts'
 
 /** A glyph inside an IconButton. */
@@ -262,30 +261,24 @@ function NewSession({
             <Select label="Sign in as" value={choice} options={login.options} onChange={choose} />
           )}
           <Muted>{hint}</Muted>
-          {server.forcedBackend !== '' ? (
-            <>
-              <Muted>Emulation: {catalog.emulationTitle(server.forcedBackend)}, this server&rsquo;s choice for every session.</Muted>
-              <TerminalPicker
-                catalog={catalog}
-                value={landing.term}
-                onChange={(t) => setLanding(landing.withTerm(t))}
-                none={TERMINAL_DEFAULT}
-              />
-            </>
-          ) : (
-            <LandingChoice
-              catalog={catalog}
-              draft={landing}
-              onChange={setLanding}
-              proto={server.view.proto}
-              defaultTerm={TERMINAL_DEFAULT}
-              defaultOption={
+          <EmulationSections
+            catalog={catalog}
+            place={{
+              proto: server.view.proto,
+              none:
                 login !== null && login.account(choice) !== undefined
-                  ? { label: `${login.account(choice)!.name}'s choice`, hint: 'the account\'s own emulation' }
-                  : { label: 'The account\'s choice', hint: 'the emulation of the account signed in; the shell for none' }
-              }
-            />
-          )}
+                  ? { label: `${login.account(choice)!.name}'s choice`, hint: "the account's own emulation" }
+                  : { label: "The account's choice", hint: 'the emulation of the account signed in; the shell for none' },
+              termNone: TERMINAL_DEFAULT,
+            }}
+            draft={landing}
+            onChange={setLanding}
+            fixed={
+              server.forcedBackend !== ''
+                ? `${catalog.emulationTitle(server.forcedBackend)}: this server's choice for every session.`
+                : undefined
+            }
+          />
           {error !== '' && <Banner tone="error">{error}</Banner>}
           <Actions end>
             <Button variant="outlined" onClick={onClose} disabled={pending}>

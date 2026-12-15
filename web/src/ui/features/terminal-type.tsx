@@ -6,8 +6,8 @@ import { SpecChips } from './options'
 
 /**
  * A terminal type: the field shows the one chosen (its name and summary)
- * and "Select terminal type" opens the picker: the '' entry (`none`: the
- * client's offer, the server's) first, then the types under their
+ * and "Change" opens the picker ("Select terminal type"): the '' entry
+ * (`none`: the server's, the terminal's own) first, when there is one, then the types under their
  * family's heading, with a details pane (names and aliases, family, what
  * it draws, specifications and maturity). TerminalMenu decides what is
  * listed.
@@ -22,15 +22,16 @@ export function TerminalPicker({
   catalog: Catalog
   value: string
   onChange: (term: string) => void
-  /** What '' means here. */
-  none: TerminalNone
+  /** What '' means here; none: a type must be chosen (a server's). */
+  none?: TerminalNone
   disabled?: boolean
 }) {
   const menu = new TerminalMenu(catalog, value, none)
   return (
     <CatalogPicker
       label="Terminal type"
-      action="Select terminal type"
+      action="Change"
+      title="Select terminal type"
       searchLabel="Find a terminal type"
       items={menu.items}
       value={value}

@@ -6,6 +6,7 @@ import { useAction } from '../../hooks'
 import { navigate, pathOf } from '../../route'
 import { Banner, Button, DangerZone, ErrorBanner, UnsavedBar, useConfirm } from '../../primitives'
 import { ServerEditor } from './editor'
+import { ServerEmulationCard } from './emulation'
 
 /**
  * What is saved and what is being typed over it, held by the server's page
@@ -25,6 +26,11 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
     if (draft === null || base === null || draft.sameAs(base)) {
       setBase(next)
       setDraft(next)
+    } else {
+      // An edit under way: it keeps what is typed, and takes the emulation
+      // as stored, which the emulation settings save on their own.
+      setBase(base.withStoredLanding(data, catalog))
+      setDraft(draft.withStoredLanding(data, catalog))
     }
     // Only a new read decides; the draft changing is the user typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,10 +69,10 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
 export type ServerDraftState = ReturnType<typeof useServerDraft>
 
 /**
- * A part of the server's settings — the everyday ones on its Overview, the
- * rest on /servers/<uid>/settings with removing it at the bottom — with Save
- * and Discard on a bar while anything is changed. Both share one draft: Save
- * on either page saves both.
+ * /servers/<uid>/settings: its emulation in one line (changed in its
+ * dialog, saved on its own), then its address, its protocol's settings and
+ * its connections, with Save and Discard on a bar while anything is
+ * changed, and removing it at the bottom.
  */
 export function ServerSettings({
   server,
@@ -74,10 +80,7 @@ export function ServerSettings({
   edit,
   accounts,
   onSaved,
-  part = 'settings',
 }: {
-  part?: 'overview' | 'settings'
-
   server: Server
   catalog: Catalog
   edit: ServerDraftState
@@ -130,8 +133,10 @@ export function ServerSettings({
   return (
     <>
       {saved !== null && !dirty && <SavedBanner view={saved} />}
+      {/* Outside the form: its dialog saves on its own. */}
+      <ServerEmulationCard server={server} accounts={accounts} onSaved={onSaved} compact />
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-        <ServerEditor draft={draft} onChange={edit.setDraft} catalog={catalog} accounts={accounts} part={part} />
+        <ServerEditor draft={draft} onChange={edit.setDraft} catalog={catalog} accounts={accounts} />
         <ErrorBanner error={error} />
         {dirty && (
           <UnsavedBar busy={pending} onDiscard={edit.discard} label="Save and restart">
@@ -144,7 +149,6 @@ export function ServerSettings({
         )}
       </form>
 
-      {part === 'settings' && (
       <DangerZone
         title="Remove"
         action={
@@ -156,7 +160,6 @@ export function ServerSettings({
         The server stops answering, its open connections are closed, and its accounts go with it. To keep them, switch it
         off instead.
       </DangerZone>
-      )}
     </>
   )
 }

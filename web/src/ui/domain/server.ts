@@ -1,5 +1,6 @@
 import type { ListenerBody, ListenerView } from '../../api/client'
 import type { Tone } from '../styles/tone'
+import { LandingDraft } from './account'
 import { Address } from './address'
 import { KIND, type Catalog, type Extension } from './catalog'
 import { OptionsModel } from './options'
@@ -55,7 +56,30 @@ export class Server {
       backend: v.backend,
       backend_options: v.backend_options,
       term: v.term,
+      term_force: v.term_force === true,
       max_conns: v.max_conns,
+    }
+  }
+
+  /** Its emulation and terminal type, as the emulation settings edit them. */
+  landingDraft(catalog: Catalog): LandingDraft {
+    const v = this.view
+    return LandingDraft.of(v.backend ?? '', v.backend_options, catalog, v.term || SERVER_DEFAULTS.term, v.term_force === true)
+  }
+
+  /**
+   * What PUT /api/listeners takes to change its emulation and terminal type
+   * alone: the stored settings as they are, those four replaced. Without
+   * "enabled": the switch is the authority on whether it is open.
+   */
+  withLanding(d: LandingDraft): ListenerBody {
+    const { enabled: _, ...stored } = this.renamed(this.name)
+    return {
+      ...stored,
+      backend: d.backend === '' ? undefined : d.backend,
+      backend_options: d.backend === '' ? undefined : d.options.toWire(),
+      term: d.term,
+      term_force: d.force,
     }
   }
 
@@ -95,11 +119,6 @@ export class Server {
 
   get failed(): boolean {
     return this.view.state === 'failed'
-  }
-
-  /** "account's own" when no backend is forced. */
-  get backendLabel(): string {
-    return this.forcedBackend !== '' ? this.forcedBackend : "account's own"
   }
 
   /** The backend it sets for everyone, overriding the accounts'; '' for none. */
@@ -271,6 +290,20 @@ export class ServerDraft {
 
   withBackendOptions(o: OptionsModel): ServerDraft {
     return this.copy({ backendOptions: o })
+  }
+
+  /**
+   * The emulation and terminal type as stored now, the rest as edited: they
+   * are saved by the emulation settings, so a settings edit under way
+   * follows them rather than sending the old ones back.
+   */
+  withStoredLanding(v: ListenerView, catalog: Catalog): ServerDraft {
+    const s = ServerDraft.of(v, catalog)
+    return this.copy({
+      plain: { ...this.plain, term: s.plain.term, termForce: s.plain.termForce },
+      backend: s.backend,
+      backendOptions: s.backendOptions,
+    })
   }
 
   get address(): Address {
