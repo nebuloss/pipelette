@@ -68,6 +68,27 @@ func TestQuota(t *testing.T) {
 	}
 }
 
+// A write past the end is charged for the gap it fills: one byte at the
+// end of the quota in each of several files does not get round it.
+func TestQuotaSparseWrite(t *testing.T) {
+	f := New(1 << 20)
+	for i, name := range []string{"/a", "/b"} {
+		if err := f.WriteFile(name, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := f.WriteAt(name, []byte("x"), 1<<20-1)
+		if i == 0 && err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 && !errors.Is(err, ErrQuota) {
+			t.Errorf("second sparse write: want ErrQuota, got %v (used %d)", err, f.Used())
+		}
+	}
+	if f.Used() != 1<<20 {
+		t.Errorf("used %d", f.Used())
+	}
+}
+
 func TestWriteAtGrowAndTruncate(t *testing.T) {
 	f := New(0)
 	f.WriteFile("/f", nil, 0o644)

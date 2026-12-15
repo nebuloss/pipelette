@@ -331,7 +331,10 @@ func (f *FS) WriteAt(p string, b []byte, off int64) (int, error) {
 	if limit := f.maxSize(); end > limit {
 		return 0, pathErr("write", Clean(p), ErrQuota)
 	}
-	if err := f.charge(int64(len(b))); err != nil {
+	// The gap a write past the end fills with zeros is allocated too:
+	// it is charged, so sparse writes to many files cannot get round
+	// the quota.
+	if err := f.charge(max(int64(len(b)), end-n.size)); err != nil {
 		return 0, pathErr("write", Clean(p), err)
 	}
 	if !n.owned || n.gen != nil {
