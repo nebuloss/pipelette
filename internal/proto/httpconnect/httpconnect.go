@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"strconv"
@@ -74,20 +75,32 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 
 const handshakeTime = 30 * time.Second
 
+// maxRequest bounds one request: its line and its header (net/http's
+// own default, http.DefaultMaxHeaderBytes, is 1 MB).
+const maxRequest = 64 << 10
+
 func (h *handler) Serve(ctx context.Context, conn net.Conn) error {
 	remote := conn.RemoteAddr()
 	log := h.env.Log.With("remote", remote.String())
-	r := bufio.NewReader(conn)
+	// http.ReadRequest bounds neither the request line nor the header
+	// (only http.Server does): the reader is.
+	lr := &io.LimitedReader{R: conn}
+	r := bufio.NewReader(lr)
+	answer := func(code int, extra string) {
+		fmt.Fprintf(conn, "HTTP/1.1 %d %s\r\n%sContent-Length: 0\r\n\r\n", code, http.StatusText(code), extra)
+	}
 	// One connection may carry several requests while it is refused
 	// (a 407, then the same CONNECT with credentials).
 	for {
 		conn.SetDeadline(time.Now().Add(handshakeTime))
+		lr.N = maxRequest
 		req, err := http.ReadRequest(r)
 		if err != nil {
+			if lr.N <= 0 {
+				log.Info("Refused an HTTP proxy request larger than the limit", "limit", maxRequest)
+				answer(http.StatusRequestHeaderFieldsTooLarge, "Connection: close\r\n")
+			}
 			return nil
-		}
-		answer := func(code int, extra string) {
-			fmt.Fprintf(conn, "HTTP/1.1 %d %s\r\n%sContent-Length: 0\r\n\r\n", code, http.StatusText(code), extra)
 		}
 		if req.Method != http.MethodConnect {
 			log.Info("Refused an HTTP proxy request other than CONNECT", "method", req.Method, "url", req.RequestURI)

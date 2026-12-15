@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -135,5 +136,28 @@ func TestNoPassword(t *testing.T) {
 			t.Fatalf("guest/%q: %s", pw, resp.Status)
 		}
 		c.Close()
+	}
+}
+
+// A request whose header never ends is refused at the limit, not read
+// until the handshake times out.
+func TestHeaderBounded(t *testing.T) {
+	addr, _ := start(t, httpconnect.Options{})
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(plugintest.Timeout))
+	// Exactly the limit, so the server reads all of it (no reset for
+	// unread bytes).
+	head := "CONNECT a:22 HTTP/1.1\r\nX: "
+	go io.WriteString(c, head+strings.Repeat("a", 64<<10-len(head)))
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusRequestHeaderFieldsTooLarge {
+		t.Errorf("status %d", resp.StatusCode)
 	}
 }

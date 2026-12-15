@@ -19,6 +19,7 @@ the reason given), **delegated** (handled by another component, named),
 | RFC 9110 11.7.1 | 407 with Proxy-Authenticate | done, Basic realm "pipelette"; the connection stays open for the retry | `TestProxyAuth` |
 | RFC 7617 | Basic credentials | done, against the server's accounts; an account without a password takes any password, empty (`user:`) included | `TestProxyAuth`, `TestNoPassword` |
 | RFC 9112 | request syntax | delegated: `net/http.ReadRequest` | |
+| RFC 6585 5 | request line and header too large | done: 431 past 64 KiB, then the connection closes | `TestHeaderBounded` |
 
 ## Deviations
 
