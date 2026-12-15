@@ -68,6 +68,9 @@ type Env struct {
 
 // NewSession creates a session with the listener's defaults filled in.
 func (e Env) NewSession(p session.Params) *session.Session {
+	if p.ListenerID == 0 {
+		p.ListenerID = e.Listener.ID
+	}
 	if p.Listener == "" {
 		p.Listener = e.Listener.Name
 	}

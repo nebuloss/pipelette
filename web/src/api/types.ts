@@ -118,7 +118,8 @@ export type ListenerState = 'running' | 'failed' | 'disabled'
 /** What is sent to create or replace a listener (model.Listener). */
 export interface ListenerBody {
   name: string
-  enabled: boolean
+  /** Left out on a settings save: the switch has its own call. */
+  enabled?: boolean
   proto: string
   options?: Options
   transport?: string

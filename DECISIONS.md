@@ -496,3 +496,24 @@ configured TERM is only a fallback. Either way the TERM the client asked
 for is kept and shown (`requested_term` in the sessions list). The UI
 shows this as one "Terminal type" list: "Client's offer" (the default),
 then the specific types, choosing one forcing it.
+
+## Audit fixes (2026-12-15)
+
+- A connection to a protocol that signs in (SSH, telnet, raw) has 60 s
+  (`server.LoginTimeout`) to do so; one that says nothing no longer holds
+  its max_conns slot for ever. Protocols without sign-in (echo, chargen...)
+  have no limit.
+- Open connections are kept by their remote address value, not its text:
+  two admin terminals from one browser, as one account, are two records.
+- A read-scope token cannot attach to an admin terminal (that types);
+  it can watch sessions.
+- A path's UUID names one kind: an account's on a server route is not
+  found.
+- Logins book their try before the password check, so parallel guesses
+  get no more than five.
+- A server's sessions and log records carry its row id (`listener_id`):
+  a rename, done in place, no longer cuts them from it.
+- A settings save that cannot open the new address is refused, and the
+  stored settings are put back: what is stored is what runs. A settings
+  save leaves the on/off switch as stored, read under the same lock.
+- The shell's line editor stops at ldisc.MaxLine, with a bell.

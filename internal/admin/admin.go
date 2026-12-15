@@ -207,8 +207,7 @@ func (a *Admin) wrap(h func(http.ResponseWriter, *http.Request) error, needAuth 
 				writeError(w, http.StatusForbidden, "forbidden", "token "+t.Name+" has scope "+t.Scope+": it only reads")
 				return
 			}
-			who = "token:" + t.Name
-			r = r.WithContext(context.WithValue(r.Context(), tokenKey{}, t.Name))
+			r = r.WithContext(context.WithValue(r.Context(), tokenKey{}, t))
 		} else {
 			if r.Method != http.MethodGet && crossSite(r) {
 				writeError(w, http.StatusForbidden, "cross_site", "request from another site refused")
@@ -268,12 +267,11 @@ func (a *Admin) login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ip := clientIP(r)
-	if a.throttle.blocked(ip) {
+	if !a.throttle.attempt(ip) {
 		writeError(w, http.StatusTooManyRequests, "throttled", "too many wrong passwords: wait a quarter of an hour")
 		return nil
 	}
 	if !a.checkPassword(in.Password) {
-		a.throttle.fail(ip)
 		a.log.Warn("admin sign-in refused", "remote", ip)
 		writeError(w, http.StatusUnauthorized, "wrong_password", "wrong password")
 		return nil
@@ -369,15 +367,7 @@ func (a *Admin) updateListener(w http.ResponseWriter, r *http.Request) error {
 	}
 	l := in.Listener
 	l.ID = id
-	cur, err := a.ctl.Listener(r.Context(), id)
-	if err != nil {
-		return err
-	}
-	l.Enabled = cur.Enabled
-	if in.Enabled != nil {
-		l.Enabled = *in.Enabled
-	}
-	v, err := a.ctl.UpdateListener(r.Context(), l)
+	v, err := a.ctl.UpdateListener(r.Context(), l, in.Enabled)
 	if err != nil {
 		return err
 	}
@@ -601,12 +591,21 @@ func readJSON(r *http.Request, v any) error {
 }
 
 // pathID reads a server's or account's id from the path: its UID (what the
-// UI's URLs use) or its row number.
+// UI's URLs use) or its row number. The route says which: an {id} under
+// /api/accounts/ is an account's, any other a server's, so a UUID of the
+// other kind is not found.
 func (a *Admin) pathID(r *http.Request, name string) (int64, error) {
-	return a.idOf(r, r.PathValue(name))
+	if name == "key" {
+		return a.idOf(r, store.Listeners, r.PathValue(name)) // a number: the table is not asked
+	}
+	kind := store.Listeners
+	if _, path, _ := strings.Cut(r.Pattern, " "); strings.HasPrefix(path, "/api/accounts/") {
+		kind = store.Accounts
+	}
+	return a.idOf(r, kind, r.PathValue(name))
 }
 
-func (a *Admin) idOf(r *http.Request, v string) (int64, error) {
+func (a *Admin) idOf(r *http.Request, kind store.Kind, v string) (int64, error) {
 	if id, err := strconv.ParseInt(v, 10, 64); err == nil {
 		if id <= 0 {
 			return 0, &badRequest{"invalid id"}
@@ -616,7 +615,7 @@ func (a *Admin) idOf(r *http.Request, v string) (int64, error) {
 	if !uidRE.MatchString(v) {
 		return 0, &badRequest{"invalid id: a number or a UUID"}
 	}
-	return a.ctl.IDOf(r.Context(), v)
+	return a.ctl.IDOf(r.Context(), kind, v)
 }
 
 var uidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)

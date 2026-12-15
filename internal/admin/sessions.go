@@ -75,6 +75,7 @@ func (a *Admin) listSessions(w http.ResponseWriter, r *http.Request) error {
 	seen := map[string]bool{}
 	for _, s := range a.ctl.Sessions(l.Name) {
 		v := viewOfSession(s, l.UID)
+		v.Server = l.Name // its name now
 		out = append(out, v)
 		if v.Terminal != "" {
 			seen[v.Terminal] = true
@@ -109,15 +110,12 @@ func (a *Admin) getLiveSession(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	uid := ""
-	if ls, err := a.ctl.Listeners(r.Context()); err == nil {
-		for _, l := range ls {
-			if l.Name == s.Listener() {
-				uid = l.UID
-			}
-		}
+	v := viewOfSession(s, "")
+	// By id: the name the session was given may be an old one.
+	if l, err := a.ctl.Listener(r.Context(), s.ListenerID()); err == nil {
+		v.ListenerUID, v.Server = l.UID, l.Name
 	}
-	return writeJSON(w, http.StatusOK, viewOfSession(s, uid))
+	return writeJSON(w, http.StatusOK, v)
 }
 
 func (a *Admin) closeSession(w http.ResponseWriter, r *http.Request) error {
@@ -130,7 +128,7 @@ func (a *Admin) closeSession(w http.ResponseWriter, r *http.Request) error {
 			t.cancel()
 		}
 	}
-	a.log.Info("session closed from the admin UI", "listener", s.Listener(), "session", s.ID())
+	a.log.Info("session closed from the admin UI", "listener", s.Listener(), "listener_id", s.ListenerID(), "session", s.ID())
 	s.Close("closed from the admin UI")
 	w.WriteHeader(http.StatusNoContent)
 	return nil

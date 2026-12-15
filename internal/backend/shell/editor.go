@@ -248,8 +248,21 @@ func (e *editor) key(k string) (bool, string, error) {
 	return false, "", nil
 }
 
+// insert adds rs at the cursor; past ldisc.MaxLine, as a canonical
+// terminal does, the rest is refused with a bell.
 func (e *editor) insert(rs []rune) {
-	e.line = append(e.line[:e.pos:e.pos], append(rs, e.line[e.pos:]...)...)
+	if room := ldisc.MaxLine - len(e.line); len(rs) > room {
+		rs = rs[:max(room, 0)]
+		e.out("\a")
+		if len(rs) == 0 {
+			return
+		}
+	}
+	if e.pos == len(e.line) {
+		e.line = append(e.line, rs...) // at the end: in place
+	} else {
+		e.line = append(e.line[:e.pos:e.pos], append(rs, e.line[e.pos:]...)...)
+	}
 	e.pos += len(rs)
 	if e.pos == len(e.line) {
 		e.out(string(rs)) // typed at the end: just echo
@@ -348,7 +361,9 @@ func (e *editor) complete() bool {
 	common := cands[0]
 	for _, c := range cands[1:] {
 		for !strings.HasPrefix(c, common) {
-			common = common[:len(common)-1]
+			// By character, not byte: café and cafè share a byte.
+			_, n := utf8.DecodeLastRuneInString(common)
+			common = common[:len(common)-n]
 		}
 	}
 	if len(common) > len(word) {

@@ -249,7 +249,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	a.terms.mu.Lock()
 	a.terms.byID[t.ID] = t
 	a.terms.mu.Unlock()
-	a.log.Info("admin terminal opened", "terminal", t.ID, "listener", l.Name, "account", user, "remote", r.RemoteAddr)
+	a.log.Info("admin terminal opened", "terminal", t.ID, "listener", l.Name, "listener_id", l.ID, "account", user, "remote", r.RemoteAddr)
 	go func() {
 		err := termclient.Run(ctx, l.Proto, conn, termclient.Term{
 			Input: t.input, Resize: t.resize, Size: t.size, User: user, Output: t.output, TermType: t.Term,
@@ -265,7 +265,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 		a.terms.mu.Lock()
 		delete(a.terms.byID, t.ID)
 		a.terms.mu.Unlock()
-		a.log.Info("admin terminal ended", "terminal", t.ID, "listener", l.Name, "reason", reason)
+		a.log.Info("admin terminal ended", "terminal", t.ID, "listener", l.Name, "listener_id", l.ID, "reason", reason)
 	}()
 	return writeJSON(w, http.StatusCreated, t.view())
 }
@@ -289,7 +289,7 @@ func accountRef(raw json.RawMessage) string {
 // accountOf is the name of the account ref names, which must be the
 // listener's.
 func (a *Admin) accountOf(r *http.Request, l model.Listener, ref string) (string, error) {
-	id, err := a.idOf(r, ref)
+	id, err := a.idOf(r, store.Accounts, ref)
 	if err != nil {
 		return "", err
 	}
@@ -344,6 +344,10 @@ func (a *Admin) closeTerminal(w http.ResponseWriter, r *http.Request) error {
 func (a *Admin) attachTerminal(w http.ResponseWriter, r *http.Request) error {
 	if crossSite(r) || r.Header.Get("Origin") == "" {
 		writeError(w, http.StatusForbidden, "cross_site", "request from another site refused")
+		return nil
+	}
+	if readOnly(r) {
+		writeError(w, http.StatusForbidden, "forbidden", "a read token cannot type into a terminal: watch its session instead")
 		return nil
 	}
 	t, err := a.terms.get(r.PathValue("tid"))
@@ -445,7 +449,7 @@ func (a *Admin) listLogs(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		f.Attr, f.Value = "listener", l.Name
+		f.Attr, f.Value = "listener_id", strconv.FormatInt(l.ID, 10)
 	}
 	text := strings.ToLower(q.Get("q"))
 	recs := a.logs.Records(logring.Filter{Min: f.Min, Attr: f.Attr, Value: f.Value, After: f.After})

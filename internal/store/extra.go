@@ -293,11 +293,22 @@ func NewUID() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
 
-// IDOf is the row id of the server or account with this UID; UIDs are
-// random, so one names one row of either table.
-func (s *Store) IDOf(ctx context.Context, uid string) (int64, error) {
+// Kind is a table whose rows have a public UID.
+type Kind string
+
+const (
+	Listeners Kind = "listeners"
+	Accounts  Kind = "accounts"
+)
+
+// IDOf is the row id of the server or account (kind) with this UID; a
+// UID of the other kind is not found.
+func (s *Store) IDOf(ctx context.Context, kind Kind, uid string) (int64, error) {
+	if kind != Listeners && kind != Accounts {
+		return 0, fmt.Errorf("no UIDs in %q", kind)
+	}
 	var id int64
-	err := s.db.QueryRowContext(ctx, `SELECT id FROM listeners WHERE uid = ? UNION ALL SELECT id FROM accounts WHERE uid = ? LIMIT 1`, uid, uid).Scan(&id)
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM `+string(kind)+` WHERE uid = ?`, uid).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNotFound
 	}

@@ -246,3 +246,31 @@ func TestLineEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A line longer than a canonical terminal's is cut there, with a bell.
+func TestLineEditorMaxLine(t *testing.T) {
+	out := &syncBuf{}
+	s := session.New(session.Params{Protocol: "test", Output: out, Files: vfs.Seed().Clone(1 << 20), Term: "xterm"})
+	s.SetUser("test")
+	b := &Backend{o: Options{Hostname: "h"}}
+	go b.Run(context.Background(), s)
+	t.Cleanup(func() { s.Close("end") })
+	var all strings.Builder
+	wait := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(all.String(), want) {
+			if time.Now().After(deadline) {
+				t.Fatalf("no %q in %.200q", want, all.String())
+			}
+			time.Sleep(time.Millisecond)
+			all.WriteString(out.take())
+		}
+	}
+	wait("$ ")
+	s.Input([]byte(strings.Repeat("x", ldisc.MaxLine+50) + "\r"))
+	wait("pipelette: " + strings.Repeat("x", ldisc.MaxLine) + ": command not found")
+	if !strings.Contains(all.String(), "\a") {
+		t.Error("no bell past the limit")
+	}
+}

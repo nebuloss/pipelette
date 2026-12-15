@@ -12,8 +12,16 @@ import (
 )
 
 // tokenKey marks a request made with an API token; its value is the
-// token's name.
+// token (store.Token).
 type tokenKey struct{}
+
+// readOnly reports whether the request was made with a read-scope token.
+// Most writes are refused by method; a WebSocket that types is a GET, so
+// it asks.
+func readOnly(r *http.Request) bool {
+	t, ok := r.Context().Value(tokenKey{}).(store.Token)
+	return ok && t.Scope != store.ScopeFull
+}
 
 // bearer is the request's API token secret, if it sends one.
 func bearer(r *http.Request) (string, bool) {
@@ -65,7 +73,7 @@ func (a *Admin) connections(w http.ResponseWriter, r *http.Request) error {
 		s = r.URL.Query().Get("listener")
 	}
 	if s != "" {
-		id, err := a.idOf(r, s)
+		id, err := a.idOf(r, store.Listeners, s)
 		if err != nil {
 			return err
 		}

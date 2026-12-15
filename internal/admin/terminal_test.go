@@ -535,3 +535,115 @@ func menuArrows(t *testing.T, proto string) {
 	tm.send("\x1bOB")
 	tm.expect("> c")
 }
+
+// A read token watches; it cannot attach to a terminal and type. A full
+// token can.
+func TestReadTokenCannotAttach(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "rt", "enabled": true, "proto": "raw", "addr": freeAddr(t)}, &l)
+	var v terminalView
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", l.ID), map[string]any{}, &v); st != 201 {
+		t.Fatalf("open: %d", st)
+	}
+	dial := func(scope string) error {
+		var tok struct{ Secret string }
+		c.do("POST", "/api/tokens", map[string]string{"name": "t-" + scope, "scope": scope}, &tok)
+		u, _ := url.Parse(c.base)
+		cfg, _ := websocket.NewConfig(fmt.Sprintf("ws://%s/api/terminals/%s/attach", u.Host, v.ID), c.base)
+		cfg.Header = http.Header{"Authorization": {"Bearer " + tok.Secret}}
+		ws, err := websocket.DialConfig(cfg)
+		if err == nil {
+			ws.Close()
+		}
+		return err
+	}
+	if dial("read") == nil {
+		t.Error("a read token attached to a terminal")
+	}
+	if err := dial("full"); err != nil {
+		t.Errorf("full token: %v", err)
+	}
+}
+
+// Two admin terminals from one browser, as one account, are two open
+// connections: they no longer share a record keyed by the address.
+func TestTwoTerminalsTwoConnections(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "two", "enabled": true, "proto": "raw", "addr": freeAddr(t)}, &l)
+	var a accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "ann", "password": "pw"}, &a)
+	for _, id := range []int64{a.ID, a.ID} {
+		tm, err := c.terminalAs(l.ID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tm.expect("$ ")
+	}
+	var conns []struct {
+		User  string
+		Ended string
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/connections", l.ID), nil, &conns)
+	open := 0
+	for _, x := range conns {
+		if x.User == "ann" && (x.Ended == "" || strings.HasPrefix(x.Ended, "0001")) {
+			open++
+		}
+	}
+	if open != 2 {
+		t.Errorf("open connections %+v", conns)
+	}
+}
+
+// Renaming a running server keeps its sessions and its logs: they are its
+// by id, and their view gives the new name.
+func TestRenameKeepsSessionsAndLogs(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l listenerView
+	addr := freeAddr(t)
+	c.do("POST", "/api/listeners", map[string]any{"name": "before", "enabled": true, "proto": "raw", "addr": addr}, &l)
+	var a accountView
+	c.do("POST", fmt.Sprintf("/api/listeners/%d/accounts", l.ID), map[string]any{"name": "ann", "password": "pw"}, &a)
+	tm, err := c.terminalAs(l.ID, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.expect("$ ")
+	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", l.ID), map[string]any{"name": "after", "enabled": true, "proto": "raw", "addr": addr}, nil); st != 200 {
+		t.Fatalf("rename: %d", st)
+	}
+	// A new session after the rename.
+	tm2, err := c.terminalAs(l.ID, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm2.expect("$ ")
+	var list []struct {
+		ID     int64
+		Server string
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/sessions", l.ID), nil, &list)
+	if len(list) != 2 {
+		t.Fatalf("sessions after rename: %+v", list)
+	}
+	for _, s := range list {
+		var one struct {
+			Server      string
+			ListenerUID string `json:"listener_uid"`
+		}
+		c.do("GET", fmt.Sprintf("/api/sessions/%d", s.ID), nil, &one)
+		if s.Server != "after" || one.Server != "after" || one.ListenerUID != l.UID {
+			t.Errorf("session %d: list %q, one %+v", s.ID, s.Server, one)
+		}
+	}
+	var logs []struct{ Msg string }
+	c.do("GET", fmt.Sprintf("/api/listeners/%d/logs?q=login", l.ID), nil, &logs)
+	if len(logs) < 2 {
+		t.Errorf("the server's logs lost its sessions after the rename: %+v", logs)
+	}
+}

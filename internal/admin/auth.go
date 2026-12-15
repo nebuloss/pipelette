@@ -97,16 +97,18 @@ func (t *throttle) recent(ip string) []time.Time {
 	return keep
 }
 
-func (t *throttle) blocked(ip string) bool {
+// attempt books a try for ip, counted as a failure until clear: false
+// when ip is out of tries. Booking before the (slow) password check keeps
+// parallel requests from all passing a check made before any failed.
+func (t *throttle) attempt(ip string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return len(t.recent(ip)) >= throttleMax
-}
-
-func (t *throttle) fail(ip string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.fails[ip] = append(t.recent(ip), t.now())
+	r := t.recent(ip)
+	if len(r) >= throttleMax {
+		return false
+	}
+	t.fails[ip] = append(r, t.now())
+	return true
 }
 
 func (t *throttle) clear(ip string) {

@@ -61,7 +61,8 @@ type Server struct {
 }
 
 type listener struct {
-	cfg       model.Listener
+	cfg       model.Listener // as opened; its name may change since (name)
+	name      atomic.Pointer[string]
 	transport plugin.Transport
 	handler   plugin.Handler
 	log       *slog.Logger
@@ -79,7 +80,12 @@ type listener struct {
 
 	onConn func(Conn)
 	openMu sync.Mutex
-	open   map[string]*liveConn // by remote address: the connections now
+	// open are the connections now, by their remote address value: each
+	// admin terminal's is its own (*auth.SignedInAddr), even from one browser.
+	open map[net.Addr]*liveConn
+	// login is how long a connection may take to sign in (protocols that
+	// sign in only); 0: no limit.
+	login time.Duration
 
 	sessMu   sync.Mutex
 	sessions map[uint64]*session.Session // the live ones
@@ -106,7 +112,14 @@ type Conn struct {
 type liveConn struct {
 	Conn
 	in, out atomic.Int64
+	c       net.Conn
+	pending atomic.Bool // under the login deadline
 }
+
+// LoginTimeout is how long a connection to a protocol that signs in may
+// take to do so (SSH handshake and auth, a login prompt): sockets that say
+// nothing would otherwise hold their max_conns slot for ever.
+var LoginTimeout = 60 * time.Second
 
 // New returns a server with no listener and no account.
 func New(log *slog.Logger, opt Options) *Server {
@@ -127,8 +140,7 @@ func (s *Server) Rename(old, name string) bool {
 		return false
 	}
 	delete(s.running, old)
-	l.cfg.Name = name
-	l.log = s.log.With("listener", name)
+	l.name.Store(&name)
 	s.running[name] = l
 	s.usersMu.Lock()
 	if us, ok := s.users[old]; ok {
@@ -240,7 +252,7 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 	if err != nil {
 		return nil, err
 	}
-	proto, _, err := plugin.Protocols.Lookup(lc.Proto)
+	proto, pinfo, err := plugin.Protocols.Lookup(lc.Proto)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +261,9 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 			return nil, err
 		}
 	}
-	log := s.log.With("listener", lc.Name)
+	// listener_id, not the name, says whose a record is: a rename does not
+	// cut a server from its logs.
+	log := s.log.With("listener", lc.Name, "listener_id", lc.ID)
 	users := s.Users(lc.Name)
 	env := plugin.Env{
 		Log:        log,
@@ -259,7 +273,11 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 		NewFiles:   func() *vfs.FS { return s.seed.Clone(s.opt.QuotaBytes) },
 		RunBackend: s.runBackend(lc),
 	}
-	l := &listener{cfg: lc, transport: tr, log: log, slots: make(chan struct{}, lc.MaxConns), onConn: s.opt.OnConn, open: map[string]*liveConn{}}
+	l := &listener{cfg: lc, transport: tr, log: log, slots: make(chan struct{}, lc.MaxConns), onConn: s.opt.OnConn, open: map[net.Addr]*liveConn{}}
+	l.name.Store(&lc.Name)
+	if len(pinfo.Auth) > 0 {
+		l.login = LoginTimeout
+	}
 	env.SignedIn = l.signedIn
 	env.OnSession = l.addSession
 	h, err := proto(lc.Options, env)
@@ -318,7 +336,9 @@ func (s *Server) Open(lc model.Listener) (net.Addr, error) {
 	}
 	if err := s.start(l); err != nil {
 		if old != nil {
-			if again, perr := s.prepare(old.cfg); perr == nil && s.start(again) == nil {
+			cfg := old.cfg
+			cfg.Name = old.Name()
+			if again, perr := s.prepare(cfg); perr == nil && s.start(again) == nil {
 				s.running[again.cfg.Name] = again
 			}
 		}
@@ -399,7 +419,7 @@ func (s *Server) Running() []Status {
 	s.mu.Lock()
 	out := make([]Status, 0, len(s.running))
 	for _, l := range s.running {
-		st := Status{Name: l.cfg.Name, Addr: l.nl.Addr().String(), At: l.since,
+		st := Status{Name: l.Name(), Addr: l.nl.Addr().String(), At: l.since,
 			Conns: l.conns.Load(), Total: l.total.Load(), Refused: l.refused.Load()}
 		if e := l.failed.Load(); e != nil {
 			st.Error = *e
@@ -455,6 +475,9 @@ func (l *listener) accept(ctx context.Context) {
 	}
 }
 
+// Name is the listener's name now (Rename changes it while it runs).
+func (l *listener) Name() string { return *l.name.Load() }
+
 // take books a slot for a connection; false when max_conns is reached.
 func (l *listener) take(c net.Conn) bool {
 	select {
@@ -487,14 +510,19 @@ func (l *listener) serve(ctx context.Context, c net.Conn) {
 	defer stop()
 	l.log.Debug("connection", "remote", c.RemoteAddr().String())
 	rec := l.newConn(c, time.Now())
-	key := c.RemoteAddr().String()
+	rec.c = c
+	key := c.RemoteAddr()
+	if l.login > 0 {
+		rec.pending.Store(true)
+		c.SetDeadline(time.Now().Add(l.login))
+	}
 	l.openMu.Lock()
 	l.open[key] = rec
 	l.openMu.Unlock()
 	err := l.handler.Serve(ctx, &countConn{Conn: c, rec: rec})
 	failed := err != nil && ctx.Err() == nil
 	if failed {
-		l.log.Info("connection ended", "remote", key, "err", err)
+		l.log.Info("connection ended", "remote", key.String(), "err", err)
 	}
 	l.openMu.Lock()
 	delete(l.open, key)
@@ -514,15 +542,30 @@ func (l *listener) newConn(c net.Conn, at time.Time) *liveConn {
 	if a, ok := remote.(*auth.SignedInAddr); ok {
 		remote = a.Addr
 	}
-	return &liveConn{Conn: Conn{Listener: l.cfg.Name, ListenerID: l.cfg.ID, Remote: remote.String(), Admin: admin || isAdminConn(c), Started: at}}
+	return &liveConn{Conn: Conn{Listener: l.Name(), ListenerID: l.cfg.ID, Remote: remote.String(), Admin: admin || isAdminConn(c), Started: at}}
 }
 
-// signedIn records who signed in on the connection from remote.
+// signedIn records who signed in on the connection from remote, and lifts
+// its login deadline.
 func (l *listener) signedIn(remote net.Addr, user string) {
 	l.openMu.Lock()
 	defer l.openMu.Unlock()
-	if rec, ok := l.open[remote.String()]; ok {
-		rec.User = user
+	rec := l.open[remote]
+	if rec == nil {
+		// Another value for the same address (a protocol that wraps it).
+		for k, r := range l.open {
+			if _, admin := k.(*auth.SignedInAddr); !admin && k.String() == remote.String() {
+				rec = r
+				break
+			}
+		}
+	}
+	if rec == nil {
+		return
+	}
+	rec.User = user
+	if rec.pending.Swap(false) {
+		rec.c.SetDeadline(time.Time{})
 	}
 }
 

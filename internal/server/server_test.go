@@ -8,6 +8,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
+	"github.com/nebuloss/pipelette/internal/server"
 )
 
 func TestUnknownExtensions(t *testing.T) {
@@ -147,4 +148,35 @@ func TestAccountsSwapLive(t *testing.T) {
 	if err := srv.CheckAccount("echo", model.Account{Name: "x", Guest: true}); err == nil {
 		t.Error("account on a server type without accounts accepted")
 	}
+}
+
+// A connection that does not sign in within the login timeout is closed,
+// freeing its slot; one that signs in keeps going past it; a protocol
+// without sign-in has no timeout.
+func TestLoginTimeout(t *testing.T) {
+	old := server.LoginTimeout
+	server.LoginTimeout = 300 * time.Millisecond
+	t.Cleanup(func() { server.LoginTimeout = old })
+	f := false
+	addrs := plugintest.Start(t,
+		model.Listener{Name: "login", Proto: "raw", MaxConns: 1},
+		model.Listener{Name: "open", Proto: "raw", Options: plugintest.Options(t, map[string]any{"login": f, "user": "ann"})},
+		model.Listener{Name: "echo", Proto: "echo"},
+	)
+	silent := plugintest.Dial(t, addrs["login"])
+	silent.ExpectClosed()
+	// Its slot is free again.
+	next := plugintest.Dial(t, addrs["login"])
+	next.Expect("login: ")
+
+	signed := plugintest.Dial(t, addrs["open"])
+	signed.Expect("ann@pipelette:/$ ")
+	time.Sleep(500 * time.Millisecond)
+	signed.Send("pwd\r")
+	signed.Expect("/\r\n")
+
+	e := plugintest.Dial(t, addrs["echo"])
+	time.Sleep(500 * time.Millisecond)
+	e.Send("still")
+	e.Expect("still")
 }

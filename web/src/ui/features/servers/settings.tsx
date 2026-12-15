@@ -101,8 +101,10 @@ export function ServerSettings({
     }
     edit.setSaved(null)
     await run('save', async () => {
-      // The header's switch is the authority on whether it is open.
-      edit.stored(await api.servers.update(server.uid, { ...draft.toWire(), enabled: data.enabled }))
+      // Without "enabled": the switch is the authority on whether it is
+      // open, and the server keeps what is stored.
+      const { enabled: _, ...settings } = draft.toWire()
+      edit.stored(await api.servers.update(server.uid, settings))
       onSaved()
     })
   }

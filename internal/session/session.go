@@ -74,8 +74,10 @@ type Event struct {
 type Params struct {
 	Protocol string
 	Listener string
-	Local    net.Addr
-	Remote   net.Addr
+	// ListenerID is the listener's row id: unlike its name, it never changes.
+	ListenerID int64
+	Local      net.Addr
+	Remote     net.Addr
 	// Output is the protocol's writer towards the client (it encodes
 	// the protocol's framing, e.g. telnet IAC doubling).
 	Output io.Writer
@@ -175,6 +177,7 @@ func New(p Params) *Session {
 func (s *Session) ID() uint64                  { return s.id }
 func (s *Session) Protocol() string            { return s.p.Protocol }
 func (s *Session) Listener() string            { return s.p.Listener }
+func (s *Session) ListenerID() int64           { return s.p.ListenerID }
 func (s *Session) Remote() net.Addr            { return s.p.Remote }
 func (s *Session) Local() net.Addr             { return s.p.Local }
 func (s *Session) Started() time.Time          { return s.started }

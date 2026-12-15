@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -248,5 +250,86 @@ func TestAPIDiscovery(t *testing.T) {
 	c.do("GET", "/api/nonesuch", nil, &e)
 	if !strings.Contains(e.Error.Message, "/api/openapi.json") {
 		t.Errorf("404 does not point to the description: %q", e.Error.Message)
+	}
+}
+
+// Moving a running server to an address already taken is refused, and
+// both the stored settings and the running server stay as they were.
+func TestFailedRestartRollsBack(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	addr := freeAddr(t)
+	var l struct {
+		ID    int64
+		Addr  string
+		State string
+		Bound string
+	}
+	c.do("POST", "/api/listeners", map[string]any{"name": "mv", "enabled": true, "proto": "echo", "addr": addr}, &l)
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	var e struct{ Error struct{ Message string } }
+	st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", l.ID), map[string]any{"name": "mv", "enabled": true, "proto": "echo", "addr": taken.Addr().String()}, &e)
+	if st != 400 || !strings.Contains(e.Error.Message, "not applied") {
+		t.Fatalf("PUT to a taken address: %d %q", st, e.Error.Message)
+	}
+	c.do("GET", fmt.Sprintf("/api/listeners/%d", l.ID), nil, &l)
+	if l.Addr != addr || l.State != "running" {
+		t.Errorf("after the refused change: %+v (want addr %s, running)", l, addr)
+	}
+}
+
+// A UUID names one kind: an account's on a server route (or the other way
+// round) is not found, and nothing of the other kind is touched.
+func TestUIDOfOtherKind(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var l struct {
+		ID  int64
+		UID string
+	}
+	c.do("POST", "/api/listeners", map[string]any{"name": "k", "proto": "raw", "addr": freeAddr(t)}, &l)
+	var a struct {
+		ID  int64
+		UID string
+	}
+	c.do("POST", fmt.Sprintf("/api/listeners/%s/accounts", l.UID), map[string]any{"name": "ann", "password": "pw"}, &a)
+	if st := c.do("DELETE", "/api/listeners/"+a.UID, nil, nil); st != 404 {
+		t.Errorf("DELETE server by an account's UUID: %d", st)
+	}
+	if st := c.do("GET", "/api/accounts/"+l.UID, nil, nil); st != 404 {
+		t.Errorf("GET account by a server's UUID: %d", st)
+	}
+	if st := c.do("GET", "/api/listeners/"+l.UID, nil, nil); st != 200 {
+		t.Errorf("the server is gone: %d", st)
+	}
+	if st := c.do("GET", "/api/accounts/"+a.UID, nil, nil); st != 200 {
+		t.Errorf("account by its UUID: %d", st)
+	}
+}
+
+// Wrong passwords sent in parallel get no more tries than sent one by one.
+func TestThrottleParallel(t *testing.T) {
+	c, _ := setup(t)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	wrong := 0
+	for range 40 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if c.do("POST", "/api/login", map[string]string{"password": "nope"}, nil) == 401 {
+				mu.Lock()
+				wrong++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if wrong > 5 {
+		t.Errorf("%d passwords checked in parallel, want at most 5", wrong)
 	}
 }

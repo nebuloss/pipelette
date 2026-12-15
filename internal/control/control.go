@@ -147,7 +147,7 @@ func (c *Control) setAccounts(ctx context.Context, l model.Listener) error {
 }
 
 // open opens a listener with its accounts.
-func (c *Control) open(ctx context.Context, l model.Listener) {
+func (c *Control) open(ctx context.Context, l model.Listener) error {
 	if err := c.setAccounts(ctx, l); err != nil {
 		c.log.Error("accounts not loaded", "listener", l.Name, "err", err)
 	}
@@ -157,9 +157,10 @@ func (c *Control) open(ctx context.Context, l model.Listener) {
 	if err != nil {
 		c.openErr[l.ID] = err.Error()
 		c.log.Error("listener did not open", "listener", l.Name, "addr", l.Addr, "err", err)
-		return
+		return err
 	}
 	delete(c.openErr, l.ID)
+	return nil
 }
 
 func (c *Control) close(l model.Listener) {
@@ -273,12 +274,23 @@ func (c *Control) CreateListener(ctx context.Context, l model.Listener) (Listene
 
 // UpdateListener replaces a listener. A running one is closed, with its
 // connections, and opened again with the new settings.
-func (c *Control) UpdateListener(ctx context.Context, l model.Listener) (ListenerView, error) {
+//
+// enabled nil keeps whether it is on as stored, read under the same lock as
+// the update: a settings save never undoes the switch flipped just before.
+func (c *Control) UpdateListener(ctx context.Context, l model.Listener, enabled *bool) (ListenerView, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.updateListener(ctx, l, enabled)
+}
+
+func (c *Control) updateListener(ctx context.Context, l model.Listener, enabled *bool) (ListenerView, error) {
 	old, err := c.st.Listener(ctx, l.ID)
 	if err != nil {
 		return ListenerView{}, err
+	}
+	l.Enabled = old.Enabled
+	if enabled != nil {
+		l.Enabled = *enabled
 	}
 	// A server's type is chosen when it is added: its accounts and
 	// settings are the protocol's. Another protocol is another server.
@@ -305,7 +317,19 @@ func (c *Control) UpdateListener(ctx context.Context, l model.Listener) (Listene
 		c.close(old)
 	}
 	if l.Enabled {
-		c.open(ctx, l)
+		if err := c.open(ctx, l); err != nil {
+			// The server put the old one back (same name, it was running):
+			// so does the database, so what is stored is what runs.
+			if _, back := c.srv.Addr(old.Name); back && old.Name == l.Name {
+				if rerr := c.st.UpdateListener(ctx, old); rerr != nil {
+					return ListenerView{}, rerr
+				}
+				c.errMu.Lock()
+				delete(c.openErr, l.ID)
+				c.errMu.Unlock()
+				return ListenerView{}, invalid(fmt.Errorf("not applied, it still runs as before: %w", err))
+			}
+		}
 	}
 	return c.Listener(ctx, l.ID)
 }
@@ -313,13 +337,12 @@ func (c *Control) UpdateListener(ctx context.Context, l model.Listener) (Listene
 // SetListenerEnabled opens or closes a listener and remembers it.
 func (c *Control) SetListenerEnabled(ctx context.Context, id int64, enabled bool) (ListenerView, error) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	l, err := c.st.Listener(ctx, id)
-	c.mu.Unlock()
 	if err != nil {
 		return ListenerView{}, err
 	}
-	l.Enabled = enabled
-	return c.UpdateListener(ctx, l)
+	return c.updateListener(ctx, l, &enabled)
 }
 
 // DeleteListener closes a listener, with its connections, and forgets it.
