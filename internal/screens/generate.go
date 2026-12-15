@@ -44,6 +44,27 @@ var generators = map[string]generator{
 	"box":     {run: genBox},
 	"ruler":   {run: genRuler},
 	"chargen": {run: genChargen},
+	"labels":  {check: checker(labelsDefaults), run: genLabels},
+}
+
+type labelsArgs struct {
+	// Labels are the texts of the soft keys, f1 first.
+	Labels []string `json:"labels"`
+}
+
+func labelsDefaults() labelsArgs { return labelsArgs{} }
+
+// genLabels programs the soft key labels (terminfo pln) and shows them
+// (smln).
+func genLabels(g *genCtx) error {
+	a := labelsDefaults()
+	_ = decodeArgs(g.args, &a)
+	for i, l := range a.Labels {
+		if err := g.note("soft key labels", g.w.Raw("pln", i+1, l)); err != nil {
+			return err
+		}
+	}
+	return g.note("soft key labels", g.w.Raw("smln"))
 }
 
 type paletteArgs struct {

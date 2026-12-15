@@ -265,6 +265,7 @@ func (p *capProfile) computeFeatures() map[screen.Feature]bool {
 		screen.FeatureUTF8:        p.utf8,
 		screen.FeatureAlign:       p.has("XALN"),
 		screen.FeatureNational:    p.has("XG0UK", "XG0US"),
+		screen.FeatureLabels:      p.has("pln", "smln"),
 	}
 	return f
 }

@@ -1,0 +1,24 @@
+{
+  "id": "soft-labels",
+  "title": "Soft key labels",
+  "description": [
+    "The labels of the eight soft keys are programmed by this screen and shown",
+    "at the bottom: each should read SOFTKEY on its upper line, LABEL n below."
+  ],
+  "order": 75,
+  "requires": ["soft-labels"],
+  "specs": [
+    { "id": "HP 02390-90001", "title": "HP 2392A Display Terminal Reference Manual, 3-12 to 3-14: defining keys and controlling the labels programmatically" },
+    { "id": "X/Open Curses Issue 7", "title": "terminfo(5) pln, smln" }
+  ],
+  "ops": [
+    { "op": "header" },
+    { "op": "move", "row": 4, "col": 2 }, { "op": "text", "text": "Before this screen the labels read f1 to f8 (or the host's own)." },
+    { "op": "move", "row": 5, "col": 2 }, { "op": "text", "text": "Each key still sends what it sent before: only its label changed." },
+    { "op": "move", "row": 7, "col": 2 }, { "op": "text", "text": "A label is 16 characters, shown as two lines of 8." },
+    { "op": "generate", "name": "labels", "args": { "labels": [
+      "SOFTKEY LABEL 1 ", "SOFTKEY LABEL 2 ", "SOFTKEY LABEL 3 ", "SOFTKEY LABEL 4 ",
+      "SOFTKEY LABEL 5 ", "SOFTKEY LABEL 6 ", "SOFTKEY LABEL 7 ", "SOFTKEY LABEL 8 "
+    ] } }
+  ]
+}

@@ -14,5 +14,5 @@
   "kIC": "Shift-Insert", "kDC": "Shift-Delete", "kNXT": "Shift-PageDown", "kPRV": "Shift-PageUp",
   "kind": "Shift-Down", "kri": "Shift-Up",
   "kil1": "InsertLine", "kdl1": "DeleteLine", "kclr": "Clear", "kel": "ClearToEOL", "ked": "ClearToEOS",
-  "kprt": "Print", "khlp": "Help", "kcan": "Cancel"
+  "kprt": "Print", "khlp": "Help", "kcan": "Cancel", "kll": "HomeDown", "krmir": "InsertOff"
 }

@@ -1,8 +1,56 @@
-# Exported unchanged from the ncurses 6.5.20250216 terminfo database
-# (X11-style licence, see https://invisible-island.net/ncurses/) with
-# `infocmp -1 -x hp2392`. pipelette's additions are in profiles.json.
-#	Reconstructed via infocmp from file: /home/guillaume/tmp-nct/root/usr/share/terminfo/h/hp2392
-hp2392|239x series,
+# HP 2392A Display Terminal, HP mode, from the HP 2392A Display Terminal
+# Reference Manual (HP 02390-90001, April 1984; "RM" below), then the
+# ncurses 6.5.20250216 entry hp2392 (X11-style licence, see
+# https://invisible-island.net/ncurses/), which this entry started from.
+#
+# Per capability (RM pages):
+#   cursor, editing, tabs, clear: appendix A (A-1..A-4), section IV
+#     (4-2..4-19). cup is screen-relative row/column (4-9: ESC & a r y c C,
+#     0-based); cuu/cud/cub/cuf use the signed (cursor-relative) forms of
+#     A-4 with Y (screen) rows, so they never roll display memory.
+#   attributes: table 4-1 (4-21) and A-9. ESC & d + a letter from @ to O
+#     sets blink (bit 1), inverse (2), underline (4), half-bright (8) at
+#     once; ESC & d S is security (invisible), ESC & d s <A-O> security
+#     with the others. sgr computes the letter; there is no bold.
+#   line drawing: SO / SI (A-10, B-1); the set is figure B-2 (B-6), the
+#     one ncurses' hp70092 maps (the letter keys draw the same elements in
+#     upper and lower case). On the terminal the set ends at the end of
+#     the line and at each enhancement change (4-24, B-1): profiles.json
+#     marks this with XACSL, and sgr ends with SO or SI.
+#   function keys: f1-f8 are user keys whose default strings are ESC p ..
+#     ESC w, transmit only (3-12, A-3); a transmit-only key appends the
+#     terminator, CR in character mode (3-13, 7-1), hence kf1=\Ep\r.
+#     Other keys send their codes of appendix A when strap A (XmitFnctn,
+#     smkx = ESC & s 1 A; table 2-1, 2-6) is set: Next ESC U, Prev ESC V, Roll up
+#     (Shift Up) ESC S, Roll down (Shift Down) ESC T, Home down ESC F,
+#     Insert char ESC Q (ESC R ends), Delete char ESC P, Insert/Delete
+#     line ESC L / ESC M, Clear display ESC J, Clear line ESC K, back tab
+#     ESC i.
+#   softkey labels (3-12..3-14, A-7, A-8): ESC & f <a> a <k> k <d> d
+#     <l> L <label> <string>; ESC & j B shows the user labels, ESC & j @
+#     removes them. Programming a label also sets the key's string, so pln
+#     gives the key its default string back (ESC p for f1) and the
+#     transmit attribute, to keep kf1..kf8 valid.
+#   identification: ESC * s ^ returns the 5-character Terminal Id of the
+#     configuration menu, 2392A by default (7-2); see profiles.json.
+#
+# Where the RM and ncurses' hp2392 differ, the RM is followed:
+#   kind/kri: ncurses ESC U / ESC V are the Next/Prev page keys (A-2).
+#     Shift-Up (Roll up) sends ESC S, Shift-Down (Roll down) ESC T (A-2,
+#     4-4): kri is Shift-Up and kind Shift-Down, as in xterm and ncurses'
+#     hp2624 (its hp70092 has them the other way round).
+#   knp/kpp: ncurses ESC u / ESC v are the default strings of f6/f7
+#     (A-3); Next is ESC U, Prev ESC V (A-2, 4-5).
+#   sgr0 also ends the line-drawing set (SI), as ncurses' later HP
+#     entries (hp2624, hpterm) do.
+# Added from the RM: blink, dim, invis, rev, sgr, acsc/smacs/rmacs,
+# cub/cud/cuf/cuu, home, hts/tbc, kcbt kdch1 kdl1 ked kel kich1 kil1 kll
+# krmir, nlab/lh/lw, pln/smln/rmln, pfkey/pfloc/pfx.
+# Names: hp2392a; hp70092 and hp70092a for the HP 700/92 in HP mode,
+# whose configuration (Terminal Id, straps A-N, separators; User's Manual
+# 5957-9971 figure 2-2) is the 2392A's. Its reference manual (5957-9982)
+# is not public.
+hp2392|hp2392a|hp70092|hp70092a|HP 2392A display terminal (HP mode),
 	am,
 	da,
 	db,
@@ -10,31 +58,49 @@ hp2392|239x series,
 	xhp,
 	xon,
 	cols#80,
+	lh#2,
 	lines#24,
+	lw#8,
+	nlab#8,
+	acsc=0cjgktlrmfn/q\,t5u6v8w7x.,
 	bel=^G,
+	blink=\E&dA,
 	cbt=\Ei,
 	clear=\EH\EJ,
 	cr=\r,
+	cub=\E&a-%p1%dC,
 	cub1=^H,
+	cud=\E&a+%p1%dY,
 	cud1=\EB,
+	cuf=\E&a+%p1%dC,
 	cuf1=\EC,
 	cup=\E&a%p1%dy%p2%dC,
+	cuu=\E&a-%p1%dY,
 	cuu1=\EA,
 	dch1=\EP,
+	dim=\E&dH,
 	dl1=\EM,
 	ed=\EJ,
 	el=\EK,
+	home=\E&a0y0C,
 	hpa=\E&a%p1%dC,
 	ht=^I,
+	hts=\E1,
 	if=/usr/share/tabset/stdcrt,
 	il1=\EL,
 	ind=\n,
+	invis=\E&dS,
 	is2=\E&s1A\E<\E&k0\\,
 	kbs=^H,
+	kcbt=\Ei,
 	kcub1=\ED,
 	kcud1=\EB,
 	kcuf1=\EC,
 	kcuu1=\EA,
+	kdch1=\EP,
+	kdl1=\EM,
+	ked=\EJ,
+	kel=\EK,
 	kf1=\Ep\r,
 	kf2=\Eq\r,
 	kf3=\Er\r,
@@ -44,17 +110,32 @@ hp2392|239x series,
 	kf7=\Ev\r,
 	kf8=\Ew\r,
 	khome=\Eh,
-	kind=\EU,
-	knp=\Eu,
-	kpp=\Ev,
-	kri=\EV,
+	kich1=\EQ,
+	kil1=\EL,
+	kind=\ET,
+	kll=\EF,
+	knp=\EU,
+	kpp=\EV,
+	kri=\ES,
+	krmir=\ER,
+	pfkey=\E&f0a%p1%dk0d%p2%l%dL%p2%s,
+	pfloc=\E&f1a%p1%dk0d%p2%l%dL%p2%s,
+	pfx=\E&f2a%p1%dk0d%p2%l%dL%p2%s,
+	pln=\E&f2a%p1%dk%p2%l%dd2L%p2%s\E%p1%{111}%+%c,
+	rev=\E&dB,
+	rmacs=^O,
 	rmir=\ER,
 	rmkx=\E&s0A,
+	rmln=\E&j@,
 	rmso=\E&d@,
 	rmul=\E&d@,
-	sgr0=\E&d@,
+	sgr=\E&d%{0}%?%p4%t%{1}%|%;%?%p1%p3%|%t%{2}%|%;%?%p2%t%{4}%|%;%?%p5%t%{8}%|%;%Pa%?%p7%t%?%ga%ts%ga%{64}%+%c%eS%;%e%ga%{64}%+%c%;%?%p9%t^N%e^O%;,
+	sgr0=\E&d@^O,
+	smacs=^N,
 	smir=\EQ,
 	smkx=\E&s1A,
+	smln=\E&jB,
 	smso=\E&dB,
 	smul=\E&dD,
+	tbc=\E3,
 	vpa=\E&a%p1%dY,

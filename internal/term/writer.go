@@ -105,13 +105,29 @@ func (c *capWriter) ClearToEOL() error { return c.put("el") }
 func (c *capWriter) ClearToEOS() error { return c.put("ed") }
 
 func (c *capWriter) Move(row, col int) error {
-	if _, ok := c.p.strs["cup"]; ok {
-		return c.put("cup", row, col)
+	var err error
+	switch _, ok := c.p.strs["cup"]; {
+	case ok:
+		err = c.put("cup", row, col)
+	case row == 0 && col == 0:
+		err = c.put("home")
+	default:
+		return fmt.Errorf("cup: %w", screen.ErrUnsupported)
 	}
-	if row == 0 && col == 0 {
-		return c.put("home")
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("cup: %w", screen.ErrUnsupported)
+	return c.reshift()
+}
+
+// reshift selects the line-drawing set again on a terminal where it
+// lasts only to the end of the line or the next attribute change (the
+// XACSL extra: HP 2392A Reference Manual, 4-24 and B-1).
+func (c *capWriter) reshift() error {
+	if _, ok := c.p.strs["XACSL"]; ok && c.charset == screen.LineDrawing {
+		return c.put("smacs")
+	}
+	return nil
 }
 
 func (c *capWriter) Text(s string) error {
@@ -228,6 +244,11 @@ func (c *capWriter) SetAttr(a screen.Attr) error {
 					return err
 				}
 				c.attrOn = true
+			}
+		}
+		if n > 0 {
+			if err := c.reshift(); err != nil {
+				return err
 			}
 		}
 	}

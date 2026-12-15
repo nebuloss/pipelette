@@ -16,7 +16,7 @@ console_codes, PuTTY manual).
 | attributes | `sgr0` and one capability per attribute; `sgr` for several at once (separate capabilities need not combine: a TeleVideo `ESC G n` replaces the previous one) | done | `TestTTermAttributes` |
 | `xmc` (magic cookie) | an attribute change takes `xmc` cells: always one `sgr`, no reset first, no "normal" cookie when nothing is set, none left after `clear` | done; text after a cookie shifts right by its cell, as on the terminal | `TestTTermAttributes` |
 | line drawing | `acsc` pairs, `smacs`/`rmacs`, `enacs` sent once | done | `TestWriterSequences` |
-| identification | DA1 (`u9`) reply matched per profile; DA1 parameters described (VT220 Programmer Reference, DEC STD 070, xterm ctlseqs) | done | `TestIdentity`, `TestDescribeDA1` |
+| identification | DA1 (`u9`) reply matched per profile; DA1 parameters described (VT220 Programmer Reference, DEC STD 070, xterm ctlseqs); HP terminal ID (ESC * s ^) | done | `TestIdentity`, `TestDescribeDA1`, `TestHP2392Identity` |
 | 8-bit controls (C1) | | todo: input is decoded in 7-bit form only | |
 
 ## Extra capabilities
@@ -28,6 +28,39 @@ under user-defined names: `XDHLT`/`XDHLB` (DECDHL), `XDWL` (DECDWL),
 colour. `XEOM` is sent after each block of output, for block-mode
 terminals (ICL 7561, Unisys T27) whose keyboard stays locked until the
 host ends its message with ETX.
+`XACSL` (present, empty) marks a terminal whose line-drawing set ends
+at the end of each line and at each attribute change (HP 2392A, 4-24
+and B-1): the writer selects it again after a cursor move or an
+attribute. `soft-labels` is a screen feature: `pln` and `smln`.
+
+## Entries corrected from the manuals
+
+`hp2392` started as ncurses' entry and now follows the HP 2392A Display
+Terminal Reference Manual (HP 02390-90001); its `.ti` header gives the
+page of each capability. Where the manual and ncurses differ, the
+manual is followed:
+
+| Capability | ncurses hp2392 | pipelette | Manual |
+|---|---|---|---|
+| `knp`, `kpp` | `\Eu`, `\Ev` (the default f6, f7 strings) | `\EU`, `\EV` | A-2, 4-5: Next, Prev |
+| `kind`, `kri` | `\EU`, `\EV` (Next, Prev) | `\ET`, `\ES` | A-2, 4-4: Shift-Down rolls down, Shift-Up rolls up; named as xterm and ncurses' hp2624 do |
+| `sgr0` | `\E&d@` | `\E&d@^O` | B-1: also back to the base set |
+
+Added from the manual: `blink`, `dim`, `rev`, `invis` and `sgr` (table
+4-1: ESC & d `@`..`O` combine blink, inverse, underline, half-bright;
+ESC & d S and s<letter> security), `acsc`/`smacs`/`rmacs` (figure B-2,
+the map of ncurses' hp70092), relative moves, `home`, `hts`/`tbc`, the
+editing keys, soft labels (`nlab#8`, `lh#2`, `lw#8`, `pln`, `smln`,
+`rmln`, `pfkey`, `pfloc`, `pfx`; 3-12 to 3-14). `pln` also gives the key
+its default string (ESC p for f1) and the transmit attribute back, since
+the terminal has no way to set a label alone. There is no bold.
+Identification: ESC * s ^ and DC1 (the handshake of the default
+straps, 6-15), answered by the 5-character Terminal Id, `2392A`
+(`70092`, `70094` on the 700/9x). The names `hp70092` and `hp70092a`
+point at this entry: the 700/92 User's Manual (5957-9971) shows the
+2392A's configuration; its reference manual is not public.
+Checked by `TestHP2392Capabilities`, `TestHP2392Keys`,
+`TestHP2392Identity`, `TestLineDrawingPerLine`.
 
 ## Entries written for pipelette
 

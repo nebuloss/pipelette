@@ -121,6 +121,9 @@ const (
 	FeatureUTF8        Feature = "utf-8"
 	FeatureAlign       Feature = "alignment"
 	FeatureNational    Feature = "national-charsets"
+	// FeatureLabels is programmable soft key labels on the screen
+	// (terminfo pln and smln).
+	FeatureLabels Feature = "soft-labels"
 )
 
 // Features lists every feature, for documentation and tests.
@@ -128,5 +131,5 @@ var Features = []Feature{
 	FeatureColor8, FeatureColor16, FeatureColor256, FeatureTrueColor,
 	FeatureBold, FeatureUnderline, FeatureBlink, FeatureReverse, FeatureDim, FeatureItalic,
 	FeatureLineDrawing, FeatureLineSize, FeatureScrollRgn, FeatureInsDel,
-	FeatureUTF8, FeatureAlign, FeatureNational,
+	FeatureUTF8, FeatureAlign, FeatureNational, FeatureLabels,
 }

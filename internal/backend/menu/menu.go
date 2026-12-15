@@ -618,7 +618,10 @@ func (m *menu) identify() error {
 	timeout := time.Duration(m.o.IdentifyTimeoutMs) * time.Millisecond
 	lines := []string{fmt.Sprintf(txt.IdentifySent, term.Escape([]byte(query)))}
 	reply, err := m.ask(query, func(r string) bool {
-		return strings.HasSuffix(r, "c") || (strings.HasPrefix(r, "\x1b/") && len(r) >= 3)
+		// A DA reply ends with c, a VT52 one is ESC / x, an HP terminal
+		// ID (ESC * s ^) is a block ended by CR.
+		return strings.HasSuffix(r, "c") || (strings.HasPrefix(r, "\x1b/") && len(r) >= 3) ||
+			strings.HasSuffix(r, "\r")
 	})
 	if err != nil {
 		return err
