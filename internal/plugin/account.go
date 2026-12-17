@@ -28,6 +28,11 @@ type AccountForm struct {
 	// ("MPE HELLO user.PIPELINE"); empty: the protocol's authentication
 	// or the getty-style prompt.
 	Logon string `json:"logon,omitempty"`
+	// UnusedIf names the server options under which nobody signs in, so
+	// the accounts go unused (a proxy's {"auth": "none"}), in show_if's
+	// form: every named option has this value. Each names one of the
+	// protocol's choice or bool options.
+	UnusedIf map[string]any `json:"unused_if,omitempty"`
 }
 
 // AccountName is how an account's name reads.

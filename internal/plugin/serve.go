@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -79,6 +81,36 @@ type ServerMeta struct {
 	// keys do there when it is worth saying (NS/VT's break key); a text
 	// from the protocol's res/.
 	TerminalHint string `json:"terminal_hint,omitempty"`
+	// Proxy, present exactly for the protocols of group ServeProxy, says
+	// how a client is set to use one (MustProxyMeta of its res/proxy.json).
+	Proxy *ProxyMeta `json:"proxy,omitempty"`
+}
+
+// ProxyMeta is how a client is set to use a proxy server, for the admin
+// UI's example. What a proxy does is the same for every one (server.Reach):
+// a tunnel to the pipelette server on the port the client asks for.
+type ProxyMeta struct {
+	// ClientType is the proxy type to pick in the client, as PuTTY
+	// names it: "HTTP", "SOCKS 5".
+	ClientType string `json:"client_type"`
+	// Note says, in plain words, what else a client should know (other
+	// versions it may speak, how a sign-in is asked for); optional.
+	Note string `json:"note,omitempty"`
+}
+
+// MustProxyMeta parses a proxy protocol's proxy.json; it panics on a
+// malformed file, which only a build with a broken resource can have.
+func MustProxyMeta(src []byte) *ProxyMeta {
+	var m ProxyMeta
+	dec := json.NewDecoder(bytes.NewReader(src))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&m); err != nil {
+		panic(fmt.Sprintf("proxy.json: %v", err))
+	}
+	if strings.TrimSpace(m.ClientType) == "" {
+		panic("proxy.json: no client_type")
+	}
+	return &m
 }
 
 // Validate checks the metadata is complete.
@@ -109,6 +141,12 @@ func (m ServerMeta) Validate() error {
 	if m.TerminalHint != "" && !m.Terminal {
 		return errors.New("server metadata: a terminal hint without the admin terminal")
 	}
+	if (m.Proxy != nil) != (m.Group == ServeProxy) {
+		return errors.New("server metadata: proxy settings exactly for the proxy group")
+	}
+	if m.Proxy != nil && strings.TrimSpace(m.Proxy.ClientType) == "" {
+		return errors.New("server metadata: a proxy without its client type")
+	}
 	return nil
 }
 
@@ -117,6 +155,45 @@ func (m ServerMeta) Validate() error {
 func requireServer(i Info) error {
 	if i.Server == nil {
 		return errors.New("protocol without server metadata")
+	}
+	if i.Account != nil {
+		if err := checkUnusedIf(i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkUnusedIf: the account form's unused_if names choice or bool
+// options of the protocol, with a value each can take.
+func checkUnusedIf(i Info) error {
+	for name, v := range i.Account.UnusedIf {
+		var f *Field
+		for k := range i.Options {
+			if i.Options[k].Name == name {
+				f = &i.Options[k]
+			}
+		}
+		if f == nil {
+			return fmt.Errorf("account form: unused_if names %q, not an option", name)
+		}
+		switch f.Type {
+		case FieldBool:
+			if _, ok := v.(bool); !ok {
+				return fmt.Errorf("account form: unused_if %s: not a boolean", name)
+			}
+		case FieldChoice:
+			s, _ := v.(string)
+			ok := false
+			for _, c := range f.Choices {
+				ok = ok || c == s
+			}
+			if !ok {
+				return fmt.Errorf("account form: unused_if %s: %v is not one of its choices", name, v)
+			}
+		default:
+			return fmt.Errorf("account form: unused_if %s: a %s option, not a choice or bool", name, f.Type)
+		}
 	}
 	return nil
 }

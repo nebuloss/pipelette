@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { OFF_HINT, type Catalog, type Extension } from '../domain/catalog'
 import type { DraftValue, OptionField, OptionsModel } from '../domain/options'
 import { useCatalog } from '../catalog'
-import { Checkbox, Chip, Field, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
+import { Checkbox, ChoiceCards, Chip, Field, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
 
 /**
  * The form of an extension's options, drawn from its fields (OptionsModel):
@@ -79,7 +79,10 @@ export function OptionsForm({
 function Under({ field, error }: { field: OptionField; error?: string }) {
   const parts: string[] = []
   if (field.help !== '') parts.push(field.help)
-  if (field.defaultText !== '' && field.type !== 'bool') parts.push(`Default: ${field.defaultText}.`)
+  // Cards show what each choice is: the default by its title.
+  if (field.choiceInfo.length > 0) {
+    if (field.hasDefault) parts.push(`Default: ${field.valueTitle(field.spec.default)}.`)
+  } else if (field.defaultText !== '' && field.type !== 'bool') parts.push(`Default: ${field.defaultText}.`)
   if (error === undefined && parts.length === 0) return null
   return (
     <p className={`m-0 mt-1 px-4 text-xs leading-relaxed ${error !== undefined ? 'text-error' : 'text-on-surface-variant'}`}>
@@ -125,6 +128,23 @@ function OptionInput({
   onChange: (v: DraftValue) => void
 }) {
   const text = typeof value === 'string' ? value : ''
+  // Choices that say what they mean: one card each, the choice made
+  // reading at a glance; the field's help is a secondary line under them.
+  if (f.type === 'choice' && f.choiceInfo.length > 0) {
+    const chosen = text !== '' ? text : String(f.spec.default ?? '')
+    return (
+      <div>
+        <div className="mb-2 text-sm font-medium text-on-surface">{f.label}</div>
+        <ChoiceCards
+          label={f.label}
+          value={chosen}
+          onChange={onChange}
+          options={f.choiceInfo.map((c) => ({ id: c.value, title: c.title, description: c.help }))}
+        />
+        <Under field={f} error={error} />
+      </div>
+    )
+  }
   switch (f.type) {
     case 'bool':
       return (

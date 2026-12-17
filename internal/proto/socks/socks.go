@@ -36,6 +36,9 @@ var optionsJSON []byte
 //go:embed res/account.json
 var accountJSON []byte
 
+//go:embed res/proxy.json
+var proxyJSON []byte
+
 func init() {
 	plugin.Protocols.Register(plugin.Info{
 		Name:    "socks",
@@ -50,7 +53,7 @@ func init() {
 		Options:  plugin.MustFields(optionsJSON),
 		Auth:     []plugin.AuthMethod{plugin.AuthPassword},
 		Account:  plugin.MustAccountForm(accountJSON, nil),
-		Server:   &plugin.ServerMeta{Title: "SOCKS proxy", Group: plugin.ServeProxy, Port: 1080},
+		Server:   &plugin.ServerMeta{Title: "SOCKS proxy", Group: plugin.ServeProxy, Port: 1080, Proxy: plugin.MustProxyMeta(proxyJSON)},
 	}, New)
 }
 

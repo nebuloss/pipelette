@@ -70,10 +70,12 @@ const isTerminalId = (id: string) => !/^\d+$/.test(id)
 export const pageIdOf = (s: LiveSession) => (s.terminal !== undefined && s.terminal !== '' ? s.terminal : String(s.id))
 
 /** How a session is named: the trail, its title, the list. */
-export function sessionTitle(s: { user?: string; account?: string; remote?: string; terminal?: string }): string {
+export function sessionTitle(s: { user?: string; account?: string; remote?: string; terminal?: string; proxy?: string }): string {
   const who = s.user || s.account || ''
   if (s.terminal !== undefined && s.terminal !== '') return who !== '' ? `Admin terminal as ${who}` : 'Admin terminal'
-  return who !== '' ? `${who} from ${s.remote}` : `${s.remote} (not signed in)`
+  // A client that came through a proxy server: its address is the one the proxy saw.
+  const from = s.proxy !== undefined && s.proxy !== '' ? `${s.remote} through ${s.proxy}` : `${s.remote}`
+  return who !== '' ? `${who} from ${from}` : `${from} (not signed in)`
 }
 
 /** "Telnet, SSH and HP NS/VT". */

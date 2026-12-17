@@ -5,6 +5,7 @@ import type {
   Device,
   ExtensionInfo,
   LandingGroupInfo,
+  ProxyMetaInfo,
   LandingInfo,
   ServerGroupInfo,
   ServerMetaInfo,
@@ -118,6 +119,14 @@ export class Extension {
   /** What the admin terminal's keys do on a protocol, when worth saying; '' otherwise. */
   get terminalHint(): string {
     return this.server?.terminal_hint ?? ''
+  }
+
+  /**
+   * A proxy protocol's client setting (SOCKS, HTTP CONNECT): its tunnels
+   * reach pipelette's own servers by port. None for any other protocol.
+   */
+  get proxy(): ProxyMetaInfo | undefined {
+    return this.server?.proxy ?? undefined
   }
 
   /** A terminal type's family id; '' from a server that does not say. */

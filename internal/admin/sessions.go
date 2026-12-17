@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -44,6 +45,22 @@ type sessionView struct {
 	Cols          int       `json:"cols"`
 	Rows          int       `json:"rows"`
 	Started       time.Time `json:"started"`
+	// Proxy and ProxyUID name the proxy server the session came through;
+	// absent for a direct one.
+	Proxy    string `json:"proxy,omitempty"`
+	ProxyUID string `json:"proxy_uid,omitempty"`
+}
+
+// through fills in the proxy server a session came through, by its name now.
+func (a *Admin) through(ctx context.Context, v *sessionView) {
+	if v.ID == 0 {
+		return
+	}
+	if id := a.ctl.Through(v.ID); id != 0 {
+		if l, err := a.ctl.Listener(ctx, id); err == nil {
+			v.Proxy, v.ProxyUID = l.Name, l.UID
+		}
+	}
 }
 
 func viewOfSession(s *session.Session, uid string) sessionView {
@@ -76,6 +93,7 @@ func (a *Admin) listSessions(w http.ResponseWriter, r *http.Request) error {
 	for _, s := range a.ctl.Sessions(l.Name) {
 		v := viewOfSession(s, l.UID)
 		v.Server = l.Name // its name now
+		a.through(r.Context(), &v)
 		out = append(out, v)
 		if v.Terminal != "" {
 			seen[v.Terminal] = true
@@ -115,6 +133,7 @@ func (a *Admin) getLiveSession(w http.ResponseWriter, r *http.Request) error {
 	if l, err := a.ctl.Listener(r.Context(), s.ListenerID()); err == nil {
 		v.ListenerUID, v.Server = l.UID, l.Name
 	}
+	a.through(r.Context(), &v)
 	return writeJSON(w, http.StatusOK, v)
 }
 

@@ -65,7 +65,17 @@ existing extension updated, and an entry in `DECISIONS.md`.
    connections then run as in an option of type `account`
    (`login.CheckOff`, `login.As`): the admin refuses an account the
    server does not have, and keeps that one from being removed or
-   renamed.
+   renamed. A protocol whose settings can let anyone through says when
+   in the form's `unused_if`, in `show_if`'s form (a proxy's
+   `{"auth": "none"}`): the Accounts page then says that nobody is
+   asked to sign in and the accounts go unused, and why.
+
+   **A proxy** (group `plugin.ServeProxy`) adds `Proxy:
+   plugin.MustProxyMeta(proxyJSON)` to its `ServerMeta`, from a
+   `res/proxy.json`: `client_type`, the proxy type to pick in the client
+   as PuTTY names it ("HTTP", "SOCKS 5"), and an optional plain `note`.
+   Its tunnels go through `env.Reach` only; the admin UI draws the
+   proxy's Overview (what it reaches, the client setting) from that.
 
 3. **Options are yours.** The core passes the listener's `options`
    (`transport_options`, `backend_options`) untouched. Decode them with
@@ -77,12 +87,15 @@ existing extension updated, and an entry in `DECISIONS.md`.
 
    **Describe them for the admin UI** in a `res/options.json` next to the
    code, a list of `plugin.Field` (name, label, type, help, default,
-   choices, `advanced`, `show_if`), embedded and passed as
+   choices, `advanced`, `show_if`, `choice_info`), embedded and passed as
    `Options: plugin.MustFields(optionsJSON)` in the `Info`. The UI draws
    the server's settings form from it. Add an `options_test.go` calling
    `plugintest.CheckFields(t, info, Options{})`, which fails when the file
    and the struct disagree. Labels and help are texts: they live in the
-   file, not in Go.
+   file, not in Go. A choice the reader must understand to make gets
+   `choice_info`: a title and a sentence for each choice, in the order
+   of `choices`; the form then shows the choices as cards, `help` as a
+   secondary line under them for the protocol's details.
 
 4. **A protocol** creates the session with `env.NewSession`, giving it a
    writer that applies the protocol's framing, feeds client bytes with

@@ -2039,6 +2039,26 @@
              "type": "string"
             }
            },
+           "choice_info": {
+            "type": "array",
+            "description": "A choice field's choices as people read them, one per choice in its order: the admin UI shows them as cards.",
+            "items": {
+             "type": "object",
+             "properties": {
+              "value": {
+               "type": "string"
+              },
+              "title": {
+               "type": "string",
+               "description": "\"Anyone\"."
+              },
+              "help": {
+               "type": "string",
+               "description": "What it does, in a sentence."
+              }
+             }
+            }
+           },
            "default": {}
           }
          }
@@ -2108,6 +2128,10 @@
           "logon": {
            "type": "string",
            "description": "Its own sign-in dialog: \"MPE HELLO user.PIPELINE\"."
+          },
+          "unused_if": {
+           "type": "object",
+           "description": "The server options under which nobody signs in, so the accounts go unused, as show_if: a proxy's {\"auth\": \"none\"}."
           }
          }
         },
@@ -2165,6 +2189,23 @@
           "terminal_hint": {
            "type": "string",
            "description": "What the admin terminal's keys do on this protocol, when worth saying (NS/VT: its break key, BS, 80x24)."
+          },
+          "proxy": {
+           "type": "object",
+           "description": "Present exactly for the proxy group: how a client is set to use it. A proxy's tunnel reaches the running pipelette server on the port the client asks for, whatever the host; never outside pipelette.",
+           "properties": {
+            "client_type": {
+             "type": "string",
+             "description": "The proxy type to pick in the client, as PuTTY names it: \"HTTP\", \"SOCKS 5\"."
+            },
+            "note": {
+             "type": "string",
+             "description": "What else a client should know, in plain words."
+            }
+           },
+           "required": [
+            "client_type"
+           ]
           }
          },
          "required": [
@@ -2368,7 +2409,15 @@
      },
      "via": {
       "type": "string",
-      "description": "network or admin"
+      "description": "network, admin (the admin terminal) or proxy (a proxy server's tunnel: proxy_id)"
+     },
+     "proxy_id": {
+      "type": "integer",
+      "description": "The proxy server (listener id) it came through; absent for a direct connection."
+     },
+     "reached_id": {
+      "type": "integer",
+      "description": "On a proxy server's connection: the server (listener id) its tunnel reached."
      },
      "user": {
       "type": "string"
@@ -2543,6 +2592,14 @@
      "requested_term": {
       "type": "string",
       "description": "The TERM the client asked for, when it sent one."
+     },
+     "proxy": {
+      "type": "string",
+      "description": "The proxy server the session came through, by its name; absent for a direct one."
+     },
+     "proxy_uid": {
+      "type": "string",
+      "description": "That proxy server's UID."
      }
     }
    },

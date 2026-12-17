@@ -34,6 +34,21 @@ type Field struct {
 	// ShowIf shows the field only when another field has this value,
 	// e.g. {"login": false}.
 	ShowIf map[string]any `json:"show_if,omitempty"`
+	// ChoiceInfo, for a choice field, says what each choice means: a
+	// title and a line for every value of Choices, in its order. The
+	// admin UI then shows the choices as cards, Help as a secondary line
+	// under them.
+	ChoiceInfo []ChoiceInfo `json:"choice_info,omitempty"`
+}
+
+// ChoiceInfo is one choice of a choice field as people read it.
+type ChoiceInfo struct {
+	// Value is the one of Choices it describes.
+	Value string `json:"value"`
+	// Title names it: "Anyone".
+	Title string `json:"title"`
+	// Help says, in a sentence, what it does.
+	Help string `json:"help"`
 }
 
 // FieldType is how a field is edited.
@@ -67,8 +82,14 @@ func MustFields(src []byte) []Field {
 			if len(f.Choices) == 0 {
 				panic(fmt.Sprintf("options.json: %s: choice without choices", f.Name))
 			}
+			if err := checkChoiceInfo(f); err != nil {
+				panic(fmt.Sprintf("options.json: %s: %v", f.Name, err))
+			}
 		default:
 			panic(fmt.Sprintf("options.json: %s: unknown type %q", f.Name, f.Type))
+		}
+		if len(f.ChoiceInfo) > 0 && f.Type != FieldChoice {
+			panic(fmt.Sprintf("options.json: %s: choice_info on a %s field", f.Name, f.Type))
 		}
 		if f.Name == "" || f.Label == "" || seen[f.Name] {
 			panic(fmt.Sprintf("options.json: field %q: missing name or label, or defined twice", f.Name))
@@ -76,4 +97,24 @@ func MustFields(src []byte) []Field {
 		seen[f.Name] = true
 	}
 	return fs
+}
+
+// checkChoiceInfo: none, or exactly one complete entry per choice, in the
+// order of Choices.
+func checkChoiceInfo(f Field) error {
+	if len(f.ChoiceInfo) == 0 {
+		return nil
+	}
+	if len(f.ChoiceInfo) != len(f.Choices) {
+		return fmt.Errorf("choice_info has %d entries for %d choices", len(f.ChoiceInfo), len(f.Choices))
+	}
+	for i, c := range f.ChoiceInfo {
+		if c.Value != f.Choices[i] {
+			return fmt.Errorf("choice_info %d is %q, choice %d is %q", i, c.Value, i, f.Choices[i])
+		}
+		if c.Title == "" || c.Help == "" {
+			return fmt.Errorf("choice %q without a title or a help", c.Value)
+		}
+	}
+	return nil
 }

@@ -382,6 +382,10 @@ func (c *Control) Sessions(name string) []*session.Session { return c.srv.Sessio
 // Session is a live session by its id; nil when there is none.
 func (c *Control) Session(id uint64) *session.Session { return c.srv.Session(id) }
 
+// Through is the id of the proxy server a live session came through; 0
+// for a direct one.
+func (c *Control) Through(id uint64) int64 { return c.srv.Through(id) }
+
 // ---- accounts
 
 // AccountView is an account as the admin UI sees it: never the hash.

@@ -174,13 +174,19 @@ type Connection struct {
 	Started  time.Time `json:"started"`
 	Ended    time.Time `json:"ended,omitzero"`
 	Remote   string    `json:"remote"`
-	// Via is "network" or "admin" (the admin UI's terminal).
+	// Via is "network", "admin" (the admin UI's terminal) or "proxy" (a
+	// proxy server's tunnel, ProxyID).
 	Via     string `json:"via"`
 	User    string `json:"user,omitempty"`
 	In      int64  `json:"bytes_in"`
 	Out     int64  `json:"bytes_out"`
 	Outcome string `json:"outcome"` // closed, error, refused, open
 	Error   string `json:"error,omitempty"`
+	// ProxyID is the proxy server it came through (Via "proxy");
+	// ReachedID, on a proxy server's connection, the server its tunnel
+	// reached. Listener ids, 0 for none; a removed one stays a number.
+	ProxyID   int64 `json:"proxy_id,omitempty"`
+	ReachedID int64 `json:"reached_id,omitempty"`
 }
 
 // KeepConnections is how many connections of each server are kept.
@@ -189,9 +195,9 @@ const KeepConnections = 500
 // AddConnection records a finished connection and drops the oldest of
 // its server beyond KeepConnections.
 func (s *Store) AddConnection(ctx context.Context, c Connection) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO connections (listener_id, started_at, ended_at, remote, via, user, bytes_in, bytes_out, outcome, error)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.Listener, c.Started.UnixMilli(), c.Ended.UnixMilli(), c.Remote, c.Via, c.User, c.In, c.Out, c.Outcome, c.Error)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO connections (listener_id, started_at, ended_at, remote, via, user, bytes_in, bytes_out, outcome, error, proxy_id, reached_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.Listener, c.Started.UnixMilli(), c.Ended.UnixMilli(), c.Remote, c.Via, c.User, c.In, c.Out, c.Outcome, c.Error, c.ProxyID, c.ReachedID)
 	if err != nil {
 		return fmt.Errorf("record connection: %w", err)
 	}
@@ -203,7 +209,7 @@ func (s *Store) AddConnection(ctx context.Context, c Connection) error {
 // Connections returns the latest connections, newest first: of one
 // server (listener > 0) or of all.
 func (s *Store) Connections(ctx context.Context, listener int64, limit int) ([]Connection, error) {
-	q := `SELECT id, listener_id, started_at, ended_at, remote, via, user, bytes_in, bytes_out, outcome, error FROM connections`
+	q := `SELECT id, listener_id, started_at, ended_at, remote, via, user, bytes_in, bytes_out, outcome, error, proxy_id, reached_id FROM connections`
 	args := []any{}
 	if listener > 0 {
 		q += ` WHERE listener_id = ?`
@@ -220,7 +226,7 @@ func (s *Store) Connections(ctx context.Context, listener int64, limit int) ([]C
 	for rows.Next() {
 		var c Connection
 		var st, en int64
-		if err := rows.Scan(&c.ID, &c.Listener, &st, &en, &c.Remote, &c.Via, &c.User, &c.In, &c.Out, &c.Outcome, &c.Error); err != nil {
+		if err := rows.Scan(&c.ID, &c.Listener, &st, &en, &c.Remote, &c.Via, &c.User, &c.In, &c.Out, &c.Outcome, &c.Error, &c.ProxyID, &c.ReachedID); err != nil {
 			return nil, err
 		}
 		c.Started, c.Ended = time.UnixMilli(st), time.UnixMilli(en)

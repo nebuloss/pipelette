@@ -1,8 +1,9 @@
 {
-  "name": { "label": "Name", "help": "The user of Basic Proxy-Authorization. Checked only when the server's sign-in is \"password\"." },
+  "name": { "label": "Name", "help": "The name the client gives when the proxy asks it to sign in." },
   "password": {
     "label": "Password",
-    "help": "The password of Basic Proxy-Authorization.",
-    "none": "No password: anyone who knows the name gets through, with any password in Proxy-Authorization, empty included."
-  }
+    "help": "The password the client gives with the name.",
+    "none": "No password: a client that gives this name gets through, whatever password it sends, an empty one included."
+  },
+  "unused_if": { "auth": "none" }
 }

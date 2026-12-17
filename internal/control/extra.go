@@ -166,9 +166,12 @@ func (c *Control) record(sc server.Conn) {
 
 func connOf(sc server.Conn) store.Connection {
 	conn := store.Connection{Listener: sc.ListenerID, Started: sc.Started, Ended: sc.Ended, Remote: sc.Remote, Via: "network",
-		User: sc.User, In: sc.In, Out: sc.Out, Outcome: "closed", Error: sc.Err}
-	if sc.Admin {
+		User: sc.User, In: sc.In, Out: sc.Out, Outcome: "closed", Error: sc.Err, ProxyID: sc.ProxyID, ReachedID: sc.ReachedID}
+	switch {
+	case sc.Admin:
 		conn.Via = "admin"
+	case sc.ProxyID != 0:
+		conn.Via = "proxy"
 	}
 	switch {
 	case sc.Refused:

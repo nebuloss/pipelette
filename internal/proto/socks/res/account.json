@@ -1,8 +1,9 @@
 {
-  "name": { "label": "Name", "help": "The SOCKS5 user name (RFC 1929), or the SOCKS4 user id. Checked only when the server's sign-in is \"password\"." },
+  "name": { "label": "Name", "help": "The name a SOCKS 5 client gives, or the user id a SOCKS 4 client sends." },
   "password": {
     "label": "Password",
-    "help": "The SOCKS5 password (RFC 1929).",
-    "none": "No password: anyone who knows the name gets through. SOCKS5 takes any password with it, empty included; SOCKS4, which has no password, takes the name as its user id."
-  }
+    "help": "The password a SOCKS 5 client gives with the name. SOCKS 4 has none.",
+    "none": "No password: a client that gives this name gets through, whatever password it sends, an empty one included; so does a SOCKS 4 client with this user id."
+  },
+  "unused_if": { "auth": "none" }
 }

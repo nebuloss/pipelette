@@ -20,7 +20,7 @@ var lateServing = make(chan struct{}, 1)
 func init() {
 	plugin.Protocols.Register(plugin.Info{Name: "test-late-reach", Summary: "test: reaches as its listener stops",
 		Reference: "server_test", Maturity: plugin.Experimental,
-		Server: &plugin.ServerMeta{Title: "Late reach", Group: plugin.ServeProxy, Port: 1080}},
+		Server: &plugin.ServerMeta{Title: "Late reach", Group: plugin.ServeProxy, Port: 1080, Proxy: &plugin.ProxyMeta{ClientType: "SOCKS 5"}}},
 		func(_ json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 			return plugin.HandlerFunc(func(ctx context.Context, c net.Conn) error {
 				lateServing <- struct{}{}

@@ -47,6 +47,7 @@ export function OutcomeChip({ record: r }: { record: ConnectionRecord }) {
 export function ConnectionsTable({
   records,
   server,
+  serverOf = server ?? ((id) => ({ name: `#${id}` })),
   emptyText = 'No connections yet.',
 }: {
   records: ConnectionRecord[]
@@ -55,6 +56,11 @@ export function ConnectionsTable({
    * UID to link to while it exists. Adds the Server column.
    */
   server?: (id: number) => ServerRef
+  /**
+   * A server by its listener_id, for the proxy a connection came through
+   * and the server a proxy's tunnel reached; `server` when left out.
+   */
+  serverOf?: (id: number) => ServerRef
   emptyText?: string
 }) {
   const now = useNow()
@@ -62,12 +68,15 @@ export function ConnectionsTable({
   const [shown, setShown] = useState('')
   const count = (o: ConnectionOutcome) => records.filter((r) => r.row.outcome === o).length
   const rows = filter === 'all' ? records : records.filter((r) => r.row.outcome === filter)
+  // A proxy's connections say where each tunnel went.
+  const reached = records.some((r) => r.reachedId !== 0)
   const head = [
     'Time',
     ...(server !== undefined ? ['Server'] : []),
     'Remote',
     'User',
     'Via',
+    ...(reached ? ['Reached'] : []),
     { label: 'Duration', align: 'end' as const },
     { label: 'In', align: 'end' as const },
     { label: 'Out', align: 'end' as const },
@@ -115,7 +124,22 @@ export function ConnectionsTable({
                     {c.remote}
                   </Td>
                   <Td nowrap>{c.user !== undefined && c.user !== '' ? c.user : <Muted as="span">—</Muted>}</Td>
-                  <Td nowrap>{r.fromTerminal ? <Chip>admin terminal</Chip> : <Muted as="span">network</Muted>}</Td>
+                  <Td nowrap>
+                    {r.fromTerminal ? (
+                      <Chip>admin terminal</Chip>
+                    ) : r.proxyId !== 0 ? (
+                      <span className="text-on-surface-variant">
+                        through <ServerCell server={serverOf(r.proxyId)} />
+                      </span>
+                    ) : (
+                      <Muted as="span">network</Muted>
+                    )}
+                  </Td>
+                  {reached && (
+                    <Td nowrap>
+                      {r.reachedId !== 0 ? <ServerCell server={serverOf(r.reachedId)} /> : <Muted as="span">—</Muted>}
+                    </Td>
+                  )}
                   <Td nums nowrap align="end" title={c.ended !== undefined ? `ended ${new Date(c.ended).toLocaleString()}` : 'still open'}>
                     {between(c.started, c.ended, now)}
                   </Td>

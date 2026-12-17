@@ -69,6 +69,8 @@ export function AccountsCard({
   const runsAs = off ? s.runsAs : ''
   const list = accounts ?? []
   const runner = list.find((a) => a.name === runsAs)
+  // A server whose settings let anyone through (a proxy's "Anyone").
+  const unused = s.unusedAccounts(catalog)
   return (
     <Card
       title="Accounts"
@@ -107,6 +109,15 @@ export function AccountsCard({
             </p>
           </Note>
         )}
+        {unused !== null && (
+          <Note>
+            <p>
+              Nobody is asked to sign in: {unused.map((u) => `${u.label} is “${u.now}”`).join(', ')}. These accounts go unused
+              until {unused.map((u) => `${u.label} is “${u.use.join('” or “')}”`).join(', ')}, in{' '}
+              <InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>.
+            </p>
+          </Note>
+        )}
         {s.forcedBackend !== '' && (
           <Note>
             Emulation: {catalog.emulationTitle(s.forcedBackend)} for every session on this server, whatever each account says.
@@ -116,7 +127,9 @@ export function AccountsCard({
         {accounts === null ? (
           error === '' && <Loading />
         ) : list.length === 0 ? (
-          <Muted>No accounts yet: nobody can sign in until one is added (New account).</Muted>
+          <Muted>
+            {unused !== null ? 'No accounts yet.' : 'No accounts yet: nobody can sign in until one is added (New account).'}
+          </Muted>
         ) : (
           <Stack gap={2} as="ul">
             {list.map((a) => (

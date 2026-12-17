@@ -1,4 +1,4 @@
-import type { FieldSpec, FieldType, Options } from '../../api/client'
+import type { ChoiceInfo, FieldSpec, FieldType, Options } from '../../api/client'
 import type { Catalog } from './catalog'
 
 /**
@@ -53,6 +53,18 @@ export class OptionField {
 
   get hasDefault(): boolean {
     return this.spec.default !== undefined && this.spec.default !== null
+  }
+
+  /** A choice field whose choices say what they mean: drawn as cards. */
+  get choiceInfo(): ChoiceInfo[] {
+    return this.type === 'choice' ? (this.spec.choice_info ?? []) : []
+  }
+
+  /** A value as people read it: its choice's title, else the value itself. */
+  valueTitle(v: unknown): string {
+    if (typeof v === 'boolean') return v ? 'on' : 'off'
+    const s = typeof v === 'string' ? v : String(v ?? '')
+    return this.choiceInfo.find((c) => c.value === s)?.title ?? s
   }
 
   /** A strings field picked from a fixed list, drawn as checkboxes. */

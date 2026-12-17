@@ -48,6 +48,16 @@ export class ConnectionRecord {
     return this.row.via === 'admin'
   }
 
+  /** The proxy server (listener id) it came through; 0 for a direct one. */
+  get proxyId(): number {
+    return this.row.proxy_id ?? 0
+  }
+
+  /** On a proxy server's connection: the server (listener id) its tunnel reached; 0 for none. */
+  get reachedId(): number {
+    return this.row.reached_id ?? 0
+  }
+
   get error(): string {
     return this.row.error ?? ''
   }

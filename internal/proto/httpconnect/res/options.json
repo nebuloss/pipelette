@@ -1,4 +1,10 @@
 [
   { "name": "auth", "label": "Sign in", "type": "choice", "choices": ["none", "password"], "default": "none",
-    "help": "none: any client is let through (Proxy-Authorization, if sent, is logged, not checked). password: Basic Proxy-Authorization checked against this server's accounts (one without a password takes any); a client without it is answered 407." }
+    "choice_info": [
+      { "value": "none", "title": "Anyone",
+        "help": "Clients go through without a name; a name and password sent anyway are only logged." },
+      { "value": "password", "title": "Accounts of this server",
+        "help": "Clients sign in with a name and password from this server's Accounts; an account without a password takes any." }
+    ],
+    "help": "A client that has not sent a name and password is asked for them, as a web proxy asks (HTTP 407), and may try again." }
 ]

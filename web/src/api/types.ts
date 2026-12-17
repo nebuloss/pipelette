@@ -80,6 +80,20 @@ export interface FieldSpec {
   advanced?: boolean
   /** Shown only when every named field has this value. */
   show_if?: Record<string, unknown>
+  /**
+   * A choice field's choices as people read them, one per choice in its
+   * order: drawn as cards, the help under them.
+   */
+  choice_info?: ChoiceInfo[]
+}
+
+/** One choice of a choice field as people read it (plugin.ChoiceInfo). */
+export interface ChoiceInfo {
+  value: string
+  /** "Anyone". */
+  title: string
+  /** What it does, in a sentence. */
+  help: string
 }
 
 /** One registered extension (plugin.Info). */
@@ -166,6 +180,11 @@ export interface AccountFormInfo {
   keys?: { label: string; help?: string } | null
   /** Its own logon dialog: "MPE HELLO user.PIPELINE". */
   logon?: string
+  /**
+   * The server options under which nobody signs in, so the accounts go
+   * unused, as show_if: a proxy's {auth: "none"}.
+   */
+  unused_if?: Record<string, unknown>
 }
 
 /** How a protocol's servers are offered (plugin.ServerMeta). */
@@ -186,6 +205,20 @@ export interface ServerMetaInfo {
   terminal?: boolean
   /** What the admin terminal's keys do on it, when worth saying. */
   terminal_hint?: string
+  /**
+   * Present exactly for a proxy (group "proxy"): how a client is set to use
+   * it. Its tunnels reach the running pipelette server on the port the
+   * client asks for, whatever the host; never outside pipelette.
+   */
+  proxy?: ProxyMetaInfo
+}
+
+/** How a client is set to use a proxy server (plugin.ProxyMeta). */
+export interface ProxyMetaInfo {
+  /** The proxy type to pick in the client, as PuTTY names it: "HTTP", "SOCKS 5". */
+  client_type: string
+  /** What else a client should know, in plain words. */
+  note?: string
 }
 
 /** A heading protocols are listed under (plugin.ServerGroupInfo), in display order. */
@@ -383,6 +416,9 @@ export interface LiveSession {
   cols: number
   rows: number
   started: string
+  /** The proxy server it came through, by its name; absent for a direct one. */
+  proxy?: string
+  proxy_uid?: string
 }
 
 /** GET /api/logs: one log record (logring.Record). */
@@ -413,7 +449,7 @@ export interface NewApiToken extends ApiToken {
 }
 
 /** How a connection came: from the network, or the admin UI's terminal. */
-export type ConnectionVia = 'network' | 'admin'
+export type ConnectionVia = 'network' | 'admin' | 'proxy'
 
 export type ConnectionOutcome = 'open' | 'closed' | 'error' | 'refused'
 
@@ -437,6 +473,10 @@ export interface Connection {
   bytes_out: number
   outcome: ConnectionOutcome
   error?: string
+  /** The proxy server (listener id) it came through; absent for a direct one. */
+  proxy_id?: number
+  /** On a proxy server's connection: the server (listener id) its tunnel reached. */
+  reached_id?: number
 }
 
 /**

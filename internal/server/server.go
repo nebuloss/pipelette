@@ -89,6 +89,9 @@ type listener struct {
 
 	sessMu   sync.Mutex
 	sessions map[uint64]*session.Session // the live ones
+	// through: the proxy listener a live session's connection came
+	// through, by session id; absent for a direct one.
+	through map[uint64]int64
 }
 
 // Conn is one connection of a listener, for the connection log: who,
@@ -106,6 +109,10 @@ type Conn struct {
 	// Refused over max_conns; Err how the protocol ended it, if not well.
 	Refused bool
 	Err     string
+	// ProxyID: it came through that proxy listener's tunnel (Reach).
+	ProxyID int64
+	// ReachedID, on a proxy's connection: the listener its tunnel reached.
+	ReachedID int64
 }
 
 // liveConn is an open connection's record and its byte counters.
@@ -586,7 +593,36 @@ func (l *listener) newConn(c net.Conn, at time.Time) *liveConn {
 	if a, ok := remote.(*auth.SignedInAddr); ok {
 		remote = a.Addr
 	}
-	return &liveConn{Conn: Conn{Listener: l.Name(), ListenerID: l.cfg.ID, Remote: remote.String(), Admin: admin || isAdminConn(c), Started: at}}
+	rec := &liveConn{Conn: Conn{Listener: l.Name(), ListenerID: l.cfg.ID, Remote: remote.String(), Admin: admin || isAdminConn(c), Started: at}}
+	if a, ok := c.(*addrConn); ok && a.proxied {
+		rec.ProxyID = a.proxy
+	}
+	return rec
+}
+
+// record is the open connection from remote: by its address value, else
+// (a protocol that wraps the address) by its text among the network ones.
+// Under openMu.
+func (l *listener) record(remote net.Addr) *liveConn {
+	if rec := l.open[remote]; rec != nil {
+		return rec
+	}
+	for k, r := range l.open {
+		if _, admin := k.(*auth.SignedInAddr); !admin && k.String() == remote.String() {
+			return r
+		}
+	}
+	return nil
+}
+
+// reached records, on the proxy connection from remote, the listener its
+// tunnel reached.
+func (l *listener) reached(remote net.Addr, id int64) {
+	l.openMu.Lock()
+	defer l.openMu.Unlock()
+	if rec := l.record(remote); rec != nil {
+		rec.ReachedID = id
+	}
 }
 
 // signedIn records who signed in on the connection from remote, and lifts
@@ -594,16 +630,7 @@ func (l *listener) newConn(c net.Conn, at time.Time) *liveConn {
 func (l *listener) signedIn(remote net.Addr, user string) {
 	l.openMu.Lock()
 	defer l.openMu.Unlock()
-	rec := l.open[remote]
-	if rec == nil {
-		// Another value for the same address (a protocol that wraps it).
-		for k, r := range l.open {
-			if _, admin := k.(*auth.SignedInAddr); !admin && k.String() == remote.String() {
-				rec = r
-				break
-			}
-		}
-	}
+	rec := l.record(remote)
 	if rec == nil {
 		return
 	}
@@ -622,18 +649,51 @@ func (c *liveConn) snapshot() Conn {
 
 // addSession lists a session until it ends.
 func (l *listener) addSession(s *session.Session) {
+	var proxy int64
+	if r := s.Remote(); r != nil {
+		l.openMu.Lock()
+		if rec := l.record(r); rec != nil {
+			proxy = rec.ProxyID
+		}
+		l.openMu.Unlock()
+	}
 	l.sessMu.Lock()
 	if l.sessions == nil {
 		l.sessions = map[uint64]*session.Session{}
+		l.through = map[uint64]int64{}
 	}
 	l.sessions[s.ID()] = s
+	if proxy != 0 {
+		l.through[s.ID()] = proxy
+	}
 	l.sessMu.Unlock()
 	go func() {
 		<-s.Done()
 		l.sessMu.Lock()
 		delete(l.sessions, s.ID())
+		delete(l.through, s.ID())
 		l.sessMu.Unlock()
 	}()
+}
+
+// Through is the id of the proxy listener a live session came through,
+// 0 for a direct one or a session that is gone.
+func (s *Server) Through(id uint64) int64 {
+	s.mu.Lock()
+	ls := make([]*listener, 0, len(s.running))
+	for _, l := range s.running {
+		ls = append(ls, l)
+	}
+	s.mu.Unlock()
+	for _, l := range ls {
+		l.sessMu.Lock()
+		p := l.through[id]
+		l.sessMu.Unlock()
+		if p != 0 {
+			return p
+		}
+	}
+	return 0
 }
 
 // Sessions returns a running listener's live sessions, oldest first.
@@ -768,6 +828,9 @@ func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Co
 		return nil, "", err
 	}
 	sc := &addrConn{Conn: srv, local: reachedAt(local, l.nl.Addr()), remote: remote, proxied: true}
+	if from != nil {
+		sc.proxy = from.cfg.ID
+	}
 	if !l.take(sc) {
 		client.Close()
 		srv.Close()
@@ -780,6 +843,9 @@ func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Co
 		served = w.Wrap(sc)
 	}
 	go l.serve(l.ctx, served)
+	if from != nil {
+		from.reached(remote, l.cfg.ID)
+	}
 	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr(), proxied: true}, l.Name(), nil
 }
 
@@ -829,7 +895,8 @@ func socketPair() (net.Conn, net.Conn, error) {
 type addrConn struct {
 	net.Conn
 	local, remote net.Addr
-	proxied       bool // Reach's: a proxy's tunnel, not the admin terminal
+	proxied       bool  // Reach's: a proxy's tunnel, not the admin terminal
+	proxy         int64 // Reach's: the proxy listener's id
 }
 
 func (c *addrConn) LocalAddr() net.Addr  { return c.local }

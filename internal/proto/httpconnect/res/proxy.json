@@ -1,0 +1,4 @@
+{
+  "client_type": "HTTP",
+  "note": "It only makes tunnels (the CONNECT request): it fetches no web pages."
+}

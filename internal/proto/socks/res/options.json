@@ -1,4 +1,10 @@
 [
   { "name": "auth", "label": "Sign in", "type": "choice", "choices": ["none", "password"], "default": "none",
-    "help": "none: any client is let through (a SOCKS5 user name and password, if sent, are logged, not checked). password: SOCKS5 with a user name and password (RFC 1929) checked against this server's accounts (one without a password takes any). SOCKS4, which has no password, then gets through only as an account without one, named by its user id." }
+    "choice_info": [
+      { "value": "none", "title": "Anyone",
+        "help": "Clients go through without a name; a name and password sent anyway are only logged." },
+      { "value": "password", "title": "Accounts of this server",
+        "help": "Clients sign in with a name and password from this server's Accounts; an account without a password takes any." }
+    ],
+    "help": "SOCKS 4 has no password, only a user id: with accounts, a SOCKS 4 client gets through only as an account without a password, named by its user id." }
 ]

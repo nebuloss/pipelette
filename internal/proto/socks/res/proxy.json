@@ -1,0 +1,4 @@
+{
+  "client_type": "SOCKS 5",
+  "note": "SOCKS 4 and 4A clients work too: SOCKS 4 sends a user id and no password."
+}

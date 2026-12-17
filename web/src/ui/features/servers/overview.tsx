@@ -4,6 +4,7 @@ import type { Server } from '../../domain/server'
 import { serverHref } from '../../route'
 import { Card, InlineLink, Stat, StatGrid, Verbatim } from '../../primitives'
 import { ServerEmulationCard } from './emulation'
+import { ProxyCard } from './proxy'
 
 /**
  * /servers/<id>: the server's overview. Its state now, and the emulation
@@ -29,6 +30,7 @@ export function ServerOverview({
   return (
     <>
       <StatusCard server={server} />
+      {protocol?.proxy !== undefined && <ProxyCard server={server} />}
       {(protocol === undefined || protocol.runsEmulation) && (
         <ServerEmulationCard server={server} accounts={accounts} onSaved={onSaved} />
       )}

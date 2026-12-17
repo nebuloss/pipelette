@@ -3,7 +3,7 @@ import type { Tone } from '../styles/tone'
 import { LandingDraft } from './account'
 import { Address } from './address'
 import { KIND, type Catalog, type Extension } from './catalog'
-import { OptionsModel } from './options'
+import { OptionField, OptionsModel } from './options'
 
 /** What the server applies when a field is left out (model.Listener.Normalize). */
 export const SERVER_DEFAULTS = {
@@ -149,6 +149,31 @@ export class Server {
     if (field === undefined) return false
     const v = this.view.options?.[LOGIN_OPTION]
     return (v === undefined ? field.default : v) === false
+  }
+
+  /**
+   * Why nobody signs in on it, so its accounts go unused, when its
+   * protocol's account form says when (unused_if) and the options say so
+   * now: each such option, with its value now and the others that would
+   * use the accounts, as people read them. null: the accounts are used.
+   */
+  unusedAccounts(catalog: Catalog): { label: string; now: string; use: string[] }[] | null {
+    const p = catalog.extension(KIND.protocol, this.view.proto)
+    const when = p?.accountForm?.unused_if
+    if (p === undefined || when === undefined || when === null) return null
+    const out: { label: string; now: string; use: string[] }[] = []
+    for (const [name, want] of Object.entries(when)) {
+      const spec = p.info.options?.find((f) => f.name === name)
+      if (spec === undefined) return null
+      const f = new OptionField(spec)
+      const stored = this.view.options?.[name]
+      const now = stored === undefined ? f.zero : stored
+      if (JSON.stringify(now) !== JSON.stringify(want)) return null
+      const use =
+        f.type === 'bool' ? [f.valueTitle(!(want as boolean))] : (spec.choices ?? []).filter((c) => c !== want).map((c) => f.valueTitle(c))
+      out.push({ label: f.label, now: f.valueTitle(now), use })
+    }
+    return out.length > 0 ? out : null
   }
 
   /** The account connections run as with login off (the `account` option); '' when none is named. */
@@ -384,4 +409,39 @@ export function listeningLabel(addr: string): string {
   const [, host, port] = m
   if (host === '' || host === '[::]' || host === '::' || host === '0.0.0.0') return `all interfaces, port ${port}`
   return addr
+}
+
+/** A server as a proxy's Overview lists it: where its tunnels can lead. */
+export interface ProxyTarget {
+  server: Server
+  /** The port a client asks the proxy for: the bound one while it runs. */
+  port: string
+  /** Running now: a tunnel to its port reaches it. */
+  running: boolean
+}
+
+/**
+ * Where a proxy server's tunnels lead (server.Reach): every other server,
+ * by the port a client names; the running ones first, by port, then the
+ * others, which a tunnel reaches only once they run.
+ */
+export function proxyTargets(proxy: Server, all: readonly ListenerView[]): ProxyTarget[] {
+  const out = all
+    .filter((v) => v.id !== proxy.id)
+    .map((v) => {
+      const s = new Server(v)
+      return { server: s, port: s.endpoint.address.port, running: v.state === 'running' }
+    })
+  const num = (p: string) => (/^\d+$/.test(p) ? Number(p) : Number.MAX_SAFE_INTEGER)
+  return out.sort((a, b) => Number(b.running) - Number(a.running) || num(a.port) - num(b.port) || a.server.name.localeCompare(b.server.name))
+}
+
+/**
+ * The host a client on another machine names to reach a server: the one it
+ * is bound to, else (every interface) the host this page was opened at.
+ */
+export function clientHost(s: Server, pageHost: string): { host: string; guessed: boolean } {
+  const a = s.endpoint.address
+  if (!a.allInterfaces) return { host: a.host, guessed: false }
+  return { host: pageHost, guessed: true }
 }
