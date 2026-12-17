@@ -1,7 +1,8 @@
 # pipelette
 
-> A multi-protocol terminal test server: telnet, SSH, rlogin, raw TCP and
-> small services. Terminal emulators connect to it; everything behind the
+> A multi-protocol terminal test server: telnet (with TN3270 and TN5250),
+> SSH, HP NS/VT, raw TCP, FTP, SOCKS and HTTP CONNECT proxies to its own
+> servers, and small services. Terminal emulators connect to it; everything behind the
 > protocol (shell, files, accounts) is emulated. This is its admin API,
 > the one its web UI uses. Version {version}.
 
@@ -55,5 +56,8 @@
 
 ## Docs
 
+- docs/FEATURES.md in the repository: every feature in one page, with
+  recipes (a telnet server for PuTTY, SSH key only, an HP 3000, 3270 and
+  5250, login off, testing a client's proxy setting).
 - docs/CONFIGURATION.md in the repository: every option and endpoint.
 - https://github.com/nebuloss/pipelette

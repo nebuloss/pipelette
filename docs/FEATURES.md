@@ -1,0 +1,133 @@
+# pipelette features: what there is and how to use it
+
+The short tour, for a person or an agent who has to use pipelette, not
+change it. Every option is in [CONFIGURATION.md](CONFIGURATION.md); the
+admin API is described by `GET /api/openapi.json` and, in brief, by
+`GET /llms.txt` on a running server. Adding a feature:
+[EXTENDING.md](EXTENDING.md).
+
+## The model in five lines
+
+- A **server** (`listener` in the API) is one protocol on one address
+  and port, with its options. Servers and accounts live in the state
+  database and change live from the admin UI or API: no restart.
+- An **account** belongs to one server: a name and an optional password
+  (plus SSH keys on SSH). Without a password it logs on without one.
+- A session lands in an **emulation** (`backend` in the API): what runs
+  behind the protocol. The server may force one; otherwise each account
+  has its own (default: the shell).
+- The **terminal type** (TERM) decides how screens are drawn: the
+  client's when its protocol reports one (telnet, SSH), else the
+  server's, or a fixed one for every session (`term_force`).
+- Nothing reaches the host: the shell, files and programs are emulated,
+  and the proxies only reach pipelette's own servers.
+
+## Server types (protocols)
+
+`GET /api/catalog` gives each one's title, group, usual port and options.
+
+| Protocol | Usual port | What it is for |
+|---|---|---|
+| `telnet` | 2323 | Terminal sessions with telnet option negotiation (20 options: TTYPE, NAWS, NEW-ENVIRON, LINEMODE, BINARY, EOR...). Also carries IBM 3270 (TN3270, TN3270E) and 5250 block modes when the client's terminal type is an IBM one. Over the `tls` transport: telnets. |
+| `ssh` | 2222 | SSH-2 sessions, exec, SFTP, SCP, port forwarding, agent forwarding; algorithm profiles, host key sets, keyboard-interactive, banners. Passwords and keys. |
+| `hpvt` | 1570 | HP NS/VT host (HP 3000 virtual terminal): MPE logon (`HELLO USER.PIPELINE`), record and block-mode reads. Starts with terminal type `hp2392`. |
+| `raw` | 9000 | Plain bytes, no negotiation (netcat, a "raw" connection in PuTTY); optional getty login. |
+| `ftp` | 2121 | FTP on the session's in-memory files, passive only (PASV, EPSV). |
+| `socks`, `httpconnect` | 1080, 3128 | Proxies to pipelette's own servers: the port the client asks for picks the server, whatever the host. To test a client's proxy settings. |
+| `echo`, `discard`, `chargen`, `daytime`, `time` | 7007, 9009, 1919, 1313, 3737 | RFC 862-868 small services, no sessions. |
+
+The web terminal in the admin UI (and `POST /api/listeners/{id}/terminals`)
+opens on telnet, ssh, raw and hpvt: the protocols whose catalog entry has
+`server.terminal`.
+
+## Emulations (backends)
+
+| Backend | Lands in | Use it for |
+|---|---|---|
+| `shell` | an emulated shell: `ls`, `cat`, `cd`, `stty`, `keys`, `info`, `env`, `chargen`, `sleep`, `kermit`... (`help` lists them) | line editing, signals (^C), the line discipline, file transfer with Kermit, what the client negotiated (`info`) |
+| `menu` | a full-screen test menu: 16 test screens (attributes, colours 16/256/24-bit, line drawing, double-size lines, scrolling regions, insert/delete, soft labels, Unicode...), a key inspector, terminal identification, session info | checking how an emulator draws and which bytes its keys send |
+| `echo` | everything typed sent back, or as a hex dump (`hex`) | raw byte checks |
+| `mpe` | an HP 3000 MPE/iX command interpreter (`:` prompt, SHOWME, LISTF, SETVAR, `RUN TESTCC`, `RUN TESTREAD`) | HP terminals: carriage control, record reads (timed, echo off, binary, terminators) |
+| `forms` | a forms application: sign-on, menu, field and colour panels | 3270 and 5250 block mode (automatic on those telnet terminals), HP block mode on `hp2392`, character-mode forms on any other terminal |
+
+Each backend's `landing` in the catalog says what it emulates, its group,
+the device it needs (stream, record, form) and the terminal types it
+suits (`mpe`: `hp2392`).
+
+## Terminal types
+
+36 terminfo-based types in families (DEC, PC/xterm, Wyse, HP, IBM, Data
+General, Unisys, Stratus, Bull, Siemens, Wang, ICL...), with aliases:
+`GET /api/catalog`, kind `terminal`. The menu's screens draw with the
+session's type; a type marked "partial" in its summary lacks the modes
+named there.
+
+## Accounts and sign-in
+
+- Signs in with **Password**, **SSH key** (SSH only) or **Open** (no
+  password: the name alone).
+- Telnet and raw ask `login:`/`Password:` unless `login` is off; then
+  every connection runs as the account named in the server's `account`
+  option.
+- NS/VT: the account name is the MPE user; logon is
+  `HELLO NAME.PIPELINE`.
+- Proxies: `auth: none` lets anyone through; `password` checks the proxy
+  server's own accounts.
+
+## Watching and debugging
+
+- `GET /api/overview`: what runs. Monitor in the UI: live counts.
+- Sessions: `GET /api/listeners/{id}/sessions` (TERM asked and given,
+  size, environment, the proxy a session came through); watch one live
+  (WebSocket `/api/sessions/{sid}/watch`); disconnect it.
+- Logs per server, with debug level: `GET /api/listeners/{id}/logs`.
+  Connections (accepted, refused, through which proxy, reaching which
+  server): `GET /api/connections`.
+
+## Recipes
+
+Sign in first (a token: `Authorization: Bearer plt_...`, made in Settings
+→ API keys or with `pipelette token add NAME -scope full`). Ids below are
+the `id` or `uid` the API returns.
+
+**A telnet server for PuTTY, landing in the test menu:**
+
+```
+POST /api/listeners {"name":"putty-telnet","proto":"telnet","addr":":2323","enabled":true}
+POST /api/listeners/{id}/accounts {"name":"test","password":"secret","backend":"menu"}
+```
+
+Connect PuTTY (Telnet, port 2323), log in as `test`.
+
+**SSH with a key only:** create the account with
+`{"name":"zoe","keys":["ssh-ed25519 AAAA..."]}`: no password, so only the
+key signs in.
+
+**An HP 3000 for an HP terminal emulator:**
+
+```
+POST /api/listeners {"name":"hp","proto":"hpvt","addr":":1570","enabled":true,"backend":"mpe"}
+POST /api/listeners/{id}/accounts {"name":"manager","password":"secret"}
+```
+
+The client connects on 1570 and types `HELLO MANAGER.PIPELINE`. With
+`"backend":"forms"` instead, the session runs the forms in HP block mode.
+
+**IBM 3270 or 5250:** a telnet server; a 3270 client (x3270, s3270) or a
+5250 client (tn5250) sends an IBM terminal type and gets the sign-on
+panel and test panels in block mode.
+
+**A raw server straight into the shell, no login:** create the server
+and an open account (`{"name":"guest"}`), then `PUT /api/listeners/{id}`
+with the whole server (as `GET` returns it) and
+`"options":{"login":false,"account":"guest"}`.
+
+**Test a client's proxy setting:** a `socks` or `httpconnect` server, then
+in the client: proxy type SOCKS 5 or HTTP, proxy host and port = that
+server's; then connect to any host on the port of the pipelette server to
+reach. The proxy's Overview lists what it reaches.
+
+**Try a server without a client:** `POST /api/listeners/{id}/terminals`
+`{"account":"<account uid>"}`, then the WebSocket
+`/api/terminals/{tid}/attach` with an `Origin` header naming the admin
+host; send `{"t":"d","d":"info\r"}`, read binary frames.

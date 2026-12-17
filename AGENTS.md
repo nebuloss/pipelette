@@ -4,7 +4,10 @@ A multi-protocol terminal test server. Terminal emulators (PuTTY and
 others) connect over telnet, SSH, rlogin, raw TCP... and everything behind
 the protocol is emulated: no shell, no host account, no disk access.
 
-- **Read `PLAN.md`, `MODULES.md` and `docs/ARCHITECTURE.md` first.** They are the specification:
+- **To use pipelette** (set up servers, accounts, tests through the admin
+  API), read **`docs/FEATURES.md`**: every feature in one page, with
+  recipes.
+- **Read `PLAN.md`, `MODULES.md` and `docs/ARCHITECTURE.md` first** to change it. They are the specification:
   goals, the package layout, and the RFC each package implements.
 - **Record every deviation from the plan, with the reason, in
   `DECISIONS.md`.**

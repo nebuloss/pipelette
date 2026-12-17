@@ -1,8 +1,10 @@
 # pipelette
 
 A chatterbox for terminal emulators. One server speaks as many terminal
-protocols as possible (SSH, telnet, raw TCP, the classic small services,
-with rlogin, telnet over TLS, serial over telnet, SUPDUP and more to come),
+protocols as possible (SSH, telnet and telnet over TLS with TN3270 and
+TN5250, HP NS/VT, raw TCP, FTP, SOCKS and HTTP CONNECT proxies, the
+classic small services; rlogin, serial over telnet, SUPDUP and more to
+come),
 so that PuTTY and other emulators can be tested against it: negotiation,
 authentication, terminal types from VT52 to xterm, colours, line drawing,
 keyboard, file transfer, tunnels.
@@ -82,6 +84,7 @@ what to try and what to expect.
 
 | Document | Contents |
 |---|---|
+| [docs/FEATURES.md](docs/FEATURES.md) | every feature in one page and how to use it: server types, emulations, terminal types, accounts, recipes through the admin API |
 | [docs/TESTING.md](docs/TESTING.md) | testing an emulator: SSH, telnet, raw, rendering, what each check should show |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | every configuration field and option, the command line |
 | [docs/EXTENDING.md](docs/EXTENDING.md) | adding a protocol, backend, telnet option, shell command, terminal type or screen |
