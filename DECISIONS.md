@@ -3,6 +3,25 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-17: proxy servers explain themselves
+
+The owner, about the SOCKS and HTTP CONNECT pages: "its configuration
+page is not good and i dont understand. is it wired to other servers?"
+A proxy's Overview now says how a tunnel picks its server (by port,
+whatever the host; never outside pipelette), lists every other server it
+can reach by port (those not running greyed), and gives the client
+setting to copy. It is drawn from protocol metadata, not protocol names:
+`ServerMeta.proxy` (`res/proxy.json`: the client's proxy type as PuTTY
+names it, a note), present exactly for the proxy group. A choice option
+may describe its choices (`Field.choice_info`, a title and a sentence
+each), which the form shows as cards with the help as a secondary line:
+auth is "Anyone" / "Accounts of this server". An account form says when
+its accounts go unused (`unused_if`, in show_if's form); the Accounts
+page then says so rather than hiding. A tunnel's records say where it
+went: the target's connection has via `proxy` and `proxy_id`, the
+proxy's own `reached_id` (migration 013), and a session that came
+through a proxy is listed "through <proxy>".
+
 ## 2026-12-15: secure cookie, proxied connections' local address
 
 - **`admin.secure_cookie`** marks the sign-in cookie Secure; off by

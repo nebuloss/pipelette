@@ -199,9 +199,11 @@ for picks the running server listening on it; the host is logged and
 otherwise ignored. Nothing else is reachable: no open proxy, no outgoing
 connection. A proxy cannot reach itself.
 
+A proxy's Overview in the admin UI lists the servers it reaches and the client setting; its Connections name the server each tunnel reached.
+
 | Option | Default | Meaning |
 |---|---|---|
-| `auth` | `none` | `none`: anyone through (credentials sent are logged, not checked); `password`: SOCKS5 user name and password (RFC 1929) or HTTP Basic `Proxy-Authorization`, checked against this server's accounts (one without a password takes any, empty included). SOCKS4 has no password: it then gets through only when its user id names an account without one |
+| `auth` | `none` | `none` ("Anyone" in the admin UI): clients go through without a name; a name and password sent anyway are logged, not checked. `password` ("Accounts of this server"): a SOCKS5 user name and password (RFC 1929) or HTTP Basic `Proxy-Authorization`, checked against this server's accounts (one without a password takes any, empty included); an HTTP client without them is answered 407. SOCKS4 has no password: it then gets through only when its user id names an account without one |
 
 ### `echo`, `discard`, `chargen`, `daytime`, `time`
 
