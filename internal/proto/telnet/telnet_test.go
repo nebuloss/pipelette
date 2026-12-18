@@ -581,6 +581,23 @@ func TestNewEnvironPreferred(t *testing.T) {
 	c.Expect(sb(telnet.OptEnviron, telnet.SubSEND))
 }
 
+// CHARSET (RFC 2066) on a server whose set is ISO-8859-1: that set is
+// accepted under the name the client gives it, UTF-8 is not, and the
+// session's set stays the server's either way.
+func TestCharsetServerSetWins(t *testing.T) {
+	addr := plugintest.Start(t, model.Listener{Proto: "telnet", Charset: "iso-8859-1"})["telnet"]
+	c := dial(t, addr)
+	c.Send(neg(WILL, telnet.OptCharset))
+	c.Expect(neg(DO, telnet.OptCharset))
+	c.Send(sb(telnet.OptCharset, append([]byte{1}, ";UTF-8;latin1;ISO-8859-1"...)...))
+	c.Expect(sb(telnet.OptCharset, append([]byte{2}, "latin1"...)...))
+	c.Send(sb(telnet.OptCharset, append([]byte{1}, ";UTF-8;KOI8-R"...)...))
+	c.Expect(sb(telnet.OptCharset, 3))
+	login(c)
+	c.Send("echo caf\xe9\r\n")
+	c.Expect("caf\xe9\r\n")
+}
+
 // SEND-LOCATION (RFC 779): the location the client sends is recorded,
 // and an IP address in hex is decoded. CHARSET (RFC 2066): the client's
 // REQUEST gets ACCEPTED with UTF-8, a list without a known set REJECTED.

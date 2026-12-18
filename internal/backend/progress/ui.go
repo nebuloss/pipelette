@@ -41,7 +41,6 @@ type ui struct {
 	m     *matcher
 	dec   *term.Decoder
 	input chan []byte
-	cs    charset
 	cols  int
 	rows  int
 
@@ -123,7 +122,7 @@ func (u *ui) next() (event, error) {
 			if !ok {
 				return event{}, errGone
 			}
-			for _, k := range u.dec.Feed(u.cs.decode(b)) {
+			for _, k := range u.dec.Feed(b) {
 				u.m.push(k)
 			}
 		case <-escTimer:
@@ -151,7 +150,8 @@ func ignore(err error) error {
 	return err
 }
 
-// text writes s at the cursor in the session's character set.
+// text writes s at the cursor; the session sends it in its character
+// set (Progress's -cpstream is the server's character set).
 func (u *ui) text(s string) error {
 	ascii := true
 	for i := 0; i < len(s); i++ {
@@ -164,12 +164,12 @@ func (u *ui) text(s string) error {
 		return u.w.Text(s)
 	}
 	// The terminal profile's writer sends only ASCII to a terminal it
-	// does not know as UTF-8; the client's character set (-cpstream)
-	// decides here.
+	// does not know as UTF-8 in a UTF-8 session; the character set
+	// decides here, as -cpstream does.
 	if err := u.w.Flush(); err != nil {
 		return err
 	}
-	_, err := u.s.Write(u.cs.encode(s))
+	_, err := u.s.Write([]byte(s))
 	return err
 }
 

@@ -120,8 +120,6 @@ type Options struct {
 	// KeyTable is the PROTERMCAP entry whose key functions apply:
 	// "auto" (the terminal type's), or an entry's name.
 	KeyTable string `json:"key_table,omitempty"`
-	// Charset is the code page sent and read (Progress's -cpstream).
-	Charset string `json:"charset,omitempty"`
 	// LineDrawing draws the frames: "line-drawing" (the terminal's
 	// alternate character set), "ascii", "unicode".
 	LineDrawing string `json:"line_drawing,omitempty"`
@@ -154,7 +152,7 @@ func init() {
 			Terms:    []string{"vt220", "xterm", "putty", "vt100", "linux"},
 		},
 	}, func(raw json.RawMessage) (plugin.Backend, error) {
-		o := Options{FallbackTerm: "vt220", KeyTable: "auto", Charset: "utf-8", LineDrawing: "line-drawing",
+		o := Options{FallbackTerm: "vt220", KeyTable: "auto", LineDrawing: "line-drawing",
 			NumericFormat: "european", DateFormat: "dmy", EscTimeoutMs: 50}
 		if err := plugin.DecodeOptions(raw, &o); err != nil {
 			return nil, err
@@ -172,9 +170,6 @@ func (o Options) check() error {
 	}
 	if o.KeyTable != "auto" && keyData.Entries[o.KeyTable] == nil {
 		return fmt.Errorf("key_table %q: auto or a PROTERMCAP entry (%s)", o.KeyTable, strings.Join(entryNames(), ", "))
-	}
-	if _, err := newCharset(o.Charset); err != nil {
-		return err
 	}
 	switch {
 	case o.LineDrawing != "line-drawing" && o.LineDrawing != "ascii" && o.LineDrawing != "unicode":
@@ -217,8 +212,7 @@ func (b *Backend) Run(ctx context.Context, s *session.Session) error {
 	defer ld.SetModes(saved)
 	ld.SetModes(ldisc.MakeRaw(saved))
 
-	cs, _ := newCharset(b.o.Charset)
-	u := &ui{ctx: ctx, s: s, o: b.o, input: make(chan []byte, 16), cs: cs}
+	u := &ui{ctx: ctx, s: s, o: b.o, input: make(chan []byte, 16)}
 	p, exact := term.Lookup(s.Term())
 	switch {
 	case p == nil:
@@ -779,14 +773,15 @@ func (a *app) charsetPage() error {
 	u := a.u
 	draw := func() error {
 		var lines []string
-		lines = append(lines, msg("charset.current", "charset", u.cs.name, "lines", u.o.LineDrawing,
+		cs := u.s.Charset()
+		lines = append(lines, msg("charset.current", "charset", cs.Name, "lines", u.o.LineDrawing,
 			"term", u.s.Term(), "profile", u.prof.Info().Name, "cols", fmt.Sprint(u.cols), "rows", fmt.Sprint(u.rows)))
 		for _, l := range strings.Split(msg("charset.samples"), "\n") {
 			lines = append(lines, l)
 		}
 		var missing []string
 		for _, r := range msg("charset.check") {
-			if r != ' ' && !u.cs.has(r) {
+			if r != ' ' && !cs.Has(r) {
 				missing = append(missing, string(r))
 			}
 		}
@@ -796,7 +791,8 @@ func (a *app) charsetPage() error {
 			lines = append(lines, msg("charset.complete"))
 		}
 		var hex []string
-		for _, c := range u.cs.encode(msg("charset.byte-sample")) {
+		sample, _ := cs.EncodeString(msg("charset.byte-sample"))
+		for _, c := range sample {
 			hex = append(hex, fmt.Sprintf("%02x", c))
 		}
 		lines = append(lines, msg("charset.bytes", "sample", msg("charset.byte-sample"), "hex", strings.Join(hex, " ")))

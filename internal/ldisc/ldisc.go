@@ -81,6 +81,7 @@ type Discipline struct {
 	out      io.Writer
 	col      int
 	rawInput bool // SetRawInput: bytes go to Read untouched
+	utf8Text bool // SetUTF8Text: erase whole UTF-8 characters, whatever IUTF8
 }
 
 // New returns a discipline writing to out with modes m. onSignal, if not
@@ -210,6 +211,17 @@ func (l *Discipline) SetRawInput(on bool) {
 		l.cond.Broadcast()
 	}
 	l.rawInput = on
+}
+
+// SetUTF8Text says the text it carries is UTF-8 whatever IUTF8 says:
+// the session translates a single-byte character set on the wire into
+// UTF-8 (package charset), so one character typed is one UTF-8
+// character here, and ERASE removes it whole, as a tty without IUTF8
+// removes one byte of a single-byte set.
+func (l *Discipline) SetUTF8Text(on bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.utf8Text = on
 }
 
 // input handles one byte with l.mu held, appending what must be echoed.
@@ -370,7 +382,7 @@ func (l *Discipline) lastChar() int {
 	if n == 0 {
 		return 0
 	}
-	if !l.modes.Has(IUTF8) {
+	if !l.modes.Has(IUTF8) && !l.utf8Text {
 		return 1
 	}
 	_, size := utf8.DecodeLastRune(l.line)

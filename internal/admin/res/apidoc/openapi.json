@@ -1738,6 +1738,11 @@
      "term_force": {
       "type": "boolean",
       "description": "Every session gets term, whatever the client asks for (telnet TTYPE, SSH pty request)."
+     },
+     "charset": {
+      "type": "string",
+      "default": "utf-8",
+      "description": "The character set the host sends and reads on the wire, for every session whose account has none of its own: a character set of the catalog (kind charset) by id, PuTTY's name or an alias (stored as the id): utf-8, iso-8859-1, iso-8859-15, cp437, cp850, cp1252, koi8-r, hp-roman8, dec-mcs, mac-roman... The client's Remote character set must be the same."
      }
     },
     "required": [
@@ -1841,6 +1846,10 @@
      "term": {
       "type": "string",
       "description": "The TERM its sessions get when the client sends none; empty: the server's."
+     },
+     "charset": {
+      "type": "string",
+      "description": "The character set of its sessions, over the server's (id, PuTTY name or alias; stored as the id); empty: the server's."
      }
     },
     "description": "An account: a name and an optional password, SSH keys where the protocol takes them. Never the hash."
@@ -1873,6 +1882,10 @@
      "term": {
       "type": "string",
       "description": "The TERM its sessions get when the client sends none; empty: the server's."
+     },
+     "charset": {
+      "type": "string",
+      "description": "The character set of its sessions, over the server's (id, PuTTY name or alias; stored as the id); empty: the server's."
      }
     },
     "required": [
@@ -1897,6 +1910,10 @@
      "term": {
       "type": "string",
       "description": "The TERM its sessions get when the client sends none; empty: the server's."
+     },
+     "charset": {
+      "type": "string",
+      "description": "The character set of its sessions, over the server's (id, PuTTY name or alias; stored as the id); empty: the server's."
      }
     }
    },
@@ -2292,7 +2309,28 @@
          "items": {
           "type": "string"
          },
-         "description": "A terminal type's other TERM values."
+         "description": "A terminal type's other TERM values; a character set's other names."
+        },
+        "charset": {
+         "type": "object",
+         "description": "For a character set: how it is named.",
+         "properties": {
+          "name": {
+           "type": "string",
+           "description": "PuTTY's name for it (Remote character set, LineCodePage): ISO-8859-1, CP850, HP ROMAN8."
+          },
+          "title": {
+           "type": "string"
+          },
+          "group": {
+           "type": "string",
+           "description": "The heading it is listed under (the kind's charset_groups)."
+          },
+          "utf8": {
+           "type": "boolean",
+           "description": "UTF-8; every other set has one byte per character."
+          }
+         }
         },
         "features": {
          "type": "array",
@@ -2360,6 +2398,21 @@
          "type": "string"
         },
         "summary": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "charset_groups": {
+      "type": "array",
+      "description": "For the charset kind: the character set groups, in display order.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "title": {
          "type": "string"
         }
        }
@@ -2592,6 +2645,18 @@
      "requested_term": {
       "type": "string",
       "description": "The TERM the client asked for, when it sent one."
+     },
+     "charset": {
+      "type": "string",
+      "description": "The character set the session sends and reads (a charset id)."
+     },
+     "charset_missing": {
+      "type": "integer",
+      "description": "Characters sent as ? because the set lacks them."
+     },
+     "charset_undefined": {
+      "type": "integer",
+      "description": "Bytes received that the set leaves undefined (read as U+FFFD)."
      },
      "proxy": {
       "type": "string",

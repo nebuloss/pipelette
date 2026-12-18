@@ -25,7 +25,7 @@ func TestOptionsDescribed(t *testing.T) {
 func TestBadOptions(t *testing.T) {
 	for _, o := range []string{
 		`{"fallback_term":"nosuch"}`, `{"esc_timeout_ms":0}`, `{"key_table":"wy60"}`,
-		`{"charset":"ebcdic"}`, `{"line_drawing":"dots"}`, `{"numeric_format":"swiss"}`,
+		`{"charset":"iso-8859-1"}`, `{"line_drawing":"dots"}`, `{"numeric_format":"swiss"}`,
 		`{"date_format":"ymd"}`, `{"unknown":1}`,
 	} {
 		if err := plugintest.Prepare(t, model.Listener{Name: "t", Proto: "telnet", Addr: "127.0.0.1:0", Backend: "progress", BackendOptions: json.RawMessage(o)}); err == nil {
@@ -33,7 +33,7 @@ func TestBadOptions(t *testing.T) {
 		}
 	}
 	if err := plugintest.Prepare(t, model.Listener{Name: "t", Proto: "telnet", Addr: "127.0.0.1:0", Backend: "progress",
-		BackendOptions: json.RawMessage(`{"key_table":"vt220","charset":"iso-8859-15","line_drawing":"ascii","numeric_format":"american","date_format":"mdy"}`)}); err != nil {
+		BackendOptions: json.RawMessage(`{"key_table":"vt220","line_drawing":"ascii","numeric_format":"american","date_format":"mdy"}`)}); err != nil {
 		t.Errorf("good options refused: %v", err)
 	}
 }

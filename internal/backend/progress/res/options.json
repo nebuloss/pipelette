@@ -10,8 +10,6 @@
       { "value": "linux", "title": "linux", "help": "F1-F5 as the Linux console sends them (ESC [ [ A ...)." }
     ],
     "help": "Which PROTERMCAP entry binds the key functions, as Progress chooses it by TERM. Every entry ends with the version 7 bindings (Ctrl-X GO, Ctrl-E END-ERROR, ESC ? HELP...)." },
-  { "name": "charset", "label": "Character set", "type": "choice", "choices": ["utf-8", "iso-8859-1", "iso-8859-15"], "default": "utf-8",
-    "help": "The code page sent and read, as Progress's -cpstream: the client's remote character set must match. ISO 8859-1 has no € and no œ (shown as ?); ISO 8859-15 has both." },
   { "name": "line_drawing", "label": "Frame borders", "type": "choice", "choices": ["line-drawing", "ascii", "unicode"], "default": "line-drawing",
     "help": "line-drawing: the terminal's alternate character set (DEC Special Graphics), ASCII + - | when its type has none; ascii: always + - |; unicode: box drawing characters, with the utf-8 character set." },
   { "name": "numeric_format", "label": "Numbers", "type": "choice", "choices": ["european", "american"], "default": "european",

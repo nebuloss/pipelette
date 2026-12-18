@@ -128,11 +128,17 @@ func kermitCmd(c *Context) int {
 	cfg.Log = c.S.Log()
 	cfg.Interrupted = c.Interrupted
 	var res kermit.Result
+	// Packets are bytes, not text: the wire's own, whatever the
+	// session's character set.
+	c.S.SetWireInput(true)
+	c.S.SetWireOutput(true)
 	if send {
 		res = kermit.Send(port, cfg, sources)
 	} else {
 		res = kermit.Receive(port, cfg, &vfsSink{c: c, fs: fsys})
 	}
+	c.S.SetWireInput(false)
+	c.S.SetWireOutput(false)
 	ld.SetReadDeadline(time.Time{})
 	ld.SetModes(saved)
 

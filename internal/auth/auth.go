@@ -35,8 +35,11 @@ type User struct {
 	BackendOptions json.RawMessage
 	// Term is the TERM a session gets when the client sends none.
 	Term string
-	hash string
-	keys [][]byte // wire form of Keys, for comparison
+	// Charset is the account's character set (a charset id); empty: the
+	// server's.
+	Charset string
+	hash    string
+	keys    [][]byte // wire form of Keys, for comparison
 }
 
 // HasPassword reports whether the account has a password of its own.
@@ -99,6 +102,7 @@ func build(a model.Account) (User, error) {
 		Backend:        a.Backend,
 		BackendOptions: a.BackendOptions,
 		Term:           a.Term,
+		Charset:        a.Charset,
 		hash:           a.Password,
 	}
 	for i, k := range a.Keys {

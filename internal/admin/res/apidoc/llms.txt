@@ -29,7 +29,16 @@
   usual port, whether it runs an emulation and reports the client's
   terminal type, starting terminal type). A terminal type's `family`
   is the heading it is listed under (the kind's `families`, in order),
-  with its `aliases` and the `features` it can draw.
+  with its `aliases` and the `features` it can draw. A character set
+  (kind `charset`) has its `charset`: PuTTY's `name` for it (Remote
+  character set, LineCodePage), `title`, `group` (the kind's
+  `charset_groups`).
+- Character set: a server's `charset` (default `utf-8`; `iso-8859-1`,
+  `cp850`, `koi8-r`, `hp-roman8`...: any name or alias of the catalog,
+  stored as its id) is what every session sends and reads on the wire;
+  an account's `charset` overrides it (empty: the server's). The client's
+  Remote character set must be the same. Sessions report theirs
+  (`charset`, with `charset_missing`: characters sent as `?`).
 - Servers: GET /api/listeners; POST /api/listeners
   `{"name","proto","addr":":2323","enabled":true}`; PUT /api/listeners/{id}/enabled
   `{"enabled":false}`; DELETE /api/listeners/{id}

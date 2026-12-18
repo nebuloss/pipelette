@@ -23,6 +23,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -350,6 +351,12 @@ func (s *Server) runBackend(lc model.Listener) func(context.Context, *session.Se
 		}
 		// The account's TERM, when the client sent none.
 		sess.SetDefaultTerm(u.Term)
+		// The account's character set, over the server's.
+		if u.Charset != "" {
+			if cs, ok := charset.Lookup(u.Charset); ok && cs != sess.Charset() {
+				sess.SetCharset(cs)
+			}
+		}
 		sess.SetFact("backend", name)
 		return b.Run(ctx, sess)
 	}

@@ -7,6 +7,7 @@ import (
 	"net"
 
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -148,6 +149,13 @@ func (e Env) NewSession(p session.Params) *session.Session {
 		p.Term = e.Listener.Term
 	default:
 		p.TermRequested = p.Term
+	}
+	if p.Charset == nil {
+		p.Charset, _ = charset.Lookup(e.Listener.Charset)
+	}
+	if a, ok := p.Remote.(*auth.SignedInAddr); ok && a.OnCharset != nil && p.OnCharset == nil {
+		// The admin terminal decodes what the session sends.
+		p.OnCharset = a.OnCharset
 	}
 	if p.OnUser == nil && e.SignedIn != nil && p.Remote != nil {
 		remote := p.Remote

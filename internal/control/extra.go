@@ -42,12 +42,17 @@ func (c *Control) loadSwitches(ctx context.Context) error {
 // servers a transport, protocol or backend serves are opened again with
 // it: turned off, they show why they stopped; turned on, they start.
 // Other kinds (shell commands, telnet options, terminals, screens) apply
-// to the next session.
+// to the next session. Transports and character sets have no switch.
 func (c *Control) SetExtension(ctx context.Context, kind, name string, on bool) error {
 	// The transport has no switch: plain TCP is the only one, and turning
 	// it off would only stop every server.
 	if kind == plugin.Transports.Kind() {
 		return invalid(errors.New("transports are always on"))
+	}
+	// Nor the character sets: a server's set is what its clients are
+	// set to, and the session layer has no "off" to fall back to.
+	if kind == plugin.Charsets.Kind() {
+		return invalid(errors.New("character sets are always on"))
 	}
 	l := lister(kind)
 	if l == nil {

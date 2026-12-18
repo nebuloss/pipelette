@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/termio"
 	"github.com/nebuloss/pipelette/internal/vfs"
@@ -103,6 +104,12 @@ type Params struct {
 	// reads records natively (NS/VT). Else termio.Stream does, on the
 	// line discipline.
 	Driver termio.Driver
+	// Charset is the character set the host sends and reads on the wire
+	// (translator); nil is UTF-8.
+	Charset *charset.Set
+	// OnCharset, if set, is told the character set at the start and at
+	// each change (the admin UI's terminal follows it).
+	OnCharset func(*charset.Set)
 }
 
 var lastID atomic.Uint64
@@ -116,6 +123,7 @@ type Session struct {
 	log     *slog.Logger
 	events  chan Event
 	mirror  *mirror
+	tr      *translator
 	stream  *termio.Stream
 
 	mu      sync.Mutex
@@ -174,11 +182,13 @@ func New(p Params) *Session {
 	if p.Remote != nil {
 		s.log = s.log.With("remote", p.Remote.String())
 	}
-	s.mirror = &mirror{out: p.Output}
+	s.tr = &translator{out: p.Output}
+	s.mirror = &mirror{out: s.tr}
 	s.ld = ldisc.New(s.mirror, modes, func(sig ldisc.Signal) {
 		s.post(Event{Kind: EventSignal, Name: string(sig)})
 	})
 	s.stream = &termio.Stream{LD: s.ld, Out: s.mirror}
+	s.SetCharset(p.Charset)
 	return s
 }
 
@@ -197,8 +207,9 @@ func (s *Session) Done() <-chan struct{}       { return s.done }
 func (s *Session) Read(p []byte) (int, error)  { return s.ld.Read(p) }
 func (s *Session) Write(p []byte) (int, error) { return s.ld.Write(p) }
 
-// Input feeds bytes received from the client.
-func (s *Session) Input(p []byte) { s.ld.Input(p) }
+// Input feeds bytes received from the client, in the session's
+// character set.
+func (s *Session) Input(p []byte) { s.ld.Input(s.tr.decode(p)) }
 
 // CloseInput says the client will send nothing more; output continues.
 func (s *Session) CloseInput() { s.ld.CloseInput() }
@@ -352,7 +363,11 @@ func (s *Session) Break() {
 // reads the session as a stream.
 func (s *Session) ReadRecord(ctx context.Context, o termio.ReadOpts) (termio.Record, error) {
 	if s.p.Driver != nil {
-		return s.p.Driver.ReadRecord(ctx, o)
+		rec, err := s.p.Driver.ReadRecord(ctx, o)
+		if !o.Binary {
+			rec.Data = s.tr.decode(rec.Data)
+		}
+		return rec, err
 	}
 	return s.stream.ReadRecord(ctx, o)
 }
@@ -360,7 +375,13 @@ func (s *Session) ReadRecord(ctx context.Context, o termio.ReadOpts) (termio.Rec
 // WriteRecord displays one record with MPE carriage control.
 func (s *Session) WriteRecord(data []byte, cc termio.CarriageControl) error {
 	if s.p.Driver != nil {
-		if err := s.p.Driver.WriteRecord(data, cc); err != nil {
+		wire := data
+		if cs := s.Charset(); !cs.UTF8() && !s.tr.wireOut.Load() {
+			var n int
+			wire, n = cs.Encode(nil, data)
+			s.tr.missing.Add(int64(n))
+		}
+		if err := s.p.Driver.WriteRecord(wire, cc); err != nil {
 			return err
 		}
 		s.mirror.observe(cc.Frame(data))

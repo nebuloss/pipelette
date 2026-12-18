@@ -7,8 +7,15 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
+
+// charsetWriter is a writer whose text is translated below into a
+// character set of the host's (a session: package charset). A terminal
+// type without UTF-8 then gets the characters of that set, not only
+// ASCII.
+type charsetWriter interface{ Charset() *charset.Set }
 
 // capWriter draws through a profile's capabilities.
 type capWriter struct {
@@ -140,6 +147,10 @@ func (c *capWriter) Text(s string) error {
 				c.buf.WriteByte('?')
 			}
 		}
+	case !c.p.utf8 && c.eightBit():
+		// The session sends a single-byte set: it turns the characters
+		// it lacks into '?'.
+		c.buf.WriteString(s)
 	case !c.p.utf8:
 		// No UTF-8: ASCII only, anything else shows as '?'.
 		for _, r := range s {
@@ -153,6 +164,13 @@ func (c *capWriter) Text(s string) error {
 		c.buf.WriteString(s)
 	}
 	return nil
+}
+
+// eightBit reports whether the writer's text goes out in a single-byte
+// character set.
+func (c *capWriter) eightBit() bool {
+	cw, ok := c.w.(charsetWriter)
+	return ok && cw.Charset() != nil && !cw.Charset().UTF8()
 }
 
 func (c *capWriter) ResetAttr() error {

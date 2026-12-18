@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -57,7 +58,9 @@ func init() {
 type Backend struct{ o Options }
 
 // Run puts the line discipline in raw mode and echoes until the session
-// ends. In hex mode, three ^D in a row end it.
+// ends. In hex mode, three ^D in a row end it; the dump shows the bytes
+// on the wire, whatever the session's character set, and what each
+// character beyond ASCII is in that set.
 func (b Backend) Run(ctx context.Context, s *session.Session) error {
 	ld := s.LD()
 	saved := ld.Modes()
@@ -67,6 +70,8 @@ func (b Backend) Run(ctx context.Context, s *session.Session) error {
 		// Keep output processing so dump lines end properly.
 		raw.Set(ldisc.OPOST|ldisc.ONLCR, true)
 		fmt.Fprint(s, hexIntro)
+		s.SetWireInput(true)
+		defer s.SetWireInput(false)
 	}
 	ld.SetModes(raw)
 	buf := make([]byte, 4096)
@@ -83,6 +88,9 @@ func (b Backend) Run(ctx context.Context, s *session.Session) error {
 			continue
 		}
 		fmt.Fprint(s, Dump(buf[:n]))
+		for _, l := range charset.Describe(buf[:n], s.Charset()) {
+			fmt.Fprintf(s, "  %s\n", l)
+		}
 		for _, c := range buf[:n] {
 			if c == 0x04 {
 				eofs++

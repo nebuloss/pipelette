@@ -17,6 +17,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/secret"
 )
 
@@ -25,6 +26,7 @@ const (
 	DefaultTransport = "tcp"
 	DefaultBackend   = "shell"
 	DefaultTerm      = "vt100"
+	DefaultCharset   = "utf-8"
 	DefaultMaxConns  = 32
 )
 
@@ -51,6 +53,10 @@ type Listener struct {
 	// the TERM of every session, whatever the client asks for.
 	Term      string `json:"term"`
 	TermForce bool   `json:"term_force"`
+	// Charset is the character set the host sends and reads on the
+	// wire (package charset: "utf-8", "iso-8859-1", "cp850"...); every
+	// session's unless its account has its own.
+	Charset string `json:"charset"`
 	// MaxConns bounds concurrent connections.
 	MaxConns int `json:"max_conns"`
 }
@@ -70,6 +76,10 @@ func (l *Listener) Normalize() {
 	}
 	if l.Term == "" {
 		l.Term = DefaultTerm
+	}
+	l.Charset = normalCharset(l.Charset)
+	if l.Charset == "" {
+		l.Charset = DefaultCharset
 	}
 	l.Options = compact(l.Options)
 	l.TransportOptions = compact(l.TransportOptions)
@@ -91,6 +101,9 @@ func (l Listener) Validate() error {
 	}
 	if l.MaxConns < 0 {
 		errs = append(errs, errors.New("max_conns is negative"))
+	}
+	if _, err := charset.Check(l.Charset); err != nil {
+		errs = append(errs, fmt.Errorf("charset: %w", err))
 	}
 	for _, f := range []struct {
 		name string
@@ -127,6 +140,9 @@ type Account struct {
 	// Term is the TERM its sessions get when the client sends none, over
 	// the server's; empty: the server's.
 	Term string `json:"term,omitempty"`
+	// Charset is the character set of its sessions, over the server's;
+	// empty: the server's.
+	Charset string `json:"charset,omitempty"`
 }
 
 // Key is one SSH public key of an account.
@@ -139,6 +155,7 @@ type Key struct {
 // Normalize trims what the user typed.
 func (a *Account) Normalize() {
 	a.Name = strings.TrimSpace(a.Name)
+	a.Charset = normalCharset(a.Charset)
 	a.BackendOptions = compact(a.BackendOptions)
 	for i := range a.Keys {
 		a.Keys[i].Line = strings.TrimSpace(a.Keys[i].Line)
@@ -160,7 +177,26 @@ func (a Account) Validate() error {
 	if err := CheckObject(a.BackendOptions); err != nil {
 		errs = append(errs, fmt.Errorf("backend_options: %w", err))
 	}
+	if a.Charset != "" {
+		if _, err := charset.Check(a.Charset); err != nil {
+			errs = append(errs, fmt.Errorf("charset: %w", err))
+		}
+	}
 	return errors.Join(errs...)
+}
+
+// normalCharset stores a character set by its id, whatever name or
+// alias was given ("ISO-8859-1", "latin1": "iso-8859-1"); a name no set
+// has is kept for Validate to report.
+func normalCharset(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	if id, err := charset.Check(name); err == nil {
+		return id
+	}
+	return name
 }
 
 // Open reports an account that logs on without a password: it has

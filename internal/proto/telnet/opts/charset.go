@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"strings"
 
+	sets "github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 )
 
 // CHARSET (RFC 2066): accepted when the client asks (WILL or DO), not
-// offered. A client's REQUEST <sep> name <sep> name... is answered
-// ACCEPTED with the first name the server knows (UTF-8 preferred), or
-// REJECTED; translation tables (TTABLE) are declined. The choice is the
-// fact telnet.charset.value; pipelette's text is UTF-8 or ASCII either
-// way, so nothing else changes.
+// offered. The server's character set (the session's, package charset)
+// wins: a client's REQUEST <sep> name <sep> name... is answered ACCEPTED
+// with the name it gave the session's set under (any of the set's names
+// or aliases: "ISO-8859-1", "latin1"), or REJECTED when the list lacks
+// it; the session's set never changes for the client, since pipelette
+// plays a host whose set is fixed. Translation tables (TTABLE) are
+// declined. The choice is the fact telnet.charset.value.
 func init() {
 	telnet.Register(plugin.Info{
 		Name:     "charset",
@@ -36,9 +39,6 @@ const (
 	csTTableRejected = 5
 	csTTableIs       = 4
 )
-
-// knownCharsets are what the server takes, best first.
-var knownCharsets = []string{"UTF-8", "US-ASCII", "ISO-8859-1"}
 
 type charset struct{ c *telnet.Conn }
 
@@ -71,16 +71,18 @@ func (cs *charset) request(b []byte) {
 	sep := string(b[:1])
 	offered := strings.Split(string(b[1:]), sep)
 	cs.c.SetFact("charset.offered", strings.Join(offered, " "))
-	for _, k := range knownCharsets {
-		for _, o := range offered {
-			if strings.EqualFold(strings.TrimSpace(o), k) {
-				cs.c.Log().Info("Agreed a telnet character set", "charset", o)
-				cs.c.SetFact("charset.value", o)
-				cs.c.SendSub(telnet.OptCharset, append([]byte{csAccepted}, o...)...)
-				return
-			}
+	host := sets.UTF8Set()
+	if sess := cs.c.Session(); sess != nil {
+		host = sess.Charset()
+	}
+	for _, o := range offered {
+		if set, ok := sets.Lookup(strings.TrimSpace(o)); ok && strings.TrimSpace(o) != "" && set == host {
+			cs.c.Log().Info("Agreed a telnet character set", "charset", o)
+			cs.c.SetFact("charset.value", o)
+			cs.c.SendSub(telnet.OptCharset, append([]byte{csAccepted}, o...)...)
+			return
 		}
 	}
-	cs.c.Log().Info("Refused the telnet character sets offered", "offered", strings.Join(offered, " "))
+	cs.c.Log().Info("Refused the telnet character sets offered: the server's is not among them", "offered", strings.Join(offered, " "), "charset", host.ID)
 	cs.c.SendSub(telnet.OptCharset, csRejected)
 }

@@ -41,10 +41,16 @@ type sessionView struct {
 	Term        string `json:"term,omitempty"`
 	// RequestedTerm is the TERM the client asked for, when it differs or
 	// the server forces its own.
-	RequestedTerm string    `json:"requested_term,omitempty"`
-	Cols          int       `json:"cols"`
-	Rows          int       `json:"rows"`
-	Started       time.Time `json:"started"`
+	RequestedTerm string `json:"requested_term,omitempty"`
+	// Charset is the character set the session sends and reads (a
+	// charset id); CharsetMissing counts the characters sent as '?',
+	// CharsetUndefined the bytes received that the set leaves undefined.
+	Charset          string    `json:"charset"`
+	CharsetMissing   int64     `json:"charset_missing,omitempty"`
+	CharsetUndefined int64     `json:"charset_undefined,omitempty"`
+	Cols             int       `json:"cols"`
+	Rows             int       `json:"rows"`
+	Started          time.Time `json:"started"`
 	// Proxy and ProxyUID name the proxy server the session came through;
 	// absent for a direct one.
 	Proxy    string `json:"proxy,omitempty"`
@@ -76,6 +82,8 @@ func viewOfSession(s *session.Session, uid string) sessionView {
 	}
 	z := s.Size()
 	v.Cols, v.Rows = z.Cols, z.Rows
+	v.Charset = s.Charset().ID
+	v.CharsetMissing, v.CharsetUndefined = s.CharsetCounts()
 	return v
 }
 

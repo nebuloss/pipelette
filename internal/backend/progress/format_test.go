@@ -134,28 +134,3 @@ func TestLogicalAndCharacter(t *testing.T) {
 		}
 	}
 }
-
-func TestCharsets(t *testing.T) {
-	l1, _ := newCharset("iso-8859-1")
-	l15, _ := newCharset("iso-8859-15")
-	u8, _ := newCharset("utf-8")
-	for _, tc := range []struct {
-		cs   charset
-		in   string
-		want string
-	}{
-		{l1, "é€œ", "\xe9??"},
-		{l15, "é€œ¤", "\xe9\xa4\xbd?"},
-		{u8, "é€", "é€"},
-	} {
-		if got := string(tc.cs.encode(tc.in)); got != tc.want {
-			t.Errorf("%s %q: %q, want %q", tc.cs.name, tc.in, got, tc.want)
-		}
-	}
-	if got := string(l15.decode([]byte("a\xe9\xa4\x1b["))); got != "aé€\x1b[" {
-		t.Errorf("decode %q", got)
-	}
-	if got := string(l1.decode([]byte("\x9b"))); got != "\x9b" {
-		t.Errorf("C1 decoded: %q", got)
-	}
-}

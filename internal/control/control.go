@@ -445,11 +445,13 @@ type NewAccount struct {
 	Backend        string          `json:"backend"`
 	BackendOptions json.RawMessage `json:"backend_options"`
 	Term           string          `json:"term"`
+	// Charset is the account's character set; empty: the server's.
+	Charset string `json:"charset"`
 }
 
 // CreateAccount validates, stores and activates an account.
 func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccount) (AccountView, error) {
-	a := model.Account{Listener: listener, Name: n.Name, Backend: n.Backend, BackendOptions: n.BackendOptions, Term: strings.TrimSpace(n.Term)}
+	a := model.Account{Listener: listener, Name: n.Name, Backend: n.Backend, BackendOptions: n.BackendOptions, Term: strings.TrimSpace(n.Term), Charset: n.Charset}
 	for _, k := range n.Keys {
 		if strings.TrimSpace(k) != "" {
 			a.Keys = append(a.Keys, model.Key{Line: k})
@@ -489,14 +491,19 @@ type AccountChange struct {
 	Backend        *string          `json:"backend"`
 	BackendOptions *json.RawMessage `json:"backend_options"`
 	Term           *string          `json:"term"`
+	Charset        *string          `json:"charset"`
 }
 
-// UpdateAccount changes an account's name, emulation and terminal type.
+// UpdateAccount changes an account's name, emulation, terminal type and
+// character set.
 // The account a login-off server runs as keeps its name (accountInUse).
 func (c *Control) UpdateAccount(ctx context.Context, id int64, ch AccountChange) (AccountView, error) {
 	return c.changeAccount(ctx, id, func(a *model.Account) error {
 		if ch.Term != nil {
 			a.Term = strings.TrimSpace(*ch.Term)
+		}
+		if ch.Charset != nil {
+			a.Charset = *ch.Charset
 		}
 		if ch.Name != nil {
 			a.Name = *ch.Name
@@ -636,6 +643,9 @@ type Kind struct {
 	// Families, for the terminal types, are the headings they are listed
 	// under, in display order (plugin.TerminalFamilies).
 	Families []plugin.FamilyInfo `json:"families,omitempty"`
+	// CharsetGroups, for the character sets, are the headings they are
+	// listed under, in display order (plugin.CharsetGroups).
+	CharsetGroups []plugin.CharsetGroup `json:"charset_groups,omitempty"`
 }
 
 // Catalog lists every registry: what can be chosen in a listener or an
@@ -652,6 +662,9 @@ func (c *Control) Catalog() []Kind {
 		}
 		if l.Kind() == term.Profiles.Kind() {
 			k.Families = plugin.TerminalFamilies
+		}
+		if l.Kind() == plugin.Charsets.Kind() {
+			k.CharsetGroups = plugin.CharsetGroups
 		}
 		out = append(out, k)
 	}

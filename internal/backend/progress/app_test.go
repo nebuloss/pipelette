@@ -40,7 +40,7 @@ func start(t *testing.T, termName string, o Options) *harness {
 	out := &screenBuf{}
 	s := session.New(session.Params{Protocol: "test", Output: out, Term: termName, Size: session.Size{Cols: 80, Rows: 24}})
 	h := &harness{t: t, s: s, out: out, done: make(chan error, 1)}
-	def := Options{FallbackTerm: "vt220", KeyTable: "auto", Charset: "utf-8", LineDrawing: "line-drawing",
+	def := Options{FallbackTerm: "vt220", KeyTable: "auto", LineDrawing: "line-drawing",
 		NumericFormat: "european", DateFormat: "dmy", EscTimeoutMs: 20}
 	if o.KeyTable != "" {
 		def.KeyTable = o.KeyTable

@@ -1,6 +1,10 @@
 package auth
 
-import "net"
+import (
+	"net"
+
+	"github.com/nebuloss/pipelette/internal/charset"
+)
 
 // SignedInAddr is the remote address of a connection the admin UI's
 // terminal opened: server.Connect is given it, inside the process. It
@@ -24,6 +28,10 @@ type SignedInAddr struct {
 	// still does), with BackendOptions.
 	Backend        string
 	BackendOptions []byte
+	// OnCharset, if set, is told the character set the session sends
+	// and reads, at its start and at each change: the admin terminal
+	// translates it for the browser, which is UTF-8.
+	OnCharset func(*charset.Set)
 }
 
 func (a *SignedInAddr) String() string {

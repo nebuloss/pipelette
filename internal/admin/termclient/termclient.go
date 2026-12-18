@@ -18,6 +18,8 @@ import (
 	"net"
 	"slices"
 	"sync"
+
+	"github.com/nebuloss/pipelette/internal/charset"
 )
 
 // Term is the terminal on the browser side.
@@ -36,6 +38,49 @@ type Term struct {
 	User string
 	// TermType is the TERM announced; empty: TermType (xterm-256color).
 	TermType string
+	// Charset, if set, is the character set the host sends and reads
+	// now (the session's, which it follows: auth.SignedInAddr.OnCharset);
+	// the browser is UTF-8, so a single-byte set is translated both ways,
+	// as a client whose Remote character set is right does. Nil: UTF-8.
+	Charset func() *charset.Set
+}
+
+// translate makes t's Output and Input carry UTF-8 when the host sends
+// another set; done ends the input relay.
+func (t Term) translate(done <-chan struct{}) Term {
+	if t.Charset == nil {
+		return t
+	}
+	single := func() *charset.Set {
+		if cs := t.Charset(); cs != nil && !cs.UTF8() {
+			return cs
+		}
+		return nil
+	}
+	out := t.Output
+	t.Output = func(p []byte) error {
+		if cs := single(); cs != nil {
+			p, _ = cs.DecodeText(nil, p)
+		}
+		return out(p)
+	}
+	in := t.Input
+	ch := make(chan []byte)
+	go func() {
+		defer close(ch)
+		for p := range in {
+			if cs := single(); cs != nil {
+				p, _ = cs.Encode(nil, p)
+			}
+			select {
+			case ch <- p:
+			case <-done:
+				return
+			}
+		}
+	}()
+	t.Input = ch
+	return t
 }
 
 // termType is the TERM t announces.
@@ -63,6 +108,7 @@ func Run(ctx context.Context, proto string, conn net.Conn, t Term) error {
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	defer conn.Close()
+	t = t.translate(ctx.Done())
 	switch proto {
 	case "telnet":
 		return runTelnet(ctx, conn, t)

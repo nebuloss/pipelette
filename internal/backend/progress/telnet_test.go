@@ -10,8 +10,14 @@ import (
 
 func dial(t *testing.T, termName, opts string) *plugintest.Conn {
 	t.Helper()
+	return dialSet(t, termName, "", opts)
+}
+
+// dialSet is dial on a server whose character set is cs.
+func dialSet(t *testing.T, termName, cs, opts string) *plugintest.Conn {
+	t.Helper()
 	l := model.Listener{
-		Proto: "telnet", Backend: "progress", Term: termName,
+		Proto: "telnet", Backend: "progress", Term: termName, Charset: cs,
 		Options: json.RawMessage(`{"offer":[],"login":false,"account":"test"}`),
 	}
 	if opts != "" {
@@ -195,11 +201,11 @@ func TestMessages(t *testing.T) {
 	c.Expect("RETURN ou F1 : message suivant")
 }
 
-// ISO 8859-15 and 8859-1: the bytes sent, € and œ where the code page
-// has them; an 8-bit key typed comes back as its character. ASCII
-// frames.
+// ISO 8859-15 and 8859-1, the server's character set: the bytes sent,
+// € and œ where the set has them; an 8-bit key typed comes back as its
+// character. ASCII frames.
 func TestCharsets(t *testing.T) {
-	c := dial(t, "vt220", `{"charset":"iso-8859-15","line_drawing":"ascii"}`)
+	c := dialSet(t, "vt220", "iso-8859-15", `{"line_drawing":"ascii"}`)
 	c.Expect("Conserverie du Val d'Or\xe9e")
 	c.Expect("+--")
 	c.Send("8\r")
@@ -210,7 +216,7 @@ func TestCharsets(t *testing.T) {
 	c.Send("\t\xe9\xbd")
 	c.Expect("\xe9\xbd")
 
-	c = dial(t, "vt220", `{"charset":"iso-8859-1"}`)
+	c = dialSet(t, "vt220", "iso-8859-1", "")
 	c.Expect("Menu principal")
 	c.Expect("\x1b(0") // the frames in DEC line drawing
 	c.Send("8\r")

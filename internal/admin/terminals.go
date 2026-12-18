@@ -12,12 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/websocket"
 
 	"github.com/nebuloss/pipelette/internal/admin/termclient"
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/logring"
 	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/plugin"
@@ -237,7 +239,11 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	// Marked as the admin terminal's, with its id: its session is listed
 	// as this terminal (sessions.go); with a user, signed in already; its
 	// TERM for the protocols that negotiate none.
-	remote = &auth.SignedInAddr{Addr: remote, User: user, Term: termType, Terminal: tid, Backend: in.Backend, BackendOptions: in.BackendOptions}
+	// The terminal follows the session's character set: the browser
+	// shows UTF-8 whatever the server sends.
+	var cs atomic.Pointer[charset.Set]
+	remote = &auth.SignedInAddr{Addr: remote, User: user, Term: termType, Terminal: tid, Backend: in.Backend, BackendOptions: in.BackendOptions,
+		OnCharset: func(s *charset.Set) { cs.Store(s) }}
 	if len(a.terms.list(0)) >= maxTerminals {
 		writeError(w, http.StatusConflict, "unavailable", "too many terminals open: close some first")
 		return nil
@@ -263,6 +269,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	go func() {
 		err := termclient.Run(ctx, l.Proto, conn, termclient.Term{
 			Input: t.input, Resize: t.resize, Size: t.size, User: user, Output: t.output, TermType: t.Term,
+			Charset: cs.Load,
 		})
 		reason := "connection closed"
 		if err != nil && ctx.Err() == nil {

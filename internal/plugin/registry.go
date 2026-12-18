@@ -99,8 +99,11 @@ type Info struct {
 	// Family, for a terminal type, is the heading it is listed under
 	// (TerminalFamilies).
 	Family Family `json:"family,omitempty"`
-	// Aliases, for a terminal type, are the other TERM values it answers.
+	// Aliases, for a terminal type, are the other TERM values it answers;
+	// for a character set, the other names it is known by.
 	Aliases []string `json:"aliases,omitempty"`
+	// Charset, for a character set, is its name, title and group.
+	Charset *CharsetMeta `json:"charset,omitempty"`
 	// Features, for a terminal type, are what it can draw
 	// (screen.Features: "colors-8", "line-drawing", "soft-labels"...).
 	Features []string `json:"features,omitempty"`
