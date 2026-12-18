@@ -17,6 +17,7 @@ export function serverPlace(server: Server, catalog: Catalog): EmulationPlace {
         ? { label: "Account's own", hint: `each account's emulation (${fallback} unless it says otherwise)` }
         : { label: `Default (${fallback})`, hint: 'what a session that names nothing else gets' },
     forceable: true,
+    charset: {},
   }
 }
 

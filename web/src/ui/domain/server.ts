@@ -2,7 +2,7 @@ import type { ListenerBody, ListenerView } from '../../api/client'
 import type { Tone } from '../styles/tone'
 import { LandingDraft } from './account'
 import { Address } from './address'
-import { KIND, type Catalog, type Extension } from './catalog'
+import { DEFAULT_CHARSET, KIND, type Catalog, type Extension } from './catalog'
 import { OptionField, OptionsModel } from './options'
 
 /** What the server applies when a field is left out (model.Listener.Normalize). */
@@ -57,6 +57,7 @@ export class Server {
       backend_options: v.backend_options,
       term: v.term,
       term_force: v.term_force === true,
+      charset: v.charset,
       max_conns: v.max_conns,
     }
   }
@@ -64,12 +65,20 @@ export class Server {
   /** Its emulation and terminal type, as the emulation settings edit them. */
   landingDraft(catalog: Catalog): LandingDraft {
     const v = this.view
-    return LandingDraft.of(v.backend ?? '', v.backend_options, catalog, v.term || SERVER_DEFAULTS.term, v.term_force === true)
+    return LandingDraft.of(
+      v.backend ?? '',
+      v.backend_options,
+      catalog,
+      v.term || SERVER_DEFAULTS.term,
+      v.term_force === true,
+      v.charset || DEFAULT_CHARSET,
+    )
   }
 
   /**
    * What PUT /api/listeners takes to change its emulation and terminal type
-   * alone: the stored settings as they are, those four replaced. Without
+   * alone: the stored settings as they are, those and the character set
+   * replaced. Without
    * "enabled": the switch is the authority on whether it is open.
    */
   withLanding(d: LandingDraft): ListenerBody {
@@ -80,6 +89,7 @@ export class Server {
       backend_options: d.backend === '' ? undefined : d.options.toWire(),
       term: d.term,
       term_force: d.force,
+      charset: d.charset || DEFAULT_CHARSET,
     }
   }
 

@@ -113,6 +113,12 @@ export function accountPlace(server: Server, catalog: Catalog): EmulationPlace {
           ? "This account's sessions get the type chosen here."
           : "For this account's sessions whose client does not say which terminal it is.",
     },
+    charset: {
+      none: {
+        label: `The server's (${catalog.charsetName(server.view.charset ?? '')})`,
+        hint: "the character set the server sends; another one here for this account's sessions",
+      },
+    },
   }
 }
 

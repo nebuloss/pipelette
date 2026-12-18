@@ -2,6 +2,8 @@ import type {
   AccountFormInfo,
   AuthMethod,
   CatalogKind,
+  CharsetGroupInfo,
+  CharsetInfo,
   Device,
   ExtensionInfo,
   LandingGroupInfo,
@@ -19,6 +21,7 @@ export const KIND = {
   transport: 'transport',
   backend: 'backend',
   terminal: 'terminal',
+  charset: 'charset',
 } as const
 
 /** The emulation (backend) an account or a server gets when it names none (model.DefaultBackend). */
@@ -142,6 +145,11 @@ export class Extension {
   /** What a terminal type can draw (screen.Features names). */
   get features(): string[] {
     return this.info.features ?? []
+  }
+
+  /** A character set's names; none for another kind. */
+  get charset(): CharsetInfo | undefined {
+    return this.info.charset ?? undefined
   }
 
   /** Whether a protocol carries a device itself; the stream always. */
@@ -273,4 +281,21 @@ export class Catalog {
   get terminalFamilies(): TerminalFamilyInfo[] {
     return this.kinds.find((k) => k.kind === KIND.terminal)?.families ?? []
   }
+
+  get charsets(): Extension[] {
+    return this.kind(KIND.charset)
+  }
+
+  /** The headings character sets are listed under, in the server's order. */
+  get charsetGroups(): CharsetGroupInfo[] {
+    return this.kinds.find((k) => k.kind === KIND.charset)?.charset_groups ?? []
+  }
+
+  /** "ISO-8859-1": a character set as PuTTY names it; its id when not built in. */
+  charsetName(id: string): string {
+    return this.extension(KIND.charset, id === '' ? DEFAULT_CHARSET : id)?.charset?.name ?? id
+  }
 }
+
+/** The character set a server sends when it names none (model.DefaultCharset). */
+export const DEFAULT_CHARSET = 'utf-8'

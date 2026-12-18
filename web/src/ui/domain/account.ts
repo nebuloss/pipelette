@@ -119,7 +119,7 @@ export class Account {
 
   /** Its emulation, as it is now, for editing. */
   landingDraft(catalog: Catalog): LandingDraft {
-    return LandingDraft.of(this.backend, this.view.backend_options, catalog, this.view.term ?? '')
+    return LandingDraft.of(this.backend, this.view.backend_options, catalog, this.view.term ?? '', false, this.view.charset ?? '')
   }
 }
 
@@ -144,28 +144,41 @@ export class LandingDraft {
     readonly term: string,
     /** A server's: term for every session, whatever the client asks for. */
     readonly force: boolean,
+    /** The character set the host sends (a charset id); an account's '' is the server's. */
+    readonly charset: string,
   ) {}
 
-  static of(backend: string, values: Record<string, unknown> | undefined, catalog: Catalog, term = '', force = false): LandingDraft {
-    return new LandingDraft(backend, backendOptions(catalog, backend, values), term, force)
+  static of(
+    backend: string,
+    values: Record<string, unknown> | undefined,
+    catalog: Catalog,
+    term = '',
+    force = false,
+    charset = '',
+  ): LandingDraft {
+    return new LandingDraft(backend, backendOptions(catalog, backend, values), term, force, charset)
   }
 
   /** Another backend starts its options afresh. */
   withBackend(name: string, catalog: Catalog): LandingDraft {
     if (name === this.backend) return this
-    return new LandingDraft(name, backendOptions(catalog, name), this.term, this.force)
+    return new LandingDraft(name, backendOptions(catalog, name), this.term, this.force, this.charset)
   }
 
   withOptions(o: OptionsModel): LandingDraft {
-    return new LandingDraft(this.backend, o, this.term, this.force)
+    return new LandingDraft(this.backend, o, this.term, this.force, this.charset)
   }
 
   withTerm(term: string): LandingDraft {
-    return new LandingDraft(this.backend, this.options, term, this.force)
+    return new LandingDraft(this.backend, this.options, term, this.force, this.charset)
   }
 
   withForce(force: boolean): LandingDraft {
-    return new LandingDraft(this.backend, this.options, this.term, force)
+    return new LandingDraft(this.backend, this.options, this.term, force, this.charset)
+  }
+
+  withCharset(charset: string): LandingDraft {
+    return new LandingDraft(this.backend, this.options, this.term, this.force, charset)
   }
 
   errors(): string[] {
@@ -182,6 +195,7 @@ export class LandingDraft {
       backend: this.backend,
       backend_options: this.backend === '' ? {} : (this.options.toWire() ?? {}),
       term: this.term,
+      charset: this.charset,
     }
   }
 
@@ -259,6 +273,7 @@ export class NewAccountDraft {
       backend: b === '' ? undefined : b,
       backend_options: b === '' ? undefined : this.landing.options.toWire(),
       term: this.landing.term === '' ? undefined : this.landing.term,
+      charset: this.landing.charset === '' ? undefined : this.landing.charset,
     }
   }
 }

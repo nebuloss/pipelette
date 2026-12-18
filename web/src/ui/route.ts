@@ -115,9 +115,10 @@ const SETTINGS_KINDS: { kind: string; id: string; label: string; icon: IconName 
 /**
  * Kinds with no Settings page: the transport (each server picks its own
  * when it is made, and turning plain TCP off would only stop nearly every
- * server).
+ * server) and the character sets (always on: a server's set is what its
+ * clients are set to).
  */
-export const NO_SWITCH: readonly string[] = ['transport']
+export const NO_SWITCH: readonly string[] = ['transport', 'charset']
 
 /** The API keys' page under Settings, after the kinds'. */
 export const API_KEYS = 'api-keys'

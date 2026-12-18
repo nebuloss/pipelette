@@ -4,11 +4,13 @@ import { SERVER_DEFAULTS } from '../domain/server'
 import { KIND, type Catalog } from '../domain/catalog'
 import { LandingMenu, type LandingNone } from '../domain/landing'
 import { TerminalMenu, type TerminalNone } from '../domain/terminal-type'
+import { CharsetMenu, type CharsetNone } from '../domain/charset'
 import { useAction } from '../hooks'
 import { Actions, Button, ChoiceCards, ErrorBanner, KeyValue, Modal, Muted, Note, Section, Stack } from '../primitives'
 import { LandingFacts, LandingPicker, OffNote } from './landing'
 import { OptionsForm } from './options'
 import { TerminalPicker, TerminalPickerDialog } from './terminal-type'
+import { CharsetPicker } from './charset'
 
 /**
  * Where an emulation is chosen, and what its defaults mean there: a
@@ -33,7 +35,16 @@ export interface EmulationPlace {
    * server's) or a specific type (`some`, with the picker).
    */
   termChoice?: { none: string; noneHint: string; some: string; someHint: string }
+  /**
+   * Where the character set the host sends is chosen (a server, an
+   * account); none: it is not (a new session gets its account's). `none`:
+   * what an account's '' means, the server's set.
+   */
+  charset?: { none?: CharsetNone }
 }
+
+/** What the character set section says, once. */
+const CHARSET_HINT = "Character set the host sends: what PuTTY's Remote character set must be."
 
 /**
  * Whether the place's protocol tells the server which terminal the client
@@ -131,6 +142,23 @@ export function EmulationSections({
           }
         />
       </Section>
+      {place.charset !== undefined && (
+        <Section title="Character set">
+          <Stack gap={3}>
+            <CharsetPicker
+              catalog={catalog}
+              value={draft.charset}
+              onChange={(c) => onChange(draft.withCharset(c))}
+              none={place.charset.none}
+              disabled={disabled}
+            />
+            <Muted size="xs">
+              {CHARSET_HINT} The emulations write and read Unicode; the server translates at the connection, and sends
+              what the set lacks as ?.
+            </Muted>
+          </Stack>
+        </Section>
+      )}
     </Stack>
   )
 }
@@ -374,6 +402,16 @@ export function EmulationSummary({
       {term.summary !== '' && <span className="block text-xs text-on-surface-variant">{term.summary}</span>}
     </span>,
   ])
+  if (place.charset !== undefined) {
+    const cs = charsetLine(catalog, place, draft)
+    rows.push([
+      'Character set',
+      <span>
+        {cs.text}
+        {cs.summary !== '' && <span className="block text-xs text-on-surface-variant">{cs.summary}</span>}
+      </span>,
+    ])
+  }
   return (
     <Stack gap={3}>
       <div>
@@ -403,6 +441,13 @@ function termLine(catalog: Catalog, place: EmulationPlace, draft: LandingDraft):
     return { text: `The client's (${draft.term} if it does not say)`, type: '', summary: '' }
   }
   return { text: draft.term, type: draft.term, summary: summaryOf(draft.term) }
+}
+
+/** The character set as a summary says it: "ISO-8859-1", "The server's (UTF-8)"; what it covers under it. */
+function charsetLine(catalog: Catalog, place: EmulationPlace, draft: LandingDraft): { text: string; summary: string } {
+  if (draft.charset === '') return { text: place.charset?.none?.label ?? catalog.charsetName(''), summary: '' }
+  const e = new CharsetMenu(catalog, draft.charset).chosen
+  return { text: e?.charset?.name ?? draft.charset, summary: e?.charset?.title ?? 'Not built into this pipelette.' }
 }
 
 /** "The client's (...)" inside a line: its first letter lower case, a type name left as it is. */

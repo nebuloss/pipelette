@@ -8,7 +8,7 @@ import { TerminalSocket, type TerminalHandlers } from '../../../api/terminal'
 import { useCatalog } from '../../catalog'
 import { LandingDraft, type Account } from '../../domain/account'
 import type { Server } from '../../domain/server'
-import { KIND } from '../../domain/catalog'
+import { DEFAULT_CHARSET, KIND, type Catalog } from '../../domain/catalog'
 import { ASK, TerminalLogin } from '../../domain/terminal'
 import { ago } from '../../format/time'
 import { useAction, useLoader } from '../../hooks'
@@ -155,6 +155,7 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
 }
 
 function SessionRow({ server, session: s, onChanged }: { server: Server; session: LiveSession; onChanged: () => void }) {
+  const catalog = useCatalog()
   const confirm = useConfirm()
   const id = pageIdOf(s)
   const href = sessionHref(server.uid, id)
@@ -179,6 +180,7 @@ function SessionRow({ server, session: s, onChanged }: { server: Server; session
         subtitle={[
           s.term ? `${s.term}${s.requested_term && s.requested_term !== s.term ? ` (asked ${s.requested_term})` : ''}` : '',
           `${s.cols}×${s.rows}`,
+          charsetFact(catalog, s),
           `since ${ago(s.started)}`,
           s.id !== 0 ? `#${s.id}` : '',
         ]
@@ -552,4 +554,20 @@ export function SessionTerminal({
       </div>
     </div>
   )
+}
+
+/**
+ * A session's character set, for its row: "ISO-8859-1", with what did not
+ * translate ("3 sent as ?, 1 not in the set"); '' for UTF-8 with nothing
+ * to say.
+ */
+function charsetFact(catalog: Catalog, s: LiveSession): string {
+  const id = s.charset ?? ''
+  const missing = s.charset_missing ?? 0
+  const undefinedBytes = s.charset_undefined ?? 0
+  if ((id === '' || id === DEFAULT_CHARSET) && missing === 0 && undefinedBytes === 0) return ''
+  const counts = [missing > 0 ? `${missing} sent as ?` : '', undefinedBytes > 0 ? `${undefinedBytes} not in the set` : '']
+    .filter((x) => x !== '')
+    .join(', ')
+  return `${catalog.charsetName(id)}${counts !== '' ? ` (${counts})` : ''}`
 }

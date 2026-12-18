@@ -130,6 +130,26 @@ export interface ExtensionInfo {
   aliases?: string[] | null
   /** What a terminal type can draw (screen.Features): "colors-256", "line-drawing"... */
   features?: string[] | null
+  /** A character set's names (plugin.CharsetMeta); its id is `name`. */
+  charset?: CharsetInfo | null
+}
+
+/** A character set as the catalog describes it (plugin.CharsetMeta). */
+export interface CharsetInfo {
+  /** As PuTTY's "Remote character set" lists it: "ISO-8859-1", "CP437". */
+  name: string
+  /** "Latin-1, Western Europe". */
+  title: string
+  /** One of the charset kind's charset_groups. */
+  group: string
+  /** UTF-8 itself: no translation. */
+  utf8?: boolean
+}
+
+/** A heading character sets are listed under (plugin.CharsetGroup), in display order. */
+export interface CharsetGroupInfo {
+  id: string
+  title: string
 }
 
 /** A way an account signs in (plugin.AuthMethod). */
@@ -247,6 +267,8 @@ export interface CatalogKind {
   server_groups?: ServerGroupInfo[] | null
   /** For the terminal types: the families they are listed under, in order. */
   families?: TerminalFamilyInfo[] | null
+  /** For the character sets: the groups they are listed under, in order. */
+  charset_groups?: CharsetGroupInfo[] | null
 }
 
 /** A heading terminal types are listed under (plugin.FamilyInfo), in display order. */
@@ -276,6 +298,8 @@ export interface ListenerBody {
   term?: string
   /** Every session gets term, whatever the client asks for. */
   term_force?: boolean
+  /** The character set the host sends (a charset id); absent: utf-8. */
+  charset?: string
   max_conns?: number
 }
 
@@ -295,6 +319,8 @@ export interface ListenerView {
   backend_options?: Options
   term: string
   term_force?: boolean
+  /** The character set its sessions send and read (a charset id). */
+  charset: string
   max_conns: number
   state: ListenerState
   /** Why it is not running when it should be. */
@@ -336,6 +362,8 @@ export interface AccountView {
   backend_options?: Options
   /** Without one it logs on without a password, unless it has keys: then only a key. */
   has_password: boolean
+  /** Its sessions' character set; absent: the server's. */
+  charset?: string
 }
 
 /**
@@ -350,6 +378,8 @@ export interface NewAccountBody {
   keys?: string[]
   backend?: string
   backend_options?: Options
+  /** Absent: the server's character set. */
+  charset?: string
 }
 
 /**
@@ -362,6 +392,8 @@ export interface AccountChangeBody {
   term?: string
   backend?: string
   backend_options?: Options
+  /** '' for the server's character set. */
+  charset?: string
 }
 
 /** GET /api/interfaces: one of the machine's network interfaces. */
@@ -419,6 +451,12 @@ export interface LiveSession {
   /** The proxy server it came through, by its name; absent for a direct one. */
   proxy?: string
   proxy_uid?: string
+  /** The character set it sends and reads, a charset id. */
+  charset?: string
+  /** Characters sent as "?", the set lacking them. */
+  charset_missing?: number
+  /** Bytes received that are no character of the set. */
+  charset_undefined?: number
 }
 
 /** GET /api/logs: one log record (logring.Record). */
