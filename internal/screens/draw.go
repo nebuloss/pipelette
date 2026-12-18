@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 
+	cset "github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
 
@@ -15,9 +16,17 @@ type Result struct {
 	Unsupported []string
 }
 
-// Draw renders s on w. Unsupported operations are skipped and reported;
-// any other error (the session went away) stops drawing.
-func Draw(w screen.Writer, s *Screen) (Result, error) {
+// Draw renders s on w for a UTF-8 host. Unsupported operations are
+// skipped and reported; any other error (the session went away) stops
+// drawing.
+func Draw(w screen.Writer, s *Screen) (Result, error) { return DrawIn(w, s, nil) }
+
+// DrawIn renders s on w for a host whose character set is cs (nil:
+// UTF-8): the screens about character sets show that set.
+func DrawIn(w screen.Writer, s *Screen, cs *cset.Set) (Result, error) {
+	if cs == nil {
+		cs = cset.UTF8Set()
+	}
 	var res Result
 	cols, rows := w.Size()
 	row, col := 0, 0
@@ -104,7 +113,7 @@ func Draw(w screen.Writer, s *Screen) (Result, error) {
 		case "bell":
 			err = note("bell", w.Bell())
 		case "generate":
-			err = generators[op.Name].run(&genCtx{w: w, row: row, col: col, args: op.Args, s: s, note: note})
+			err = generators[op.Name].run(&genCtx{w: w, row: row, col: col, args: op.Args, s: s, note: note, cs: cs})
 		}
 		if err != nil {
 			return res, err

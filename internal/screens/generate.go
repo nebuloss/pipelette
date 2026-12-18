@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 
+	cset "github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/pattern"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/term/screen"
@@ -17,6 +18,8 @@ type genCtx struct {
 	args     json.RawMessage
 	s        *Screen
 	note     func(string, error) error
+	// cs is the host's character set.
+	cs *cset.Set
 }
 
 type generator struct {
@@ -45,6 +48,10 @@ var generators = map[string]generator{
 	"ruler":   {run: genRuler},
 	"chargen": {run: genChargen},
 	"labels":  {check: checker(labelsDefaults), run: genLabels},
+	// The character set screen (charset.go).
+	"charset_table":  {run: genCharsetTable},
+	"charset_sample": {run: genCharsetSample},
+	"line_modes":     {run: genLineModes},
 }
 
 type labelsArgs struct {

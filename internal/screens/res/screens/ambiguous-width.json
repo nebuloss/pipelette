@@ -1,0 +1,11 @@
+{
+  "id": "ambiguous-width",
+  "title": "East Asian ambiguous width",
+  "description": ["Characters of ambiguous width between bars, against narrow and wide rows."],
+  "order": 103,
+  "specs": [{ "id": "Unicode UAX #11", "title": "East Asian Width (class A)" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "text_file", "src": "ambiguous-width.txt", "row": 3, "col": 0 }
+  ]
+}

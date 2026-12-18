@@ -1,0 +1,13 @@
+(a) G0: ESC ( 0, letters, ESC ( B.   (b) G1: ESC ) 0, then SO (^N) ... SI (^O).
+PuTTY, Window > Translation:
+- Remote character set UTF-8: (a) and (b) are lines only with "Enable VT100 line
+  drawing even in UTF-8 mode" (UTF8linedraw=1); else they show lqqqqk x mqqqqj.
+- Any single-byte set (ISO-8859-1, CP850...): (a) and (b) are lines.
+- "Poor man's line drawing (+, - and |)" (FontVTMode=3): (a) and (b) are + - |.
+- "Copy and paste line drawing characters as lqqqk" (RawCNP=1): copying (a) or
+  (b) gives the letters lqqqk; unticked, the Unicode lines.
+(c) and (d) are characters of the server's set, not VT100 line drawing: UTF-8
+sends U+250C U+2500...; CP437, CP850, CP852, CP866 and KOI8 send their own bytes
+(CP437: DA C4 BF B3 C0 D9); every other set lacks them and sends ? instead.
+Client set wrong: CP437 bytes show as accented capitals in an ISO-8859-1 client,
+UTF-8 box characters as a letter and stray bytes each in a single-byte client.

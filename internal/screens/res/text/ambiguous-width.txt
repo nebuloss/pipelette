@@ -1,0 +1,8 @@
+"Treat CJK ambiguous characters as wide" (CJKAmbigWide), Window > Translation.
+Off: every bar | lines up. On: rows A and B are 15 columns longer.
+plain  abcdefghijklmnopqrstuvwxyz0123|
+wide   漢字漢字漢字漢字漢字漢字漢字漢|  15 wide characters: 30 columns, always
+A      è é ê à á ò ó ù ú ü ± × ÷ § ° |  letters and signs of Latin-1
+B      € ← → ↑ ↓ ① ② ■ □ ○ ● ─ │ ┌ ┐ |  symbols and box drawing
+Accented letters such as é are ambiguous: with the option on, text in French
+loses its alignment. A character the server's set lacks is sent as ?.

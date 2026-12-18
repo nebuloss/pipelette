@@ -1,0 +1,19 @@
+# Texts of the character set screens (screens/charset.go), also printed
+# by the shell's charset command. {name}: the set's PuTTY name.
+
+table.set: Server's character set: {name}, {title}
+table.putty: PuTTY: Window > Translation > Remote character set = {name}
+table.utf8: In UTF-8 every character can be sent: U+00A0-U+00FF are shown, two bytes each.
+table.c0: The set's letters in control positions are not sent: those bytes stay controls.
+
+sample.text: Crème brûlée, garçon, œuvre, 25 €
+sample.line: Sample : {text}
+sample.bytes: Bytes  : {bytes}
+sample.missing: Not in {name}, sent as ?: {chars}
+sample.complete: Every character of the sample is in {name}.
+sample.wrong: Wrong client set: accents as shaded blocks, or as two odd letters each.
+
+lines.a: (a) ESC ( 0
+lines.b: (b) SO/SI, G1
+lines.c: (c) box, single
+lines.d: (d) box, double

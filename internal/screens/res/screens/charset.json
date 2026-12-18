@@ -1,0 +1,14 @@
+{
+  "id": "charset",
+  "title": "Character set of the host",
+  "description": ["Each character of the server's set, sent as its byte, under its hex code (row + column).",
+    "Shaded blocks or wrong letters: the client's Remote character set is not the server's."],
+  "order": 101,
+  "specs": [{ "id": "ISO/IEC 8859", "title": "8-bit single-byte coded graphic character sets" },
+    { "id": "RFC 3629", "title": "UTF-8" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "generate", "name": "charset_table", "row": 4, "col": 0 },
+    { "op": "generate", "name": "charset_sample", "row": 17, "col": 0 }
+  ]
+}

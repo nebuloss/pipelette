@@ -1,0 +1,14 @@
+{
+  "id": "line-drawing-modes",
+  "title": "Line drawing: ESC ( 0, SO/SI, box characters",
+  "description": ["The same frame four ways; below, which PuTTY settings show lines."],
+  "order": 102,
+  "requires": ["line-drawing"],
+  "specs": [{ "id": "DEC EK-VT100-UG-003", "title": "VT100 User Guide, SCS and Special Graphics" },
+    { "id": "ECMA-35", "title": "Character code structure and extension techniques (G0, G1, SO, SI)" }],
+  "ops": [
+    { "op": "header" },
+    { "op": "generate", "name": "line_modes", "row": 3, "col": 0 },
+    { "op": "text_file", "src": "line-drawing-modes.txt", "row": 9, "col": 0 }
+  ]
+}

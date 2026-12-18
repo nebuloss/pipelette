@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/backend/echo"
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/pattern"
 	"github.com/nebuloss/pipelette/internal/vfs"
@@ -36,6 +37,7 @@ func init() {
 	Register("mv", mv)
 	Register("chargen", chargen)
 	Register("keys", keys)
+	Register("charset", charsetCmd)
 }
 
 func help(c *Context) int {
@@ -84,6 +86,7 @@ func info(c *Context) int {
 	}
 	row("user", s.User())
 	row("TERM", s.Term())
+	row("charset", charsetRow(s))
 	row("size", fmt.Sprintf("%d columns x %d rows (%d x %d pixels)", size.Cols, size.Rows, size.XPixels, size.YPixels))
 	if sp.Tx != 0 || sp.Rx != 0 {
 		row("speed", fmt.Sprintf("%d / %d bps", sp.Tx, sp.Rx))
@@ -389,6 +392,9 @@ func keys(c *Context) int {
 	m.Set(ldisc.OPOST|ldisc.ONLCR, true)
 	ld.SetModes(m)
 	c.Printf("%s", keysIntro)
+	// The bytes on the wire, whatever the session's character set.
+	c.S.SetWireInput(true)
+	defer c.S.SetWireInput(false)
 	buf := make([]byte, 256)
 	for {
 		n, err := c.S.Read(buf)
@@ -402,5 +408,8 @@ func keys(c *Context) int {
 			return 0
 		}
 		c.Printf("%s", echo.Dump(buf[:n]))
+		for _, l := range charset.Describe(buf[:n], c.S.Charset()) {
+			c.Printf("  %s\n", l)
+		}
 	}
 }

@@ -60,3 +60,6 @@ keys.usage:
 
 kermit.summary: Kermit file transfer with your terminal's Kermit
 kermit.usage: -s file... [-a name] | -r | -h
+
+charset.summary: the server's character set: code chart, sample, frames, widths
+charset.usage: [table|list|lines|width]

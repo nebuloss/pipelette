@@ -1,4 +1,4 @@
-// Package screens holds the test screens: each is a data file in defs/
+// Package screens holds the test screens: each is a data file in res/screens/
 // (embedded at build time) made of abstract drawing operations
 // (package screen), so it draws on every terminal type. A few operations
 // generate content in code (colour palettes, the line-drawing table);

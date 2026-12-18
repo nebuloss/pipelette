@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/charset"
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/screens"
@@ -458,7 +459,7 @@ func (m *menu) showScreen(sc *screens.Screen) error {
 		if err := m.cleanup(); err != nil {
 			return err
 		}
-		res, err := screens.Draw(m.w, sc)
+		res, err := screens.DrawIn(m.w, sc, m.s.Charset())
 		if err != nil {
 			return err
 		}
@@ -524,6 +525,7 @@ func (m *menu) showInfo() error {
 		fmt.Sprintf("%-18s %s", "user", s.User()),
 		fmt.Sprintf("%-18s %s", "TERM", s.Term()),
 		fmt.Sprintf("%-18s %s (%s)", "profile", m.prof.Info().Name, m.match),
+		fmt.Sprintf("%-18s %s", "charset", charsetFact(s)),
 		fmt.Sprintf("%-18s %d x %d (%d x %d pixels)", "size", z.Cols, z.Rows, z.XPixels, z.YPixels),
 	}
 	if sp := s.Speed(); sp.Tx != 0 || sp.Rx != 0 {
@@ -584,11 +586,17 @@ func (m *menu) keyInspector() error {
 				return err
 			}
 		}
-		hex := make([]string, len(k.Seq))
-		for i, c := range k.Seq {
+		// The bytes on the wire: the key's, in the session's set.
+		cs := m.s.Charset()
+		wire, _ := cs.Encode(nil, k.Seq)
+		hex := make([]string, len(wire))
+		for i, c := range wire {
 			hex[i] = fmt.Sprintf("%02x", c)
 		}
-		text := fmt.Sprintf("%-22s %-20s %s", k.Name(), term.Escape(k.Seq), strings.Join(hex, " "))
+		text := fmt.Sprintf("%-22s %-20s %s", k.Name(), term.Escape(wire), strings.Join(hex, " "))
+		if d := charset.Describe(wire, cs); len(d) > 0 {
+			text = fmt.Sprintf("%-22s %s", k.Name(), strings.Join(d, "; "))
+		}
 		if err := m.line(row, text, nil); err != nil {
 			return err
 		}
@@ -668,4 +676,10 @@ func (m *menu) identify() error {
 		}
 	}
 	return m.page(txt.Items["identify"], lines)
+}
+
+// charsetFact is the session's character set for the information page.
+func charsetFact(s *session.Session) string {
+	missing, undefined := s.CharsetCounts()
+	return charset.Summary(s.Charset(), missing, undefined)
 }
