@@ -3,6 +3,26 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-18: the host character set, at the session boundary
+
+PuTTY's Translation settings (Remote character set, UTF-8 line drawing,
+poor man's lines, ambiguous width, raw copy), which the ZeeOS PuTTY
+package now sets per session, can only be checked against a host that
+sends a single-byte set. A server has one (`charset`, default `utf-8`),
+an account may name its own. Emulations stay UTF-8: `session` translates
+at the connection, after the line discipline and the watchers' mirror,
+so every protocol and backend gets it at once and the admin sees
+Unicode. Tables are the Unicode Consortium's mapping files, glibc's
+charmaps where it has none, as files in `charset/res/sets/`; no
+golang.org/x/text. What the set lacks goes out as `?`, an undefined byte
+comes in as U+FFFD, both counted. Erase removes one character whatever
+IUTF8: a tty in a single-byte locale has IUTF8 off and one byte a
+character. Telnet CHARSET cannot change the set: the server's wins, the
+client's REQUEST is accepted only if it names it. The progress backend's
+`charset` option is replaced by the server's set (migration 014 moves
+it). Character sets have no Settings switch. 3270/5250 block modes stay
+EBCDIC (code page 037), untouched.
+
 ## 2026-12-18: Progress-style backend: PROTERMCAP keys, terminfo drawing
 
 French agri-food ERPs run on Progress OpenEdge's character client over

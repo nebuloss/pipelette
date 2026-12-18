@@ -58,6 +58,7 @@ pipelette/
     config/                      JSON config, version, generic validation; plugin sections stay raw JSON
     server/                      starts listeners from the config, limits, graceful stop
     session/                     the protocol-independent session (see below)
+charset/                     character sets: mapping tables in res/, encode, decode, names
     secret/                      password hashes (stdlib crypto/pbkdf2), constant-time compare
     ldisc/                       emulated line discipline (what the kernel tty would do), see below
     vfs/                         in-memory file system for SFTP, SCP and the emulated shell

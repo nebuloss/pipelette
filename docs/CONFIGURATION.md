@@ -68,6 +68,7 @@ with SSH keys and no password logs on only with a key.
 | SSH keys | public keys, one `authorized_keys` line each; added and removed one by one; SSH servers only |
 | backend, backend options | where the account lands after login, unless the server forces a backend; default `shell` |
 | term | the TERM its sessions get when the client sends none; default the server's |
+| charset | its sessions' character set; default the server's |
 
 Changes apply to the next login; sessions already open go on. A
 server's protocol is chosen when it is added and kept: its accounts and
@@ -91,6 +92,7 @@ reason, and retried when it is saved again or at the next start.
 | Backend | `backend`, `backend_options` | forces a backend for everyone on this server; otherwise each account's own |
 | Terminal type | `term` | TERM when the client sends none (raw TCP, SSH exec, a telnet client without TTYPE), unless the account sets its own; default `vt100` |
 | Force it | `term_force` | every session gets `term`, whatever the client asks for; what it asked for shows as `requested_term` in the sessions list; default off |
+| Character set | `charset` | what every session sends and reads: `utf-8` (default), `iso-8859-1` … `16`, `cp437`, `cp850`, `cp852`, `cp866`, `cp1250` … `cp1258`, `koi8-r`, `koi8-u`, `hp-roman8`, `dec-mcs`, `viscii`, `mac-roman`; any name or alias of the catalog (kind `charset`), stored as its id. The client's Remote character set must be the same |
 | Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
 | Transport | `transport`, `transport_options` | `tcp` (default), `tls` |
 
@@ -256,7 +258,6 @@ characters are STOP, ABORT and UNIX-END.
 |---|---|---|
 | `fallback_term` | `vt220` | terminal type used when the session's TERM is unknown; its PROTERMCAP entry gives the keys |
 | `key_table` | `auto` | PROTERMCAP entry for the key functions: `auto` (by terminal type), `xterm`, `vt220`, `vt100`, `linux` |
-| `charset` | `utf-8` | code page sent and read (Progress's -cpstream): `utf-8`, `iso-8859-1`, `iso-8859-15` |
 | `line_drawing` | `line-drawing` | frames: the terminal's alternate character set (ASCII when it has none), `ascii`, or `unicode` box characters |
 | `numeric_format` | `european` | `european` (1.234,56, Progress's -E) or `american` |
 | `date_format` | `dmy` | date order (-d): `dmy` or `mdy` |

@@ -39,6 +39,10 @@ protocol never imports a backend; it calls `plugin.Env.RunBackend`.
 discipline (`ldisc`, POSIX termios emulated on the server), size, TERM,
 environment, events. That is all a POSIX program needs.
 
+The session also carries the server's character set: backends write and
+read UTF-8, the session encodes after the line discipline and decodes
+before it, so the wire carries the set's bytes whatever the protocol.
+
 Some terminals edit lines themselves (HP terminals over NS/VT: the host
 asks for "a line of at most 80 bytes, echo on", and the client sends the
 finished line). `internal/termio` describes those requests independently
@@ -157,6 +161,7 @@ copied and never imported sideways from one emulation into another:
 | `term`, `term/screen` | terminfo profiles, drawing, key decoding | menu, shell editor, `form/charmode` |
 | `hp` | HP terminal escape sequences and replies: display enhancements, `ESC & a` addressing and sensing, user keys and labels, terminal ID and status, `ESC & k` modes and `ESC & s` straps, the block-transfer handshake (2392A table 6-3), format-mode fields with the 2394A edit checks, block data splitting | `form/hpblock`, the menu's HP tests |
 | `proto/hpvt/vtwire` | NS/VT messages both ways | hpvt (host), admin/termclient (the web terminal's client) |
+| `charset` | character set tables, encode and decode, byte descriptions | session, screens, menu, shell, echo, admin terminal, telnet CHARSET |
 | `ibm/ebcdic`, `ibm/scs` | code page 037, SCS printer stream | tn3270, tn5250 (displays and printers) |
 | `vfs`, `kermit`, `pattern` | files, Kermit, test patterns | shell, MPE, FTP, SFTP, chargen |
 
