@@ -44,12 +44,12 @@ opens on telnet, ssh, raw and hpvt: the protocols whose catalog entry has
 
 | Backend | Lands in | Use it for |
 |---|---|---|
-| `shell` | an emulated shell: `ls`, `cat`, `cd`, `stty`, `keys`, `info`, `env`, `chargen`, `sleep`, `kermit`... (`help` lists them) | line editing, signals (^C), the line discipline, file transfer with Kermit, what the client negotiated (`info`) |
-| `menu` | a full-screen test menu: 16 test screens (attributes, colours 16/256/24-bit, line drawing, double-size lines, scrolling regions, insert/delete, soft labels, Unicode...), a key inspector, terminal identification, session info | checking how an emulator draws and which bytes its keys send |
+| `shell` | an emulated shell: `ls`, `cat`, `cd`, `stty`, `keys`, `info`, `env`, `charset`, `chargen`, `sleep`, `kermit`... (`help` lists them) | line editing, signals (^C), the line discipline, file transfer with Kermit, what the client negotiated (`info`) |
+| `menu` | a full-screen test menu: 19 test screens (attributes, colours 16/256/24-bit, line drawing, double-size lines, scrolling regions, insert/delete, soft labels, Unicode, the host's character set, line drawing four ways, ambiguous width...), a key inspector, terminal identification, session info | checking how an emulator draws and which bytes its keys send |
 | `echo` | everything typed sent back, or as a hex dump (`hex`) | raw byte checks |
 | `mpe` | an HP 3000 MPE/iX command interpreter (`:` prompt, SHOWME, LISTF, SETVAR, `RUN TESTCC`, `RUN TESTREAD`) | HP terminals: carriage control, record reads (timed, echo off, binary, terminators) |
 | `forms` | a forms application: sign-on, menu, field and colour panels | 3270 and 5250 block mode (automatic on those telnet terminals), HP block mode on `hp2392`, character-mode forms on any other terminal |
-| `progress` | a Progress OpenEdge-style character application in French: main menu, lot and order entry forms (formats `x(20)`, `>>>,>>9`, `->>,>>9.99`, `99/99/9999`, `oui/non`), a stock browse, alert boxes, the two-line message area and status line, a key-function inspector and table, a character set page | checking an emulator for a Progress character (CHUI) ERP: function keys as PROTERMCAP binds them on vt220, xterm, vt100 and linux (F1 GO, F4 END-ERROR, PF1-PF4), line drawing, accents in UTF-8, ISO 8859-1 or 8859-15 |
+| `progress` | a Progress OpenEdge-style character application in French: main menu, lot and order entry forms (formats `x(20)`, `>>>,>>9`, `->>,>>9.99`, `99/99/9999`, `oui/non`), a stock browse, alert boxes, the two-line message area and status line, a key-function inspector and table, a character set page | checking an emulator for a Progress character (CHUI) ERP: function keys as PROTERMCAP binds them on vt220, xterm, vt100 and linux (F1 GO, F4 END-ERROR, PF1-PF4), line drawing, accents in the server's character set |
 
 Each backend's `landing` in the catalog says what it emulates, its group,
 the device it needs (stream, record, form) and the terminal types it
@@ -62,6 +62,27 @@ General, Unisys, Stratus, Bull, Siemens, Wang, ICL...), with aliases:
 `GET /api/catalog`, kind `terminal`. The menu's screens draw with the
 session's type; a type marked "partial" in its summary lacks the modes
 named there.
+
+## Character sets
+
+A server sends and reads one **host character set** (`charset`, default
+`utf-8`): UTF-8, ISO-8859-1 to 16, CP437/850/852/866, CP1250-1258,
+KOI8-R/U, HP ROMAN8, DEC MCS, VISCII, Mac Roman (`GET /api/catalog`,
+kind `charset`; names as PuTTY's "Remote character set" lists them, case
+ignored). An account may name its own; `""` is the server's. The
+emulations stay Unicode: the session translates at the connection, on
+every protocol (telnet, SSH, raw, NS/VT). A character the set lacks is
+sent as `?`, an undefined byte read becomes U+FFFD; Sessions shows the set
+and both counts. Telnet CHARSET (RFC 2066) is accepted only for the
+server's set.
+
+To check a client: the menu's **Character set of the host** (every byte
+of the set, and "Crème brûlée, garçon, œuvre, 25 €"), **Line drawing:
+ESC ( 0, SO/SI, box characters** and **East Asian ambiguous width**
+screens, or the shell's `charset` (`table`, `list`, `lines`, `width`);
+`keys`, the menu's key inspector and `echo` in hex name each byte typed
+("e9 = é LATIN SMALL LETTER E WITH ACUTE"). docs/TESTING.md has the
+PuTTY matrix.
 
 ## Accounts and sign-in
 
@@ -122,6 +143,10 @@ panel and test panels in block mode.
 and an open account (`{"name":"guest"}`), then `PUT /api/listeners/{id}`
 with the whole server (as `GET` returns it) and
 `"options":{"login":false,"account":"guest"}`.
+
+**A Latin-1 host for PuTTY:** `"charset":"iso-8859-1"` in the server
+(or in one account: `PUT /api/accounts/{id} {"charset":"iso-8859-1"}`);
+in PuTTY, Window > Translation > Remote character set = ISO-8859-1.
 
 **Test a client's proxy setting:** a `socks` or `httpconnect` server, then
 in the client: proxy type SOCKS 5 or HTTP, proxy host and port = that

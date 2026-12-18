@@ -82,12 +82,86 @@ type you want to test, then go through the screens:
 | DECALN | the screen filled with E |
 | National set (UK) | `#` shown as a pound sign in the second line |
 | Unicode | wide characters keep the bars aligned, combining marks sit on their letter |
+| Character set of the host, Line drawing four ways, East Asian ambiguous width | see "Character set translation with PuTTY" below |
 | Ruler | the last numbers match the window size |
 
 A screen your terminal type does not declare is still drawn on request,
 with a note: emulators often do more than their TERM says. The key
 inspector shows how each key is named for that terminal type (for
 example, cursor keys in application or normal mode).
+
+## Character set translation with PuTTY
+
+Each of PuTTY's Translation settings against a host that sends a given
+character set. The keys are the ZeeOS PuTTY package's
+(`putty<I>_LineCodePage`...); the GUI names are PuTTY's, all under
+Window > Translation.
+
+| Key | GUI name | Values |
+|---|---|---|
+| `LineCodePage` | Remote character set | `UTF-8`, `ISO-8859-1`, `CP437`, `HP ROMAN8`... |
+| `UTF8Override` | Override with UTF-8 if locale says so (Unix) | written `0` by the package when `LineCodePage` names another set |
+| `UTF8linedraw` | Enable VT100 line drawing even in UTF-8 mode | `0`, `1` |
+| `FontVTMode` | Handling of line drawing characters: `4` "Use Unicode line drawing code points", `3` "Poor man's line drawing (+, - and \|)" | `4`, `3` |
+| `CJKAmbigWide` | Treat CJK ambiguous characters as wide | `0`, `1` |
+| `RawCNP` | Copy and paste line drawing characters as lqqqk | `0`, `1` |
+
+Set up: one server per character set, the server's `charset` in its
+Emulation settings ("Character set the host sends: what PuTTY's Remote
+character set must be"), or one server and an account per set
+(`PUT /api/accounts/{id} {"charset":"iso-8859-1"}`). Sign in to the menu
+(`menu` backend) or the shell; the shell's `info` and the menu's Session
+information say the session's set, Sessions in the admin UI too, with
+how many characters went out as `?` and how many bytes read were not in
+the set. The screens are in the menu (Character set of the host; Line
+drawing: ESC ( 0, SO/SI, box characters; East Asian ambiguous width),
+and in the shell: `charset`, `charset lines`, `charset width`,
+`charset list` (every character of the set with its name).
+
+On **Line drawing** the frame is drawn four ways: (a) `ESC ( 0` in G0,
+(b) `ESC ) 0` in G1 with SO/SI, (c) single and (d) double box drawing
+characters of the server's set (U+250C... in UTF-8, the set's own bytes
+in CP437, CP850, CP852, CP866, KOI8-R/U, `?` in any other set).
+
+### The matrix
+
+The server's set across, PuTTY's settings down. "Lines" are real
+corners and lines; "letters" is `lqqqqk`, `x`, `mqqqqj`.
+
+| PuTTY | Server UTF-8 | Server ISO-8859-1 | Server CP437 |
+|---|---|---|---|
+| `LineCodePage=UTF-8` (default) | **Character set**: U+00A0-U+00FF all right, sample "Crème brûlée, garçon, œuvre, 25 €" whole ("Every character of the sample is in UTF-8."). **Line drawing**: (a), (b) letters; (c), (d) lines | wrong set: every accent a shaded block `▒`, sample "Cr▒me br▒l▒e...". (a), (b) letters; (c), (d) `??????` | wrong set: shaded blocks in the chart; (c), (d) blocks |
+| `LineCodePage=UTF-8`, `UTF8linedraw=1` | as above, but (a), (b) lines | (a), (b) lines; accents still blocks | (a), (b) lines |
+| `LineCodePage=ISO-8859-1` (`UTF8Override=0`) | wrong set: each accent two characters ("CrÃ¨me"); (c), (d) a letter and stray characters each | **right**: A0-FF all right, sample "Crème brûlée, garçon, ?uvre, 25 ?", "Not in ISO-8859-1, sent as ?: ? ?". (a), (b) lines; (c), (d) `??????` | wrong set: box bytes as accented capitals (`ÚÄÄÄ¿`) |
+| `LineCodePage=ISO-8859-1`, `UTF8Override=1` | right (PuTTY uses UTF-8 in a UTF-8 locale whatever the set) | as with UTF-8: blocks | as with UTF-8 |
+| `LineCodePage=CP437` | wrong set | wrong set | **right**: chart 80-FF (accents, Greek, box drawing); sample "Crème brûlée, garçon, ?uvre, 25 ?" (CP437 has è û é ç, not œ €); (a), (b), (c), (d) all lines |
+| any of the above, `FontVTMode=3` | (a), (b) `+`, `-`, `\|` where they were lines; letters stay letters | same | same; (c), (d) are characters, not VT100 line drawing: expected to stay lines (to confirm) |
+| any, `RawCNP=1` | copying (a) or (b) pastes `lqqqk` where it showed lines; `RawCNP=0`: the Unicode lines | same | same |
+
+Other sets the same way: `ISO-8859-15` (sample whole: œ is BD, € A4),
+`CP850`, `CP1252` (sample whole), `KOI8-R` (box drawing its own bytes,
+Latin accents `?`), `HP ROMAN8`, `DEC MCS` (œ is F7: only € is `?`). A wrong Remote character set always shows on the Character set
+chart first: blocks (`▒`) when PuTTY is in UTF-8, other letters when it
+is in another single-byte set.
+
+**East Asian ambiguous width** (any set): `CJKAmbigWide=0`: every bar
+`|` lines up. `CJKAmbigWide=1`: rows A (è é ê à...) and B (€ ← → ① ■ ─
+┌...) are 15 columns longer; the wide row (漢字) is 30 columns either way.
+In a set that lacks a row's characters, they are `?` and narrow.
+
+**Typing** (`keys` in the shell, or the menu's Key inspector): type é.
+
+| PuTTY sends | Server | Shown |
+|---|---|---|
+| ISO-8859-1 | ISO-8859-1 | `e9 = é  LATIN SMALL LETTER E WITH ACUTE (U+00E9, ISO-8859-1)` |
+| UTF-8 | UTF-8 | `c3 a9 = é  LATIN SMALL LETTER E WITH ACUTE (U+00E9, UTF-8)` |
+| ISO-8859-1 | UTF-8 | `e9: not UTF-8: the client sends another character set` |
+| UTF-8 | ISO-8859-1 | two characters: `c3 = Ã ...`, `a9 = © ...` |
+| CP437 | CP437 | `82 = é  LATIN SMALL LETTER E WITH ACUTE (U+00E9, CP437)` |
+
+In the shell, a line typed in the right set comes back as typed
+(`echo café`), and BACKSPACE after é removes one character. `echo` in
+hex mode shows the bytes on the wire with the same names.
 
 ## Progress-style application with PuTTY
 
@@ -110,7 +184,7 @@ PuTTY settings:
 | Cursor keys | Terminal > Keyboard, "Initial state of cursor keys" | Normal (default) | PROTERMCAP's cursor keys are `\E[A`..: in application mode (`\EOA`) the arrows have no key function, as with Progress |
 | Backspace | Terminal > Keyboard, "The Backspace key" | `Control-?` (default) or `Control-H` | both are BACKSPACE; the inspector shows the label (BACKSPACE, or CTRL-H) |
 | Line drawing | Window > Translation, "Handling of line drawing characters" | "Use Unicode line drawing code points" (default) | frames in DEC line drawing; "Poor man's" gives `+ - |`. The `line_drawing` option forces `ascii`, or `unicode` (box drawing characters, with UTF-8) |
-| Character set | Window > Translation, "Remote character set" | UTF-8, or ISO-8859-1 / ISO-8859-15 to match the `charset` option | accents right on **8, Jeu de caractères**: with ISO-8859-1, € and œ are `?` (absent from that code page) |
+| Character set | Window > Translation, "Remote character set" | the server's (or the account's) character set: UTF-8, ISO-8859-1, ISO-8859-15... | accents right on **8, Jeu de caractères**: with ISO-8859-1, € and œ are `?` (absent from that code page) |
 
 What to check:
 

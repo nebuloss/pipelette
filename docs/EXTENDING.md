@@ -203,8 +203,38 @@ Add `internal/screens/res/screens/<id>.json`:
   `national-charsets`, `soft-labels` (programmable soft key labels:
   terminfo `pln` and `smln`), ...).
 - Generators (`palette`, `cube256`, `ramp`, `acs`, `box`, `ruler`,
-  `chargen`) are the only code; a new one goes in
+  `chargen`, and for the session's character set `charset_table`,
+  `charset_sample`, `line_modes`) are the only code; a new one goes in
   `internal/screens/generate.go`.
+- Text is written as Unicode: the session translates it to the server's
+  character set. A character the set lacks goes out as `?`, so a screen
+  meant for every set keeps to ASCII or says what a `?` means. A
+  generator that depends on the set reads it from its context
+  (`DrawIn(w, screen, set)`; `Draw` is UTF-8).
 
 The menu lists the screen at the next start; the tests draw it on every
 terminal type.
+
+### A character set
+
+A single-byte set is a table in `internal/charset/res/sets/<id>.txt`
+and an entry in `internal/charset/res/sets.json`.
+
+1. Put the mapping file in a fresh directory: the Unicode Consortium's
+   (`https://www.unicode.org/Public/MAPPINGS/`, Format A: `0xBB 0xUUUU
+   # NAME`), or glibc's charmap (`localedata/charmaps/`) when unicode.org
+   has none. Run `scripts/gen-charsets.py SRC_DIR internal/charset/res/sets`
+   (add the file to its `SETS` first; `res/README.md` has the
+   download commands): it writes the table with a
+   header naming its source.
+2. Add the set to `sets.json`: `id` (lower case, as stored), `name` as
+   PuTTY's "Remote character set" lists it, `title`, `group` (one of the
+   file's `groups`), `aliases` (other names clients send, the names
+   PuTTY for Windows shows), `table`, and the `spec` it follows.
+3. `go test ./internal/charset/`: every byte round-trips, aliases
+   resolve, and names are unique. The catalog, the admin UI's picker,
+   telnet CHARSET and the screens pick the set up from there.
+
+Bytes 0x00-0x7F are never translated; a set whose 0x80-0x9F are C1
+controls (ISO 8859, HP ROMAN8, DEC MCS) is recognised from its table and
+passes them unchanged. Multi-byte sets other than UTF-8 are not handled.
