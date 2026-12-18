@@ -49,6 +49,7 @@ opens on telnet, ssh, raw and hpvt: the protocols whose catalog entry has
 | `echo` | everything typed sent back, or as a hex dump (`hex`) | raw byte checks |
 | `mpe` | an HP 3000 MPE/iX command interpreter (`:` prompt, SHOWME, LISTF, SETVAR, `RUN TESTCC`, `RUN TESTREAD`) | HP terminals: carriage control, record reads (timed, echo off, binary, terminators) |
 | `forms` | a forms application: sign-on, menu, field and colour panels | 3270 and 5250 block mode (automatic on those telnet terminals), HP block mode on `hp2392`, character-mode forms on any other terminal |
+| `progress` | a Progress OpenEdge-style character application in French: main menu, lot and order entry forms (formats `x(20)`, `>>>,>>9`, `->>,>>9.99`, `99/99/9999`, `oui/non`), a stock browse, alert boxes, the two-line message area and status line, a key-function inspector and table, a character set page | checking an emulator for a Progress character (CHUI) ERP: function keys as PROTERMCAP binds them on vt220, xterm, vt100 and linux (F1 GO, F4 END-ERROR, PF1-PF4), line drawing, accents in UTF-8, ISO 8859-1 or 8859-15 |
 
 Each backend's `landing` in the catalog says what it emulates, its group,
 the device it needs (stream, record, form) and the terminal types it

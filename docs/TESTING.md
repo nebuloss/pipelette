@@ -89,6 +89,47 @@ with a note: emulators often do more than their TERM says. The key
 inspector shows how each key is named for that terminal type (for
 example, cursor keys in application or normal mode).
 
+## Progress-style application with PuTTY
+
+Create an account (or a server) whose emulation is `progress`
+("Progress-style character application"), and connect with PuTTY over
+telnet or SSH. The application is what a Progress OpenEdge character
+client shows on UNIX: frames, side labels, underlined fields, the
+two-line message area and the status line at the bottom. Its keys are
+the key functions of the PROTERMCAP entry for the terminal type, as
+Progress binds them (`internal/backend/progress/res/keys.json`): first
+open **6, Inspecteur des touches**, which shows for every key its bytes,
+its key label and its key function, or "(aucune fonction)".
+
+PuTTY settings:
+
+| Setting | Where | Value | Effect |
+|---|---|---|---|
+| Terminal type | Connection > Data, "Terminal-type string" | `xterm` (PuTTY's default) or `vt220` | picks the PROTERMCAP entry: `xterm` (F1 GO, F2 HELP, F4 END-ERROR) or `vt220` (PF1 GO, PF2 HELP, PF4 END-ERROR, F11 as ESC) |
+| Function keys | Terminal > Keyboard, "The Function keys and keypad" | `ESC[n~` with `xterm`; `Xterm R6` with `vt220` | ESC[n~ sends F1 = `\E[11~`, exactly the xterm entry; Xterm R6 sends F1-F4 = `\EOP`..`\EOS`, the PF1-PF4 both entries bind (on vt220, ESC[n~ leaves F1-F5 without function); `Linux` matches only TERM `linux`; `VT100+` gives PF1-PF4 but nothing for F5-F10; `SCO` matches nothing |
+| Cursor keys | Terminal > Keyboard, "Initial state of cursor keys" | Normal (default) | PROTERMCAP's cursor keys are `\E[A`..: in application mode (`\EOA`) the arrows have no key function, as with Progress |
+| Backspace | Terminal > Keyboard, "The Backspace key" | `Control-?` (default) or `Control-H` | both are BACKSPACE; the inspector shows the label (BACKSPACE, or CTRL-H) |
+| Line drawing | Window > Translation, "Handling of line drawing characters" | "Use Unicode line drawing code points" (default) | frames in DEC line drawing; "Poor man's" gives `+ - |`. The `line_drawing` option forces `ascii`, or `unicode` (box drawing characters, with UTF-8) |
+| Character set | Window > Translation, "Remote character set" | UTF-8, or ISO-8859-1 / ISO-8859-15 to match the `charset` option | accents right on **8, Jeu de caractères**: with ISO-8859-1, € and œ are `?` (absent from that code page) |
+
+What to check:
+
+| Check | How | Expected |
+|---|---|---|
+| Key table | 6, then F1, F2, F4, PF keys, arrows, Insert, Delete, Home, End, Page Up/Down | xterm: F1 GO, F4 END-ERROR, Delete DELETE-CHARACTER, End "(aucune fonction)" (PuTTY sends `\E[4~`, the entry wants `\E[8~`); vt220: F1 nothing in ESC[n~ mode, PF1/PF4 in Xterm R6 mode, Delete DELETE-LINE (REMOVE) |
+| ESC prefix | 6, then ESC (or F11 on vt220), then `?` | "en attente de la touche suivante", then HELP (ESC-?) |
+| Ctrl keys | 6, then Ctrl-X, Ctrl-E, Ctrl-C, Ctrl-D | GO, END-ERROR, STOP and UNIX-END (the last two from stty) |
+| Menu | arrows or a number, RETURN or GO | the highlight moves in reverse video; GO opens the item; END-ERROR asks to quit |
+| Entry form | 1: type in each field, TAB between them, GO | refused characters in numbers with a "**" message; numbers laid out `1.234`, `-12,50`; dates `jj/mm/aaaa`; a DLC before the date of manufacture refused on GO; "Lot ... enregistré." |
+| UNDO | 1: type something, END-ERROR, END-ERROR | "Saisie annulée (UNDO)", then back to the menu |
+| Help | in a field: F2 (PF2, ESC ?) | a box "Aide" with the field's format and help; the field's help is on the status line while it has the cursor |
+| Insert mode | in a field: Insert, F9 or Ctrl-T | "Insert" at the right of the status line; typed characters push the rest right |
+| Browse | 3: arrows, Page Up/Down, a letter (É and E alike), RETURN | the highlighted row moves and scrolls; the detail in an alert box |
+| Alert boxes | 5, RETURN for each | framed box, title in the border, buttons `< Oui >`, the focused one reversed; arrows, TAB, initials, END-ERROR (the last button) |
+| Message area | 4, RETURN eight times | messages scroll up within two lines; the 4th rings the bell, the 6th waits for a key, a long one is cut at the right edge |
+| Resize | resize PuTTY's window on any screen | the screen is laid out again: status line on the new last row |
+| Accents | 8, and type é è à ç ô œ in 1's Désignation | the letters as typed, in the session's character set |
+
 ## HP NS/VT (TTerm)
 
 Add an `hpvt` server on 1570 with term `hp2392` (and one on 1537 to test
