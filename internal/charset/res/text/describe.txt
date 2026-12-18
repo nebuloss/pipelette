@@ -1,0 +1,13 @@
+# What Describe says of each character typed beyond ASCII. {bytes}: the
+# bytes received in hex; {char}: the character; {name}: its Unicode
+# name; {code}: U+XXXX; {set}: the set's PuTTY name.
+
+char: {bytes} = {char}  {name} ({code}, {set})
+char.noname: {bytes} = {char}  {code} ({set})
+undefined: {bytes}: not a character in {set}
+c1: {bytes}: a C1 control character in {set}
+not-utf8: {bytes}: not {set}: the client sends another character set
+
+# Summary: a session's set for its information pages.
+summary: {name} ({title})
+summary.counts: {name} ({title}); {missing} sent as ?, {undefined} received not in the set
