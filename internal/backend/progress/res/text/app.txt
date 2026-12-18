@@ -1,0 +1,134 @@
+# The application's texts, in French. The company, its products and its
+# screens are fictitious and pipelette's own. Texts that imitate the
+# Progress client's own say where they come from: the status line's
+# defaults are those of the STATUS statement (ABL Reference: "Enter data
+# or press end-error to end", with KBLABEL("END-ERROR"); "Press space
+# bar to continue." for PAUSE), in French; the client's error messages
+# start with "**" as Progress's do, in pipelette's wording (no message
+# number: they are not Progress's messages).
+
+app.header: Conserverie du Val d'Orée - Gestion de production
+
+match.exact: correspondance exacte
+match.fallback: type voisin
+match.unknown: inconnu, type de repli
+
+# The status line (last row) and the insert-mode indicator at its right.
+status.input: Entrez les données ou appuyez sur {key} pour terminer.
+status.pause: Appuyez sur la barre d'espacement pour continuer.
+status.insert: Insert
+status.menu: Flèches ou numéro : choisir ; RETURN ou {go} : lancer ; {end} : quitter.
+status.browse: Flèches, PAGE-UP/DOWN, lettre : chercher ; RETURN : détail ; {end} : fin.
+status.alert: Flèches ou TAB : choisir un bouton ; RETURN ou {go} : valider.
+status.messages: RETURN ou {go} : message suivant ; {end} : fin.
+status.alerts: RETURN ou {go} : boîte suivante ; {end} : fin.
+status.keys: Appuyez sur des touches ; {end} deux fois de suite pour terminer.
+status.end: Appuyez sur {end} pour terminer.
+
+# The main menu.
+menu.title: Menu principal
+menu.lot: Fiche lot (saisie)
+menu.order: Saisie de commande
+menu.stock: Consultation du stock
+menu.messages: Zone de messages
+menu.alerts: Boîtes d'alerte
+menu.keys: Inspecteur des touches
+menu.keytable: Table des fonctions de touches
+menu.charset: Jeu de caractères et cadres
+menu.quit: Quitter
+quit.confirm: Voulez-vous quitter l'application ?
+stop: ** STOP ({key}) : transaction annulée, retour au menu principal.
+
+# Entry forms.
+err.char: ** Caractère « {char} » refusé dans {label}.
+err.numeric: ** Caractère non valide dans une saisie numérique.
+err.too-large: ** Valeur trop grande pour le format {format}.
+err.date: ** Date non valide.
+err.logical: ** Répondez {yes} ou {no}.
+err.mandatory: ** {label} : saisie obligatoire.
+err.positive: ** {label} doit être supérieur à zéro.
+err.after: ** {label} doit être postérieure à : {other}.
+err.lookup: ** {label} : {value} n'existe pas dans le stock.
+undo: Saisie annulée (UNDO) : les valeurs initiales sont rétablies.
+help.title: Aide
+help.field: {label}
+  Format {format} ({type})
+  {help}
+  {go} : enregistrer   {end} : abandonner
+lot.saved: Lot {lot} enregistré.
+order.confirm: Valider la commande n° {n} ?
+  {qty} colis de « {product} »
+  livrés le {date}
+order.saved: Commande n° {n} enregistrée.
+order.not-saved: Commande non validée : corrigez-la ou abandonnez-la.
+
+# The stock browse.
+stock.title: Stock des produits finis
+stock.col.code: Code
+stock.col.designation: Désignation
+stock.col.lot: Lot
+stock.col.dlc: DLC
+stock.col.qty: Qté
+stock.col.unit: Unité
+stock.detail: {designation}
+  Lot {lot}, à consommer avant le {dlc}
+  En stock : {qty} {unit} à {price} €
+browse.not-found: ** Aucune ligne ne commence par « {char} ».
+
+# The alert boxes: titles by alert type, buttons.
+alert.title.message: Message
+alert.title.question: Question
+alert.title.information: Information
+alert.title.error: Erreur
+alert.title.warning: Avertissement
+button.ok: OK
+button.yes: Oui
+button.no: Non
+button.cancel: Annuler
+button.retry: Réessayer
+
+# The messages test.
+messages.title: Zone de messages
+messages.intro: Chaque appui sur RETURN affiche un message dans la zone de messages :
+  les deux lignes au-dessus de la ligne d'état. Le nouveau message s'écrit sur
+  la ligne du bas, le précédent remonte, le plus ancien disparaît.
+  Le quatrième fait sonner le terminal, le sixième attend une touche (PAUSE),
+  le huitième occupe les deux lignes ; un message trop long est coupé.
+messages.1: Message 1 : bienvenue à la conserverie.
+messages.2: Message 2 : le lot L2611-014 a été contrôlé à 8 h 30.
+messages.3: Message 3 : accents é è ê à ç ô û ï œ Œ « guillemets » et l'euro €.
+messages.4: Message 4 (avec sonnerie) : température de l'autoclave trop élevée !
+messages.5: Message 5 : ce message est volontairement très long pour vérifier qu'il est coupé au bord droit de l'écran sans déborder sur la ligne suivante.
+messages.6: Message 6 : PAUSE, la ligne d'état demande une touche.
+messages.7: Message 7 : retour à la normale.
+messages.8: Message 8, première ligne : un message sur deux lignes,
+messages.8b: deuxième ligne : la zone de messages est pleine.
+
+# The alert boxes test.
+alerts.title: Boîtes d'alerte
+alerts.intro: Chaque appui sur RETURN ouvre une boîte d'alerte (MESSAGE ... VIEW-AS ALERT-BOX) :
+  MESSAGE avec OK, QUESTION avec Oui/Non, WARNING avec Oui/Non/Annuler,
+  ERROR avec OK/Annuler, INFORMATION avec Réessayer/Annuler.
+  Dans la boîte : flèches ou TAB pour changer de bouton, RETURN pour valider,
+  l'initiale d'un bouton pour le choisir, END-ERROR pour le dernier bouton.
+alerts.text.message: La production du jour est clôturée.
+alerts.text.question: Faut-il imprimer les étiquettes du lot ?
+alerts.text.warning: Le lot L2611-021 arrive à sa DLC dans 10 jours.
+  Faut-il le déclasser en promotion ?
+alerts.text.error: Impossible de réserver le stock : l'article est bloqué.
+alerts.text.information: L'imprimante d'étiquettes ne répond pas.
+alerts.result: Bouton choisi : {button} (bouton {n}).
+
+# The character set page.
+charset.title: Jeu de caractères et cadres
+charset.current: Jeu {charset}, cadres {lines} ; TERM {term} (profil {profile}), {cols} x {rows}.
+charset.samples: Minuscules : à â ä ç é è ê ë î ï ô ö ù û ü ÿ æ œ
+  Majuscules : À Â Ä Ç É È Ê Ë Î Ï Ô Ö Ù Û Ü Ÿ Æ Œ
+  Symboles : € « » ° § £ µ ² ¼ ½
+  Phrase : « Où est la crème brûlée ? Ça coûte 4,50 € ; l'œuf, c'est à côté. »
+charset.check: à â ä ç é è ê ë î ï ô ö ù û ü ÿ æ œ À Â Ä Ç É È Ê Ë Î Ï Ô Ö Ù Û Ü Ÿ Æ Œ € « » ° § £ µ ² ¼ ½
+charset.missing: Absents de ce jeu, affichés « ? » : {chars}
+charset.complete: Ce jeu a tous les caractères ci-dessus.
+charset.byte-sample: é€
+charset.bytes: Octets envoyés pour « {sample} » : {hex}
+charset.frame: Cadre et jonctions (G1 à GV de PROTERMCAP)

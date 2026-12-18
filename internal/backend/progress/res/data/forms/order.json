@@ -1,0 +1,19 @@
+{
+  "title": "Saisie de commande",
+  "fields": [
+    { "name": "customer", "label": "N° client", "type": "integer", "format": ">>>>9", "positive": true,
+      "help": "Numéro du client, de 1 à 99999." },
+    { "name": "name", "label": "Raison sociale", "type": "character", "format": "x(24)", "mandatory": true,
+      "help": "Nom du client tel qu'il figure sur le bon de livraison." },
+    { "name": "delivery", "label": "Livraison le", "type": "date", "format": "99/99/9999", "mandatory": true,
+      "help": "Date de livraison souhaitée (jour/mois/année)." },
+    { "name": "product", "label": "Code produit", "type": "character", "format": "x(6)", "mandatory": true, "upper": true, "lookup": "stock",
+      "help": "Code d'un produit du stock (menu 3), par exemple PAT01." },
+    { "name": "qty", "label": "Colis", "type": "integer", "format": ">>,>>9", "positive": true,
+      "help": "Nombre de colis commandés, plus de zéro." },
+    { "name": "discount", "label": "Remise (%)", "type": "decimal", "format": ">9.99", "initial": "0",
+      "help": "Remise accordée en pourcentage, de 0 à 99,99." },
+    { "name": "carriage", "label": "Franco de port", "type": "logical", "format": "oui/non", "initial": "oui",
+      "help": "Port payé par l'expéditeur : oui ou non." }
+  ]
+}

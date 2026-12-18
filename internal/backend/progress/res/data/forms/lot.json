@@ -1,0 +1,19 @@
+{
+  "title": "Fiche lot",
+  "fields": [
+    { "name": "lot", "label": "N° de lot", "type": "character", "format": "x(10)", "mandatory": true, "upper": true,
+      "help": "Numéro du lot de fabrication, obligatoire (lettres en majuscules)." },
+    { "name": "designation", "label": "Désignation", "type": "character", "format": "x(20)",
+      "help": "Libellé du produit fabriqué : accents acceptés (é, è, à, ç, ô, œ)." },
+    { "name": "qty", "label": "Quantité", "type": "integer", "format": ">>>,>>9", "initial": "0", "positive": true,
+      "help": "Nombre d'unités produites : un entier positif, au plus 999 999." },
+    { "name": "price", "label": "Prix unitaire (€)", "type": "decimal", "format": "->>,>>9.99", "initial": "0",
+      "help": "Prix de revient d'une unité en euros, deux décimales, négatif permis." },
+    { "name": "made", "label": "Fabriqué le", "type": "date", "format": "99/99/9999", "mandatory": true,
+      "help": "Date de fabrication du lot (jour/mois/année)." },
+    { "name": "dlc", "label": "DLC", "type": "date", "format": "99/99/9999", "after": "made",
+      "help": "Date limite de consommation : après la date de fabrication." },
+    { "name": "organic", "label": "Agriculture biologique", "type": "logical", "format": "oui/non", "initial": "non",
+      "help": "Lot certifié bio : oui ou non (o ou n suffit)." }
+  ]
+}

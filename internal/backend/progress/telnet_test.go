@@ -1,0 +1,219 @@
+package progress_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/nebuloss/pipelette/internal/model"
+	"github.com/nebuloss/pipelette/internal/plugintest"
+)
+
+func dial(t *testing.T, termName, opts string) *plugintest.Conn {
+	t.Helper()
+	l := model.Listener{
+		Proto: "telnet", Backend: "progress", Term: termName,
+		Options: json.RawMessage(`{"offer":[],"login":false,"account":"test"}`),
+	}
+	if opts != "" {
+		l.BackendOptions = json.RawMessage(opts)
+	}
+	addr := plugintest.Start(t, l)["telnet"]
+	return plugintest.Dial(t, addr)
+}
+
+// xterm, as PuTTY in its default function key mode sends them: F1 GO
+// (ESC [ 11 ~), F4 END-ERROR (ESC [ 14 ~). The lot form: formats,
+// refused characters, a cross-field validation, GO saving, END-ERROR.
+func TestLotFormOnXterm(t *testing.T) {
+	c := dial(t, "xterm", "")
+	c.Expect("Menu principal")
+	c.Expect("RETURN ou F1 : lancer ; F4 : quitter.")
+	c.Send("1")
+	c.Send("\x1b[11~") // F1: GO runs the item chosen
+	c.Expect("Fiche lot")
+	c.Expect("Numéro du lot de fabrication")
+	c.Send("l26a\t")
+	c.Expect("L26A")
+	c.Expect("Libellé du produit")
+	c.Send("Crème brûlée\t")
+	c.Send("x")
+	c.Expect("** Caractère « x » refusé dans Quantité.")
+	c.Send("1234\t")
+	c.Expect("  1.234")
+	c.Send("-12,5\t")
+	c.Expect(" -12,50")
+	c.Send("01122026\t")
+	c.Expect("01/12/2026")
+	c.Send("30112026\t")
+	c.Send("o")
+	c.Send("\x1b[11~") // GO
+	c.Expect("** DLC doit être postérieure à : Fabriqué le.")
+	c.Send("01012027")
+	c.Send("\x1b[11~")
+	c.Expect("Lot L26A enregistré.")
+	// A fresh record: END-ERROR with nothing typed leaves.
+	c.Send("\x1b[14~")
+	c.Expect("Menu principal")
+	// Typed then END-ERROR: undone (ERROR), then END-ERROR leaves.
+	c.Send("\r")
+	c.Expect("Fiche lot")
+	c.Send("ABC")
+	c.Send("\x1b[14~")
+	c.Expect("Saisie annulée (UNDO)")
+	c.Send("\x05") // CTRL-E, END-ERROR too
+	c.Expect("Menu principal")
+	// END-ERROR on the menu asks; Oui (its initial) ends the session.
+	c.Send("\x1b[14~")
+	c.Expect("Voulez-vous quitter l'application ?")
+	c.Expect("< Non >")
+	c.Send("o")
+	c.ExpectClosed()
+}
+
+// vt220: F1-F5 send nothing on a VT220, so PROTERMCAP binds PF1 GO, PF4
+// END-ERROR, F11 as the ESC key. PuTTY's ESC[n~ F1 is no key function.
+func TestKeysOnVT220(t *testing.T) {
+	c := dial(t, "vt220", "")
+	c.Expect("RETURN ou PF1 : lancer ; PF4 : quitter.")
+	c.Send("6\r")
+	c.Expect("Inspecteur des touches")
+	c.Expect("vt220 > vt220v7kf > v7kf")
+	c.Expect("GO : PF1, DO, CTRL-X")
+	c.Send("\x1b[11~")
+	c.Expect("1b 5b 31 31 7e")
+	c.Expect("(aucune fonction)")
+	c.Send("\x1bOP")
+	c.Expect("1b 4f 50")
+	c.Expect("GO")
+	c.Send("\x1b[3~")
+	c.Expect("REMOVE")
+	c.Expect("DELETE-LINE")
+	c.Send("\x1b[23~")
+	c.Expect("en attente de la touche suivante")
+	c.Send("?")
+	c.Expect("ESC-?")
+	c.Expect("HELP")
+	c.Send("\x03")
+	c.Expect("STOP")
+	c.Expect("stty intr")
+	c.Send("\x1bOS")
+	c.Expect("Appuyez encore sur PF4 pour terminer.")
+	c.Send("\x1bOS")
+	c.Expect("Menu principal")
+	// HELP in a form: F11 ? on a vt220.
+	c.Send("1\x1bOP")
+	c.Expect("Fiche lot")
+	c.Send("\x1b[23~?")
+	c.Expect(" Aide ")
+	c.Expect("Format x(10) (character)")
+	c.Expect("PF1 : enregistrer   PF4 : abandonner")
+	c.Send("\r")
+	c.Expect("Numéro du lot")
+	// STOP (CTRL-C) goes back to the main menu.
+	c.Send("A\x03")
+	c.Expect("** STOP (CTRL-C) : transaction annulée")
+}
+
+// The stock browse: first-letter search (accents folded), PAGE-DOWN,
+// the detail in an alert box.
+func TestStockBrowse(t *testing.T) {
+	c := dial(t, "xterm", "")
+	c.Expect("Menu principal")
+	c.Send("3\r")
+	c.Expect("Stock des produits finis")
+	c.Expect("Désignation")
+	c.Expect("Pâté de campagne")
+	c.Send("b")
+	c.Expect("\x1b[7m") // the highlighted row
+	c.Expect("Bœuf bourguignon")
+	c.Send("e")
+	c.Expect("Écrasé de pommes de terre")
+	c.Send("\r")
+	c.Expect("En stock : 670 bocal à 3,10 €")
+	c.Send("\r")
+	c.Send("\x1b[6~") // PAGE-DOWN
+	c.Expect("Foie gras de canard entier")
+	c.Send("z")
+	c.Expect("** Aucune ligne ne commence par « z ».")
+	c.Send("\x1b[14~")
+	c.Expect("Menu principal")
+}
+
+// Alert boxes: OK, then Oui/Non answered with its initial.
+func TestAlerts(t *testing.T) {
+	c := dial(t, "xterm", "")
+	c.Expect("Menu principal")
+	c.Send("5\r")
+	c.Expect("Boîtes d'alerte")
+	c.Send("\r")
+	c.Expect(" Message ")
+	c.Expect("La production du jour est clôturée.")
+	c.Expect("< OK >")
+	c.Send("\r")
+	c.Expect("Bouton choisi : OK (bouton 1).")
+	c.Send("\r")
+	c.Expect(" Question ")
+	c.Send("\x1b[C\r") // CURSOR-RIGHT to Non, RETURN
+	c.Expect("Bouton choisi : Non (bouton 2).")
+	c.Send("\r")
+	c.Expect(" Avertissement ")
+	c.Send("\x1b[14~") // END-ERROR: the last button
+	c.Expect("Bouton choisi : Annuler (bouton 3).")
+}
+
+// The order entry: a product looked up in the stock, a confirmation.
+func TestOrder(t *testing.T) {
+	c := dial(t, "xterm", "")
+	c.Expect("Menu principal")
+	c.Send("2\r")
+	c.Expect("Saisie de commande")
+	c.Send("42\tÉpicerie Fine\t24122026\tzz\t12\t")
+	c.Send("\x18") // CTRL-X: GO
+	c.Expect("** Code produit : ZZ n'existe pas dans le stock.")
+	c.Send("\x1b[19~") // F8: CLEAR the product, where the error left the cursor
+	c.Send("boe01\x1b[11~")
+	c.Expect("Valider la commande n° 1001 ?")
+	c.Expect("12 colis de « Bœuf bourguignon »")
+	c.Expect("livrés le 24/12/2026")
+	c.Send("o")
+	c.Expect("Commande n° 1001 enregistrée.")
+}
+
+// The message area: two lines, the newest at the bottom.
+func TestMessages(t *testing.T) {
+	c := dial(t, "xterm", "")
+	c.Expect("Menu principal")
+	c.Send("4\r")
+	c.Expect("Zone de messages")
+	c.Send("\r\r\r")
+	c.Expect("Message 3 : accents é è ê à ç ô û ï œ Œ « guillemets » et l'euro €.")
+	c.Send("\r")
+	c.Expect("\a")
+	c.Send("\r\r")
+	c.Expect("Appuyez sur la barre d'espacement pour continuer.")
+	c.Send(" ")
+	c.Expect("RETURN ou F1 : message suivant")
+}
+
+// ISO 8859-15 and 8859-1: the bytes sent, € and œ where the code page
+// has them; an 8-bit key typed comes back as its character. ASCII
+// frames.
+func TestCharsets(t *testing.T) {
+	c := dial(t, "vt220", `{"charset":"iso-8859-15","line_drawing":"ascii"}`)
+	c.Expect("Conserverie du Val d'Or\xe9e")
+	c.Expect("+--")
+	c.Send("8\r")
+	c.Expect("\xa4")
+	c.Expect(": e9 a4")
+	c.Send("\x1bOS")
+	c.Send("1\r")
+	c.Send("\t\xe9\xbd")
+	c.Expect("\xe9\xbd")
+
+	c = dial(t, "vt220", `{"charset":"iso-8859-1"}`)
+	c.Expect("Menu principal")
+	c.Expect("\x1b(0") // the frames in DEC line drawing
+	c.Send("8\r")
+	c.Expect("affich\xe9s \xab ? \xbb : ? ? ? ?") // œ Ÿ Œ €
+	c.Expect(": e9 3f")
+}

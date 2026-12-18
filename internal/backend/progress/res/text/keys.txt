@@ -1,0 +1,36 @@
+# The key function inspector and table. Key functions and key labels are
+# Progress's names (PROTERMCAP, ABL Reference), not translated.
+
+keys.title: Inspecteur des touches
+keys.table: Table {entry} pour TERM {term} (profil {profile}, {match}).
+keys.main: GO : {go}   END-ERROR : {end}   HELP : {help}
+keys.header: Octets            Séquence     Libellé       Fonction           Source
+keys.none: (aucune fonction)
+keys.terminfo: terminfo {cap} ({name})
+keys.waiting: Début de séquence {seq} : en attente de la touche suivante.
+keys.again: Appuyez encore sur {key} pour terminer.
+
+# What PuTTY's function key modes (Terminal > Keyboard) send, against
+# each entry; from PuTTY's terminal.c (format_function_key).
+keys.putty.xterm: PuTTY, Clavier, touches de fonction : « ESC[n~ » (défaut) envoie F1-F12 = \E[11~..\E[24~,
+  exactement l'entrée xterm (F1 GO, F2 HELP, F4 END-ERROR, F5 GET...). « Xterm R6 » envoie
+  F1-F4 = \EOP..\EOS, les PF1-PF4 que l'entrée hérite du vt100 : mêmes fonctions.
+  « VT400 » : comme ESC[n~. « VT100+ » : F1-F4 comme PF1-PF4, F5-F10 sans fonction.
+  « Linux » (\E[[A..) et « SCO » (\E[M..) : F1-F5 sans fonction. Fin envoie \E[4~ : l'entrée attend \E[8~.
+keys.putty.vt220: Un VT220 n'envoie rien pour F1-F5 : GO = PF1 (\EOP), HELP = PF2, END-ERROR = PF4 (\EOS),
+  F11 sert de touche ESC (F11 puis ? : HELP). PuTTY : « Xterm R6 » ou « VT100+ » font de F1-F4
+  les PF1-PF4 (F1 GO, F4 END-ERROR) ; en « ESC[n~ » ou « VT400 », F1-F5 n'ont aucune fonction
+  (Ctrl-X : GO, Ctrl-E : END-ERROR). F6 PUT, F7 RECALL, F8 CLEAR, F9 INSERT-MODE.
+  Suppr envoie \E[3~ = REMOVE : DELETE-LINE, et non DELETE-CHARACTER.
+keys.putty.vt100: Entrée vt100 : GO = PF1 (\EOP), HELP = PF2, END-ERROR = PF4 (\EOS). Ses F1-F12 sont écrites
+  sans le ~ final (\E[11) : aucune touche ne les envoie telles quelles. PuTTY : « Xterm R6 » ou
+  « VT100+ » pour F1-F4 ; sinon Ctrl-X (GO), Ctrl-E (END-ERROR), ESC ? (HELP).
+keys.putty.linux: Entrée linux : F1-F5 = \E[[A..\E[[E, le mode « Linux » de PuTTY ; F6-F12 = \E[17~..\E[24~.
+  Les autres modes : F1-F4 en PF1-PF4 avec « Xterm R6 » et « VT100+ », rien en « ESC[n~ ».
+
+keytable.title: Table des touches : {entry}
+keytable.col.function: Fonction
+keytable.col.label: Libellé
+keytable.col.sequence: Séquence
+keytable.col.entry: Entrée
+keytable.no-sequence: (libellé seul)
