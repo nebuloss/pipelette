@@ -33,6 +33,10 @@ A test password sent in clear over telnet gives access to nothing.
   ruler, chargen) drawn in the language of the session's terminal type; a
   key inspector; terminal identification by device attributes; the
   session's negotiated details.
+- `progress`: a Progress OpenEdge-style character application (French):
+  forms with ABL formats, a browse, alert boxes, the message area, and
+  function keys bound as PROTERMCAP binds them on vt220, xterm, vt100
+  and linux, with a key-function inspector.
 - `shell`: an emulated prompt with built-in commands: `info`, `stty`,
   `keys`, `chargen`, `ls`, `cat`, `cd`, `mkdir`, `mv`, `rm`, `sleep`...
   on an in-memory file tree full of test files (large, empty, CR LF,

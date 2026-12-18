@@ -4,9 +4,9 @@ pipelette emulates a host. What a client sees is the product of three
 independent things, and the code keeps them in three layers:
 
 ```
- applications   shell (POSIX)   mpe (HP MPE)   echo   menu   forms
- (backends)          │              │            │      │       │
-                     └──── stream device ────────┴──────┘   form terminal
+ applications   shell (POSIX)   mpe (HP MPE)   echo   menu   progress   forms
+ (backends)          │              │            │      │        │         │
+                     └──── stream device ────────┴──────┴────────┘   form terminal
  devices             session + termio.Driver             form.Terminal
                      (ldisc by default)                  (3270, 5250, HP block,
                                                            character-mode forms)
@@ -25,7 +25,7 @@ independent things, and the code keeps them in three layers:
     screen of fields and sends them back with one key
     (`internal/form`).
 - **Applications** (`internal/backend/*`): the shell, the MPE command
-  interpreter, the echo and menu backends, the forms test application.
+  interpreter, the echo, menu and progress backends, the forms test application.
   They use only the device interfaces, never a protocol, so every
   application runs on every protocol that can carry its device.
 

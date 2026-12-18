@@ -132,6 +132,7 @@ deployment").
 | `internal/term/screen`, `internal/term/vtparse` | the abstract drawing operations; ECMA-48 sequence splitter |
 | `internal/screens` | test screens: data files in `res/screens/`, texts in `res/text/`, generators |
 | `internal/backend/menu` | full-screen test menu: screens, key inspector, identification, session info |
+| `internal/backend/progress` | Progress OpenEdge-style character application: frames, PROTERMCAP key functions per terminal (`res/keys.json`), forms with ABL formats, browse, alert boxes, message area |
 | `internal/kermit` | Kermit file transfer (send and receive), used by the shell's `kermit` command |
 | `internal/termio` | record reads and writes (MPE FREAD/FWRITE/FCONTROL semantics): the Driver a protocol may provide, Stream over the line discipline |
 | `internal/cli` | command-interpreter skeleton: table with abbreviations, splitting, help from a catalog, history |

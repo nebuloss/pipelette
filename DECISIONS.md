@@ -3,6 +3,20 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## 2026-12-18: Progress-style backend: PROTERMCAP keys, terminfo drawing
+
+French agri-food ERPs run on Progress OpenEdge's character client over
+telnet and SSH; the owner wants to test emulators against that kind of
+application. The progress backend binds keys exactly as the PROTERMCAP
+file's entries (copied into res/keys.json with their tc= chains), so an
+emulator's settings show as they would against a real Progress client
+(PuTTY's End key, application cursor keys, F1-F5 on a vt220). It draws
+through the terminfo profiles like every emulation, not with
+PROTERMCAP's is/GS/GE strings. The vt220 profile is not UTF-8, so its
+text goes out in the session's charset option directly rather than
+through the profile's writer. The application (a fictitious cannery) is
+original: no real ERP's screens, names or data.
+
 ## 2026-12-17: proxy servers explain themselves
 
 The owner, about the SOCKS and HTTP CONNECT pages: "its configuration

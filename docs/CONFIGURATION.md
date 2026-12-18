@@ -243,6 +243,25 @@ terminal's own (record mode); elsewhere the server emulates them.
 The home group is the session's root directory; the other groups are
 the top-level directories; files are named FILE.GROUP.ACCOUNT.
 
+### `progress`
+
+A Progress OpenEdge-style character application (French): menu, lot and
+order entry forms, stock browse, alert boxes, message area, key-function
+inspector and table, character set page. Keys are the key functions of
+the PROTERMCAP entry for the terminal type (xterm for xterm and PuTTY's
+types, vt220, vt100/vt102, linux); the stty intr, quit and eof
+characters are STOP, ABORT and UNIX-END.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `fallback_term` | `vt220` | terminal type used when the session's TERM is unknown; its PROTERMCAP entry gives the keys |
+| `key_table` | `auto` | PROTERMCAP entry for the key functions: `auto` (by terminal type), `xterm`, `vt220`, `vt100`, `linux` |
+| `charset` | `utf-8` | code page sent and read (Progress's -cpstream): `utf-8`, `iso-8859-1`, `iso-8859-15` |
+| `line_drawing` | `line-drawing` | frames: the terminal's alternate character set (ASCII when it has none), `ascii`, or `unicode` box characters |
+| `numeric_format` | `european` | `european` (1.234,56, Progress's -E) or `american` |
+| `date_format` | `dmy` | date order (-d): `dmy` or `mdy` |
+| `esc_timeout_ms` | 50 | how long a lone ESC waits for the rest of a sequence before it counts as the ESC key prefix |
+
 ### `forms`
 
 The forms test application (sign-on panel, menu, fields, colours, keys,
