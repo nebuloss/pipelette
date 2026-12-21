@@ -77,7 +77,7 @@ export function TerminalPickerDialog({
 }
 
 /** The details pane of one terminal type. */
-function TerminalDetails({ item }: { item: TerminalItem }) {
+export function TerminalDetails({ item }: { item: Pick<TerminalItem, 'terminal'> }) {
   const t = item.terminal
   if (t === undefined) return null
   const rows: [string, ReactNode][] = [

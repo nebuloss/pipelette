@@ -58,8 +58,8 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
         info={
           <>
             <p>
-              A server is a protocol on an address: telnet on port 23, SSH on 22… Its protocol is chosen when it is
-              made; open one to change its address, settings, emulation and accounts. A change applies at once,
+              A server is a protocol on an address: telnet on port 23, SSH on 22… It is four choices: protocol, port,
+              terminal and application; its protocol is kept once it is made. Open one to change the rest, its settings and accounts. A change applies at once,
               closing its open connections.
             </p>
             <p>The switch opens or closes a server without forgetting it.</p>
@@ -85,7 +85,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
                       {s.failed ? (
                         <span className="text-error"> · {s.view.error}</span>
                       ) : (
-                        s.forcedBackend !== '' && <> · emulation: {catalog.emulationTitle(s.forcedBackend)} for everyone</>
+                        s.forcedBackend !== '' && <> · application: {catalog.emulationTitle(s.forcedBackend)} for everyone</>
                       )}
                     </>
                   }

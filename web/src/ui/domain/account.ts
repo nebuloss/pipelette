@@ -102,9 +102,9 @@ export class Account {
     return this.view.backend ?? ''
   }
 
-  /** "Emulation: Test menu". */
+  /** "Application: Test menu". */
   landing(catalog: Catalog): string {
-    return `Emulation: ${catalog.emulationTitle(this.backend)}`
+    return `Application: ${catalog.emulationTitle(this.backend)}`
   }
 
   /** How it signs in, in words: "password", "password or SSH key", "SSH key", "open: no password". */

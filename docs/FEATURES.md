@@ -8,19 +8,42 @@ admin API is described by `GET /api/openapi.json` and, in brief, by
 
 ## The model in five lines
 
-- A **server** (`listener` in the API) is one protocol on one address
-  and port, with its options. Servers and accounts live in the state
-  database and change live from the admin UI or API: no restart.
+- A **server** (`listener` in the API) is four choices: a **protocol**,
+  a **port** (and interface), a **terminal** (what its clients are) and
+  an **application** (what runs behind). Servers and accounts live in
+  the state database and change live from the admin UI or API: no
+  restart.
 - An **account** belongs to one server: a name and an optional password
   (plus SSH keys on SSH). Without a password it logs on without one.
-- A session lands in an **emulation** (`backend` in the API): what runs
-  behind the protocol. The server may force one; otherwise each account
-  has its own (default: the shell).
-- The **terminal type** (TERM) decides how screens are drawn: the
-  client's when its protocol reports one (telnet, SSH), else the
-  server's, or a fixed one for every session (`term_force`).
+- A session runs an **application** (`backend` in the API; the UI said
+  "emulation" before): the shell, the test menu, MPE, the forms... The
+  server may set one for everyone; otherwise each account has its own
+  (default: the shell).
+- The **terminal** decides how screens are drawn: the client's terminal
+  type when its protocol reports one (telnet, SSH; `term` for clients
+  that do not say), a fixed type for every session (`term` with
+  `term_force`), or on telnet IBM 3270 or 5250 displays in block mode
+  (the option `ibm`).
 - Nothing reaches the host: the shell, files and programs are emulated,
   and the proxies only reach pipelette's own servers.
+
+## Setting up a server: four choices
+
+The New server dialog asks four steps, then an optional name; the
+server's Settings has the same four cards first, and its Overview shows
+them first, each with a Change leading to its card.
+
+| Choice | In the UI | Stored as |
+|---|---|---|
+| Protocol | picker by group, transport (TCP, TLS) beside it; kept once made | `proto`, `transport` |
+| Port | port and interface, checked live (below) | `addr` |
+| Terminal | the client's terminal type (with the type for clients that do not say), a fixed type, or IBM 3270 / IBM 5250 displays (telnet), with the EBCDIC code page; in Settings the host character set too | `term`, `term_force`; telnet `options.ibm` (`"3270"`, `"5250"`; default `"auto"`) and `options.code_page`; `charset` |
+| Application | picker by group; on IBM displays only the form applications (the forms); "the account's choice" where the protocol has accounts | `backend`, `backend_options` (absent: the account's) |
+
+Protocols without terminal sessions (FTP, the small services, the
+proxies) have no terminal or application. Telnet's `ibm` at `"off"`
+(IBM terminal types get the application like any other) is under the
+protocol's Advanced settings.
 
 ## Server types (protocols)
 
@@ -52,7 +75,7 @@ The web terminal in the admin UI (and `POST /api/listeners/{id}/terminals`)
 opens on telnet, ssh, raw and hpvt: the protocols whose catalog entry has
 `server.terminal`.
 
-## Emulations (backends)
+## Applications (backends)
 
 | Backend | Lands in | Use it for |
 |---|---|---|
@@ -82,7 +105,7 @@ A server sends and reads one **host character set** (`charset`, default
 KOI8-R/U, HP ROMAN8, DEC MCS, VISCII, Mac Roman (`GET /api/catalog`,
 kind `charset`; names as PuTTY's "Remote character set" lists them, case
 ignored). An account may name its own; `""` is the server's. The
-emulations stay Unicode: the session translates at the connection, on
+applications stay Unicode: the session translates at the connection, on
 every protocol (telnet, SSH, raw, NS/VT). A character the set lacks is
 sent as `?`, an undefined byte read becomes U+FFFD; Sessions shows the set
 and both counts. Telnet CHARSET (RFC 2066) is accepted only for the
@@ -150,9 +173,10 @@ The client connects on 1570 and types `HELLO MANAGER.PIPELINE`. With
 **IBM 3270 or 5250:** a telnet server; a 3270 client (x3270, s3270) or a
 5250 client (tn5250) sends an IBM terminal type and gets the sign-on
 panel and test panels in block mode. For a server that is an IBM host
-only, pick "IBM 3270 host" or "IBM 5250 host" in the New server dialog
-(telnet with `"options":{"ibm":"3270"}` or `"5250"`) and its EBCDIC code
-page (`"code_page":"297"` for French; default 037): another terminal type
+only, choose Telnet, then the Terminal "IBM 3270 displays" or "IBM 5250
+displays" in the New server dialog (telnet with `"options":{"ibm":"3270"}`
+or `"5250"`) and its EBCDIC code page (`"code_page":"297"` for French;
+default 037); the Application offers the forms. Another terminal type
 is told which IBM types to use and disconnected. In the admin UI, New
 session on such a server has a Terminal choice: an IBM display
 (IBM-3279-2-E, IBM-3477-FC...: the catalog's terminal types of class

@@ -1,24 +1,10 @@
 import type { AuthMethod } from '../../api/client'
-import { KIND, OFF_REASON, type Catalog, type CatalogItem, type Extension } from './catalog'
+import { OFF_REASON, type Catalog, type CatalogItem, type Extension } from './catalog'
 
 /** One entry of the protocol choice; the protocol, built in. */
 export interface ProtocolItem extends CatalogItem {
   protocol: Extension
-  /** For an IBM host: the telnet option ibm it sets ("3270", "5250"). */
-  ibm?: string
 }
-
-/**
- * The IBM hosts offered beside the protocols: telnet serving only one
- * block mode (its option ibm), as its own entry, since one would look for
- * "3270" or "5250" rather than telnet. Their menu value is IBM_PREFIX and
- * the family.
- */
-export const IBM_PREFIX = 'telnet+ibm'
-const IBM_HOSTS = [
-  { family: '3270', mode: 'tn3270', title: 'IBM 3270 host (TN3270)', keywords: ['3270', 'tn3270', 'tn3270e', 'mainframe', 'z/os', 'ebcdic'] },
-  { family: '5250', mode: 'tn5250', title: 'IBM 5250 host (TN5250)', keywords: ['5250', 'tn5250', 'as/400', 'iseries', 'ibm i', 'ebcdic'] },
-]
 
 /** The heading of protocols whose group this UI does not know (a newer server). */
 const OTHER_GROUP = 'Other'
@@ -57,41 +43,24 @@ export class ProtocolMenu {
       return i < 0 ? groups.length : i
     }
     const all = [...this.catalog.protocols].sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title))
-    return all.flatMap((p): ProtocolItem[] => {
-      const item: ProtocolItem = {
+    return all.map(
+      (p): ProtocolItem => ({
         value: p.name,
         title: p.title,
         line: p.summary,
         group: this.groupTitle(p),
         disabled: p.off,
         reason: p.off ? OFF_REASON : undefined,
-        keywords: [p.name, ...p.specs.map((s) => s.id), p.usualPort],
+        // IBM 3270 and 5250 displays are a Terminal choice of telnet: found by those names too.
+        keywords: [
+          p.name,
+          ...p.specs.map((s) => s.id),
+          p.usualPort,
+          ...this.catalog.ibmFamilies(p.name).flatMap((f) => [f.family, f.mode.name]),
+        ],
         protocol: p,
-      }
-      return p.name === 'telnet' ? [item, ...this.ibmHosts(p)] : [item]
-    })
-  }
-
-  /** The IBM hosts, after telnet, for the block modes that are on. */
-  private ibmHosts(telnet: Extension): ProtocolItem[] {
-    return IBM_HOSTS.flatMap((h) => {
-      const mode = this.catalog.extension(KIND.blockMode, h.mode)
-      if (mode === undefined) return []
-      const off = telnet.off || mode.off
-      return [
-        {
-          value: IBM_PREFIX + h.family,
-          title: h.title,
-          line: `Telnet for IBM ${h.family} terminals only: ${mode.summary}.`,
-          group: this.groupTitle(telnet),
-          disabled: off,
-          reason: off ? OFF_REASON : undefined,
-          keywords: [...h.keywords, ...mode.specs.map((s) => s.id), telnet.usualPort],
-          protocol: telnet,
-          ibm: h.family,
-        },
-      ]
-    })
+      }),
+    )
   }
 }
 

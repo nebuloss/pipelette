@@ -159,14 +159,7 @@ function ExistingServer({
       )}
 
       {page === '' && (
-        <ServerOverview
-          server={server}
-          accounts={namesOf(accounts)}
-          onSaved={() => {
-            setLoadError('')
-            void reload()
-          }}
-        />
+<ServerOverview server={server} />
       )}
       {page === 'accounts' &&
         (account === null ? (

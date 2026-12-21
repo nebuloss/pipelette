@@ -1,17 +1,20 @@
-import { api } from '../../../api/client'
-import type { NetInterface } from '../../../api/types'
+import type { ReactNode } from 'react'
 import type { Catalog } from '../../domain/catalog'
-import { useLoader } from '../../hooks'
 import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
-import { Card, Field, Muted, Note, Select, type SelectOption, Stack } from '../../primitives'
+import { shapeProtocolField } from '../../domain/server-terminal'
+import { Card, Field, Muted, Stack } from '../../primitives'
 import { OptionsForm } from '../options'
-import { PortStatus, usePortCheck } from './port-check'
+import { ApplicationFields, PortFields, SETUP_SECTION, TerminalFields } from './setup'
+
+export { interfaceOptions, isLoopback } from './setup'
 
 /**
- * A server's settings, as cards: its address, its protocol's own settings
- * and its connections (max at once, the transport's settings). Every
- * change goes through the draft (ServerDraft), which the page saves. Its
- * emulation is not here: the emulation settings dialog changes it.
+ * A server's settings, as cards: its four choices first, in their order
+ * (the protocol, kept; the port; the terminal; the application), then its
+ * protocol's own settings and its connections (max at once, the
+ * transport's settings). Every change goes through the draft
+ * (ServerDraft), which the page saves. The four cards carry the ids the
+ * Overview's Change links name.
  */
 export function ServerEditor({
   draft,
@@ -28,56 +31,43 @@ export function ServerEditor({
   stored: { uid: string; addr: string }
 }) {
   const proto = draft.protocol(catalog)
-  const addr = draft.address
-  const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
-  const addrProblem = draft.plain.port === '' ? '' : addr.problem()
-  const port = usePortCheck(addr, stored.uid, draft.proto)
-
+  const title = proto?.title ?? draft.proto
   return (
     <>
-      <Card title="Address">
-        <Stack gap={4}>
+      <Anchored id={SETUP_SECTION.protocol}>
+        <Card title="Protocol">
+          <Stack gap={2}>
+            <div className="text-base text-on-surface">
+              {title} <span className="text-sm text-on-surface-variant">over {draft.transport.toUpperCase()}</span>
+            </div>
+            {proto !== undefined && <Muted>{proto.summary}</Muted>}
+            <Muted size="xs">A server keeps its protocol and transport: for another one, add another server.</Muted>
+          </Stack>
+        </Card>
+      </Anchored>
+      <Anchored id={SETUP_SECTION.port}>
+        <Card title="Port">
           {/* No name here: it is renamed in the page's header, where it is read. */}
-          <div className="flex flex-wrap gap-4">
-            <div className="w-full sm:w-40">
-              <Field label="Port" type="number" value={draft.plain.port} onChange={(port) => onChange(draft.with({ port }))} />
-            </div>
-            <div className="min-w-0 flex-1 basis-64">
-              <Select
-                label="Interface"
-                value={draft.plain.host}
-                options={interfaceOptions(interfaces, draft.plain.host)}
-                onChange={(host) => onChange(draft.with({ host }))}
-              />
-              <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-                {addr.allInterfaces
-                  ? 'All interfaces: reachable from outside.'
-                  : isLoopback(interfaces, draft.plain.host)
-                    ? 'Loopback: reachable from this machine only.'
-                    : 'Only through this interface.'}
-              </p>
-            </div>
-          </div>
-          {addrProblem !== '' && <Note tone="error">{addrProblem}</Note>}
-          <PortStatus
-            report={port}
-            onUse={(p) => onChange(draft.with({ port: p }))}
-            own={addr.toString() === stored.addr}
-          />
-          {addr.privileged && (port === null || port.error === '') && (
-            <Note>
-              Port {addr.port} is below 1024: pipelette opens it only with the right to (root, or
-              CAP_NET_BIND_SERVICE). Without, the server is saved and shows why it did not open.
-            </Note>
-          )}
-        </Stack>
-      </Card>
-      <Card title={`${proto?.title ?? draft.proto} settings`}>
+          <PortFields catalog={catalog} draft={draft} onChange={onChange} stored={stored} />
+        </Card>
+      </Anchored>
+      <Anchored id={SETUP_SECTION.terminal}>
+        <Card title="Terminal">
+          <TerminalFields catalog={catalog} draft={draft} onChange={onChange} withCharset />
+        </Card>
+      </Anchored>
+      <Anchored id={SETUP_SECTION.application}>
+        <Card title="Application">
+          <ApplicationFields catalog={catalog} draft={draft} onChange={onChange} accounts={accounts} withSettings />
+        </Card>
+      </Anchored>
+      <Card title={`${title} settings`}>
         <OptionsForm
           model={draft.protoOptions}
           onChange={(m) => onChange(draft.withProtoOptions(m))}
           accounts={accounts}
           empty="This protocol has no settings."
+          shape={(f) => shapeProtocolField(draft, f)}
         />
       </Card>
       <Card title="Connection">
@@ -103,27 +93,11 @@ export function ServerEditor({
   )
 }
 
-/**
- * The interface choice: all interfaces (the default, reachable from
- * outside), or one interface by name, listened on at its address (its IPv4
- * one when it has one). An address set before, or by hand, that no
- * interface has any more stays listed, so it is not lost.
- */
-export function interfaceOptions(ifs: NetInterface[], host: string): SelectOption[] {
-  const opts: SelectOption[] = [{ value: '', label: 'All interfaces', hint: 'reachable from outside' }]
-  const wildcard = host === '0.0.0.0' || host === '::'
-  if (wildcard) opts.push({ value: host, label: 'All interfaces', hint: 'as set before' })
-  for (const i of ifs) {
-    const at = i.addrs[0]
-    if (at === undefined) continue
-    opts.push({ value: at, label: i.name, hint: i.loopback ? 'this machine only' : i.up ? at : `${at}, down` })
-  }
-  if (host !== '' && !wildcard && !opts.some((o) => o.value === host)) {
-    const owner = ifs.find((i) => i.addrs.includes(host))
-    opts.push({ value: host, label: owner !== undefined ? owner.name : host, hint: owner !== undefined ? host : 'on no interface now' })
-  }
-  return opts
-}
-export function isLoopback(ifs: NetInterface[], host: string): boolean {
-  return ifs.some((i) => i.loopback && i.addrs.includes(host)) || host === 'localhost'
+/** A card the Overview's Change links scroll to, by id. */
+function Anchored({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div id={id} className="scroll-mt-4">
+      {children}
+    </div>
+  )
 }

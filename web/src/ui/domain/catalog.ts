@@ -44,7 +44,7 @@ export interface IBMDisplay {
   cols: number
 }
 
-/** The emulation (backend) an account or a server gets when it names none (model.DefaultBackend). */
+/** The application (backend) an account or a server gets when it names none (model.DefaultBackend). */
 export const DEFAULT_BACKEND = 'shell'
 
 /** One registered extension, with what the screens ask of it. */
@@ -351,6 +351,20 @@ export class Catalog {
       })
     }
     return out.sort((a, b) => families.indexOf(a.family) - families.indexOf(b.family) || a.term.localeCompare(b.term, undefined, { numeric: true }))
+  }
+
+  /**
+   * The IBM block families (3270, 5250) a server of that protocol can serve
+   * alone, as a Terminal choice: telnet's, for each block mode built in,
+   * with that block mode (off when it is turned off in Settings). None for
+   * another protocol.
+   */
+  ibmFamilies(proto: string): { family: string; mode: Extension }[] {
+    if (proto !== 'telnet') return []
+    return Object.entries(BLOCK_MODE).flatMap(([family, name]) => {
+      const mode = this.extension(KIND.blockMode, name)
+      return mode === undefined ? [] : [{ family, mode }]
+    })
   }
 
   /** The headings character sets are listed under, in the server's order. */

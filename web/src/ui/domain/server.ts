@@ -3,8 +3,11 @@ import type { Tone } from '../styles/tone'
 import { LandingDraft } from './account'
 import { Address } from './address'
 import { DEFAULT_CHARSET, KIND, type Catalog, type Extension, type IBMDisplay } from './catalog'
+import { Landing } from './landing'
 import { OptionField, OptionsModel } from './options'
-import { IBM_PREFIX } from './protocol'
+import { CLIENT_TERMINAL, CODE_PAGE_OPTION, IBM_OPTION, IBM_TERMINAL } from './server-terminal'
+
+export { CODE_PAGE_OPTION, IBM_OPTION }
 
 /** What the server applies when a field is left out (model.Listener.Normalize). */
 export const SERVER_DEFAULTS = {
@@ -199,11 +202,6 @@ export class Server {
   }
 }
 
-/** The telnet option saying which IBM block modes it serves. */
-export const IBM_OPTION = 'ibm'
-/** The telnet option naming the EBCDIC code page. */
-export const CODE_PAGE_OPTION = 'code_page'
-
 /** The protocol options that switch login off, and name the account that runs without it. */
 const LOGIN_OPTION = 'login'
 const ACCOUNT_OPTION = 'account'
@@ -221,6 +219,8 @@ type Plain = {
   term: string
   /** term for every session, whatever the client asks for. */
   termForce: boolean
+  /** The character set the host sends (a charset id). */
+  charset: string
   maxConns: string
 }
 
@@ -264,7 +264,7 @@ export class ServerDraft {
     const ts = catalog.on(KIND.transport)
     const transport = ts.find((t) => t.name === SERVER_DEFAULTS.transport)?.name ?? ts[0]?.name ?? ''
     return new ServerDraft(
-      { name: '', enabled: true, host: '', port: '', term: SERVER_DEFAULTS.term, termForce: false, maxConns: String(SERVER_DEFAULTS.maxConns) },
+      { name: '', enabled: true, host: '', port: '', term: SERVER_DEFAULTS.term, termForce: false, charset: DEFAULT_CHARSET, maxConns: String(SERVER_DEFAULTS.maxConns) },
       proto,
       OptionsModel.from(catalog.extension(KIND.protocol, proto)?.info.options),
       transport,
@@ -286,6 +286,7 @@ export class ServerDraft {
         port: addr.port,
         term: v.term || SERVER_DEFAULTS.term,
         termForce: v.term_force === true,
+        charset: v.charset || DEFAULT_CHARSET,
         maxConns: String(v.max_conns || SERVER_DEFAULTS.maxConns),
       },
       v.proto,
@@ -323,10 +324,7 @@ export class ServerDraft {
    * terminal type it suggests (plugin.ServerMeta) for those still at the
    * last protocol's suggestion, or unset: what was typed stays.
    */
-  pickProtocol(choice: string, catalog: Catalog): ServerDraft {
-    // An IBM host: telnet with its option ibm set.
-    const ibm = choice.startsWith(IBM_PREFIX) ? choice.slice(IBM_PREFIX.length) : ''
-    const name = ibm !== '' ? 'telnet' : choice
+  pickProtocol(name: string, catalog: Catalog): ServerDraft {
     const before = this.protocol(catalog)
     const after = catalog.extension(KIND.protocol, name)
     let d = this.withProto(name, catalog)
@@ -334,23 +332,88 @@ export class ServerDraft {
     if (port === '' || port === (before?.usualPort ?? '')) d = d.with({ port: after?.usualPort ?? '' })
     const startTerm = (p: Extension | undefined) => (p?.startTerm ?? '') || SERVER_DEFAULTS.term
     if (this.plain.term === startTerm(before)) d = d.with({ term: startTerm(after) })
-    if (name === 'telnet') {
-      const o = ibm !== '' ? d.protoOptions.set(IBM_OPTION, ibm) : d.protoOptions.unset(IBM_OPTION)
-      d = d.withProtoOptions(o)
-    }
+    // A fixed type means nothing where the client never says its own.
+    if (after !== undefined && !after.reportsTerm) d = d.with({ termForce: false })
     return d
   }
 
-  /** The protocol choice it stands at: an IBM host is telnet with the option ibm at 3270 or 5250. */
-  get protocolChoice(): string {
-    const ibm = this.proto === 'telnet' ? this.protoOptions.get(IBM_OPTION) : ''
-    return ibm === '3270' || ibm === '5250' ? IBM_PREFIX + ibm : this.proto
+  /**
+   * "3270" or "5250" when it serves only that IBM family (telnet with its
+   * option ibm set so: its Terminal is IBM displays), else ''.
+   */
+  get ibmFamily(): string {
+    if (this.proto !== 'telnet') return ''
+    const ibm = this.protoOptions.get(IBM_OPTION)
+    return ibm === '3270' || ibm === '5250' ? ibm : ''
   }
 
-  /** "3270" or "5250" for an IBM host, else ''. */
-  get ibmHost(): string {
-    const c = this.protocolChoice
-    return c.startsWith(IBM_PREFIX) ? c.slice(IBM_PREFIX.length) : ''
+  /** Its EBCDIC code page, for IBM displays: "037". */
+  get codePage(): string {
+    return String(this.protoOptions.get(CODE_PAGE_OPTION))
+  }
+
+  withCodePage(cp: string): ServerDraft {
+    return this.withProtoOptions(this.protoOptions.set(CODE_PAGE_OPTION, cp))
+  }
+
+  /**
+   * Its Terminal as the picker holds it (server-terminal.ts): an IBM
+   * family, the client's type (term_force off, where the protocol reports
+   * one), or the type every session gets.
+   */
+  terminalValue(catalog: Catalog): string {
+    const ibm = this.ibmFamily
+    if (ibm !== '') return IBM_TERMINAL + ibm
+    const reports = this.protocol(catalog)?.reportsTerm ?? true
+    return reports && !this.plain.termForce ? CLIENT_TERMINAL : this.plain.term
+  }
+
+  /**
+   * Another Terminal chosen. An IBM family sets the option ibm (and an
+   * application that is not a form one gives way to the first that is:
+   * a block display runs only those); leaving one puts ibm back to its
+   * default, by terminal type. The client's type keeps the fallback type;
+   * a type is fixed where the client would say its own.
+   */
+  withTerminal(value: string, catalog: Catalog): ServerDraft {
+    if (value === this.terminalValue(catalog)) return this
+    const leaveIBM = (d: ServerDraft) => (d.ibmFamily !== '' ? d.withProtoOptions(d.protoOptions.unset(IBM_OPTION)) : d)
+    if (value.startsWith(IBM_TERMINAL)) {
+      let d = this.withProtoOptions(this.protoOptions.set(IBM_OPTION, value.slice(IBM_TERMINAL.length))).with({ termForce: false })
+      if (!d.applicationFits(d.backend, catalog)) d = d.withBackend(firstFormApplication(catalog), catalog)
+      return d
+    }
+    if (value === CLIENT_TERMINAL) return leaveIBM(this).with({ termForce: false })
+    const reports = this.protocol(catalog)?.reportsTerm ?? true
+    return leaveIBM(this).with({ term: value, termForce: reports })
+  }
+
+  /** The device its Terminal gives an application: a form for IBM displays; the stream (with what it can emulate) otherwise. */
+  get blockTerminal(): boolean {
+    return this.ibmFamily !== ''
+  }
+
+  /**
+   * Whether its Terminal can run an application ('' the account's choice,
+   * which the server replaces where it cannot): IBM displays run the form
+   * applications only.
+   */
+  applicationFits(backend: string, catalog: Catalog): boolean {
+    if (backend === '' || !this.blockTerminal) return true
+    const e = catalog.extension(KIND.backend, backend)
+    return e !== undefined && new Landing(e).device === 'form'
+  }
+
+  withBackend(name: string, catalog: Catalog): ServerDraft {
+    if (name === this.backend) return this
+    return this.copy({
+      backend: name,
+      backendOptions: OptionsModel.from(name === '' ? undefined : catalog.extension(KIND.backend, name)?.info.options),
+    })
+  }
+
+  withBackendOptions(o: OptionsModel): ServerDraft {
+    return this.copy({ backendOptions: o })
   }
 
   withProtoOptions(o: OptionsModel): ServerDraft {
@@ -367,20 +430,6 @@ export class ServerDraft {
 
   withTransportOptions(o: OptionsModel): ServerDraft {
     return this.copy({ transportOptions: o })
-  }
-
-  /**
-   * The emulation and terminal type as stored now, the rest as edited: they
-   * are saved by the emulation settings, so a settings edit under way
-   * follows them rather than sending the old ones back.
-   */
-  withStoredLanding(v: ListenerView, catalog: Catalog): ServerDraft {
-    const s = ServerDraft.of(v, catalog)
-    return this.copy({
-      plain: { ...this.plain, term: s.plain.term, termForce: s.plain.termForce },
-      backend: s.backend,
-      backendOptions: s.backendOptions,
-    })
   }
 
   get address(): Address {
@@ -429,6 +478,7 @@ export class ServerDraft {
       backend_options: this.backend === '' ? undefined : this.backendOptions.toWire(),
       term: this.plain.term,
       term_force: this.plain.termForce,
+      charset: this.plain.charset || DEFAULT_CHARSET,
       max_conns: m === '' ? 0 : Number(m),
     }
   }
@@ -437,6 +487,11 @@ export class ServerDraft {
   sameAs(other: ServerDraft): boolean {
     return JSON.stringify(this.toWire()) === JSON.stringify(other.toWire())
   }
+}
+
+/** The first form application that is on (the forms application); '' when there is none. */
+function firstFormApplication(catalog: Catalog): string {
+  return catalog.on(KIND.backend).find((b) => new Landing(b).device === 'form')?.name ?? ''
 }
 
 /**

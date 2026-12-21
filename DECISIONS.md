@@ -1254,3 +1254,42 @@ in Settings are always listed, disabled with the reason.
   Host-side field checks with a VPLUS error line are not done.
 - The forms backend is a Greeter: its sign-on panel is the logon, so
   there is no getty login before it.
+
+## A server is four choices (2026-12-21)
+
+In the admin UI a server is defined by four choices, in this order, in
+the New server dialog (four numbered steps, then an optional name), in
+its Settings (four cards first) and on its Overview (read only, first,
+each with a Change leading to its card in Settings): **protocol**,
+**port**, **terminal**, **application**. The rest (protocol options,
+connections) stays below, unchanged. The aim is a clean form: what the
+clients speak, where, what they are, what they get.
+
+- **Terminal** is one picker (`ServerTerminalMenu`): the client's
+  terminal type (term_force off; the fallback type for clients that do
+  not say is a line with its own Change), a fixed type (term with
+  term_force; on a protocol whose clients never say, the one type), and
+  on telnet "IBM 3270 displays" and "IBM 5250 displays" (the option
+  `ibm` at "3270" or "5250", with the EBCDIC code page `code_page` right
+  under it). Leaving an IBM choice puts `ibm` back to its default,
+  "auto". The New server dialog's "IBM 3270 host" and "IBM 5250 host"
+  pseudo-protocols are gone: being an IBM host is what the clients are,
+  not another protocol. `ibm` and `code_page` are not drawn again in the
+  protocol's settings while the Terminal shows them; otherwise `ibm` is
+  folded under Advanced with only "By terminal type" and "Off", and the
+  code page with it. No storage changed: saved servers read as before.
+- **Application** is the UI's word for the backend (it was
+  "Emulation"), on server and account pages, the new-session dialog and
+  Settings' Applications page; the API and JSON keep `backend`. The
+  picker offers only what the Terminal can run: on IBM displays the form
+  applications (`Landing.Device` "form"), plus the account's choice.
+  Choosing IBM displays over a stream application switches it to the
+  forms application. A saved server whose application cannot run on its
+  IBM displays loads with a warning, not an error: the server already
+  runs the forms application there (`Env.RunBackend`), so no server
+  validation was added.
+- The server's application, terminal and character set are now part of
+  the Settings draft, saved with the rest by the one Save bar; the
+  server's Emulation settings dialog is gone (accounts keep theirs,
+  renamed Application settings). The Overview's port, interface and
+  transport stats were folded into the four choices.

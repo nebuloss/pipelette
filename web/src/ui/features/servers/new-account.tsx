@@ -106,7 +106,7 @@ export function NewAccount({
             termNote={accountTermNote(s)}
           />
           {s.forcedBackend !== '' && (
-            <Muted size="xs">Kept with the account, but this server gives every session its own emulation.</Muted>
+            <Muted size="xs">Kept with the account, but this server gives every session its own application.</Muted>
           )}
 
           {error !== '' && <Banner tone="error">{error}</Banner>}

@@ -1,13 +1,13 @@
 import type { Device } from '../../api/client'
 import { KIND, OFF_REASON, UNKNOWN_REASON, type Catalog, type CatalogItem, type Extension } from './catalog'
 
-/** What the '' choice means where the emulation is picked: "Account's own", "Default (shell)". */
+/** What the '' choice means where the application is picked: "The account's choice", "Default (shell)". */
 export interface LandingNone {
   label: string
   hint: string
 }
 
-/** One entry of the emulation choice; the backend's Landing, when it is one built in. */
+/** One entry of the application choice; the backend's Landing, when it is one built in. */
 export interface LandingItem extends CatalogItem {
   landing?: Landing
 }
@@ -101,10 +101,29 @@ export class Landing {
 }
 
 /**
- * The emulation choice: the '' entry first, then every backend under its
+ * What a place's terminal can run, where it cannot run every application:
+ * a server whose Terminal is IBM displays runs the form applications only.
+ * `reason` says why another is not offered.
+ */
+export interface LandingFilter {
+  accept: (l: Landing) => boolean
+  reason: string
+}
+
+/** IBM displays (a block terminal): the applications on the form device. */
+export function blockTerminalFilter(family: string): LandingFilter {
+  return {
+    accept: (l) => l.device === 'form',
+    reason: `IBM ${family} displays run a form application only.`,
+  }
+}
+
+/**
+ * The application choice: the '' entry first, then every backend under its
  * group's heading, in the server's group order and by title within one.
  * Those turned off in Settings are listed, disabled, with the reason; one
- * set that is not built in is listed as such.
+ * set that is not built in is listed as such. With a filter, the backends
+ * it refuses are left out, but for the one set, listed disabled.
  */
 export class LandingMenu {
   constructor(
@@ -113,6 +132,8 @@ export class LandingMenu {
     private readonly none: LandingNone,
     /** The server's protocol, when known: the native facts depend on it. */
     private readonly proto?: string,
+    /** What the terminal can run; none: everything. */
+    private readonly filter?: LandingFilter,
   ) {}
 
   get protocol(): Extension | undefined {
@@ -136,6 +157,12 @@ export class LandingMenu {
     const all = [...this.catalog.backends].sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title))
     for (const b of all) {
       const landing = new Landing(b)
+      if (this.filter !== undefined && !this.filter.accept(landing)) {
+        if (b.name === this.value) {
+          out.push({ value: b.name, title: b.title, line: b.summary, group: heading(b), disabled: true, reason: this.filter.reason, landing })
+        }
+        continue
+      }
       out.push({
         value: b.name,
         title: b.title,
