@@ -261,7 +261,13 @@ BREAK during a `RUN TESTREAD`; Backspace erases; `exit` (or `BYE`) shows
 server whose term is forced to hp2392 fall back to character mode (the
 web terminal refuses block mode). A proxy, small service or FTP server
 offers no New session. Automated: `TestMatrix` in
-`internal/admin/termclient`.
+`internal/admin/termclient` (each protocol's sign-in, a script per
+emulation), and the generated matrix in `internal/matrix`: every
+protocol that runs terminal sessions, one terminal type of each kind
+(vt100, hp2392, a 3270, an extended 3270, a 5250) and every application,
+read from the registries, signed in already; a block terminal with an
+application that is no form application runs the forms (logged), and
+printers, which the web terminal cannot be, are listed as refused.
 
 ## 5250 printer
 

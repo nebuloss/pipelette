@@ -3,6 +3,52 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## Step 4: recipes per extension, a generated test matrix (2026-12-21)
+
+- docs/EXTENDING.md is one recipe per kind (protocol and the channels it
+  gives, terminal type: terminfo, block model, printer; form device;
+  application; web terminal client protocol and device), each with its
+  files, registration, resources, tests and docs; the shared rules come
+  after.
+- **The matrix is `internal/matrix`**, a package with only a test: it
+  imports every extension and the web terminal's client, which no
+  extension package may. Its dimensions come from the registries:
+  protocols whose `ServerMeta.Emulation` is set (the others are skipped
+  by that metadata), one terminal type per kind of `term.Profiles`
+  (class, block family, extended 3270: `model.DefaultTerm` for the plain
+  character terminal, else the first by name), every backend.
+- **The client is `admin/termclient`**, the one client of every terminal
+  protocol pipelette has; a protocol it has no client for
+  (`ServerMeta.Terminal` false) is skipped with that reason. Sessions are
+  opened as the admin terminal opens them (`server.Connect`, an
+  `auth.SignedInAddr` with the account): signed in already, so the check
+  is generic. The sign-ins are each protocol's own tests and the
+  scripted `TestMatrix` of termclient.
+- What is valid is the binding's: `termclient.Check` (a block display on
+  a protocol without records, a printer: refused, listed), and the
+  server's runBackend (an application that is no form application on a
+  block terminal: the forms run, the log says so; checked from the
+  session's `backend` fact and the log).
+- Each session must draw a word (three letters) on the host's rows: a
+  block display's own screen, not the operator line the client draws
+  below; not the client's own notes, which are faint (vtscreen now keeps
+  SGR 2 per cell). A diagnostic application (`GroupDiagnostic`) is sent a
+  word first, as it draws nothing on its own. Then the record channel is
+  there exactly for a block terminal, the terminal's end ends the
+  session ("Session closed"), and nothing is logged at ERROR.
+- No server metadata says which protocols give a block terminal a
+  record channel (telnet's block modes do; `Info.Native` lists NS/VT's
+  record and form devices, not telnet's 3270): the matrix takes the web
+  terminal's binding (`RecordProtocol`) for it.
+- The matrix found no failing combination. `make verify` around it
+  showed two races, fixed: the echo backend's hex mode printed its intro
+  before taking the input from the wire, so a client typing as soon as
+  it read it had its first bytes decoded through the character set
+  (`TestRawEchoHexShowsWireBytes`, 15 failures in 600 runs under load,
+  none after); the SSH test's gated connection let a read already
+  waiting through, so the server's close reached the client
+  (`TestRequestsAfterExit`, a test-only race).
+
 ## Step 3: the web terminal as layers over the terminal-type registry (2026-12-21)
 
 - `admin/termclient` has the server's three layers (`client.go`):

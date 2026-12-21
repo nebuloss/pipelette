@@ -144,6 +144,7 @@ deployment").
 | `internal/backend/shell`, `internal/backend/echo` | emulated shell and its command registry; echo / hex dump |
 | `internal/pattern` | shared test patterns (RFC 864 chargen) |
 | `internal/plugintest` | the test kit: a real server on loopback, a scripted client |
+| `internal/matrix` | the generated test matrix: protocol x terminal kind x application from the registries, through the web terminal's client |
 | `scripts/interop.sh` | real-client checks (OpenSSH ssh, sftp, scp, netcat); run on dev-build |
 | `deploy/pipelette.service` | hardened systemd unit (unprivileged user) |
 | `Makefile` | web, typecheck, build, dist, repro, test, verify, tidy-check |
