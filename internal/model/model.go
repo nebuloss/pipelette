@@ -25,9 +25,12 @@ import (
 const (
 	DefaultTransport = "tcp"
 	DefaultBackend   = "shell"
-	DefaultTerm      = "vt100"
-	DefaultCharset   = "utf-8"
-	DefaultMaxConns  = 32
+	// FormBackend is what a block terminal (a 3270, a 5250) runs when the
+	// backend chosen for it needs another device (a shell).
+	FormBackend     = "forms"
+	DefaultTerm     = "vt100"
+	DefaultCharset  = "utf-8"
+	DefaultMaxConns = 32
 )
 
 // Listener is one address and the extensions serving it.

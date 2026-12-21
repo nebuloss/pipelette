@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"sync"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/ldisc"
+	"github.com/nebuloss/pipelette/internal/termio"
 )
 
 type syncBuf struct {
@@ -103,4 +105,23 @@ func TestCloseEndsRead(t *testing.T) {
 	}
 	<-s.Done()
 	s.Close("twice is fine")
+}
+
+type records struct{}
+
+func (records) ReadRecord(context.Context) ([]byte, error) { return nil, io.EOF }
+func (records) WriteRecord([]byte) error                   { return nil }
+func (records) Wire() termio.Wire                          { return termio.Wire{Type: "IBM-3278-2"} }
+
+// A stream session has no record channel; a block terminal's wire gives
+// it one.
+func TestChannel(t *testing.T) {
+	s := New(Params{})
+	if s.Channel() != nil {
+		t.Fatal("a channel on a new session")
+	}
+	s.SetChannel(records{})
+	if c := s.Channel(); c == nil || c.Wire().Type != "IBM-3278-2" {
+		t.Errorf("channel %v", c)
+	}
 }

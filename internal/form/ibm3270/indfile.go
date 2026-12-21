@@ -1,4 +1,4 @@
-package tn3270
+package ibm3270
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 // Transfer structured fields, ID D0; CUT mode is in cut.go) the host then
 // drives the transfer with Write Structured Field records and the
 // emulator answers with AID 88 records. The layouts are x3270's (its ft_dft.c and
-// ft_dft_ds.h, the reference emulator side); the file is the session's
+// ft_dft_ds.h, the reference emulator side); the file is in the session's
 // copy of the emulated file system.
 
 // DFT request and reply codes.
@@ -119,11 +119,13 @@ func dataInsert(data []byte) []byte {
 }
 
 // wsf sends one Write Structured Field record.
-func (a *app) wsf(field []byte) error { return a.send(append([]byte{CmdWriteStructure}, field...)) }
+func (a *Terminal) wsf(field []byte) error {
+	return a.send(append([]byte{CmdWriteStructure}, field...))
+}
 
 // dftReply waits for the emulator's next D0 reply: its code and what
 // follows.
-func (a *app) dftReply(ctx context.Context) (uint16, []byte, error) {
+func (a *Terminal) dftReply(ctx context.Context) (uint16, []byte, error) {
 	deadline := time.Now().Add(dftTimeout)
 	for {
 		rec, ok, err := a.readTimeout(ctx, time.Until(deadline))
@@ -150,7 +152,7 @@ func (a *app) dftReply(ctx context.Context) (uint16, []byte, error) {
 }
 
 // expect sends a field and checks the reply code.
-func (a *app) expect(ctx context.Context, field []byte, want uint16) ([]byte, error) {
+func (a *Terminal) expect(ctx context.Context, field []byte, want uint16) ([]byte, error) {
 	if err := a.wsf(field); err != nil {
 		return nil, err
 	}
@@ -166,7 +168,7 @@ func (a *app) expect(ctx context.Context, field []byte, want uint16) ([]byte, er
 
 // message sends the closing message on the FT:MSG channel; x3270 shows
 // text up to "$", and takes "TRANS03" as success.
-func (a *app) message(ctx context.Context, text string) error {
+func (a *Terminal) message(ctx context.Context, text string) error {
 	if _, err := a.expect(ctx, openReq("FT:MSG"), trOpenAck); err != nil {
 		return err
 	}
@@ -185,20 +187,17 @@ func (a *app) message(ctx context.Context, text string) error {
 // chunk is how much data goes in one insert: the emulator's DFT buffer
 // (from the DDM query reply) less the headers, or a size every emulator
 // takes.
-func (a *app) chunk() int {
+func (a *Terminal) chunk() int {
 	if a.qr.DFTBuffer > 64 {
 		return a.qr.DFTBuffer - 32
 	}
 	return 2016
 }
 
-func (a *app) filePath(name string) string { return path.Clean("/" + name) }
+func (a *Terminal) filePath(name string) string { return path.Clean("/" + name) }
 
 // indFile runs one transfer and returns the line shown on the menu.
-func (a *app) indFile(ctx context.Context, t transfer) string {
-	if a.files == nil {
-		a.files = a.env.NewFiles()
-	}
+func (a *Terminal) indFile(ctx context.Context, t transfer) string {
 	p := a.filePath(t.name)
 	if _, err := a.files.Stat(p); err != nil && t.get {
 		// TSO names are upper case; the files here are not.
@@ -240,7 +239,7 @@ func (a *app) indFile(ctx context.Context, t transfer) string {
 	return msg("ft-done", "file", p, "bytes", fmt.Sprint(n))
 }
 
-func (a *app) download(ctx context.Context, p string, t transfer) (int, error) {
+func (a *Terminal) download(ctx context.Context, p string, t transfer) (int, error) {
 	data, err := a.files.ReadFile(p, maxUpload)
 	if err != nil {
 		if t.cut {
@@ -281,14 +280,14 @@ func (a *app) download(ctx context.Context, p string, t transfer) (int, error) {
 }
 
 // send2 sends a field and returns the reply code, whatever it is.
-func (a *app) send2(ctx context.Context, field []byte) (uint16, []byte, error) {
+func (a *Terminal) send2(ctx context.Context, field []byte) (uint16, []byte, error) {
 	if err := a.wsf(field); err != nil {
 		return 0, nil, err
 	}
 	return a.dftReply(ctx)
 }
 
-func (a *app) upload(ctx context.Context, p string, t transfer) (int, error) {
+func (a *Terminal) upload(ctx context.Context, p string, t transfer) (int, error) {
 	if t.cut {
 		x := &cutXfer{a: a}
 		data, err := x.put(ctx)
@@ -345,7 +344,7 @@ func (a *app) upload(ctx context.Context, p string, t transfer) (int, error) {
 
 // store writes an uploaded file: CRLF back to LF and the ASCII end of
 // file (^Z) dropped when asked.
-func (a *app) store(p string, data []byte, t transfer) ([]byte, error) {
+func (a *Terminal) store(p string, data []byte, t transfer) ([]byte, error) {
 	if t.crlf {
 		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
 	}

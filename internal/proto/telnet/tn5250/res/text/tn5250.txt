@@ -1,10 +1,6 @@
-# Messages of the 5250 display: key: text, {name} replaced. The panels
-# and the application's messages are the forms application's
+# Messages of the TN5250 wire: key: text, {name} replaced. The display's
+# are form/ibm5250's; the panels are the forms application's
 # (internal/backend/forms).
 none: none
-unknown: not said
-size: {rows} x {cols}
-attention: Attention
-sysreq: System Request
 auto-refused: {code} Automatic sign-on refused: user or password wrong.
 auto-not-allowed: I906 Auto sign-on: {form} substitute not checkable.

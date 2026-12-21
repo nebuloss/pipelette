@@ -1,0 +1,3 @@
+# Messages of the form terminal binding: key: text, {name} replaced.
+fact-fallback: Fallback
+fallback: block mode refused: character mode

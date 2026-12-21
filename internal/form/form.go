@@ -1,9 +1,11 @@
 // Package form is the form terminal device (docs/ARCHITECTURE.md): a
 // block-mode terminal that shows a whole screen of fields and sends them
-// back with one key. The 3270, the 5250 and character-mode forms
-// (form/charmode) implement Terminal; form applications (backend/forms)
-// use only this package's types, so one application runs on all of
-// them.
+// back with one key. The 3270 and the 5250 (form/ibm3270,
+// form/ibm5250), HP block mode (form/hpblock) and character-mode forms
+// (form/charmode) implement Terminal; Open binds a session to the one
+// its terminal type and channels call for (open.go). Form applications
+// (backend/forms) use only this package's types, so one application
+// runs on all of them.
 //
 // Screens are panels: files with attribute characters (panel.go) whose
 // abstract attributes (protected, high, hidden, numeric, colour,

@@ -1,4 +1,4 @@
-package tn3270
+package ibm3270
 
 import (
 	"context"
@@ -336,7 +336,7 @@ func (r cutReply) abortReason() uint16 {
 
 // cutXfer is one CUT transfer: the frame counter.
 type cutXfer struct {
-	a   *app
+	a   *Terminal
 	seq int
 }
 
@@ -485,7 +485,7 @@ func (x *cutXfer) put(ctx context.Context) ([]byte, error) {
 // useCut says whether this transfer goes in CUT mode: as the listener
 // says, else when the terminal's query reply has no DDM reply (or there
 // was no query at all).
-func (a *app) useCut() bool {
+func (a *Terminal) useCut() bool {
 	switch a.ftMode {
 	case "cut":
 		return true
@@ -496,7 +496,7 @@ func (a *app) useCut() bool {
 }
 
 // cutScreenOK: CUT frames need a 24x80 default screen (Erase/Write).
-func (a *app) cutScreenOK() error {
+func (a *Terminal) cutScreenOK() error {
 	if a.qr.Rows > 0 && (a.qr.Rows != 24 || a.qr.Cols != 80) {
 		return fmt.Errorf("CUT mode needs a 24x80 screen, not %dx%d", a.qr.Rows, a.qr.Cols)
 	}

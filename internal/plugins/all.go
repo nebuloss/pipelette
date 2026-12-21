@@ -20,6 +20,12 @@ import (
 	_ "github.com/nebuloss/pipelette/internal/proto/telnet/tn3270"
 	_ "github.com/nebuloss/pipelette/internal/proto/telnet/tn5250"
 
+	// Form terminal devices (form.Open binds them).
+	_ "github.com/nebuloss/pipelette/internal/form/charmode"
+	_ "github.com/nebuloss/pipelette/internal/form/hpblock"
+	_ "github.com/nebuloss/pipelette/internal/form/ibm3270"
+	_ "github.com/nebuloss/pipelette/internal/form/ibm5250"
+
 	// Backends.
 	_ "github.com/nebuloss/pipelette/internal/backend/echo"
 	_ "github.com/nebuloss/pipelette/internal/backend/forms"

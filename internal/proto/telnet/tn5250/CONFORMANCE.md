@@ -2,11 +2,12 @@
 
 Implements: **RFC 1205** (5250 Telnet Interface), **RFC 2877** (5250
 Telnet Enhancements) and **RFC 4777** (IBM's iSeries Telnet
-Enhancements) for what the server receives, and **IBM SA21-9247** (5250
-Functions Reference) for the data stream a test application needs. Text
-is in the host's EBCDIC code page: telnet option `code_page`, 037 by
-default (`TestCodePage`); the sign-on's password substitution and the
-printer's SCS job stay in 037.
+Enhancements) for what the server receives: the wire, automatic
+sign-on and printer sessions. The display's data stream (IBM SA21-9247)
+and its records are the device's, `internal/form/ibm5250` (its
+CONFORMANCE.md). Text is in the host's EBCDIC code page: telnet option
+`code_page`, 037 by default, passed to the device (its `TestCodePage`); the
+sign-on's password substitution and the printer's SCS job stay in 037.
 
 Status legend: **done** (implemented, test named), **refused** (on purpose,
 the reason given), **delegated** (handled by another component, named),
@@ -16,8 +17,7 @@ the reason given), **delegated** (handled by another component, named),
 |---|---|---|---|
 | RFC 1205 2 | TERMINAL-TYPE IBM-5555-C01, IBM-3477-FC, IBM-3180-2, IBM-3179-2... | done (the types of RFC 1205, 2877 and 4777: the 5250 displays of `term.Profiles`, `term/res/profiles/ibm.json`, with their screens) | `TestWide`, `TestNarrow` |
 | RFC 1205 2 | BINARY and EOR both ways | done: requested, the connection closed if refused | `TestWide` |
-| RFC 1205 3 | GDS header: length, type 12A0, variable header (flags, opcode) | done | `TestRecord` |
-| RFC 1205 3 | opcodes Put/Get (sent), No-op with ATN or SRQ flags (received) | done | `TestWide` |
+| Binding | after automatic sign-on and the Startup Response Record, the session gets the record channel and runs its backend, the forms application's sign-on first when automatic sign-on did not sign the user on; a backend that is no form application gives way to the forms one | done (`telnet.ServeBlock`, `form.Open`) | `TestWide`, `TestAutoSignOnPlain` |
 | RFC 2877 / 4777 | NEW-ENVIRON USERVARs DEVNAME, KBDTYPE, CODEPAGE, CHARSET, IBM* | done: shown and logged; USER fills the sign-on | `TestWide` |
 | RFC 4777 5 | automatic sign-on: the server seed (crypto/rand, 8 bytes) in `SEND USERVAR "IBMRSEED"<seed> USERVAR "IBMSUBSPW" USERVAR VAR`, asked once the 5250 block mode starts | done: a second SEND after the first NEW-ENVIRON exchange | `TestSeedRequest`, `TestAutoSignOnPlain` |
 | RFC 4777 5 | plain-text password (IBMRSEED empty or zeros) checked against the account; the sign-on display skipped | done | `TestAutoSignOnPlain` |
@@ -37,21 +37,15 @@ the reason given), **delegated** (handled by another component, named),
 | RFC 2877 10 | Clear Print Buffers (opcode 02) | n/a: no job is cancelled from the host | |
 | RFC 2877 11 | the session stays open between jobs | done: idle until the printer leaves; `print_repeat_s` sends the job again | `TestPrinter`, `TestPrinterRepeat` |
 | GA27-3832 (SCS) | NL, CR, LF, FF, HT, AVPP, AHPP, SIC, SHF, SVF, SLD, SCD, SGEA, transparent | done: written by and read back with internal/ibm/scs | `TestWriter`, `TestDecode`, `TestJobRenders` |
-| SA21-9247 | Clear Unit, Clear Unit Alternate (27x132) | done | `TestWide`, `TestNarrow` |
-| SA21-9247 | Write To Display, SOH, SBA, SF (FFW, attribute, length), IC, RA | done | `TestPanelsRender` |
-| SA21-9247 | display attributes 20 to 3F (colour, reverse, underline, blink, non-display) | done | `TestPanelsRender` |
-| SA21-9247 | Read MDT Fields; inbound cursor, AID, SBA + data | done | `TestWide` |
-| SA21-9247 | Write Structured Field 5250 Query; the reply's device type and model | done | `TestWide` |
 
 ## Deviations
 
-- What a display shows is the forms application (internal/backend/forms),
-  shared with the 3270 and with character terminals: this package is its
-  form terminal (`form.Terminal`: panels rendered as Write To Display,
-  AIDs and the Attention and System Request flags read back as keys and
-  named fields). Automatic sign-on stays here and runs first; the
-  application starts with the user signed on, or shows its sign-on
-  display with the RFC 4777 message. The 5250's own panels are
+- A display's session runs its backend like any other
+  (`plugin.Env.RunBackend`); what it shows is the forms application
+  (internal/backend/forms), shared with the 3270 and with character
+  terminals, on the 5250 device (`form/ibm5250`). Automatic sign-on stays
+  here and runs first; the application starts with the user signed on,
+  or its sign-on display shows first, with the RFC 4777 message. The 5250's own panels are
   `internal/backend/forms/res/panels/5250/`. F3 and F12 leave a display;
   on the menu, 90 (or X) signs off.
 - **Password substitutes are not checked against accounts.** pipelette

@@ -7,15 +7,23 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
+	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/termio"
 )
 
 // Block-mode terminals (IBM 3270, 5250) do not send characters to a line
 // discipline: they exchange whole records, each ended by IAC EOR (RFC
 // 885), with BINARY on both ways (RFC 856). A BlockMode takes such a
 // connection over once negotiation shows it is one (RFC 1576, RFC 2355,
-// RFC 1205); the shell and the other backends never see it.
+// RFC 1205): it does the wire's part (records agreed, TN3270E, RFC 4777
+// automatic sign-on, printer sessions), then ServeBlock gives the
+// session its record channel and runs the backend, whose form terminal
+// form.Open binds to the channel (docs/ARCHITECTURE.md, "Terminal types
+// and device binding").
 
 // BlockMode is a record-mode application, registered by its package.
 type BlockMode struct {
@@ -23,8 +31,8 @@ type BlockMode struct {
 	// connection is for this mode: its terminal type, or an option's
 	// state (TN3270E). Called with the negotiation lock held.
 	Match func(c *Conn) bool
-	// Serve runs the connection. Signing in is its own business: a 3270
-	// has no line to type a password on.
+	// Serve runs the connection: the wire's part, then ServeBlock (a
+	// display) or a printer session.
 	Serve func(ctx context.Context, c *Conn, env plugin.Env, o BlockOptions) error
 }
 
@@ -74,6 +82,72 @@ func (c *Conn) blockMode(only string) (string, BlockMode, bool) {
 		}
 	}
 	return "", BlockMode{}, false
+}
+
+// BlockSignOn is what a block mode knows of the user before the
+// backend, for ServeBlock.
+type BlockSignOn struct {
+	// User was signed on by the wire already (RFC 4777 automatic
+	// sign-on); "" shows the sign-on panel.
+	User string
+	// Hint fills the sign-on panel's user field; Message is shown on it
+	// first (a refused automatic sign-on).
+	Hint, Message string
+}
+
+// errLeft: the user left the sign-on panel; the connection ends.
+var errLeft = errors.New("telnet: the user left the sign-on panel")
+
+// ServeBlock runs a block terminal's session once the wire is ready: ch
+// becomes the session's record channel, the user signs on (the
+// listener's account when login is off, the admin's on the admin
+// terminal, the one the wire signed on, else the sign-on panel of the
+// forms application, form.SignOn, on the session's form terminal), and
+// the backend runs (plugin.Env.RunBackend) on the same form terminal.
+func (c *Conn) ServeBlock(ctx context.Context, env plugin.Env, o BlockOptions, ch termio.Channel, so BlockSignOn) error {
+	s := c.s
+	s.SetChannel(ch)
+	defer form.Close(s)
+	u, err := c.blockUser(ctx, env, o, so)
+	if errors.Is(err, errLeft) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return env.RunBackend(ctx, s, u)
+}
+
+func (c *Conn) blockUser(ctx context.Context, env plugin.Env, o BlockOptions, so BlockSignOn) (auth.User, error) {
+	s := c.s
+	if !o.Login {
+		return login.As(s, env.Users, o.Account)
+	}
+	known := func(name string) auth.User {
+		if u, ok := env.Users.Lookup(name); ok {
+			return u
+		}
+		return auth.User{Name: name}
+	}
+	if name, ok := auth.SignedIn(s.Remote()); ok {
+		s.SetUser(name)
+		return known(name), nil
+	}
+	if so.User != "" {
+		return known(so.User), nil
+	}
+	t, err := form.Open(ctx, s, form.Options{})
+	if err != nil {
+		return auth.User{}, err
+	}
+	name, err := form.SignOn(ctx, t, form.Session{S: s, Users: env.Users, SignOn: true, UserHint: so.Hint, Message: so.Message, Log: c.log})
+	switch {
+	case err != nil:
+		return auth.User{}, err
+	case name == "":
+		return auth.User{}, errLeft
+	}
+	return known(name), nil
 }
 
 // records is the record-mode state: data gathered until IAC EOR.
