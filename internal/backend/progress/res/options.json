@@ -1,7 +1,7 @@
 [
-  { "name": "fallback_term", "label": "Fallback terminal", "type": "terminal", "default": "vt220",
+  { "name": "fallback_term", "section": "Terminal", "short": "Fallback", "label": "Fallback terminal", "type": "terminal", "default": "vt220",
     "help": "Used when the session's TERM matches no known terminal type; its PROTERMCAP entry then gives the keys too." },
-  { "name": "key_table", "label": "Key table (PROTERMCAP entry)", "type": "choice", "choices": ["auto", "xterm", "vt220", "vt100", "linux"], "default": "auto",
+  { "name": "key_table", "section": "Terminal", "short": "Keys", "label": "Key table (PROTERMCAP entry)", "type": "choice", "choices": ["auto", "xterm", "vt220", "vt100", "linux"], "default": "auto",
     "choice_info": [
       { "value": "auto", "title": "The terminal type's", "help": "xterm for xterm and PuTTY's types, vt220, vt100 (and vt102), linux; others use the fallback terminal's." },
       { "value": "xterm", "title": "xterm", "help": "F1 GO, F2 HELP, F4 END-ERROR as ESC [ 11 ~ ... (PuTTY's default function keys), plus the vt100 entry's PF1-PF4." },
@@ -10,12 +10,12 @@
       { "value": "linux", "title": "linux", "help": "F1-F5 as the Linux console sends them (ESC [ [ A ...)." }
     ],
     "help": "Which PROTERMCAP entry binds the key functions, as Progress chooses it by TERM. Every entry ends with the version 7 bindings (Ctrl-X GO, Ctrl-E END-ERROR, ESC ? HELP...)." },
-  { "name": "line_drawing", "label": "Frame borders", "type": "choice", "choices": ["line-drawing", "ascii", "unicode"], "default": "line-drawing",
+  { "name": "line_drawing", "section": "Terminal", "short": "Borders", "label": "Frame borders", "type": "choice", "choices": ["line-drawing", "ascii", "unicode"], "default": "line-drawing",
     "help": "line-drawing: the terminal's alternate character set (DEC Special Graphics), ASCII + - | when its type has none; ascii: always + - |; unicode: box drawing characters, with the utf-8 character set." },
-  { "name": "numeric_format", "label": "Numbers", "type": "choice", "choices": ["european", "american"], "default": "european",
+  { "name": "numeric_format", "section": "Formats", "label": "Numbers", "type": "choice", "choices": ["european", "american"], "default": "european",
     "help": "european: 1.234,56 (Progress's -E); american: 1,234.56." },
-  { "name": "date_format", "label": "Date order", "type": "choice", "choices": ["dmy", "mdy"], "default": "dmy",
+  { "name": "date_format", "section": "Formats", "short": "Dates", "label": "Date order", "type": "choice", "choices": ["dmy", "mdy"], "default": "dmy",
     "help": "The order of day, month and year in dates (Progress's -d)." },
-  { "name": "esc_timeout_ms", "label": "Escape wait (ms)", "type": "int", "default": 50, "advanced": true,
+  { "name": "esc_timeout_ms", "short": "Escape wait", "label": "Escape wait (ms)", "type": "int", "default": 50, "advanced": true,
     "help": "How long a lone ESC waits for the rest of a terminal sequence. An ESC alone then begins an ESC-key label (ESC ? is HELP) and waits for the next key, as in Progress." }
 ]

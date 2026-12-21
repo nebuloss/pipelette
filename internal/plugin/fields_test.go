@@ -78,3 +78,26 @@ func TestServerMetaProxy(t *testing.T) {
 		mustPanic(t, src, func() { MustProxyMeta([]byte(src)) })
 	}
 }
+
+// Sections group consecutive fields; a short name is short.
+func TestMustFieldsSections(t *testing.T) {
+	fs := MustFields([]byte(`[{"name":"a","label":"A","type":"bool"},
+		{"name":"b","label":"B","type":"bool","section":"Keys","short":"Bee"},
+		{"name":"c","label":"C","type":"bool","section":"Keys"},
+		{"name":"d","label":"D","type":"bool","section":"Formats"}]`))
+	if fs[1].Section != "Keys" || fs[1].Short != "Bee" || fs[3].Section != "Formats" {
+		t.Fatalf("fields %+v", fs)
+	}
+	bad := map[string]string{
+		"section again": `[{"name":"a","label":"A","type":"bool","section":"Keys"},
+			{"name":"b","label":"B","type":"bool","section":"Formats"},
+			{"name":"c","label":"C","type":"bool","section":"Keys"}]`,
+		"unnamed after a section": `[{"name":"a","label":"A","type":"bool","section":"Keys"},
+			{"name":"b","label":"B","type":"bool"}]`,
+		"advanced in a section": `[{"name":"a","label":"A","type":"bool","advanced":true,"section":"Keys"}]`,
+		"short too long":        `[{"name":"a","label":"A","type":"bool","short":"a name far too long for a card"}]`,
+	}
+	for name, src := range bad {
+		mustPanic(t, name, func() { MustFields([]byte(src)) })
+	}
+}

@@ -1,4 +1,4 @@
 [
-  { "name": "fallback_term", "label": "Fallback terminal", "type": "terminal", "default": "vt100", "help": "Used when the session's TERM matches no known terminal type." },
-  { "name": "esc_timeout_ms", "label": "Escape wait (ms)", "type": "int", "default": 50, "advanced": true, "help": "How long a lone ESC waits for the rest of a sequence (ESC then a digit is a PF key)." }
+  { "name": "fallback_term", "short": "Fallback", "label": "Fallback terminal", "type": "terminal", "default": "vt100", "help": "Used when the session's TERM matches no known terminal type." },
+  { "name": "esc_timeout_ms", "short": "Escape wait", "label": "Escape wait (ms)", "type": "int", "default": 50, "advanced": true, "help": "How long a lone ESC waits for the rest of a sequence (ESC then a digit is a PF key)." }
 ]

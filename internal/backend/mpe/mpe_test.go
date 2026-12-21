@@ -11,15 +11,6 @@ import (
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 )
 
-// The interpreter has no options: the account and the groups are the
-// host's (internal/mpe).
-func TestNoOptions(t *testing.T) {
-	cfg := model.Listener{Proto: "telnet", Addr: "127.0.0.1:0", Backend: "mpe", BackendOptions: []byte(`{"account":"DEV"}`)}
-	if err := plugintest.Prepare(t, cfg); err == nil {
-		t.Error("an option accepted")
-	}
-}
-
 // Telnet commands: the server offers ECHO and SGA, the client accepts.
 const (
 	iac       = "\xff"

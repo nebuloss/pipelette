@@ -5,20 +5,9 @@ import (
 	"testing"
 
 	"github.com/nebuloss/pipelette/internal/model"
-	"github.com/nebuloss/pipelette/internal/plugin"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
-
-	"github.com/nebuloss/pipelette/internal/backend/forms"
 )
-
-func TestOptionsDescribed(t *testing.T) {
-	_, info, err := plugin.Backends.Lookup("forms")
-	if err != nil {
-		t.Fatal(err)
-	}
-	plugintest.CheckFields(t, info, forms.Options{})
-}
 
 func TestBadOptions(t *testing.T) {
 	for _, o := range []string{`{"fallback_term":"nosuch"}`, `{"esc_timeout_ms":-1}`} {

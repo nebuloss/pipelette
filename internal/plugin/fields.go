@@ -10,6 +10,13 @@ import (
 // its code (texts are resources, not Go source) and passes them with
 // MustFields in its Info; plugintest.CheckFields keeps that file and the
 // options struct in step.
+//
+// options.json is the extension's settings manifest, the one way its
+// settings reach the UI: an application's gives its settings card on the
+// server's Overview (each setting not at its default, as Short: value)
+// and the modal that edits them, its Section headings grouping the
+// form; a protocol's, the protocol's settings. An extension without
+// options has no file and shows "No settings".
 type Field struct {
 	// Name is the JSON key in the extension's options.
 	Name  string `json:"name"`
@@ -34,6 +41,14 @@ type Field struct {
 	// ShowIf shows the field only when another field has this value,
 	// e.g. {"login": false}.
 	ShowIf map[string]any `json:"show_if,omitempty"`
+	// Section is the heading the field is listed under in the settings
+	// form ("Keys", "Formats"); empty: the first, unnamed group. A
+	// section's fields are consecutive in the file (advanced fields
+	// aside). An advanced field has none: it is folded under Advanced.
+	Section string `json:"section,omitempty"`
+	// Short is the field as a summary names it, before its value
+	// ("Borders: ascii"), at most 24 characters; empty: Label.
+	Short string `json:"short,omitempty"`
 	// ChoiceInfo, for a choice field, says what each choice means: a
 	// title and a line for every value of Choices, in its order. The
 	// admin UI then shows the choices as cards, Help as a secondary line
@@ -50,6 +65,9 @@ type ChoiceInfo struct {
 	// Help says, in a sentence, what it does.
 	Help string `json:"help"`
 }
+
+// MaxShort is the longest Field.Short.
+const MaxShort = 24
 
 // FieldType is how a field is edited.
 type FieldType string
@@ -75,7 +93,22 @@ func MustFields(src []byte) []Field {
 		panic(fmt.Sprintf("options.json: %v", err))
 	}
 	seen := map[string]bool{}
+	sections := map[string]bool{}
+	section := ""
 	for _, f := range fs {
+		if f.Advanced && f.Section != "" {
+			panic(fmt.Sprintf("options.json: %s: an advanced field has no section: it is under Advanced", f.Name))
+		}
+		if !f.Advanced && f.Section != section {
+			if sections[f.Section] {
+				panic(fmt.Sprintf("options.json: %s: section %q again after another: a section's fields are consecutive", f.Name, f.Section))
+			}
+			sections[section] = true
+			section = f.Section
+		}
+		if len([]rune(f.Short)) > MaxShort {
+			panic(fmt.Sprintf("options.json: %s: short %q is over %d characters", f.Name, f.Short, MaxShort))
+		}
 		switch f.Type {
 		case FieldString, FieldText, FieldInt, FieldBool, FieldStrings, FieldAccount, FieldTerminal, FieldJSON:
 		case FieldChoice:

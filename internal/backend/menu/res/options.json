@@ -1,5 +1,5 @@
 [
-  { "name": "fallback_term", "label": "Fallback terminal", "type": "terminal", "default": "vt100", "help": "Used when the session's TERM matches no known terminal type." },
-  { "name": "identify_timeout_ms", "label": "Identification wait (ms)", "type": "int", "default": 1500, "advanced": true, "help": "How long to wait for the terminal's answer to a device attributes query." },
-  { "name": "esc_timeout_ms", "label": "Escape wait (ms)", "type": "int", "default": 50, "advanced": true, "help": "How long a lone ESC waits for the rest of a sequence." }
+  { "name": "fallback_term", "short": "Fallback", "label": "Fallback terminal", "type": "terminal", "default": "vt100", "help": "Used when the session's TERM matches no known terminal type." },
+  { "name": "identify_timeout_ms", "short": "Identification wait", "label": "Identification wait (ms)", "type": "int", "default": 1500, "advanced": true, "help": "How long to wait for the terminal's answer to a device attributes query." },
+  { "name": "esc_timeout_ms", "short": "Escape wait", "label": "Escape wait (ms)", "type": "int", "default": 50, "advanced": true, "help": "How long a lone ESC waits for the rest of a sequence." }
 ]
