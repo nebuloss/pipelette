@@ -1,4 +1,4 @@
-package tn3270
+package ibm3270
 
 import (
 	"embed"

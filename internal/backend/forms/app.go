@@ -25,12 +25,21 @@ type app struct {
 	redraw func() error
 }
 
-// Run is the application: form.App.
-func Run(ctx context.Context, t form.Terminal, s form.Session) error {
+// newApp readies the application on t: the terminal's hooks (a
+// form.Hooker's) when the session brings none.
+func newApp(t form.Terminal, s form.Session) *app {
 	if s.Log == nil {
 		s.Log = slog.New(slog.DiscardHandler)
 	}
-	a := &app{t: t, s: s, caps: t.Caps(), user: s.User}
+	if h, ok := t.(form.Hooker); ok && s.Hooks.Command == nil && s.Hooks.Vars == nil {
+		s.Hooks = h.Hooks()
+	}
+	return &app{t: t, s: s, caps: t.Caps(), user: s.User}
+}
+
+// Run is the application.
+func Run(ctx context.Context, t form.Terminal, s form.Session) error {
+	a := newApp(t, s)
 	if a.user == "" && s.SignOn {
 		if err := a.signOn(ctx); err != nil {
 			return err
@@ -43,13 +52,11 @@ func Run(ctx context.Context, t form.Terminal, s form.Session) error {
 }
 
 // SignOn runs the sign-on panel alone: the backend's logon
-// (plugin.Greeter). It returns the user signed on, "" when the user left
-// the panel.
+// (plugin.Greeter), a block terminal's (form.SignOn). It returns the
+// user signed on, "" when the user left the panel.
 func SignOn(ctx context.Context, t form.Terminal, s form.Session) (string, error) {
-	if s.Log == nil {
-		s.Log = slog.New(slog.DiscardHandler)
-	}
-	a := &app{t: t, s: s, caps: t.Caps()}
+	s.User = ""
+	a := newApp(t, s)
 	err := a.signOn(ctx)
 	return a.user, err
 }

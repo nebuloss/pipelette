@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/form/ibm5250"
 	"github.com/nebuloss/pipelette/internal/ibm/scs"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
@@ -87,7 +88,7 @@ const (
 func PrintRecord(flags, op byte, data []byte) []byte {
 	b := make([]byte, 6+printHeaderLen, 6+printHeaderLen+len(data))
 	binary.BigEndian.PutUint16(b, uint16(len(b)+len(data)))
-	binary.BigEndian.PutUint16(b[2:], gdsType)
+	binary.BigEndian.PutUint16(b[2:], ibm5250.GDSType)
 	binary.BigEndian.PutUint16(b[4:], flowPrinter)
 	b[6], b[7], b[9] = printHeaderLen, flags, op
 	return append(b, data...)
@@ -292,7 +293,7 @@ func (p *printer) ack(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		h, d, err := Unwrap(rec)
+		h, d, err := ibm5250.Unwrap(rec)
 		if err != nil {
 			p.log.Info("Received a malformed 5250 printer record", "err", err, "bytes", fmt.Sprintf("% x", rec))
 			continue

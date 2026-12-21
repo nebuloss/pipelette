@@ -332,7 +332,9 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 }
 
 // runBackend picks the listener's backend, else the user's, else the
-// default.
+// default; on a block terminal, the forms application when that one is
+// not a form application (docs/ARCHITECTURE.md, "Terminal types and
+// device binding").
 func (s *Server) runBackend(lc model.Listener) func(context.Context, *session.Session, auth.User) error {
 	return func(ctx context.Context, sess *session.Session, u auth.User) error {
 		name, opts := model.DefaultBackend, []byte(nil)
@@ -344,6 +346,15 @@ func (s *Server) runBackend(lc model.Listener) func(context.Context, *session.Se
 			name, opts = admin.Backend, admin.BackendOptions
 		case u.Backend != "":
 			name, opts = u.Backend, u.BackendOptions
+		}
+		if sess.Channel() != nil {
+			// A block terminal can only be a form terminal: an emulation
+			// that needs another device gives way to the forms one.
+			if info, ok := plugin.Backends.Info(name); ok && (info.Landing == nil || info.Landing.Device != plugin.DeviceForm) {
+				sess.Log().Info("The terminal is a block terminal: running the forms application instead of the backend",
+					"backend", name, "term", sess.RequestedTerm(), "instead", model.FormBackend)
+				name, opts = model.FormBackend, nil
+			}
 		}
 		b, err := s.backend(name, opts)
 		if err != nil {

@@ -2,7 +2,7 @@ package form
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"log/slog"
 	"sync"
 
@@ -10,12 +10,12 @@ import (
 	"github.com/nebuloss/pipelette/internal/session"
 )
 
-// Hooks let a terminal's protocol add to an application without the
-// application knowing the wire.
+// Hooks let a terminal add to an application without the application
+// knowing it (a Hooker's).
 type Hooks struct {
 	// Command, if set, is offered what the user typed on a command line
 	// (the menu's option field) first; handled reports whether it was
-	// the protocol's (3270: IND$FILE), msg is then the line to show.
+	// the terminal's (3270: IND$FILE), msg is then the line to show.
 	Command func(ctx context.Context, cmd string) (msg string, handled bool)
 	// Vars are added to every panel's variables (3270: INDFILE, the
 	// command's usage).
@@ -40,37 +40,38 @@ type Session struct {
 	Log               *slog.Logger
 }
 
-// App is a form application: it runs until the user leaves or the
-// terminal goes.
-type App func(ctx context.Context, t Terminal, s Session) error
+// SignOnFunc runs an application's sign-on panel alone on t: the user
+// signed on, "" when the user left the panel.
+type SignOnFunc func(ctx context.Context, t Terminal, s Session) (string, error)
 
 var (
-	appsMu sync.RWMutex
-	apps   = map[string]App{}
+	signOnMu sync.RWMutex
+	signOn   SignOnFunc
 )
 
-// RegisterApp makes an application available to form terminals by
-// name. Protocols run applications by name (Run), so a protocol never
-// imports one; the application's package registers itself from init.
-func RegisterApp(name string, a App) {
-	appsMu.Lock()
-	defer appsMu.Unlock()
-	if _, dup := apps[name]; dup {
-		panic("form: application " + name + " registered twice")
+// RegisterSignOn makes f the sign-on of block terminals (the forms
+// application's panel), which their protocol runs before the backend
+// (SignOn) without importing the application; the application's package
+// registers it from init.
+func RegisterSignOn(f SignOnFunc) {
+	signOnMu.Lock()
+	defer signOnMu.Unlock()
+	if signOn != nil {
+		panic("form: a sign-on is registered twice")
 	}
-	apps[name] = a
+	signOn = f
 }
 
-// Run runs the application name on t.
-func Run(ctx context.Context, name string, t Terminal, s Session) error {
-	appsMu.RLock()
-	a, ok := apps[name]
-	appsMu.RUnlock()
-	if !ok {
-		return fmt.Errorf("form: no application %q linked in", name)
+// SignOn runs the registered sign-on on t.
+func SignOn(ctx context.Context, t Terminal, s Session) (string, error) {
+	signOnMu.RLock()
+	f := signOn
+	signOnMu.RUnlock()
+	if f == nil {
+		return "", errors.New("form: no sign-on linked in")
 	}
 	if s.Log == nil {
 		s.Log = slog.New(slog.DiscardHandler)
 	}
-	return a(ctx, t, s)
+	return f(ctx, t, s)
 }

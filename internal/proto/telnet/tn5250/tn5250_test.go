@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/form/ibm5250"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
@@ -192,7 +193,7 @@ func (cl *client) run() {
 
 func (cl *client) send(op, flags byte, data []byte) {
 	var b []byte
-	for _, x := range tn5250.Record(op, flags, data) {
+	for _, x := range ibm5250.Record(op, flags, data) {
 		if x == iac {
 			b = append(b, iac)
 		}
@@ -229,16 +230,16 @@ func (cl *client) next() display {
 			cl.startups = append(cl.startups, ebcdic.Decode(rec[16:20]))
 			continue
 		}
-		_, d, err := tn5250.Unwrap(rec)
+		_, d, err := ibm5250.Unwrap(rec)
 		if err != nil {
 			cl.t.Fatal(err)
 		}
-		if bytes.Equal(d, tn5250.Query()) {
+		if bytes.Equal(d, ibm5250.Query()) {
 			reply := []byte{0, 0, 0x88, 0x00, 0x3A, 0xD9, 0x70, 0x80, 0x06, 0x00, 0x01, 0x01, 0x00}
 			reply = append(reply, make([]byte, 16)...)
 			reply = append(append(append(reply, 0x01), ebcdic.Encode("3477")...), ebcdic.Encode("FC ")...)
 			reply = append(reply, make([]byte, 21)...)
-			cl.send(tn5250.OpPutGet, 0, reply)
+			cl.send(ibm5250.OpPutGet, 0, reply)
 			continue
 		}
 		return cl.parse(d)
@@ -258,29 +259,29 @@ func (cl *client) parse(d []byte) display {
 		switch d[i] {
 		case 0x04:
 			switch d[i+1] {
-			case tn5250.CmdClearUnit:
+			case ibm5250.CmdClearUnit:
 				ds.cleared = d[i+1]
 				i++
-			case tn5250.CmdClearUnitAlt:
+			case ibm5250.CmdClearUnitAlt:
 				ds.cleared, ds.rows, ds.cols = d[i+1], 27, 132
 				i += 2
-			case tn5250.CmdWriteToDisplay, tn5250.CmdReadMDTFields:
+			case ibm5250.CmdWriteToDisplay, ibm5250.CmdReadMDTFields:
 				i += 3
 			default:
 				cl.t.Fatalf("command %02X", d[i+1])
 			}
-		case tn5250.OrdSOH:
+		case ibm5250.OrdSOH:
 			i += 1 + int(d[i+1])
-		case tn5250.OrdSBA, tn5250.OrdIC:
-			if d[i] == tn5250.OrdSBA {
+		case ibm5250.OrdSBA, ibm5250.OrdIC:
+			if d[i] == ibm5250.OrdSBA {
 				row, col = int(d[i+1])-1, int(d[i+2])-1
 			}
 			i += 2
-		case tn5250.OrdSF:
+		case ibm5250.OrdSF:
 			put(' ')
 			ds.inputs = append(ds.inputs, [2]int{row, col})
 			i += 5
-		case tn5250.OrdRA:
+		case ibm5250.OrdRA:
 			to := (int(d[i+1])-1)*ds.cols + int(d[i+2]) - 1
 			for row*ds.cols+col <= to {
 				put(d[i+3])
@@ -313,9 +314,9 @@ func (cl *client) parse(d []byte) display {
 func (cl *client) key(aid byte, fields map[[2]int]string) {
 	d := []byte{1, 1, aid}
 	for at, text := range fields {
-		d = append(append(d, tn5250.OrdSBA, byte(at[0]+1), byte(at[1]+1)), ebcdic.Encode(text)...)
+		d = append(append(d, ibm5250.OrdSBA, byte(at[0]+1), byte(at[1]+1)), ebcdic.Encode(text)...)
 	}
-	cl.send(tn5250.OpPutGet, 0, d)
+	cl.send(ibm5250.OpPutGet, 0, d)
 }
 
 func expect(t *testing.T, ds display, want ...string) {
@@ -333,36 +334,36 @@ func expect(t *testing.T, ds display, want ...string) {
 func TestWide(t *testing.T) {
 	cl := dial(t, "IBM-3477-FC")
 	ds := cl.next()
-	if ds.cleared != tn5250.CmdClearUnitAlt {
+	if ds.cleared != ibm5250.CmdClearUnitAlt {
 		t.Errorf("cleared with %02X, want Clear Unit Alternate", ds.cleared)
 	}
 	expect(t, ds, "Sign On", "QPADEV0001", "IBM-3477-FC", "27 x 132", "TEST")
 	if len(ds.inputs) != 2 {
 		t.Fatalf("inputs %v", ds.inputs)
 	}
-	cl.key(tn5250.AIDEnter, map[[2]int]string{ds.inputs[1]: "wrong"})
+	cl.key(ibm5250.AIDEnter, map[[2]int]string{ds.inputs[1]: "wrong"})
 	ds = cl.next()
 	expect(t, ds, "CPF1120")
-	cl.key(tn5250.AIDEnter, map[[2]int]string{ds.inputs[1]: plugintest.Password})
+	cl.key(ibm5250.AIDEnter, map[[2]int]string{ds.inputs[1]: plugintest.Password})
 	ds = cl.next()
 	expect(t, ds, "5250 TEST MENU", plugintest.User)
-	cl.key(tn5250.AIDEnter, map[[2]int]string{ds.inputs[0]: "4"})
+	cl.key(ibm5250.AIDEnter, map[[2]int]string{ds.inputs[0]: "4"})
 	ds = cl.next()
 	expect(t, ds, "3477-FC", "KBDTYPE=USB", "Code page       37", "Device name     QPADEV0001")
-	cl.key(tn5250.AIDF3, nil)
+	cl.key(ibm5250.AIDF3, nil)
 	ds = cl.next()
-	cl.key(tn5250.AIDEnter, map[[2]int]string{ds.inputs[0]: "3"})
+	cl.key(ibm5250.AIDEnter, map[[2]int]string{ds.inputs[0]: "3"})
 	cl.next()
-	cl.send(tn5250.OpNoOp, tn5250.FlagATN, nil)
+	cl.send(ibm5250.OpNoOp, ibm5250.FlagATN, nil)
 	expect(t, cl.next(), "Key       Attention")
 	cl.key(0x37, nil) // F7
 	expect(t, cl.next(), "Key       F7", "Attention F7")
-	cl.key(tn5250.AIDF3, nil)
+	cl.key(ibm5250.AIDF3, nil)
 	cl.next()
-	cl.key(tn5250.AIDF3, nil)
+	cl.key(ibm5250.AIDF3, nil)
 	ds = cl.next()
 	expect(t, ds, "5250 TEST MENU")
-	cl.key(tn5250.AIDEnter, map[[2]int]string{ds.inputs[0]: "90"})
+	cl.key(ibm5250.AIDEnter, map[[2]int]string{ds.inputs[0]: "90"})
 	select {
 	case _, ok := <-cl.recs:
 		if ok {
@@ -377,23 +378,23 @@ func TestWide(t *testing.T) {
 func TestNarrow(t *testing.T) {
 	cl := dial(t, "IBM-5555-C01")
 	ds := cl.next()
-	if ds.cleared != tn5250.CmdClearUnit {
+	if ds.cleared != ibm5250.CmdClearUnit {
 		t.Errorf("cleared with %02X, want Clear Unit", ds.cleared)
 	}
 	expect(t, ds, "Sign On", "24 x 80")
 }
 
 func TestRecord(t *testing.T) {
-	rec := tn5250.Record(tn5250.OpPutGet, tn5250.FlagATN, []byte{1, 2, 3})
+	rec := ibm5250.Record(ibm5250.OpPutGet, ibm5250.FlagATN, []byte{1, 2, 3})
 	if want := []byte{0, 13, 0x12, 0xA0, 0, 0, 4, 0x40, 0, 3, 1, 2, 3}; !bytes.Equal(rec, want) {
 		t.Errorf("Record % x, want % x", rec, want)
 	}
-	h, d, err := tn5250.Unwrap(rec)
-	if err != nil || h.Op != tn5250.OpPutGet || h.Flags != tn5250.FlagATN || !bytes.Equal(d, []byte{1, 2, 3}) {
+	h, d, err := ibm5250.Unwrap(rec)
+	if err != nil || h.Op != ibm5250.OpPutGet || h.Flags != ibm5250.FlagATN || !bytes.Equal(d, []byte{1, 2, 3}) {
 		t.Errorf("Unwrap %+v % x %v", h, d, err)
 	}
 	for _, bad := range [][]byte{{0, 5}, append([]byte{0, 99}, rec[2:]...), append([]byte{0, 13, 0x12, 0xA1}, rec[4:]...)} {
-		if _, _, err := tn5250.Unwrap(bad); err == nil {
+		if _, _, err := ibm5250.Unwrap(bad); err == nil {
 			t.Errorf("% x accepted", bad)
 		}
 	}
@@ -552,7 +553,7 @@ func TestAutoSignOnWrong(t *testing.T) {
 	if f := cl.facts(); f["tn5250.auto-signon"] != "0004" || f["tn5250.auto-signon.check"] != "refused" {
 		t.Errorf("facts %v", f)
 	}
-	cl.key(tn5250.AIDEnter, map[[2]int]string{ds.inputs[1]: plugintest.Password})
+	cl.key(ibm5250.AIDEnter, map[[2]int]string{ds.inputs[1]: plugintest.Password})
 	expect(t, cl.next(), "5250 TEST MENU")
 }
 

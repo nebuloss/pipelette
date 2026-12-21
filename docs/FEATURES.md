@@ -172,7 +172,9 @@ The client connects on 1570 and types `HELLO MANAGER.PIPELINE`. With
 
 **IBM 3270 or 5250:** a telnet server; a 3270 client (x3270, s3270) or a
 5250 client (tn5250) sends an IBM terminal type and gets the sign-on
-panel and test panels in block mode. For a server that is an IBM host
+panel and test panels in block mode: the forms application, whatever
+the server's or account's application (one that is not a forms one, the
+shell by default, gives way to it). For a server that is an IBM host
 only, choose Telnet, then the Terminal "IBM 3270 displays" or "IBM 5250
 displays" in the New server dialog (telnet with `"options":{"ibm":"3270"}`
 or `"5250"`) and its EBCDIC code page (`"code_page":"297"` for French;

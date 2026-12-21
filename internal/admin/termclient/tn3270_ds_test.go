@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/nebuloss/pipelette/internal/form"
+	tn3270 "github.com/nebuloss/pipelette/internal/form/ibm3270"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
-	"github.com/nebuloss/pipelette/internal/proto/telnet/tn3270"
 )
 
 // The 3270 data stream decoder, from hand-written records (GA23-0059).

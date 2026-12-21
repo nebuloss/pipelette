@@ -1,0 +1,8 @@
+# Messages of the 5250 display: key: text, {name} replaced. The panels
+# and the application's messages are the forms application's
+# (internal/backend/forms).
+none: none
+unknown: not said
+size: {rows} x {cols}
+attention: Attention
+sysreq: System Request

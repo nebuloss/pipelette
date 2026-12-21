@@ -1,24 +1,11 @@
-# Messages of the 3270 terminal: key: text, {name} replaced. The panels
-# and the application's messages are the forms application's
+# Messages of the TN3270 wire: key: text, {name} replaced. The display's
+# are form/ibm3270's; the panels are the forms application's
 # (internal/backend/forms).
-yes: yes
-no: no
-unknown: not said
 classic: TN3270 (RFC 1576): terminal type, BINARY and EOR
 enhanced: TN3270E (RFC 2355)
 none: none
-size: {rows} x {cols}
 printer-title: PIPELETTE TN3270E PRINTER TEST PAGE
 printer-line1: Device type {device}, LU {lu}, functions {funcs}.
 printer-line2: This page was sent as {how} at {time}.
 printer-line3: ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789
 printer-line4: Line 5 is the last line of the test page.
-ft-complete: TRANS03 File transfer complete
-ft-notfound: TRANS34 File {file} not found: file transfer canceled
-ft-toolarge: TRANS13 Error writing file to host: file transfer canceled
-ft-writefail: TRANS13 Error writing file to host: {err}
-ft-canceled: File transfer canceled by the terminal
-ft-xmit: Transmission error: file transfer canceled
-ft-done: IND$FILE: {file}, {bytes} bytes transferred.
-ft-failed: IND$FILE failed: {err}
-indfile-usage: IND$FILE GET|PUT name [ASCII CRLF]   (file transfer)

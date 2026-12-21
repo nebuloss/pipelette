@@ -11,7 +11,7 @@ independent things, and the code keeps them in three layers:
                      (ldisc by default)                  (3270, 5250, HP block,
                                                            character-mode forms)
  wire                telnet  ssh  raw  hpvt  ...         tn3270  tn5250  hpvt
- (protocols)
+ (protocols)                                             (records: termio.Channel)
 ```
 
 - **Wire** (`internal/proto/*`, `internal/transport/*`): how bytes and
@@ -75,25 +75,41 @@ with "device not valid", RFC 2877). A new model is one data entry in
 **Binding** puts the three together in one function per device, not in
 the protocol and not in the application:
 
-- the protocol provides channels: a stream always; a record channel when
-  the wire has one (telnet EOR records, NS/VT reads);
-- the terminal type gives the class and family;
-- `form.Open(ctx, session, channels)` returns the form terminal: the
-  3270 or 5250 device (`form/ibm3270`, `form/ibm5250`) for a block
-  terminal on a record channel, `form/hpblock` for a stream terminal of
-  block family `hp`, else `form/charmode`. No other code chooses a form
-  terminal.
+- the protocol provides channels: a stream always (the session); a
+  record channel when the wire carries a block terminal's records
+  (`termio.Channel`, given to the session with `SetChannel`: telnet EOR
+  records, TN3270E headers stripped); NS/VT's native reads are the
+  stream device's `termio.Driver`;
+- the terminal type gives the class and family (for a record channel,
+  the type the wire agreed, `Channel.Wire().Type`: TN3270E's device
+  type);
+- `form.Open(ctx, session, form.Options)` returns the session's form
+  terminal: the 3270 or 5250 device (`form/ibm3270`, `form/ibm5250`) for
+  a block terminal on a record channel, `form/hpblock` for a stream
+  terminal of block family `hp` (going on in `form/charmode` when the
+  terminal refuses block reads), else `form/charmode`. Each device
+  registers itself for its family (`form.RegisterDevice`), so form
+  imports none of them. Open keeps the terminal for the session until
+  `form.Close`: a sign-on and the application after it share it. No
+  other code chooses a form terminal.
 - The backend is chosen as for any session (`Env.RunBackend`: the
-  listener's, else the account's). An application whose device the
-  terminal cannot be (a shell on a 3270) is replaced by the forms
-  application, and the log says so.
+  listener's, else the account's). On a session with a record channel,
+  an application whose device is not `form` (a shell on a 3270) is
+  replaced by the forms application (`model.FormBackend`), and the log
+  says so; the server's runBackend does it.
 
 So the 3270 and 5250 support is split in two: the **wire** part stays in
-telnet (BINARY, EOR, TERMINAL-TYPE, TN3270E headers and device-type
-negotiation, RFC 4777 automatic sign-on, the record channel), the
-**device** part is a `form.Terminal` (data stream, fields, query replies,
-code page) that knows nothing of telnet. Any form application then runs
-on every form terminal.
+telnet (`proto/telnet/tn3270`, `.../tn5250`: BINARY, EOR, TERMINAL-TYPE,
+TN3270E headers and device-type negotiation, RFC 4777 automatic sign-on
+and the Startup Response Record, the printer sessions, the record
+channel), the **device** part is a `form.Terminal` (`form/ibm3270`,
+`form/ibm5250`: data stream, fields, query replies, code page, keys,
+IND$FILE) that knows nothing of telnet. `telnet.ServeBlock` joins them:
+the session gets the channel, the user signs on (login off: the
+listener's account; RFC 4777's user; else the forms application's
+sign-on panel, `form.SignOn`), and `Env.RunBackend` runs the backend on
+the same form terminal. Any form application then runs on every form
+terminal.
 
 **The web terminal mirrors this.** `admin/termclient` has the same three
 layers on the client side (`client.go`):
@@ -213,8 +229,8 @@ Implementations:
 
 | Terminal | Package | Carried by |
 |---|---|---|
-| IBM 3270 | `proto/telnet/tn3270` | TN3270, TN3270E |
-| IBM 5250 | `proto/telnet/tn5250` | TN5250 |
+| IBM 3270 | `form/ibm3270` | a record channel: TN3270, TN3270E (`proto/telnet/tn3270`) |
+| IBM 5250 | `form/ibm5250` | a record channel: TN5250 (`proto/telnet/tn5250`) |
 | HP 2392/700-92 block mode (format mode, VPLUS-style) | `form/hpblock` | any stream device through `termio` block reads: natively on NS/VT, DC1/DC2 handshake on a byte stream |
 | Character-mode forms | `form/charmode` | any stream device with a terminal profile: fields edited on the server |
 
@@ -224,15 +240,15 @@ Panels may name key labels (`key PF3 Exit`), which HP terminals show on
 their soft keys. A terminal whose kind changes mid-session (an HP
 terminal refusing block mode) returns `form.ErrChanged` from Read, and
 the application lays out and shows the panel again. Which form terminal
-a stream session gets is decided in one place, `backend/forms`:
-`form/hpblock` when the terminal type is a stream terminal of block
-family `hp`, else `form/charmode`. Applications register with `form.RegisterApp`; a protocol runs one by
-name (`form.Run(ctx, "forms", t, form.Session{...})`), so it never
-imports a backend. Wire-specific features hook in without the
-application knowing the wire: `form.Hooks{Command}` lets 3270 add
-`IND$FILE` to the command line; printer sessions and automatic sign-on
-stay in their protocol, before the application (5250 automatic sign-on
-hands it the user). Character-mode keys the terminal lacks have
+a session gets is decided in one place, `form.Open` (above). The forms
+application registers its sign-on (`form.RegisterSignOn`), which a block
+terminal's protocol runs before the backend (`form.SignOn`), so it
+never imports a backend. Device features hook in without the
+application knowing the device: a terminal that is a `form.Hooker`
+gives `form.Hooks{Command, Vars}` (the 3270 device adds `IND$FILE` to
+the command line); printer sessions and automatic sign-on stay in their
+protocol, before the application (5250 automatic sign-on hands it the
+user). Character-mode keys the terminal lacks have
 fallbacks from BSD tn3270's map3270 (ESC digit, Ctrl-F nn, Ctrl-P n,
 Ctrl-L for Clear), as data in `form/charmode/res/keys.json`.
 
@@ -243,16 +259,16 @@ copied and never imported sideways from one emulation into another:
 
 | Library | What | Used by |
 |---|---|---|
-| `form` | panel files, layout, variables, abstract attributes and keys | every form terminal, the forms application |
+| `form` | panel files, layout, variables, abstract attributes and keys; the binding (`Open`, `RegisterDevice`) | every form terminal, the forms application, protocols with a record channel |
 | `form/fieldedit` | a screen of fields edited on the server: cursor moves between fields, insert/delete, typed-character rules (numeric, length) | `form/charmode`, which `form/hpblock` falls back to when the terminal refuses block reads |
 | `catalog` | message catalogs in `res/text/`: keys, `{name}` arguments, a test that every key used exists and every key defined is used | every package with user-visible text |
 | `cli` | a command interpreter's skeleton: command table with abbreviations, argument splitting, help from the catalog, history | `backend/shell`, `backend/mpe` |
-| `termio` | record reads and carriage control over a stream | MPE interpreter, `form/hpblock`, any protocol with native reads |
+| `termio` | record reads and carriage control over a stream; the block terminal's record channel (`Channel`, `Wire`) | MPE interpreter, `form/hpblock`, any protocol with native reads; `form/ibm3270`, `form/ibm5250` and the telnet block modes |
 | `term`, `term/screen` | terminfo profiles, drawing, key decoding | menu, shell editor, `form/charmode` |
 | `hp` | HP terminal escape sequences and replies: display enhancements, `ESC & a` addressing and sensing, user keys and labels, terminal ID and status, `ESC & k` modes and `ESC & s` straps, the block-transfer handshake (2392A table 6-3), format-mode fields with the 2394A edit checks, block data splitting | `form/hpblock`, the menu's HP tests |
 | `proto/hpvt/vtwire` | NS/VT messages both ways | hpvt (host), admin/termclient (the web terminal's client) |
 | `charset` | character set tables, encode and decode, byte descriptions | session, screens, menu, shell, echo, admin terminal, telnet CHARSET |
-| `ibm/ebcdic`, `ibm/scs` | code page 037, SCS printer stream | tn3270, tn5250 (displays and printers) |
+| `ibm/ebcdic`, `ibm/scs` | EBCDIC code pages, SCS printer stream | `form/ibm3270`, `form/ibm5250` (displays), tn3270 and tn5250 (printers, RFC 4777 password substitutes) |
 | `vfs`, `kermit`, `pattern` | files, Kermit, test patterns | shell, MPE, FTP, SFTP, chargen |
 
 A helper has no knowledge of who uses it: no protocol, backend or

@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/form/ibm3270"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
-	"github.com/nebuloss/pipelette/internal/proto/telnet/tn3270"
 )
 
 const (
@@ -183,11 +183,11 @@ func (cl *client) next() []byte {
 				cl.cutFrame(scr)
 				continue
 			}
-			if len(rec) > 3 && rec[0] == tn3270.CmdWriteStructure && rec[3] == 0xD0 {
+			if len(rec) > 3 && rec[0] == ibm3270.CmdWriteStructure && rec[3] == 0xD0 {
 				cl.dft(rec[1:])
 				continue
 			}
-			if len(rec) > 0 && rec[0] == tn3270.CmdWriteStructure {
+			if len(rec) > 0 && rec[0] == ibm3270.CmdWriteStructure {
 				cl.send(append([]byte{0x88}, cl.replies...))
 				continue
 			}
@@ -231,7 +231,7 @@ func (cl *client) send(rec []byte) {
 // addresses of its unprotected fields.
 func screen(t *testing.T, rec []byte, cols int) (string, []int) {
 	t.Helper()
-	if len(rec) < 2 || (rec[0] != tn3270.CmdEraseWriteAlt && rec[0] != tn3270.CmdEraseWrite) {
+	if len(rec) < 2 || (rec[0] != ibm3270.CmdEraseWriteAlt && rec[0] != ibm3270.CmdEraseWrite) {
 		t.Fatalf("not an erase/write: % x", rec)
 	}
 	cells := map[int]byte{}
@@ -240,17 +240,17 @@ func screen(t *testing.T, rec []byte, cols int) (string, []int) {
 	b := rec[2:]
 	for i := 0; i < len(b); i++ {
 		switch b[i] {
-		case tn3270.OrdSBA:
-			addr = tn3270.DecodeAddr(b[i+1], b[i+2])
+		case ibm3270.OrdSBA:
+			addr = ibm3270.DecodeAddr(b[i+1], b[i+2])
 			i += 2
-		case tn3270.OrdSF:
+		case ibm3270.OrdSF:
 			if b[i+1]&0x20 == 0 {
 				inputs = append(inputs, addr+1)
 			}
 			cells[addr] = ' '
 			addr++
 			i++
-		case tn3270.OrdSFE:
+		case ibm3270.OrdSFE:
 			n := int(b[i+1])
 			for k := 0; k < n; k++ {
 				if b[i+2+2*k] == 0xC0 && b[i+3+2*k]&0x20 == 0 {
@@ -260,14 +260,14 @@ func screen(t *testing.T, rec []byte, cols int) (string, []int) {
 			cells[addr] = ' '
 			addr++
 			i += 1 + 2*n
-		case tn3270.OrdIC:
-		case tn3270.OrdRA:
-			to := tn3270.DecodeAddr(b[i+1], b[i+2])
+		case ibm3270.OrdIC:
+		case ibm3270.OrdRA:
+			to := ibm3270.DecodeAddr(b[i+1], b[i+2])
 			for ; addr < to; addr++ {
 				cells[addr] = b[i+3]
 			}
 			i += 3
-		case tn3270.OrdSA:
+		case ibm3270.OrdSA:
 			i += 2
 		default:
 			cells[addr] = b[i]
@@ -283,7 +283,7 @@ func screen(t *testing.T, rec []byte, cols int) (string, []int) {
 			sb.WriteByte('\n')
 		}
 		if c, ok := cells[a]; ok {
-			sb.WriteString(tn3270.Decode([]byte{c}))
+			sb.WriteString(ibm3270.Decode([]byte{c}))
 		} else {
 			sb.WriteByte(' ')
 		}
@@ -294,11 +294,11 @@ func screen(t *testing.T, rec []byte, cols int) (string, []int) {
 // key sends an AID with fields (address: text).
 func (cl *client) key(aid byte, fields map[int]string) {
 	rec := []byte{aid}
-	a := tn3270.EncodeAddr(0)
+	a := ibm3270.EncodeAddr(0)
 	rec = append(rec, a[0], a[1])
 	for addr, text := range fields {
-		a := tn3270.EncodeAddr(addr)
-		rec = append(append(rec, tn3270.OrdSBA, a[0], a[1]), tn3270.Encode(text)...)
+		a := ibm3270.EncodeAddr(addr)
+		rec = append(append(rec, ibm3270.OrdSBA, a[0], a[1]), ibm3270.Encode(text)...)
 	}
 	cl.send(rec)
 }
@@ -325,27 +325,27 @@ func TestClassic(t *testing.T) {
 	if len(in) != 2 {
 		t.Fatalf("sign-on fields %v", in)
 	}
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: "wrong"})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: "wrong"})
 	text, in = screen(t, cl.next(), 80)
 	expect(t, text, "Sign-on refused")
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
 	text, in = screen(t, cl.next(), 80)
 	expect(t, text, "3270 TEST MENU", plugintest.User)
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: "4"})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: "4"})
 	text, _ = screen(t, cl.next(), 80)
 	expect(t, text, "TN3270 (RFC 1576)", "IBM-3278-2")
-	cl.key(tn3270.AIDPF3, nil)
+	cl.key(ibm3270.AIDPF3, nil)
 	text, in = screen(t, cl.next(), 80)
 	expect(t, text, "3270 TEST MENU")
 	// Fields: what is typed comes back on the panel.
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: "1"})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: "1"})
 	_, in = screen(t, cl.next(), 80)
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: "hello"})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: "hello"})
 	text, _ = screen(t, cl.next(), 80)
 	expect(t, text, `F1 = "hello"`, "ENTER")
-	cl.key(tn3270.AIDPF3, nil)
+	cl.key(ibm3270.AIDPF3, nil)
 	cl.next()
-	cl.key(tn3270.AIDPF3, nil)
+	cl.key(ibm3270.AIDPF3, nil)
 	select {
 	case _, ok := <-cl.recs:
 		if ok {
@@ -353,6 +353,20 @@ func TestClassic(t *testing.T) {
 		}
 	case <-time.After(plugintest.Timeout):
 		t.Error("still connected after signing off")
+	}
+}
+
+// The backend comes from the ordinary choice; one that is no form
+// application (the listener's shell, the echo account's echo) gives way
+// to the forms application on a 3270.
+func TestBackendGivesWay(t *testing.T) {
+	for _, c := range []struct{ backend, user string }{{"shell", plugintest.User}, {"", plugintest.EchoUser}, {"forms", plugintest.User}} {
+		addr := plugintest.Start(t, model.Listener{Proto: "telnet", Backend: c.backend})["telnet"]
+		cl := dial(t, addr, false, "IBM-3278-2", "", nil)
+		_, in := screen(t, cl.next(), 80)
+		cl.key(ibm3270.AIDEnter, map[int]string{in[0]: c.user, in[1]: plugintest.Password})
+		text, _ := screen(t, cl.next(), 80)
+		expect(t, text, "3270 TEST MENU", c.user)
 	}
 }
 
@@ -368,9 +382,9 @@ func TestEnhanced(t *testing.T) {
 	}
 	text, in := screen(t, cl.next(), 132)
 	expect(t, text, "MYLU01", "27 x 132", "IBM-3278-5-E")
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
 	_, in = screen(t, cl.next(), 132)
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: "4"})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: "4"})
 	text, _ = screen(t, cl.next(), 132)
 	expect(t, text, "TN3270E (RFC 2355)", "RESPONSES", "Usable Area", "Implicit Partition", "Colour          yes")
 	// The server's counter-proposal dropped BIND-IMAGE.
@@ -389,7 +403,7 @@ func TestEnhanced(t *testing.T) {
 func TestPrinter(t *testing.T) {
 	cl := dial(t, telnetServer(t), true, "IBM-3287-1", "", []byte{3})
 	page := cl.nextRaw()
-	if page[0] != 0x01 || !strings.Contains(tn3270.Decode(page[5:]), "PRINTER TEST PAGE") {
+	if page[0] != 0x01 || !strings.Contains(ibm3270.Decode(page[5:]), "PRINTER TEST PAGE") {
 		t.Fatalf("test page % x", page)
 	}
 	if eoj := cl.nextRaw(); len(eoj) != 5 || eoj[0] != 0x08 {
@@ -409,36 +423,6 @@ func TestRejectDevice(t *testing.T) {
 			}
 		case <-deadline:
 			t.Fatal("no DEVICE-TYPE REJECT REASON INV-DEVICE-TYPE")
-		}
-	}
-}
-
-func TestAddresses(t *testing.T) {
-	for addr, want := range map[int][2]byte{0: {0x40, 0x40}, 80: {0xC1, 0x50}, 1919: {0x5D, 0x7F}, 5000: {0x13, 0x88}} {
-		if got := tn3270.EncodeAddr(addr); got != want {
-			t.Errorf("EncodeAddr(%d) = % x, want % x", addr, got, want)
-		}
-		if got := tn3270.DecodeAddr(want[0], want[1]); got != addr {
-			t.Errorf("DecodeAddr(% x) = %d", want, got)
-		}
-	}
-}
-
-func TestEBCDIC(t *testing.T) {
-	if got := tn3270.Encode("Az 0$é"); !bytes.Equal(got, []byte{0xC1, 0xA9, 0x40, 0xF0, 0x5B, 0x51}) {
-		t.Errorf("Encode: % x", got)
-	}
-	if got := tn3270.Decode([]byte{0xC8, 0x85, 0x93, 0x93, 0x96, 0x00}); got != "Hello" {
-		t.Errorf("Decode: %q", got)
-	}
-}
-
-func TestPanelsRender(t *testing.T) {
-	for _, sc := range []tn3270.Screen{{Rows: 24, Cols: 80}, {Rows: 27, Cols: 132, Ext: true, Alt: true}} {
-		for _, name := range tn3270.PanelNames() {
-			if _, err := tn3270.RenderPanel(name, sc, map[string]string{"USER": "a_b+c%"}); err != nil {
-				t.Errorf("%s at %dx%d: %v", name, sc.Rows, sc.Cols, err)
-			}
 		}
 	}
 }
@@ -497,12 +481,12 @@ func TestIndFile(t *testing.T) {
 	cl := dial(t, telnetServer(t), true, "IBM-3278-2-E", "", []byte{2})
 	cl.replies = ddmReply
 	_, in := screen(t, cl.next(), 80)
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
 	_, in = screen(t, cl.next(), 80)
 	run := func(cmd string) string {
 		t.Helper()
 		cl.ftMsg = ""
-		cl.key(tn3270.AIDEnter, map[int]string{in[0]: cmd})
+		cl.key(ibm3270.AIDEnter, map[int]string{in[0]: cmd})
 		text, _ := screen(t, cl.next(), 80)
 		return text
 	}
@@ -538,27 +522,6 @@ func TestIndFile(t *testing.T) {
 	}
 }
 
-func TestParseIndFile(t *testing.T) {
-	for cmd, want := range map[string]string{
-		"IND$FILE GET notes.txt ASCII CRLF":        "get notes.txt true true",
-		"ind$file put 'USER.DATA' ascii crlf":      "put USER.DATA true true",
-		"IND$FILE PUT fn ft a (ASCII CRLF RECFM V": "put fn.ft.a true true",
-		"TSO IND$FILE GET x":                       "get x false false",
-	} {
-		tr, ok, err := tn3270.ParseIndFile(cmd)
-		dir := "put"
-		if tr.Get {
-			dir = "get"
-		}
-		if got := fmt.Sprint(dir, " ", tr.Name, " ", tr.ASCII, " ", tr.CRLF); !ok || err != nil || got != want {
-			t.Errorf("%q: %s %v %v, want %s", cmd, got, ok, err, want)
-		}
-	}
-	if _, ok, _ := tn3270.ParseIndFile("1"); ok {
-		t.Error("an option taken for IND$FILE")
-	}
-}
-
 // ddmReply is a DDM query reply (flags, INLIM 4096, OUTLIM 4096): the
 // terminal can do DFT.
 var ddmReply = []byte{0, 10, 0x81, 0x95, 0, 0, 0x10, 0x00, 0x10, 0x00}
@@ -585,15 +548,15 @@ type cutEmu struct {
 
 const cutSixChars = "abcdefghijklmnopqrstuvwxyz&-.,:+ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
 
-func six(v int) byte { return tn3270.Encode(string(cutSixChars[v&0x3F]))[0] }
+func six(v int) byte { return ibm3270.Encode(string(cutSixChars[v&0x3F]))[0] }
 
-func unsix(c byte) int { return strings.IndexByte(cutSixChars, tn3270.Decode([]byte{c})[0]) }
+func unsix(c byte) int { return strings.IndexByte(cutSixChars, ibm3270.Decode([]byte{c})[0]) }
 
 // cutScreen reads an Erase/Write into a 24x80 buffer; ok if it is a CUT
 // frame (a protected, numeric field attribute at 1919).
 func cutScreen(rec []byte) ([1920]byte, bool) {
 	var cells [1920]byte
-	if len(rec) < 2 || (rec[0] != tn3270.CmdEraseWrite && rec[0] != tn3270.CmdEraseWriteAlt) {
+	if len(rec) < 2 || (rec[0] != ibm3270.CmdEraseWrite && rec[0] != ibm3270.CmdEraseWriteAlt) {
 		return cells, false
 	}
 	marker := false
@@ -607,33 +570,33 @@ func cutScreen(rec []byte) ([1920]byte, bool) {
 	b := rec[2:]
 	for i := 0; i < len(b); i++ {
 		switch b[i] {
-		case tn3270.OrdSBA:
-			addr = tn3270.DecodeAddr(b[i+1], b[i+2])
+		case ibm3270.OrdSBA:
+			addr = ibm3270.DecodeAddr(b[i+1], b[i+2])
 			i += 2
-		case tn3270.OrdSF:
+		case ibm3270.OrdSF:
 			marker = marker || (addr == 1919 && b[i+1]&0x30 == 0x30)
 			put(0)
 			i++
-		case tn3270.OrdSFE:
+		case ibm3270.OrdSFE:
 			put(0)
 			i += 1 + 2*int(b[i+1])
-		case tn3270.OrdRA:
+		case ibm3270.OrdRA:
 			i += 3
-		case tn3270.OrdSA, tn3270.OrdEUA:
+		case ibm3270.OrdSA, ibm3270.OrdEUA:
 			i += 2
-		case tn3270.OrdIC:
+		case ibm3270.OrdIC:
 		default:
 			put(b[i])
 		}
 	}
-	return cells, marker && rec[0] == tn3270.CmdEraseWrite
+	return cells, marker && rec[0] == ibm3270.CmdEraseWrite
 }
 
 // cutTranslate is the PUT side: bytes to screen text, the quadrant kept
 // from byte to byte; NUL always in the controls quadrant.
 func cutTranslate(data []byte) []byte {
-	alpha, sel, val := tn3270.CutTables()
-	ebc := tn3270.Encode(alpha)
+	alpha, sel, val := ibm3270.CutTables()
+	ebc := ibm3270.Encode(alpha)
 	var out []byte
 	q := -1
 	find := func(q int, b byte) int {
@@ -664,8 +627,8 @@ func cutTranslate(data []byte) []byte {
 
 // cutUntranslate is the GET side, the quadrant kept across frames.
 func (e *cutEmu) cutUntranslate(text []byte) error {
-	alpha, sel, val := tn3270.CutTables()
-	ebc := tn3270.Encode(alpha)
+	alpha, sel, val := ibm3270.CutTables()
+	ebc := ibm3270.Encode(alpha)
 next:
 	for _, c := range text {
 		for n := range sel {
@@ -693,8 +656,8 @@ func cutSum(b []byte) int {
 
 // cutAnswer sends an AID with the cursor and one field's data.
 func (cl *client) cutAnswer(aid byte, cursor, addr int, data []byte) {
-	c, a := tn3270.EncodeAddr(cursor), tn3270.EncodeAddr(addr)
-	cl.send(append([]byte{aid, c[0], c[1], tn3270.OrdSBA, a[0], a[1]}, data...))
+	c, a := ibm3270.EncodeAddr(cursor), ibm3270.EncodeAddr(addr)
+	cl.send(append([]byte{aid, c[0], c[1], ibm3270.OrdSBA, a[0], a[1]}, data...))
 }
 
 func (cl *client) cutFrame(s [1920]byte) {
@@ -706,7 +669,7 @@ func (cl *client) cutFrame(s [1920]byte) {
 	switch s[0] {
 	case 0xC3: // control
 		code := int(s[2])<<8 | int(s[3])
-		text := strings.TrimRight(tn3270.Decode(bytes.TrimRight(s[4:84], "\x00")), " ")
+		text := strings.TrimRight(ibm3270.Decode(bytes.TrimRight(s[4:84], "\x00")), " ")
 		switch code {
 		case 0x8181:
 			*e = cutEmu{up: cutTranslate(cl.upload), q: -1, frames: e.frames,
@@ -719,7 +682,7 @@ func (cl *client) cutFrame(s [1920]byte) {
 		default:
 			cl.t.Errorf("control code %04X", code)
 		}
-		cl.cutAnswer(tn3270.AIDEnter, 1915, 1915, nil)
+		cl.cutAnswer(ibm3270.AIDEnter, 1915, 1915, nil)
 	case 0xC2, 0x4C: // data request, or the same again
 		if s[0] == 0x4C {
 			e.retrans++
@@ -742,7 +705,7 @@ func (cl *client) cutFrame(s [1920]byte) {
 			sum++
 		}
 		ans := append([]byte{s[2], s[3], six(sum), six(len(text) >> 6), six(len(text))}, text...)
-		cl.cutAnswer(tn3270.AIDEnter, 4, 2, ans)
+		cl.cutAnswer(ibm3270.AIDEnter, 4, 2, ans)
 	case 0xC1: // data
 		e.data++
 		if e.stall {
@@ -765,7 +728,7 @@ func (cl *client) cutFrame(s [1920]byte) {
 				cl.t.Errorf("data frame %d: %v", e.data, err)
 			}
 		}
-		cl.cutAnswer(tn3270.AIDEnter, 1915, 1915, nil)
+		cl.cutAnswer(ibm3270.AIDEnter, 1915, 1915, nil)
 	default:
 		cl.t.Errorf("CUT frame type %02X", s[0])
 	}
@@ -777,7 +740,7 @@ func signedOn(t *testing.T, addr string, replies []byte) (*client, int) {
 	cl := dial(t, addr, true, "IBM-3278-2-E", "", []byte{2})
 	cl.replies = replies
 	_, in := screen(t, cl.next(), 80)
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
 	_, in = screen(t, cl.next(), 80)
 	return cl, in[0]
 }
@@ -790,7 +753,7 @@ func TestIndFileCut(t *testing.T) {
 	run := func(cmd string) string {
 		t.Helper()
 		cl.cut.result, cl.cut.msg = "", ""
-		cl.key(tn3270.AIDEnter, map[int]string{opt: cmd})
+		cl.key(ibm3270.AIDEnter, map[int]string{opt: cmd})
 		text, _ := screen(t, cl.next(), 80)
 		return text
 	}
@@ -852,10 +815,10 @@ func TestIndFileEmptyReply(t *testing.T) {
 		cl := dial(t, telnetServer(t), e, device, "", []byte{2})
 		cl.replies = ddmReply
 		_, in := screen(t, cl.next(), 80)
-		cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+		cl.key(ibm3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
 		_, in = screen(t, cl.next(), 80)
 		cl.dftEmpty = true
-		cl.key(tn3270.AIDEnter, map[int]string{in[0]: "IND$FILE GET x"})
+		cl.key(ibm3270.AIDEnter, map[int]string{in[0]: "IND$FILE GET x"})
 		text, _ := screen(t, cl.next(), 80)
 		expect(t, text, "IND$FILE failed")
 	}
@@ -863,14 +826,14 @@ func TestIndFileEmptyReply(t *testing.T) {
 
 // A terminal that stops answering ends the transfer: back to the menu.
 func TestIndFileCutStall(t *testing.T) {
-	t.Cleanup(tn3270.SetCutTimeout(300 * time.Millisecond))
+	t.Cleanup(ibm3270.SetCutTimeout(300 * time.Millisecond))
 	cl, opt := signedOn(t, telnetServer(t), nil)
 	cl.upload = []byte("abc")
-	cl.key(tn3270.AIDEnter, map[int]string{opt: "IND$FILE PUT abc"})
+	cl.key(ibm3270.AIDEnter, map[int]string{opt: "IND$FILE PUT abc"})
 	text, _ := screen(t, cl.next(), 80)
 	expect(t, text, "/abc, 3 bytes")
 	cl.cut.stall = true
-	cl.key(tn3270.AIDEnter, map[int]string{opt: "IND$FILE GET abc"})
+	cl.key(ibm3270.AIDEnter, map[int]string{opt: "IND$FILE GET abc"})
 	text, _ = screen(t, cl.next(), 80)
 	expect(t, text, "3270 TEST MENU", "IND$FILE failed", "stopped answering")
 }
@@ -885,7 +848,7 @@ func TestIndFileMode(t *testing.T) {
 		addr := plugintest.Start(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"ind_file":"` + c.mode + `"}`)})["telnet"]
 		cl, opt := signedOn(t, addr, c.replies)
 		cl.upload = []byte("x")
-		cl.key(tn3270.AIDEnter, map[int]string{opt: "IND$FILE PUT x"})
+		cl.key(ibm3270.AIDEnter, map[int]string{opt: "IND$FILE PUT x"})
 		text, _ := screen(t, cl.next(), 80)
 		expect(t, text, "/x, 1 bytes")
 		if got := cl.cut.frames > 0; got != c.cut {
@@ -904,18 +867,18 @@ func TestCodePage(t *testing.T) {
 	p := ebcdic.MustLookup("297")
 	cl := dial(t, addr, false, "IBM-3278-2", "", nil)
 	_, in := screen(t, cl.next(), 80)
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
 	_, in = screen(t, cl.next(), 80)
-	cl.key(tn3270.AIDEnter, map[int]string{in[0]: "1"})
+	cl.key(ibm3270.AIDEnter, map[int]string{in[0]: "1"})
 	_, in = screen(t, cl.next(), 80)
-	rec := []byte{tn3270.AIDEnter, 0x40, 0x40}
-	a := tn3270.EncodeAddr(in[0])
-	cl.send(append(append(rec, tn3270.OrdSBA, a[0], a[1]), p.Encode("àé§")...))
+	rec := []byte{ibm3270.AIDEnter, 0x40, 0x40}
+	a := ibm3270.EncodeAddr(in[0])
+	cl.send(append(append(rec, ibm3270.OrdSBA, a[0], a[1]), p.Encode("àé§")...))
 	got := cl.next()
 	if !bytes.Contains(got, p.Encode(`"àé§"`)) {
 		t.Errorf("the field is not echoed in code page 297: % x", got)
 	}
-	if bytes.Contains(got, tn3270.Encode("àé§")) {
+	if bytes.Contains(got, ibm3270.Encode("àé§")) {
 		t.Errorf("echoed in 037")
 	}
 	if err := plugintest.Prepare(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"code_page":"1234"}`)}); err == nil {

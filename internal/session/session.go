@@ -137,6 +137,7 @@ type Session struct {
 	env     map[string]string
 	facts   map[string]string
 	dropped int
+	channel termio.Channel // a block terminal's records
 
 	closeOnce sync.Once
 	done      chan struct{}
@@ -227,6 +228,22 @@ func (s *Session) post(e Event) {
 		s.dropped++
 		s.mu.Unlock()
 	}
+}
+
+// SetChannel gives the session the record channel of a block terminal
+// (a 3270, a 5250): its wire carries records, not a byte stream, and
+// its device is the form terminal form.Open binds to the channel.
+func (s *Session) SetChannel(c termio.Channel) {
+	s.mu.Lock()
+	s.channel = c
+	s.mu.Unlock()
+}
+
+// Channel is the session's record channel; nil for a stream session.
+func (s *Session) Channel() termio.Channel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.channel
 }
 
 // SetUser records who logged in.

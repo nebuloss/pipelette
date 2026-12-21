@@ -1,4 +1,4 @@
-package tn5250
+package ibm5250
 
 import (
 	"encoding/binary"
@@ -35,8 +35,8 @@ const (
 	FlagHLP byte = 0x01 // Help in error state
 )
 
-// gdsType is the record type of every 5250 record.
-const gdsType = 0x12A0
+// GDSType is the record type of every 5250 record.
+const GDSType = 0x12A0
 
 // Commands follow ESC (0x04).
 const (
@@ -92,7 +92,7 @@ const (
 func Record(op, flags byte, data []byte) []byte {
 	b := make([]byte, 10, 10+len(data))
 	binary.BigEndian.PutUint16(b, uint16(10+len(data)))
-	binary.BigEndian.PutUint16(b[2:], gdsType)
+	binary.BigEndian.PutUint16(b[2:], GDSType)
 	b[6] = 4 // variable header length
 	b[7] = flags
 	b[9] = op
@@ -113,7 +113,7 @@ func Unwrap(rec []byte) (Header, []byte, error) {
 	if n := int(binary.BigEndian.Uint16(rec)); n != len(rec) {
 		return Header{}, nil, fmt.Errorf("record length %d, %d received", n, len(rec))
 	}
-	if binary.BigEndian.Uint16(rec[2:]) != gdsType {
+	if binary.BigEndian.Uint16(rec[2:]) != GDSType {
 		return Header{}, nil, fmt.Errorf("record type %04X", binary.BigEndian.Uint16(rec[2:]))
 	}
 	vl := int(rec[6])

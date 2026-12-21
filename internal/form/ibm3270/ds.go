@@ -1,4 +1,4 @@
-package tn3270
+package ibm3270
 
 import (
 	"fmt"
@@ -149,7 +149,7 @@ func (s *Stream) Field(attr byte) *Stream {
 // plus (type, value) pairs.
 func (s *Stream) FieldExt(attr byte, pairs ...byte) *Stream {
 	if len(pairs)%2 != 0 {
-		panic("tn3270: FieldExt pairs")
+		panic("ibm3270: FieldExt pairs")
 	}
 	s.b = append(s.b, OrdSFE, byte(1+len(pairs)/2), XField, Six(attr))
 	s.b = append(s.b, pairs...)
@@ -165,6 +165,13 @@ func (s *Stream) SetAttr(typ, value byte) *Stream {
 // Text writes text, in EBCDIC.
 func (s *Stream) Text(t string) *Stream {
 	s.b = append(s.b, s.encode(t)...)
+	return s
+}
+
+// Order writes order bytes as they are (the NL order, 0x15, of a 3287
+// in LU 3).
+func (s *Stream) Order(b ...byte) *Stream {
+	s.b = append(s.b, b...)
 	return s
 }
 

@@ -7,8 +7,9 @@ import (
 
 	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/form/fieldedit"
+	tn5250 "github.com/nebuloss/pipelette/internal/form/ibm5250"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
-	"github.com/nebuloss/pipelette/internal/proto/telnet/tn5250"
+	wire5250 "github.com/nebuloss/pipelette/internal/proto/telnet/tn5250"
 )
 
 // fake5250 is a 5250 display without a connection: the records it
@@ -366,14 +367,14 @@ func TestDecode5250CancelStartup(t *testing.T) {
 	if h, d := f.last(t); h.Op != tn5250.OpCancel || len(d) != 0 || !f.h.s.locked {
 		t.Errorf("cancel: %+v % x locked %v", h, d, f.h.s.locked)
 	}
-	if err := f.h.record(tn5250.StartupResponse("8902", "PIPELETT", "QPADEV0001")); err != nil {
+	if err := f.h.record(wire5250.StartupResponse("8902", "PIPELETT", "QPADEV0001")); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(f.h.s.msg, "8902") {
 		t.Errorf("msg %q", f.h.s.msg)
 	}
 	f.h.s.msg = ""
-	if err := f.h.record(tn5250.StartupResponse("I902", "PIPELETT", "QPADEV0001")); err != nil || f.h.s.msg != "" {
+	if err := f.h.record(wire5250.StartupResponse("I902", "PIPELETT", "QPADEV0001")); err != nil || f.h.s.msg != "" {
 		t.Errorf("I902: %v %q", err, f.h.s.msg)
 	}
 }

@@ -41,6 +41,64 @@ open, with the reason. Newest first.
   helper library below both waits for the server's move to
   `form/ibm3270`, done in parallel.
 
+## Step 2: device binding (2026-12-21)
+
+- **The record channel is `termio.Channel`** (ReadRecord, WriteRecord,
+  Wire), on the session (`session.SetChannel`, `Channel`): termio is
+  below session and form, so neither imports the other's types for it,
+  and the channel needs no form type. `Wire()` is what the device is
+  told of the wire: the agreed terminal type (TN3270E's device type),
+  the wire's own Terminal-panel lines (MODE, FUNCS, LU), and the
+  listener's settings for the device (`code_page`, `ind_file`) by name.
+  Settings by name keep the channel generic; the two names are
+  documented on `termio.Wire`. No per-record metadata: the TN3270E
+  header is the wire's (stripped, added, responses and SYSREQ logged
+  there, as before), and the 3270 display only writes 3270 data.
+- **The 5250 GDS header (RFC 1205) is the device's**: its opcode is what
+  the host asks of the display (Put/Get), its flags carry two keys
+  (Attention, System Request), and nothing in it is negotiated. The
+  5250 channel therefore carries the EOR records as they are; the
+  telnet side imports `form/ibm5250` for the header when it writes the
+  Startup Response Record's and the printer's records.
+- **One binding function, `form.Open(ctx, s, form.Options)`**, devices
+  registered by family (`form.RegisterDevice`: 3270, 5250, hp, char),
+  since form cannot import form/hpblock or form/charmode (they import
+  form). The HP-to-character-mode fallback moved with it, from
+  backend/forms to form. Open keeps the session's terminal until
+  `form.Close`: a sign-on (the Greeter's, a block terminal's) and the
+  backend after it share one terminal, which replaces backend/forms'
+  `greeted` map.
+- **Block terminals go through `Env.RunBackend`**; the replacement of a
+  backend that is no form application (Landing.Device not `form`) by the
+  forms one, logged, is in the server's runBackend, the one place that
+  chooses a backend, keyed on the session having a record channel.
+  Every 3270 and 5250 session therefore logs it when nothing chose
+  `forms` (the default backend is the shell), and the session gains the
+  `backend` fact (`forms`).
+- **Sign-on before the backend**: `telnet.ServeBlock` (login off: the
+  account, `login.As`; the admin terminal's user; the user RFC 4777 signed
+  on; else the forms application's sign-on, registered with
+  `form.RegisterSignOn` and run by `form.SignOn`). The block terminal's
+  sign-on is not `Env.Logon`: a listener whose backend is a Greeter of
+  another device (MPE's HELLO) must not greet a 3270. `form.Run` and
+  `form.RegisterApp` are gone: no protocol runs an application by name
+  any more. With login off, an account that no longer exists now ends
+  the connection, as on every other telnet session, where the block
+  modes used to go on under its name.
+- **Printers stay on the wire** (telnet/tn3270, telnet/tn5250): a 3287
+  test page and a 5250 print job are a few records written once, with
+  RFC 2355 data types (SCS-DATA, PRINT-EOJ) and RFC 2877's printer
+  header, start-up codes and device names, which are telnet's; there is
+  no printer device for an application to use, so a printer package
+  would add a layer with one caller. The 3287's LU 3 page uses the
+  device's data stream builder (`ibm3270.NewStream`).
+- **IND$FILE** uses the session's file system (`session.Files`), the copy
+  `Env.NewSession` makes, instead of a second copy made on first use.
+- `telnet/tn3270` and `telnet/tn5250` keep aliases of the moved data
+  stream names (`legacy.go`) for admin/termclient's tests, which another
+  change restructures; they can import form/ibm3270 and form/ibm5250
+  and the aliases go.
+
 ## Step 1: one terminal-type registry (2026-12-21)
 
 - The IBM types are entries of `term.Profiles`, read from

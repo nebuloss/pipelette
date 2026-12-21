@@ -1,4 +1,4 @@
-package tn5250
+package ibm5250
 
 import (
 	"bytes"
