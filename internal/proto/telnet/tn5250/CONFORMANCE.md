@@ -4,7 +4,9 @@ Implements: **RFC 1205** (5250 Telnet Interface), **RFC 2877** (5250
 Telnet Enhancements) and **RFC 4777** (IBM's iSeries Telnet
 Enhancements) for what the server receives, and **IBM SA21-9247** (5250
 Functions Reference) for the data stream a test application needs. Text
-is EBCDIC code page 037.
+is in the host's EBCDIC code page: telnet option `code_page`, 037 by
+default (`TestCodePage`); the sign-on's password substitution and the
+printer's SCS job stay in 037.
 
 Status legend: **done** (implemented, test named), **refused** (on purpose,
 the reason given), **delegated** (handled by another component, named),

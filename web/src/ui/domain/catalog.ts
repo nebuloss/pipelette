@@ -22,7 +22,20 @@ export const KIND = {
   backend: 'backend',
   terminal: 'terminal',
   charset: 'charset',
+  blockMode: 'telnet block mode',
 } as const
+
+/** A telnet server's option ibm: which IBM block modes it serves. */
+const IBM_MODES: Record<string, string[]> = { auto: ['tn3270', 'tn5250'], '3270': ['tn3270'], '5250': ['tn5250'], off: [] }
+
+/** An IBM display the admin terminal can be, with the block mode serving it. */
+export interface IBMDisplay {
+  mode: string
+  term: string
+  title: string
+  rows: number
+  cols: number
+}
 
 /** The emulation (backend) an account or a server gets when it names none (model.DefaultBackend). */
 export const DEFAULT_BACKEND = 'shell'
@@ -284,6 +297,18 @@ export class Catalog {
 
   get charsets(): Extension[] {
     return this.kind(KIND.charset)
+  }
+
+  /**
+   * The IBM displays (3270, 5250) a telnet server with that option ibm
+   * serves, which the admin terminal can be: none for another protocol.
+   */
+  ibmDisplays(proto: string, ibm: unknown): IBMDisplay[] {
+    if (proto !== 'telnet') return []
+    const modes = (typeof ibm === 'string' ? IBM_MODES[ibm] : undefined) ?? IBM_MODES.auto ?? []
+    return this.on(KIND.blockMode)
+      .filter((m) => modes.includes(m.name))
+      .flatMap((m) => (m.info.displays ?? []).map((d) => ({ mode: m.name, ...d })))
   }
 
   /** The headings character sets are listed under, in the server's order. */

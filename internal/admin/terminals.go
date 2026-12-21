@@ -269,7 +269,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	go func() {
 		err := termclient.Run(ctx, l.Proto, conn, termclient.Term{
 			Input: t.input, Resize: t.resize, Size: t.size, User: user, Output: t.output, TermType: t.Term,
-			Charset: cs.Load,
+			Charset: cs.Load, CodePage: codePage(l.Listener),
 		})
 		reason := "connection closed"
 		if err != nil && ctx.Err() == nil {
@@ -493,4 +493,17 @@ func matches(rec logring.Record, text string) bool {
 		}
 	}
 	return false
+}
+
+// codePage is the EBCDIC code page a telnet server's IBM terminals use
+// (its option code_page), so the admin terminal reads and types in it;
+// "" for the default.
+func codePage(l model.Listener) string {
+	var o struct {
+		CodePage string `json:"code_page"`
+	}
+	if l.Proto != "telnet" || len(l.Options) == 0 || json.Unmarshal(l.Options, &o) != nil {
+		return ""
+	}
+	return o.CodePage
 }

@@ -22,7 +22,7 @@ func RenderPanel(name string, sc Screen, vars map[string]string) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	b, _ := render(s, sc)
+	b, _ := render(s, sc, nil)
 	return b, nil
 }
 

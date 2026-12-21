@@ -3,6 +3,26 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## IBM hosts: telnet options ibm and code_page (2026-12-21)
+
+A 3270 or 5250 server is telnet with block modes, not a protocol of its
+own: the telnet negotiation, the accounts and the forms are the same,
+and a real TN3270 server also answers other terminals. Two telnet
+options say what an IBM host is: `ibm` (auto, 3270, 5250, off) picks
+the block modes served, and with one family only, any other terminal is
+told, in a resource text (`res/text/ibm-only.txt`), which terminal types
+to use, then disconnected; `code_page` picks the EBCDIC page
+(`internal/ibm/ebcdic`, 21 pages from glibc's tables) the screens and
+the fields read back are in. The New server dialog lists "IBM 3270 host"
+and "IBM 5250 host" beside telnet, since one looks for 3270 rather than
+telnet: they are telnet with `ibm` set, and the dialog asks for the code
+page. IND$FILE CUT frames and the 5250 printer's SCS job stay in 037:
+their data is the transfer's or the printer's, and CUT's control
+characters are defined in 037. Each block mode lists its display types
+in `res/displays.json` (plugin.Display, in the catalog), so the admin
+UI's New session offers them and a test checks the web terminal's
+client can be every one.
+
 ## Screen updates by difference: term/canvas (2026-12-21)
 
 The Progress-style application drew every screen from a cleared

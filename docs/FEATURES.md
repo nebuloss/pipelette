@@ -137,7 +137,15 @@ The client connects on 1570 and types `HELLO MANAGER.PIPELINE`. With
 
 **IBM 3270 or 5250:** a telnet server; a 3270 client (x3270, s3270) or a
 5250 client (tn5250) sends an IBM terminal type and gets the sign-on
-panel and test panels in block mode.
+panel and test panels in block mode. For a server that is an IBM host
+only, pick "IBM 3270 host" or "IBM 5250 host" in the New server dialog
+(telnet with `"options":{"ibm":"3270"}` or `"5250"`) and its EBCDIC code
+page (`"code_page":"297"` for French; default 037): another terminal type
+is told which IBM types to use and disconnected. In the admin UI, New
+session on such a server has a Terminal choice: an IBM display
+(IBM-3279-2-E, IBM-3477-FC... as the catalog's `telnet block mode`
+entries list them in `displays`), which the web terminal emulates in
+block mode, in the server's code page.
 
 **A raw server straight into the shell, no login:** create the server
 and an open account (`{"name":"guest"}`), then `PUT /api/listeners/{id}`

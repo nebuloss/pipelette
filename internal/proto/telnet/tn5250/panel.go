@@ -2,6 +2,7 @@ package tn5250
 
 import (
 	"embed"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 
 	"github.com/nebuloss/pipelette/internal/catalog"
 	"github.com/nebuloss/pipelette/internal/form"
@@ -63,8 +64,8 @@ func ffw(a *form.Attr) uint16 {
 
 // render writes a laid out screen as a Put/Get record's data: clear,
 // write, read.
-func render(p *form.Screen, rows, cols int) ([]byte, []field) {
-	s := (&Stream{}).Clear(cols > 80).Write(0x00, 0x00, rows)
+func render(p *form.Screen, rows, cols int, page *ebcdic.Page) ([]byte, []field) {
+	s := (&Stream{}).In(page).Clear(cols > 80).Write(0x00, 0x00, rows)
 	var fields []field
 	cur := -1
 	for _, x := range p.Pieces {

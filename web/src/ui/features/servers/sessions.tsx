@@ -246,16 +246,24 @@ function NewSession({
   const { pending, error, setError, run } = useAction()
   // Its emulation: '' for the account's own choice.
   const [landing, setLanding] = useState(() => LandingDraft.of('', undefined, catalog))
+  // An IBM display (a 3270 or 5250 terminal type) or '' for a character terminal.
+  const displays = server.ibmDisplays(catalog)
+  const [device, setDevice] = useState('')
+  const ibm = displays.find((d) => d.term === device)
 
   const open = (go: boolean) => {
-    const problems = landing.errors()
+    const problems = ibm === undefined ? landing.errors() : []
     if (problems.length > 0) return setError(problems.join(' '))
     void run('open', async () => {
       const wire = landing.toWire()
       const t = await api.terminals.open(server.uid, {
         account: login?.account(choice)?.uid,
-        ...(landing.backend !== '' ? { backend: landing.backend, backend_options: wire.backend_options } : {}),
-        ...(landing.term !== '' ? { term: landing.term } : {}),
+        ...(ibm !== undefined
+          ? { term: ibm.term, cols: ibm.cols, rows: ibm.rows }
+          : {
+              ...(landing.backend !== '' ? { backend: landing.backend, backend_options: wire.backend_options } : {}),
+              ...(landing.term !== '' ? { term: landing.term } : {}),
+            }),
       })
       onClose()
       onOpened()
@@ -284,6 +292,28 @@ function NewSession({
             <Select label="Sign in as" value={choice} options={login.options} onChange={choose} />
           )}
           <Muted>{hint}</Muted>
+          {displays.length > 0 && (
+            <Select
+              label="Terminal"
+              value={device}
+              onChange={setDevice}
+              options={[
+                { value: '', label: 'Character terminal', hint: "A VT-style terminal, in this server's emulation." },
+                ...displays.map((d) => ({
+                  value: d.term,
+                  label: d.term,
+                  hint: `${d.title}, ${d.rows}×${d.cols}`,
+                  group: d.mode === 'tn3270' ? 'IBM 3270 (block mode)' : 'IBM 5250 (block mode)',
+                })),
+              ]}
+            />
+          )}
+          {ibm !== undefined ? (
+            <Banner tone="neutral">
+              {`An IBM ${ibm.mode === 'tn3270' ? '3270' : '5250'} display, ${ibm.rows}×${ibm.cols}, on the forms application: fields are edited here and sent with an action key. `}
+              {'Enter: Enter · F1–F12: PF1–PF12 · Shift F1–F12: PF13–PF24 · Ctrl-L: Clear · Ctrl-P then 1, 2, 3: PA1–PA3 · Ctrl-P then S, A: SysReq, Attention · Page Up, Down: Roll Down, Up · Insert: insert mode · Tab, Shift Tab: next, previous field · Ctrl-K: erase to the end of the field.'}
+            </Banner>
+          ) : (
           <EmulationSections
             catalog={catalog}
             place={{
@@ -302,6 +332,7 @@ function NewSession({
                 : undefined
             }
           />
+          )}
           {error !== '' && <Banner tone="error">{error}</Banner>}
           <Actions end>
             <Button variant="outlined" onClick={onClose} disabled={pending}>

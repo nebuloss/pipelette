@@ -1,0 +1,7 @@
+[
+  { "term": "IBM-3179-2", "title": "IBM 3179 model 2, colour", "rows": 24, "cols": 80 },
+  { "term": "IBM-3477-FC", "title": "IBM 3477 FC, colour, wide", "rows": 27, "cols": 132 },
+  { "term": "IBM-5555-C01", "title": "IBM 5555 C01, colour (DBCS capable)", "rows": 24, "cols": 80 },
+  { "term": "IBM-3180-2", "title": "IBM 3180 model 2, monochrome, wide", "rows": 27, "cols": 132 },
+  { "term": "IBM-5251-11", "title": "IBM 5251 model 11, monochrome", "rows": 24, "cols": 80 }
+]

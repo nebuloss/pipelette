@@ -225,7 +225,7 @@ func TestCharsets(t *testing.T) {
 
 	c = dialSet(t, "vt220", "iso-8859-1", "")
 	c.ExpectScreen("Menu principal")
-	c.Expect("\x1b(0") // the frames in DEC line drawing
+	c.ExpectScreen("──") // the frames in DEC line drawing (ESC ( 0, q)
 	c.Send("8")
 	c.ExpectScreen("affichés « ? » : U+0153 U+0178 U+0152 U+20AC") // œ Ÿ Œ €
 	c.ExpectScreen(": e9 3f")

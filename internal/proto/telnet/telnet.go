@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/auth"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
@@ -48,6 +49,14 @@ type Config struct {
 	// (default: DFT when the terminal's query reply has a DDM reply,
 	// else CUT), "dft" or "cut".
 	IndFile string `json:"ind_file,omitempty"`
+	// IBM is what IBM terminals get: "auto" (default: a 3270 or 5250
+	// terminal type gets its block mode), "3270" or "5250" (only that
+	// family is served, another terminal is told so and disconnected),
+	// "off" (no block mode).
+	IBM string `json:"ibm,omitempty"`
+	// CodePage is the EBCDIC code page of the 3270 and 5250 text
+	// (internal/ibm/ebcdic); default 037.
+	CodePage string `json:"code_page,omitempty"`
 	// PrintRepeatS sends a 5250 printer session its test job again every
 	// so many seconds (default 0: once, at the start).
 	PrintRepeatS int `json:"print_repeat_s,omitempty"`
@@ -58,6 +67,21 @@ const MaxPrintRepeat = 24 * time.Hour
 
 // IndFileModes are the values of ind_file.
 var IndFileModes = []string{"auto", "dft", "cut"}
+
+// IBMModes are the values of ibm.
+var IBMModes = []string{"auto", "3270", "5250", "off"}
+
+// ibmModeOf is the block mode a family's value of ibm serves.
+var ibmModeOf = map[string]string{"3270": "tn3270", "5250": "tn5250"}
+
+// ibmTypes are the terminal types a refused terminal is told to use.
+var ibmTypes = map[string]string{
+	"3270": "IBM-3278-2 to IBM-3278-5, IBM-3279-2 to IBM-3279-5, IBM-DYNAMIC",
+	"5250": "IBM-3179-2, IBM-3477-FC, IBM-5555-C01",
+}
+
+//go:embed res/text/ibm-only.txt
+var ibmOnlyText string
 
 // DefaultNegotiationTimeout is used when the listener does not set one.
 const DefaultNegotiationTimeout = time.Second
@@ -92,6 +116,7 @@ func init() {
 
 type handler struct {
 	cfg     Config
+	page    *ebcdic.Page
 	env     plugin.Env
 	offers  []Option
 	timeout time.Duration
@@ -120,9 +145,24 @@ func New(raw json.RawMessage, env plugin.Env) (plugin.Handler, error) {
 	default:
 		return nil, fmt.Errorf("ind_file %q: must be one of %s", cfg.IndFile, strings.Join(IndFileModes, ", "))
 	}
+	switch cfg.IBM {
+	case "":
+		cfg.IBM = "auto"
+	case "auto", "3270", "5250", "off":
+	default:
+		return nil, fmt.Errorf("ibm %q: must be one of %s", cfg.IBM, strings.Join(IBMModes, ", "))
+	}
+	if cfg.CodePage == "" {
+		cfg.CodePage = ebcdic.Default
+	}
+	page, ok := ebcdic.Lookup(cfg.CodePage)
+	if !ok {
+		return nil, fmt.Errorf("code_page %q: must be one of %s", cfg.CodePage, strings.Join(ebcdic.Names(), ", "))
+	}
 	if cfg.PrintRepeatS < 0 || cfg.PrintRepeatS > int(MaxPrintRepeat/time.Second) {
 		return nil, fmt.Errorf("print_repeat_s %d: must be between 0 and %d", cfg.PrintRepeatS, int(MaxPrintRepeat.Seconds()))
 	}
+	h.cfg, h.page = cfg, page
 	names := cfg.Offer
 	if names == nil {
 		names = DefaultOffer()
@@ -178,12 +218,26 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 	h.wait(ctx, c)
 	// A block-mode terminal (3270, 5250) is served by its application,
 	// not the line discipline and a backend.
-	if name, m, ok := c.blockMode(); ok {
-		c.log.Info("The telnet client is a block-mode terminal", "mode", name, "term", s.RequestedTerm())
-		s.SetFact("telnet.mode", name)
-		login := h.cfg.Login == nil || *h.cfg.Login
-		return m.Serve(ctx, c, h.env, BlockOptions{Login: login, Account: h.cfg.Account, IndFile: h.cfg.IndFile,
-			PrintRepeat: time.Duration(h.cfg.PrintRepeatS) * time.Second})
+	if h.cfg.IBM != "off" {
+		if name, m, ok := c.blockMode(ibmModeOf[h.cfg.IBM]); ok {
+			c.log.Info("The telnet client is a block-mode terminal", "mode", name, "term", s.RequestedTerm())
+			s.SetFact("telnet.mode", name)
+			login := h.cfg.Login == nil || *h.cfg.Login
+			return m.Serve(ctx, c, h.env, BlockOptions{Login: login, Account: h.cfg.Account, IndFile: h.cfg.IndFile,
+				PrintRepeat: time.Duration(h.cfg.PrintRepeatS) * time.Second, Page: h.page})
+		}
+	}
+	if fam := h.cfg.IBM; ibmModeOf[fam] != "" {
+		// An IBM host only: another terminal is told what it should be.
+		term := s.RequestedTerm()
+		if term == "" {
+			term = "?"
+		}
+		c.log.Info("Refused a terminal that is not an IBM one", "ibm", fam, "term", term)
+		r := strings.NewReplacer("{family}", fam, "{term}", term, "{types}", ibmTypes[fam])
+		msg := strings.ReplaceAll(strings.TrimSpace(r.Replace(ibmOnlyText)), "\n", "\r\n")
+		c.w.Write([]byte("\r\n" + msg + "\r\n"))
+		return nil
 	}
 
 	var u auth.User

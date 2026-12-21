@@ -1,0 +1,1 @@
+This server is an IBM {family} host: your terminal type, {term}, is not one of its terminals. Set the emulator to an IBM {family} terminal type ({types}).

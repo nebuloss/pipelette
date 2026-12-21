@@ -11,8 +11,10 @@ package tn3270
 
 import (
 	"context"
+	_ "embed"
 	"encoding/binary"
 	"fmt"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"log/slog"
 	"regexp"
 	"strconv"
@@ -27,6 +29,9 @@ import (
 	"github.com/nebuloss/pipelette/internal/vfs"
 )
 
+//go:embed res/displays.json
+var displaysJSON []byte
+
 func init() {
 	telnet.RegisterBlockMode(plugin.Info{
 		Name:    "tn3270",
@@ -37,6 +42,7 @@ func init() {
 			{ID: "GA23-0059", Title: "IBM 3270 Data Stream Programmer's Reference"},
 		},
 		Maturity: plugin.Experimental,
+		Displays: plugin.MustDisplays(displaysJSON),
 	}, telnet.BlockMode{Match: match, Serve: serve})
 }
 
@@ -69,14 +75,19 @@ type app struct {
 	queried bool // the terminal answered a query
 	sc      Screen
 	seq     uint16
-	fields  []field // the input fields of the screen shown
-	files   *vfs.FS // IND$FILE's, made on first use
-	ftMode  string  // IND$FILE: auto, dft or cut
+	fields  []field      // the input fields of the screen shown
+	files   *vfs.FS      // IND$FILE's, made on first use
+	ftMode  string       // IND$FILE: auto, dft or cut
+	page    *ebcdic.Page // the host's code page (option code_page)
 }
 
 func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOptions) error {
 	login, user := o.Login, o.Account
-	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ftMode: o.IndFile}
+	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ftMode: o.IndFile, page: o.Page}
+	if a.page == nil {
+		a.page = ebcdic.MustLookup("")
+	}
+	a.s.SetFact("tn3270.code-page", a.page.Name)
 	c.Lock()
 	if e, ok := c.Handler(telnet.OptTN3270E).(*e3270); ok && e.agreed() {
 		a.e, a.device, a.lu = e, e.device, e.name
@@ -144,7 +155,7 @@ func (a *app) askQuery(ctx context.Context) {
 			a.log.Info("The 3270 terminal did not answer the query", "device", a.device)
 			return
 		}
-		in, err := ParseInput(rec)
+		in, err := ParseInputIn(rec, a.page)
 		if in.AID != AIDQuery {
 			continue
 		}
@@ -249,7 +260,7 @@ func (a *app) Caps() form.Caps {
 // Show implements form.Terminal: an Erase/Write (Alternate) of the
 // screen; its fields are remembered to name what comes back.
 func (a *app) Show(s *form.Screen) error {
-	rec, fields := render(s, a.sc)
+	rec, fields := render(s, a.sc, a.page)
 	a.fields = fields
 	return a.send(rec)
 }
@@ -261,7 +272,7 @@ func (a *app) Read(ctx context.Context) (form.Reply, error) {
 		if err != nil {
 			return form.Reply{}, err
 		}
-		in, err := ParseInput(rec)
+		in, err := ParseInputIn(rec, a.page)
 		if err != nil {
 			a.log.Info("Received a malformed 3270 record", "err", err, "bytes", fmt.Sprintf("% x", rec))
 		}
@@ -392,14 +403,14 @@ func (a *app) printer(ctx context.Context) error {
 		// SCS: text, NL (0x15) between lines, FF (0x0C) at the end.
 		var b []byte
 		for _, l := range lines {
-			b = append(append(b, Encode(l)...), 0x15)
+			b = append(append(b, a.page.Encode(l)...), 0x15)
 		}
 		b = append(b, 0x0C)
 		err = a.sendType(dtSCS, b)
 	} else {
 		// LU 3: Erase/Write with the start-print WCC bit; NL orders
 		// (0x15) end the lines.
-		s := NewStream(CmdEraseWrite, WCCReset|WCCPrint|WCCRestore, 80)
+		s := NewStream(CmdEraseWrite, WCCReset|WCCPrint|WCCRestore, 80).In(a.page)
 		for _, l := range lines {
 			s.Text(l)
 			s.b = append(s.b, 0x15)

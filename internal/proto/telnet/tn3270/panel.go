@@ -2,6 +2,7 @@ package tn3270
 
 import (
 	"embed"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 
 	"github.com/nebuloss/pipelette/internal/catalog"
 	"github.com/nebuloss/pipelette/internal/form"
@@ -55,12 +56,12 @@ func basic(a *form.Attr) byte {
 }
 
 // render writes a laid out screen in the 3270 data stream.
-func render(p *form.Screen, sc Screen) ([]byte, []field) {
+func render(p *form.Screen, sc Screen, page *ebcdic.Page) ([]byte, []field) {
 	cmd := CmdEraseWrite
 	if sc.Alt {
 		cmd = CmdEraseWriteAlt
 	}
-	s := NewStream(cmd, WCCReset|WCCRestore|WCCResetMDT, sc.Cols)
+	s := NewStream(cmd, WCCReset|WCCRestore|WCCResetMDT, sc.Cols).In(page)
 	var fields []field
 	cursorAt := -1
 	for _, x := range p.Pieces {

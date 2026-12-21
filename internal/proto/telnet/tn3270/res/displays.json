@@ -1,0 +1,9 @@
+[
+  { "term": "IBM-3278-2-E", "title": "IBM 3278 model 2, extended (TN3270E, colour query)", "rows": 24, "cols": 80 },
+  { "term": "IBM-3279-2-E", "title": "IBM 3279 model 2, colour", "rows": 24, "cols": 80 },
+  { "term": "IBM-3279-3-E", "title": "IBM 3279 model 3, colour", "rows": 32, "cols": 80 },
+  { "term": "IBM-3279-4-E", "title": "IBM 3279 model 4, colour", "rows": 43, "cols": 80 },
+  { "term": "IBM-3279-5-E", "title": "IBM 3279 model 5, colour, wide", "rows": 27, "cols": 132 },
+  { "term": "IBM-3278-2", "title": "IBM 3278 model 2, classic TN3270, monochrome", "rows": 24, "cols": 80 },
+  { "term": "IBM-DYNAMIC", "title": "IBM dynamic size (screen from the query)", "rows": 24, "cols": 80 }
+]

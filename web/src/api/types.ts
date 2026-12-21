@@ -132,6 +132,16 @@ export interface ExtensionInfo {
   features?: string[] | null
   /** A character set's names (plugin.CharsetMeta); its id is `name`. */
   charset?: CharsetInfo | null
+  /** A telnet block mode's display terminal types (plugin.Display). */
+  displays?: BlockDisplay[] | null
+}
+
+/** A block-mode display terminal type (plugin.Display): IBM-3279-2-E. */
+export interface BlockDisplay {
+  term: string
+  title: string
+  rows: number
+  cols: number
 }
 
 /** A character set as the catalog describes it (plugin.CharsetMeta). */

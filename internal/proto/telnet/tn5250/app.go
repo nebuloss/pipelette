@@ -12,7 +12,9 @@ package tn5250
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"log/slog"
 	"regexp"
 	"sort"
@@ -27,6 +29,9 @@ import (
 	"github.com/nebuloss/pipelette/internal/session"
 )
 
+//go:embed res/displays.json
+var displaysJSON []byte
+
 func init() {
 	telnet.RegisterBlockMode(plugin.Info{
 		Name:    "tn5250",
@@ -38,6 +43,7 @@ func init() {
 			{ID: "SC30-3533", Title: "IBM 5250 Functions Reference"},
 		},
 		Maturity: plugin.Experimental,
+		Displays: plugin.MustDisplays(displaysJSON),
 	}, telnet.BlockMode{Match: match, Serve: serve})
 }
 
@@ -63,9 +69,10 @@ type app struct {
 	log        *slog.Logger
 	ttype      string
 	rows, cols int
-	device     string  // from the query reply
-	user       string  // signed on before the application (automatic sign-on)
-	fields     []field // the input fields of the screen shown
+	device     string       // from the query reply
+	user       string       // signed on before the application (automatic sign-on)
+	fields     []field      // the input fields of the screen shown
+	page       *ebcdic.Page // the host's code page (option code_page)
 }
 
 func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOptions) error {
@@ -73,7 +80,11 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 		return servePrinter(ctx, c, o) // printer.go
 	}
 	login, user := o.Login, o.Account
-	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ttype: strings.ToUpper(c.Session().RequestedTerm()), rows: 24, cols: 80}
+	a := &app{c: c, s: c.Session(), env: env, log: c.Log(), ttype: strings.ToUpper(c.Session().RequestedTerm()), rows: 24, cols: 80, page: o.Page}
+	if a.page == nil {
+		a.page = ebcdic.MustLookup("")
+	}
+	a.s.SetFact("tn5250.code-page", a.page.Name)
 	if wideRE.MatchString(a.ttype) {
 		a.rows, a.cols = 27, 132
 	}
@@ -148,7 +159,7 @@ func (a *app) query(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		if in, err := ParseInput(d); err == nil && in.AID == AIDQuery {
+		if in, err := ParseInputIn(d, a.page); err == nil && in.AID == AIDQuery {
 			a.device = strings.TrimSpace(in.Device + "-" + in.Model)
 			a.log.Info("Received the 5250 query reply", "device", a.device)
 			a.s.SetFact("tn5250.query-device", a.device)
@@ -200,7 +211,7 @@ func (a *app) Caps() form.Caps {
 
 // Show implements form.Terminal.
 func (a *app) Show(s *form.Screen) error {
-	d, fields := render(s, a.rows, a.cols)
+	d, fields := render(s, a.rows, a.cols, a.page)
 	a.fields = fields
 	return a.send(OpPutGet, d)
 }
@@ -222,7 +233,7 @@ func (a *app) Read(ctx context.Context) (form.Reply, error) {
 		case len(d) == 0:
 			continue
 		}
-		in, err := ParseInput(d)
+		in, err := ParseInputIn(d, a.page)
 		if err != nil {
 			a.log.Info("Received a malformed 5250 input", "err", err, "bytes", fmt.Sprintf("% x", d))
 		}

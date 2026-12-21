@@ -3,7 +3,7 @@ import { api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { KIND, type Catalog } from '../../domain/catalog'
 import { ProtocolMenu, nativeLine, signInLine, type ProtocolItem } from '../../domain/protocol'
-import { SERVER_DEFAULTS, ServerDraft } from '../../domain/server'
+import { CODE_PAGE_OPTION, SERVER_DEFAULTS, ServerDraft } from '../../domain/server'
 import { useAction, useLoader } from '../../hooks'
 import { navigate, serverHref } from '../../route'
 import {
@@ -37,7 +37,9 @@ export function NewServer({ onClose }: { onClose: () => void }) {
   const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
   const { pending, error, setError, run } = useAction()
   const p = draft.plain
-  const menu = new ProtocolMenu(catalog, draft.proto)
+  const menu = new ProtocolMenu(catalog, draft.protocolChoice)
+  // An IBM host: its code page is chosen here, as the terminals must match it.
+  const codePage = draft.ibmHost !== '' ? draft.protoOptions.field(CODE_PAGE_OPTION) : undefined
   const chosen = draft.protocol(catalog)
   // How connections are accepted: plain TCP, or TLS first (telnet over
   // TLS). Chosen here only: a server keeps it.
@@ -67,11 +69,24 @@ export function NewServer({ onClose }: { onClose: () => void }) {
             searchLabel="Find a protocol"
             empty="None yet: what will clients speak?"
             items={menu.items}
-            value={draft.proto}
+            value={draft.protocolChoice}
             onChange={(name) => setDraft(draft.pickProtocol(name, catalog))}
             details={(it) => <ProtocolDetails item={it} catalog={catalog} />}
             disabled={pending}
           />
+          {codePage !== undefined && (
+            <div>
+              <Select
+                label={codePage.label}
+                value={String(draft.protoOptions.get(CODE_PAGE_OPTION))}
+                options={(codePage.spec.choices ?? []).map((c) => ({ value: c, label: `CP${c}`, hint: CODE_PAGES[c] }))}
+                onChange={(v) => setDraft(draft.withProtoOptions(draft.protoOptions.set(CODE_PAGE_OPTION, v)))}
+              />
+              <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
+                The host&rsquo;s EBCDIC code page: set the emulator to the same one, or accents show wrong.
+              </p>
+            </div>
+          )}
           {transports.length > 1 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
               <span className="text-xs text-on-surface-variant">Transport</span>
@@ -181,4 +196,29 @@ function ProtocolDetails({ item, catalog }: { item: ProtocolItem; catalog: Catal
 /** A summary as a sentence: capitalised. */
 function sentence(s: string): string {
   return s === '' ? s : s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/** What each EBCDIC code page is for, as the code page choice says it. */
+const CODE_PAGES: Record<string, string> = {
+  '037': 'US, Canada',
+  '273': 'Germany, Austria',
+  '277': 'Denmark, Norway',
+  '278': 'Finland, Sweden',
+  '280': 'Italy',
+  '284': 'Spain, Latin America',
+  '285': 'United Kingdom',
+  '297': 'France',
+  '500': 'International',
+  '871': 'Iceland',
+  '1047': 'Open systems (Latin-1)',
+  '1140': 'US, Canada, with the euro',
+  '1141': 'Germany, Austria, with the euro',
+  '1142': 'Denmark, Norway, with the euro',
+  '1143': 'Finland, Sweden, with the euro',
+  '1144': 'Italy, with the euro',
+  '1145': 'Spain, with the euro',
+  '1146': 'United Kingdom, with the euro',
+  '1147': 'France, with the euro',
+  '1148': 'International, with the euro',
+  '1149': 'Iceland, with the euro',
 }

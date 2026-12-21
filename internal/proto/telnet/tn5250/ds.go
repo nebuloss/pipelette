@@ -124,7 +124,23 @@ func Unwrap(rec []byte) (Header, []byte, error) {
 }
 
 // Stream builds the data of an outbound record.
-type Stream struct{ b []byte }
+type Stream struct {
+	b    []byte
+	page *ebcdic.Page // nil: code page 037
+}
+
+// In sets the code page of the text written after it.
+func (s *Stream) In(p *ebcdic.Page) *Stream {
+	s.page = p
+	return s
+}
+
+func (s *Stream) encode(t string) []byte {
+	if s.page != nil {
+		return s.page.Encode(t)
+	}
+	return ebcdic.Encode(t)
+}
 
 // Clear clears the screen at its default size (24x80) or, alt, at the
 // alternate one (27x132).
@@ -165,7 +181,7 @@ func (s *Stream) Field(ffw uint16, attr byte, n int) *Stream {
 
 // Text writes text in EBCDIC.
 func (s *Stream) Text(t string) *Stream {
-	s.b = append(s.b, ebcdic.Encode(t)...)
+	s.b = append(s.b, s.encode(t)...)
 	return s
 }
 
@@ -177,7 +193,7 @@ func (s *Stream) Cursor(row, col int) *Stream {
 
 // RepeatTo repeats ch up to row, col (from 0), included.
 func (s *Stream) RepeatTo(row, col int, ch rune) *Stream {
-	s.b = append(s.b, OrdRA, byte(row+1), byte(col+1), ebcdic.Encode(string(ch))[0])
+	s.b = append(s.b, OrdRA, byte(row+1), byte(col+1), s.encode(string(ch))[0])
 	return s
 }
 
@@ -234,8 +250,17 @@ type Input struct {
 	Device, Model string
 }
 
-// ParseInput reads an inbound record's data.
-func ParseInput(d []byte) (Input, error) {
+// ParseInput reads an inbound record's data, its text in code page 037.
+func ParseInput(d []byte) (Input, error) { return ParseInputIn(d, nil) }
+
+// ParseInputIn reads an inbound record's data, its text in page (nil:
+// 037). The query reply's device type and model are invariant
+// characters, the same in every page.
+func ParseInputIn(d []byte, page *ebcdic.Page) (Input, error) {
+	decode := ebcdic.Decode
+	if page != nil {
+		decode = page.Decode
+	}
 	if len(d) < 3 {
 		return Input{}, fmt.Errorf("input of %d bytes", len(d))
 	}
@@ -260,7 +285,7 @@ func ParseInput(d []byte) (Input, error) {
 		for end < len(rest) && rest[end] != OrdSBA {
 			end++
 		}
-		f.Text = ebcdic.Decode(rest[:end])
+		f.Text = decode(rest[:end])
 		in.Fields = append(in.Fields, f)
 		rest = rest[end:]
 	}

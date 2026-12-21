@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"github.com/nebuloss/pipelette/internal/plugin"
 )
 
@@ -38,6 +39,8 @@ type BlockOptions struct {
 	// PrintRepeat is how often a 5250 printer gets its test job again;
 	// 0 is once.
 	PrintRepeat time.Duration
+	// Page is the host's EBCDIC code page (option code_page).
+	Page *ebcdic.Page
 }
 
 // BlockModes is the registry of block modes, listed with the other
@@ -50,8 +53,9 @@ func init() { plugin.AddLister(BlockModes) }
 // RegisterBlockMode adds a block mode; it panics on a duplicate name.
 func RegisterBlockMode(info plugin.Info, m BlockMode) { BlockModes.Register(info, m) }
 
-// blockMode is the mode this connection matches, if any, and its name.
-func (c *Conn) blockMode() (string, BlockMode, bool) {
+// blockMode is the mode this connection matches, if any, and its name;
+// only names it, when not empty (an IBM 3270 or 5250 host only).
+func (c *Conn) blockMode(only string) (string, BlockMode, bool) {
 	infos := BlockModes.Infos()
 	names := make([]string, 0, len(infos))
 	for _, i := range infos {
@@ -61,6 +65,9 @@ func (c *Conn) blockMode() (string, BlockMode, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, n := range names {
+		if only != "" && n != only {
+			continue
+		}
 		m, _, err := BlockModes.Lookup(n)
 		if err == nil && m.Match(c) {
 			return n, m, true

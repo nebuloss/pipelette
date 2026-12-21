@@ -239,6 +239,14 @@ export class OptionsModel {
     return new OptionsModel(this.fields, next, this.dropped)
   }
 
+  /** Back to its default: the field holds no value of its own. */
+  unset(name: string): OptionsModel {
+    if (!this.values.has(name)) return this
+    const next = new Map(this.values)
+    next.delete(name)
+    return new OptionsModel(this.fields, next, this.dropped)
+  }
+
   /** The field's value as the extension will read it: for show_if. */
   effective(name: string): unknown {
     const f = this.field(name)

@@ -28,6 +28,8 @@ the reason given), **delegated** (handled by another component, named),
 | GA23-0059 | Read Modified answers (AID, cursor, SBA + data), short reads | done | `TestClassic` |
 | GA23-0059 | Read Partition Query; Query Replies (Usable Area, Color, Highlighting, Implicit Partition) | done, for -E and DYNAMIC | `TestEnhanced` |
 | CP037 | EBCDIC to Unicode | done (`cp037.txt`) | `TestEBCDIC` |
+| Code pages | the host's page, telnet option `code_page` (037, 273...1149, `internal/ibm/ebcdic`) for screens and fields read back; IND$FILE CUT stays 037 | done | `TestCodePage` |
+| IBM host only | telnet option `ibm` 3270: other terminal types told and disconnected | done | `TestIBMMode` |
 | IND$FILE (x3270 `ft_dft.c`) | DFT structured fields D0: open FT:DATA / FT:MSG, data insert, get, close, end-of-file error | done, on the session's file system; ASCII CRLF converted on the host side, binary unchanged | `TestIndFile`, `TestParseIndFile`, s3270 |
 | IND$FILE (x3270 `ft_cut.c`, `ft_cut_ds.h`) | CUT mode: Erase/Write frames marked by a skip field at 1919; control (start 8181, complete 8189, abort 8194/8198 with the message), data request, data, retransmit; 6-bit sequence, checksum and length; the four translation quadrants; end of file `5C A9` | done, both directions, ASCII CRLF and binary; chosen when the query reply has no DDM reply, or by the listener's `ind_file` | `TestIndFileCut`, `TestCutTrace`, `TestCutCoding`, s3270 |
 | IND$FILE CUT | the terminal's PF1 (and CLEAR, PA2) asks for a frame again; PF2 aborts | done: the frame is sent again (5 times at most); PF2 is answered with an abort frame | `TestIndFileCut` |

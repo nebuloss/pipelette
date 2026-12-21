@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/plugintest"
@@ -893,5 +894,61 @@ func TestIndFileMode(t *testing.T) {
 	}
 	if err := plugintest.Prepare(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"ind_file":"fast"}`)}); err == nil {
 		t.Error("ind_file fast accepted")
+	}
+}
+
+// code_page: what the host writes and reads is in that page; the
+// fields panel shows back, in 297, what was typed in 297.
+func TestCodePage(t *testing.T) {
+	addr := plugintest.Start(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"code_page":"297"}`)})["telnet"]
+	p := ebcdic.MustLookup("297")
+	cl := dial(t, addr, false, "IBM-3278-2", "", nil)
+	_, in := screen(t, cl.next(), 80)
+	cl.key(tn3270.AIDEnter, map[int]string{in[0]: plugintest.User, in[1]: plugintest.Password})
+	_, in = screen(t, cl.next(), 80)
+	cl.key(tn3270.AIDEnter, map[int]string{in[0]: "1"})
+	_, in = screen(t, cl.next(), 80)
+	rec := []byte{tn3270.AIDEnter, 0x40, 0x40}
+	a := tn3270.EncodeAddr(in[0])
+	cl.send(append(append(rec, tn3270.OrdSBA, a[0], a[1]), p.Encode("àé§")...))
+	got := cl.next()
+	if !bytes.Contains(got, p.Encode(`"àé§"`)) {
+		t.Errorf("the field is not echoed in code page 297: % x", got)
+	}
+	if bytes.Contains(got, tn3270.Encode("àé§")) {
+		t.Errorf("echoed in 037")
+	}
+	if err := plugintest.Prepare(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"code_page":"1234"}`)}); err == nil {
+		t.Error("code_page 1234 accepted")
+	}
+}
+
+// ibm: a 3270 host tells another terminal what it serves and hangs up;
+// ibm off gives an IBM terminal type the ordinary login prompt.
+func TestIBMMode(t *testing.T) {
+	ttype := func(c *plugintest.Conn, name string) {
+		c.Send("\xff\xfb\x18") // WILL TERMINAL-TYPE
+		c.Send("\xff\xfa\x18\x00" + name + "\xff\xf0")
+	}
+	addr := plugintest.Start(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"ibm":"3270"}`)})["telnet"]
+	c := plugintest.Dial(t, addr)
+	ttype(c, "XTERM")
+	c.Expect("This server is an IBM 3270 host: your terminal type, xterm,")
+	c.Expect("IBM-DYNAMIC")
+	c.ExpectClosed()
+	// The 3270 is served there; a 5250 type is refused.
+	cl := dial(t, addr, false, "IBM-3278-2", "", nil)
+	text, _ := screen(t, cl.next(), 80)
+	expect(t, text, "TN3270 SIGN-ON")
+	c = plugintest.Dial(t, addr)
+	ttype(c, "IBM-3179-2")
+	c.Expect("IBM 3270 host")
+
+	addr = plugintest.Start(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"ibm":"off"}`)})["telnet"]
+	c = plugintest.Dial(t, addr)
+	ttype(c, "IBM-3278-2")
+	c.Expect("login:")
+	if err := plugintest.Prepare(t, model.Listener{Proto: "telnet", Options: json.RawMessage(`{"ibm":"4700"}`)}); err == nil {
+		t.Error("ibm 4700 accepted")
 	}
 }

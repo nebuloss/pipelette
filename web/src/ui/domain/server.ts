@@ -2,8 +2,9 @@ import type { ListenerBody, ListenerView } from '../../api/client'
 import type { Tone } from '../styles/tone'
 import { LandingDraft } from './account'
 import { Address } from './address'
-import { DEFAULT_CHARSET, KIND, type Catalog, type Extension } from './catalog'
+import { DEFAULT_CHARSET, KIND, type Catalog, type Extension, type IBMDisplay } from './catalog'
 import { OptionField, OptionsModel } from './options'
+import { IBM_PREFIX } from './protocol'
 
 /** What the server applies when a field is left out (model.Listener.Normalize). */
 export const SERVER_DEFAULTS = {
@@ -186,12 +187,22 @@ export class Server {
     return out.length > 0 ? out : null
   }
 
+  /** The IBM displays (3270, 5250) its admin terminal can be: its `ibm` option says which. */
+  ibmDisplays(catalog: Catalog): IBMDisplay[] {
+    return catalog.ibmDisplays(this.view.proto, this.view.options?.ibm)
+  }
+
   /** The account connections run as with login off (the `account` option); '' when none is named. */
   get runsAs(): string {
     const v = this.view.options?.[ACCOUNT_OPTION]
     return typeof v === 'string' ? v : ''
   }
 }
+
+/** The telnet option saying which IBM block modes it serves. */
+export const IBM_OPTION = 'ibm'
+/** The telnet option naming the EBCDIC code page. */
+export const CODE_PAGE_OPTION = 'code_page'
 
 /** The protocol options that switch login off, and name the account that runs without it. */
 const LOGIN_OPTION = 'login'
@@ -312,7 +323,10 @@ export class ServerDraft {
    * terminal type it suggests (plugin.ServerMeta) for those still at the
    * last protocol's suggestion, or unset: what was typed stays.
    */
-  pickProtocol(name: string, catalog: Catalog): ServerDraft {
+  pickProtocol(choice: string, catalog: Catalog): ServerDraft {
+    // An IBM host: telnet with its option ibm set.
+    const ibm = choice.startsWith(IBM_PREFIX) ? choice.slice(IBM_PREFIX.length) : ''
+    const name = ibm !== '' ? 'telnet' : choice
     const before = this.protocol(catalog)
     const after = catalog.extension(KIND.protocol, name)
     let d = this.withProto(name, catalog)
@@ -320,7 +334,23 @@ export class ServerDraft {
     if (port === '' || port === (before?.usualPort ?? '')) d = d.with({ port: after?.usualPort ?? '' })
     const startTerm = (p: Extension | undefined) => (p?.startTerm ?? '') || SERVER_DEFAULTS.term
     if (this.plain.term === startTerm(before)) d = d.with({ term: startTerm(after) })
+    if (name === 'telnet') {
+      const o = ibm !== '' ? d.protoOptions.set(IBM_OPTION, ibm) : d.protoOptions.unset(IBM_OPTION)
+      d = d.withProtoOptions(o)
+    }
     return d
+  }
+
+  /** The protocol choice it stands at: an IBM host is telnet with the option ibm at 3270 or 5250. */
+  get protocolChoice(): string {
+    const ibm = this.proto === 'telnet' ? this.protoOptions.get(IBM_OPTION) : ''
+    return ibm === '3270' || ibm === '5250' ? IBM_PREFIX + ibm : this.proto
+  }
+
+  /** "3270" or "5250" for an IBM host, else ''. */
+  get ibmHost(): string {
+    const c = this.protocolChoice
+    return c.startsWith(IBM_PREFIX) ? c.slice(IBM_PREFIX.length) : ''
   }
 
   withProtoOptions(o: OptionsModel): ServerDraft {

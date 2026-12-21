@@ -111,6 +111,20 @@ func DecodeAddr(b0, b1 byte) int {
 type Stream struct {
 	b    []byte
 	cols int
+	page *ebcdic.Page // nil: code page 037
+}
+
+// In sets the code page of the text written after it.
+func (s *Stream) In(p *ebcdic.Page) *Stream {
+	s.page = p
+	return s
+}
+
+func (s *Stream) encode(t string) []byte {
+	if s.page != nil {
+		return s.page.Encode(t)
+	}
+	return Encode(t)
 }
 
 // NewStream starts a record with a write command and its WCC.
@@ -150,7 +164,7 @@ func (s *Stream) SetAttr(typ, value byte) *Stream {
 
 // Text writes text, in EBCDIC.
 func (s *Stream) Text(t string) *Stream {
-	s.b = append(s.b, Encode(t)...)
+	s.b = append(s.b, s.encode(t)...)
 	return s
 }
 
@@ -163,7 +177,7 @@ func (s *Stream) Cursor() *Stream {
 // RepeatTo fills with ch (a character) up to row, col (exclusive).
 func (s *Stream) RepeatTo(row, col int, ch rune) *Stream {
 	a := EncodeAddr(row*s.cols + col)
-	s.b = append(s.b, OrdRA, a[0], a[1], Encode(string(ch))[0])
+	s.b = append(s.b, OrdRA, a[0], a[1], s.encode(string(ch))[0])
 	return s
 }
 
@@ -222,8 +236,15 @@ type Input struct {
 	Replies []QueryReply
 }
 
-// ParseInput reads an inbound record.
-func ParseInput(rec []byte) (Input, error) {
+// ParseInput reads an inbound record, its text in code page 037.
+func ParseInput(rec []byte) (Input, error) { return ParseInputIn(rec, nil) }
+
+// ParseInputIn reads an inbound record, its text in page (nil: 037).
+func ParseInputIn(rec []byte, page *ebcdic.Page) (Input, error) {
+	decode := Decode
+	if page != nil {
+		decode = page.Decode
+	}
 	if len(rec) == 0 {
 		return Input{}, fmt.Errorf("empty record")
 	}
@@ -249,7 +270,7 @@ func ParseInput(rec []byte) (Input, error) {
 		for end < len(rest) && rest[end] != OrdSBA {
 			end++
 		}
-		in.Fields = append(in.Fields, FieldData{Addr: addr, Text: Decode(rest[:end])})
+		in.Fields = append(in.Fields, FieldData{Addr: addr, Text: decode(rest[:end])})
 		rest = rest[end:]
 	}
 	return in, nil
