@@ -8,16 +8,16 @@ import { useAction } from '../../hooks'
 import { navigate, serverHref } from '../../route'
 import { Actions, Banner, Button, CatalogPicker, Field, KeyValue, Modal, Segmented, Stack, Switch } from '../../primitives'
 import { SpecChips } from '../options'
-import { ApplicationFields, PortFields, Step, TerminalFields } from './setup'
+import { ApplicationFields, BindingFields, Step, TerminalFields } from './setup'
 
 /**
  * Adding a server, in a dialog of four steps: its protocol (a picker under
  * the protocols' groups, with what each is; its transport when more than
- * one is on), its port (the protocol's usual one until typed) and where it
- * listens, its terminal (the client's type, a fixed one, IBM displays) and
+ * one is on), its bindings (a port, the protocol's usual one until typed,
+ * on an interface; several if it is to listen on more), its terminal (the client's type, a fixed one, IBM displays) and
  * its application (only what the terminal can run); then an optional
  * name. Everything else starts at its defaults and is changed on the
- * server's pages, where it opens once created.
+ * server's Overview, where it opens once created.
  */
 export function NewServer({ onClose }: { onClose: () => void }) {
   const catalog = useCatalog()
@@ -75,8 +75,8 @@ export function NewServer({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </Step>
-          <Step n={2} title="Port">
-            <PortFields catalog={catalog} draft={draft} onChange={setDraft} />
+          <Step n={2} title="Bindings">
+            <BindingFields catalog={catalog} draft={draft} onChange={setDraft} />
           </Step>
           <Step n={3} title="Terminal">
             <TerminalFields catalog={catalog} draft={draft} onChange={setDraft} disabled={pending} />
@@ -94,7 +94,7 @@ export function NewServer({ onClose }: { onClose: () => void }) {
           </div>
           <Switch checked={p.enabled} onChange={(enabled) => setDraft(draft.with({ enabled }))} label="Start it now" />
           <p className="m-0 px-1 text-xs text-on-surface-variant">
-            Everything else starts at its defaults: change it on the server&rsquo;s pages afterwards.
+            Everything else starts at its defaults: change it on the server&rsquo;s Overview afterwards.
           </p>
           {error !== '' && <Banner tone="error">{error}</Banner>}
           <Actions end>

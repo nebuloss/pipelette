@@ -22,9 +22,9 @@ import {
 import { ConnFigures, EnableSwitch, POLL_MS, StateChip } from './parts'
 
 /**
- * The servers (claudication's clients list): each an address and the
- * protocol that answers on it. Adding one opens the editor; a row opens its
- * page, where everything about it is changed.
+ * The servers (claudication's clients list): each its bindings and the
+ * protocol that answers on them. Adding one opens the editor; a row opens
+ * its Overview, where everything about it is changed.
  */
 export default function Servers({ adding: deepLinked = false }: { adding?: boolean }) {
   const catalog = useCatalog()
@@ -58,9 +58,10 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
         info={
           <>
             <p>
-              A server is a protocol on an address: telnet on port 23, SSH on 22… It is four choices: protocol, port,
-              terminal and application; its protocol is kept once it is made. Open one to change the rest, its settings and accounts. A change applies at once,
-              closing its open connections.
+              A server is a protocol on one or more bindings, a port on an interface each: telnet on 23, SSH on 22… It is
+              four choices: protocol, bindings, terminal and application; its protocol is kept once it is made. Open one:
+              its Overview changes everything else, each part in a dialog. A change applies at once, closing its open
+              connections.
             </p>
             <p>The switch opens or closes a server without forgetting it.</p>
           </>
@@ -70,7 +71,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
         {loading ? (
           <Loading />
         ) : servers.length === 0 ? (
-          <Empty>No servers yet. New server, above: a protocol and a port, and it answers at once.</Empty>
+          <Empty>No servers yet. New server, above: a protocol and a binding, and it answers at once.</Empty>
         ) : (
           <Stack gap={2} as="ul">
             {servers.map((s) => (
@@ -107,7 +108,7 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
   )
 }
 
-/** The port a server holds: the bound one while it runs, else the one set. */
+/** The port of a server's first binding: the bound one while it runs, else the one set. */
 function portOf(s: Server): number {
   const p = s.endpoint.address.portNumber
   return Number.isNaN(p) ? Number.MAX_SAFE_INTEGER : p
@@ -118,9 +119,9 @@ function byPort(a: Server, b: Server): number {
 }
 
 /**
- * Its ports, first in its row, so the list reads as the ports in use: the
- * first leads (the list is sorted by it), the others under it; one that
- * is not open is greyed.
+ * Its bindings' ports, first in its row, so the list reads as the ports in
+ * use: the first leads (the list is sorted by it), the others under it;
+ * one that is not open is greyed. Each binding in full is on hover.
  */
 function PortBadge({ server: s }: { server: Server }) {
   const eps = s.endpoints
@@ -128,7 +129,7 @@ function PortBadge({ server: s }: { server: Server }) {
   return (
     <span
       className="flex w-12 shrink-0 flex-col items-end font-mono text-sm tabular-nums"
-      title={`${ports.length === 1 ? 'Port' : 'Ports'} ${ports.join(', ')}`}
+      title={`${ports.length === 1 ? 'Binding' : 'Bindings'}: ${eps.map((e) => e.address.label).join(', ')}`}
     >
       {eps.map((e, i) => (
         <span

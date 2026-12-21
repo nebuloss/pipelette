@@ -4,8 +4,9 @@
  *   /                    the overview
  *   /servers             the servers
  *   /servers/new         adding one
- *   /servers/<uid>       one server's overview: its state and connections
- *   /servers/<uid>/<page>  its accounts, its terminal, its settings
+ *   /servers/<uid>       one server's overview: its setup, each part edited
+ *                        there in a dialog (#<part> opens one), and its state
+ *   /servers/<uid>/<page>  its accounts, connections, sessions, logs
  *   /servers/<uid>/accounts/<account-uid>  one of its accounts
  *   /servers/<uid>/sessions/<session-id>   one of its live sessions (an admin
  *                                          terminal's UUID, or a session's number)
@@ -53,7 +54,10 @@ export type Section = { id: string; label: string; icon?: IconName }
 /**
  * A server's pages under /servers/<id>, its overview being that path itself.
  * What it does now first, then who signs in, then trying it, then changing
- * it: the order an operator goes through a new server in.
+ * it: the order an operator goes through a new server in. It is changed
+ * from its overview, a dialog per part: there is no Settings page (an
+ * old /servers/<uid>/settings#port lands on the overview, its hash
+ * opening that dialog).
  */
 export const SERVER_PAGES = [
   { id: 'accounts', label: 'Accounts', icon: 'accounts' },
@@ -64,7 +68,6 @@ export const SERVER_PAGES = [
   // Who is on it now, clients and admin terminals: watched, or opened.
   { id: 'sessions', label: 'Sessions', icon: 'terminal' },
   { id: 'logs', label: 'Logs', icon: 'logs' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
 ] as const satisfies readonly Section[]
 
 /** A server's page, or '' for its overview: the only values its page dispatches on. */
@@ -185,6 +188,12 @@ export const accountHref = (server: string, account: string) => pathOf('servers'
 export const serverHref = (uid: string, page: ServerPageId = '') =>
   page === '' ? pathOf('servers', uid) : pathOf('servers', uid, page)
 export const NEW_SERVER_HREF = pathOf('servers', NEW)
+
+/**
+ * A server's overview with one of its dialogs open: /servers/<uid>#bindings.
+ * The parts are the Overview's (SERVER_DIALOGS in features/servers).
+ */
+export const serverDialogHref = (uid: string, part: string) => `${serverHref(uid)}#${encodeURIComponent(part)}`
 
 /**
  * The page a path means, as its canonical path. Every unknown part falls back

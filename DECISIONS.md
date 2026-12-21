@@ -3,6 +3,36 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## Bindings, and no Settings page on a server (2026-12-21)
+
+- **"Binding", not "port".** The second of a server's four choices is
+  its bindings: the (interface, port) pairs it listens on
+  (`model.Listener.Addrs`). "Port" named half of each, and once a server
+  could have several, "Ports" read as several numbers on one interface.
+  The UI says binding everywhere (the Setup tile, the New server step,
+  the dialog, "Add a binding", "Remove this binding", the Status card,
+  the save and check messages) and shows one as port on interface: "2323
+  on all interfaces", "23 on 127.0.0.1 (loopback)" (`Address.label`,
+  which `Server.where` joins). The API keeps `addr`/`addrs`: renaming a
+  field breaks every client for a word; its descriptions say bindings.
+- **No Settings page on a server.** The Overview's dialogs edited every
+  part but two (the transport's settings and the server's own limit) and
+  removing it; the page was a second way to the same fields, with its
+  own draft, and the Overview had to send its buttons there while that
+  draft held unsaved changes. The page, its draft (`useServerDraft`) and
+  `ServerEditor` are gone. What it alone had went to a **Server** card on
+  the Overview, after Application settings: the transport and its
+  changed settings, the server's limit, a **Connection** dialog
+  (transport settings, the limit under Advanced) and **Remove server**,
+  confirmed. Its name and switch stay in the header, where they are read.
+- **Old links land.** `settings` is no longer a server page, so
+  `canonical` sends `/servers/<uid>/settings` to the Overview, keeping the
+  hash; the Overview opens the dialog a hash names (`#bindings`,
+  `#protocol`, `#terminal`, `#application`, `#app-settings`,
+  `#connection`; the old `#port` is the bindings) and drops the hash when
+  it is closed. Links elsewhere (an account's "login is off" note) name
+  the dialog (`serverDialogHref`).
+
 ## One connection limit for all servers (2026-12-21)
 
 "Max connections" was each server's own, 32 by default: twenty servers

@@ -5,7 +5,7 @@ import type { Account, SignInMethod, SshKey } from '../../domain/account'
 import type { Server } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { nameItem } from '../../names'
-import { accountHref, navigate, serverHref } from '../../route'
+import { accountHref, navigate, serverDialogHref, serverHref } from '../../route'
 import {
   Actions,
   AddButton,
@@ -104,8 +104,9 @@ export function AccountsCard({
               ) : (
                 <span className="font-mono">{runsAs || 'no account'}</span>
               )}
-              . Choose another account, or switch the login on, in the {catalog.protocolTitle(proto)} settings (
-              <InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>).
+              . Choose another account, or switch the login on, in the{' '}
+              <InlineLink href={serverDialogHref(s.uid, 'protocol')}>{catalog.protocolTitle(proto)} settings</InlineLink> (the
+              server&rsquo;s Overview).
             </p>
           </Note>
         )}
@@ -114,7 +115,7 @@ export function AccountsCard({
             <p>
               Nobody is asked to sign in: {unused.map((u) => `${u.label} is “${u.now}”`).join(', ')}. These accounts go unused
               until {unused.map((u) => `${u.label} is “${u.use.join('” or “')}”`).join(', ')}, in{' '}
-              <InlineLink href={serverHref(s.uid, 'settings')}>Settings</InlineLink>.
+              <InlineLink href={serverDialogHref(s.uid, 'protocol')}>{catalog.protocolTitle(proto)} settings</InlineLink>.
             </p>
           </Note>
         )}

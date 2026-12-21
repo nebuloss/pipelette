@@ -297,10 +297,13 @@ and terminal types (by family) are chosen in one modal picker,
 `CatalogPicker`.
 
 A server is four choices in the UI, in this order: **protocol**,
-**port**, **terminal**, **application** (`features/servers/setup.tsx`),
-the New server dialog's four steps, the first four cards of its
-Settings, saved with the rest of the draft, and the first card of its
-Overview, read only. The Terminal is one picker
+**bindings** (a port on an interface each), **terminal**,
+**application** (`features/servers/setup.tsx`): the New server dialog's
+four steps, and the first card of its Overview, each with a Change
+opening the same section in a dialog (`setup-dialog.tsx`). A server has
+no Settings page: its Overview edits everything, a dialog per part (the
+four choices, the application's settings, the connection: transport
+settings and its own limit), and `/servers/<uid>#<part>` opens one. The Terminal is one picker
 (`domain/server-terminal.ts`): the client's type (with the fallback type
 for clients that do not say, where the protocol reports one,
 `ServerMeta.ReportsTerm`), a fixed type (`term_force`), or on telnet the

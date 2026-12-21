@@ -272,8 +272,8 @@
   },
   "/api/ports/check": {
    "get": {
-    "summary": "Whether a server can listen on an address, before saving it: the servers on its port, whether something else on the host holds it, a free port to use instead and the ports held near it.",
-    "description": "Tests the host by listening on the address and closing at once (a local bind; nothing is sent). A server switched off on the port is listed but leaves it free: both cannot run at once. Port 0 is always free (the system chooses). One address at a time: a server on several checks each, with `listener` its id, so its own addresses are never a clash (two of them overlapping is refused on save).",
+    "summary": "Whether a server can listen on a binding (host:port), before saving it: the servers on its port, whether something else on the host holds it, a free port to use instead and the ports held near it.",
+    "description": "Tests the host by listening on the address and closing at once (a local bind; nothing is sent). A server switched off on the port is listed but leaves it free: both cannot run at once. Port 0 is always free (the system chooses). One binding at a time: a server with several checks each, with `listener` its id, so its own bindings are never a clash (two of them overlapping is refused on save).",
     "tags": [
      "servers"
     ],
@@ -282,7 +282,7 @@
       "name": "addr",
       "in": "query",
       "required": true,
-      "description": "One address as in a server's `addrs`: `host:port`, the host empty for every interface (`:2323`, `127.0.0.1:2323`, `[::1]:23`).",
+      "description": "One binding as in a server's `addrs`: `host:port`, the host empty for every interface (`:2323`, `127.0.0.1:2323`, `[::1]:23`).",
       "schema": {
        "type": "string"
       }
@@ -291,7 +291,7 @@
       "name": "listener",
       "in": "query",
       "required": false,
-      "description": "The server being edited (uid or id): its own port is not taken. Every address of it is its own.",
+      "description": "The server being edited (uid or id): its own port is not taken. Every binding of it is its own.",
       "schema": {
        "type": "string"
       }
@@ -1834,14 +1834,14 @@
      },
      "addr": {
       "type": "string",
-      "description": "The first of addrs, for clients that know one address: host:port, \":2323\" being every interface. Sent alone, it is the server's one address; sent with addrs, it must be addrs[0]."
+      "description": "The first of addrs, for clients that know one binding: host:port, \":2323\" being every interface. Sent alone, it is the server's one binding; sent with addrs, it must be addrs[0]."
      },
      "addrs": {
       "type": "array",
       "items": {
        "type": "string"
       },
-      "description": "Every address the server listens on at once, host:port each (\":2323\" every interface, \"127.0.0.1:23\" loopback only). No two may overlap (the same port on the same interface, or one of them on every interface). Absent: [addr]."
+      "description": "The server's bindings: every (interface, port) pair it listens on at once, as host:port each (\":2323\" every interface, \"127.0.0.1:23\" loopback only); the admin UI shows them as \"2323 on all interfaces\". No two may overlap (the same port on the same interface, or one of them on every interface). Absent: [addr]."
      },
      "backend": {
       "type": "string",
@@ -1886,7 +1886,7 @@
       "properties": {
        "state": {
         "type": "string",
-        "description": "running, partial (running on some of its addresses only: listening says which), disabled or failed (on none)",
+        "description": "running, partial (running on some of its bindings only: listening says which), disabled or failed (on none)",
         "enum": [
          "running",
          "partial",
@@ -1896,15 +1896,15 @@
        },
        "error": {
         "type": "string",
-        "description": "Why it is not running, or (partial) why some addresses are not: each address's error, separated by \"; \"."
+        "description": "Why it is not running, or (partial) why some bindings are not: each binding's error, separated by \"; \"."
        },
        "bound": {
         "type": "string",
-        "description": "The first address actually bound."
+        "description": "The first binding's address actually bound."
        },
        "listening": {
         "type": "array",
-        "description": "Each address while it is enabled, in the order of addrs: where it is bound, or why it is not.",
+        "description": "Each binding while it is enabled, in the order of addrs: where it is bound, or why it is not.",
         "items": {
          "type": "object",
          "properties": {
@@ -2080,7 +2080,7 @@
      },
      "partial": {
       "type": "integer",
-      "description": "Running on some of their addresses only."
+      "description": "Running on some of their bindings only."
      },
      "failed": {
       "type": "integer"
@@ -2863,7 +2863,7 @@
      },
      "local": {
       "type": "string",
-      "description": "The server's address it came in on: one of its addresses (through a proxy, where the client reached the proxy, with the server's port)."
+      "description": "The server's binding it came in on, as an address: one of its addrs (through a proxy, where the client reached the proxy, with the server's port)."
      },
      "term": {
       "type": "string"

@@ -9,6 +9,7 @@ import SignIn from './features/sign-in'
 import ThemeToggle from './features/theme-toggle'
 import { CatalogProvider, useCatalog } from './catalog'
 import type { Catalog } from './domain/catalog'
+import { Server } from './domain/server'
 import { usePath, useUpdateAvailable } from './hooks'
 import { factsOf, nameOf, useNames } from './names'
 import { SessionProvider } from './session'
@@ -203,5 +204,5 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
 async function siblingsOf(s: Siblings, catalog: Catalog): Promise<NavLink[]> {
   if (s.kind === 'sections') return SECTION_LINKS
   const list = await api.servers.list()
-  return list.map((l) => ({ href: serverHref(l.uid, s.page), label: l.name, detail: `${catalog.protocolTitle(l.proto)} · ${(l.addrs ?? [l.addr]).join(', ')}` }))
+  return list.map((l) => ({ href: serverHref(l.uid, s.page), label: l.name, detail: `${catalog.protocolTitle(l.proto)} · ${new Server(l).where}` }))
 }

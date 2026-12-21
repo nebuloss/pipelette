@@ -61,7 +61,7 @@ export default function Overview() {
       {failed.length > 0 && (
         <Card
           title="Failed servers"
-          info={<p>Stored and switched on, but not listening, or not on all their addresses. Open one to see why and fix it.</p>}
+          info={<p>Stored and switched on, but not listening, or not on all their bindings. Open one to see why and fix it.</p>}
         >
           <Stack gap={2} as="ul">
             {failed.map((s) => (

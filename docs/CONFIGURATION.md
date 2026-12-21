@@ -77,18 +77,19 @@ options are that protocol's. For another protocol, add another server.
 ## Servers
 
 In the admin UI, **Servers**. Each has a type (the protocol) and its
-settings; saving restarts that server alone, closing its open
-connections. A server whose address cannot be bound (in use, or a port
+settings, edited from its Overview, a dialog per part; saving restarts
+that server alone, closing its open connections. A server whose binding
+cannot be bound (in use, or a port
 below 1024 without the capability) is kept, shown as failed with the
 reason, and retried when it is saved again or at the next start. A
-server on several addresses runs on those that open: partly running
+server with several bindings runs on those that open: partly running
 (`partial`), the others' reasons shown.
 
 | Field | API field | Meaning |
 |---|---|---|
 | Name | `name` | shown in logs; default `<proto>@<addr>` |
 | Type | `proto` | the protocol: see below, or `pipelette list` |
-| Ports (interface, port) | `addrs` | every `host:port` it listens on, at once; an empty host (`:23`) listens on every address; no two may overlap |
+| Bindings (port on interface) | `addrs` | every `host:port` it listens on, at once; an empty host (`:23`) listens on every address; no two may overlap |
 | | `addr` | the first of `addrs`; sent alone, the one address |
 | Enabled | `enabled` | a disabled server is kept but closed |
 | Settings | `options` | the protocol's options (below) |
@@ -96,7 +97,7 @@ server on several addresses runs on those that open: partly running
 | Terminal type | `term` | TERM when the client sends none (raw TCP, SSH exec, a telnet client without TTYPE), unless the account sets its own; default `vt100` |
 | Force it | `term_force` | every session gets `term`, whatever the client asks for; what it asked for shows as `requested_term` in the sessions list; default off |
 | Character set | `charset` | what every session sends and reads: `utf-8` (default), `iso-8859-1` … `16`, `cp437`, `cp850`, `cp852`, `cp866`, `cp1250` … `cp1258`, `koi8-r`, `koi8-u`, `hp-roman8`, `dec-mcs`, `viscii`, `mac-roman`; any name or alias of the catalog (kind `charset`), stored as its id. The client's Remote character set must be the same |
-| Connections at most (Connection, Advanced) | `max_conns` | this server's concurrent connections; more are closed at once and counted in `refused`. `0` (a new server's): no limit of its own. The global limit (below) always applies as well. A server saved before keeps its value (32 then) |
+| Connections at most (Server card, Connection, Advanced) | `max_conns` | this server's concurrent connections; more are closed at once and counted in `refused`. `0` (a new server's): no limit of its own. The global limit (below) always applies as well. A server saved before keeps its value (32 then) |
 | Transport | `transport`, `transport_options` | `tcp` (default), `tls` |
 
 **The global limit.** Settings, Limits: "Connections at most, all servers

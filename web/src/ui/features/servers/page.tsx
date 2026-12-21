@@ -1,19 +1,18 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { ApiError, api, type ListenerView } from '../../../api/client'
+import { ApiError, api } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { Account } from '../../domain/account'
 import { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
 import { describeItem, nameItem } from '../../names'
-import { pathOf, serverHref, type ServerPageId } from '../../route'
-import { Banner, Empty, ErrorBanner, ErrorState, Figures, InlineLink, Loading, Page } from '../../primitives'
+import { pathOf, type ServerPageId } from '../../route'
+import { Empty, ErrorBanner, ErrorState, Figures, InlineLink, Loading, Page } from '../../primitives'
 import { DetailHeader } from '../detail'
 import { AccountPage, AccountsCard } from './accounts'
 import { LogsCard } from '../logs'
 import { ServerOverview } from './overview'
 import { RequestsCard } from './requests'
 import { EnableSwitch, POLL_MS, StateChip } from './parts'
-import { ServerSettings, useServerDraft } from './settings'
 
 // xterm.js is most of a bundle by itself: loaded with the Terminal page.
 const SessionsCard = lazy(() => import('./sessions').then((m) => ({ default: m.SessionsCard })))
@@ -32,10 +31,10 @@ function namesOf(accounts: Account[] | null): string[] {
 
 /**
  * /servers/<uid> with its pages: Overview, Accounts, Connections,
- * Sessions, Logs, Settings (route.ts, SERVER_PAGES). The rail lists them; this
- * reads the server and its accounts once for all of them, so moving between
- * them neither waits nor polls twice, and an unsaved edit in Settings is still
- * there after a look at another page.
+ * Sessions, Logs (route.ts, SERVER_PAGES). The rail lists them; this reads
+ * the server and its accounts once for all of them, so moving between them
+ * neither waits nor polls twice. There is no Settings page: the Overview
+ * edits everything, a dialog per part.
  */
 export default function ServerPage({
   id,
@@ -71,7 +70,6 @@ function ExistingServer({
     (signal) => api.servers.get(id, signal),
     { deps: [id], every: POLL_MS },
   )
-  const edit = useServerDraft(data, catalog)
 
   // The rail's heading: its state and address, and no Accounts entry for a
   // type without accounts.
@@ -113,9 +111,9 @@ function ExistingServer({
   return (
     <Page>
       {/* The server's own header — its name to rename, its state and its
-          switch — on its Overview and Settings only: on its accounts, its
-          requests or its terminal, the trail and the rail name it. */}
-      {(page === '' || page === 'settings') && (
+          switch — on its Overview only: on its accounts, its requests or
+          its terminal, the trail and the rail name it. */}
+      {page === '' && (
         <DetailHeader
           kind="servers"
           id={id}
@@ -124,17 +122,14 @@ function ExistingServer({
             value: server.name,
             label: 'Server name',
             // The stored settings go back as they are, so a rename changes the
-            // name alone; an unsaved edit in Settings is kept, under the new
-            // name. The running server is renamed in place.
+            // name alone. The running server is renamed in place.
             onSave: async (name) => {
-              let v: ListenerView
               try {
-                v = await api.servers.update(server.uid, server.renamed(name))
+                await api.servers.update(server.uid, server.renamed(name))
               } catch (err) {
                 if (err instanceof ApiError && err.status === 409) throw new Error('A server already has this name.')
                 throw err
               }
-              edit.renamed(v)
               setLoadError('')
               void reload()
             },
@@ -143,26 +138,18 @@ function ExistingServer({
           aside={
             <Figures>
               <StateChip server={server} />
-              {/* Switching it on and off is the Overview's. */}
-              {page === '' && <EnableSwitch view={data} onChanged={() => void reload()} />}
+              <EnableSwitch view={data} onChanged={() => void reload()} />
             </Figures>
           }
           freshness={{ updatedAt, refreshing, every: POLL_MS }}
         />
       )}
       <ErrorBanner error={error} />
-      {edit.dirty && page !== 'settings' && (
-        <Banner tone="warn">
-          Its settings have unsaved changes: <InlineLink href={serverHref(server.uid, 'settings')}>back to Settings</InlineLink> to
-          save or discard them.
-        </Banner>
-      )}
 
       {page === '' && (
-<ServerOverview
+        <ServerOverview
           server={server}
           accounts={namesOf(accounts)}
-          settingsDirty={edit.dirty}
           onSaved={() => {
             setLoadError('')
             void reload()
@@ -187,18 +174,6 @@ function ExistingServer({
         <Suspense fallback={<Loading />}>
           {session === null ? <SessionsCard server={server} accounts={accounts} /> : <SessionPage server={server} id={session} />}
         </Suspense>
-      )}
-      {page === 'settings' && (
-        <ServerSettings
-          server={server}
-          catalog={catalog}
-          edit={edit}
-          accounts={namesOf(accounts)}
-          onSaved={() => {
-            setLoadError('')
-            void reload()
-          }}
-        />
       )}
     </Page>
   )

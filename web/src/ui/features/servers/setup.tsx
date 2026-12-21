@@ -13,7 +13,6 @@ import {
   type ServerTerminalItem,
 } from '../../domain/server-terminal'
 import { useLoader } from '../../hooks'
-import { navigate, serverHref } from '../../route'
 import { Button, Card, CatalogPicker, Chip, Field, KeyValue, Muted, Note, Overline, Select, Stack, tile, type SelectOption } from '../../primitives'
 import { CharsetPicker } from '../charset'
 import { LandingPicker, OffNote } from '../landing'
@@ -22,16 +21,17 @@ import { TerminalDetails, TerminalPickerDialog } from '../terminal-type'
 import { PortStatus, usePortCheck } from './port-check'
 
 /**
- * A server is four choices, in this order: its protocol, its port, its
- * terminal (what its clients are) and its application (what runs behind).
- * The New server dialog asks them as four steps; the server's Settings
- * edits them in the same order, and its Overview shows them first, each
- * with a Change opening the same section in a dialog (setup-dialog.tsx;
- * the ids below are Settings' anchors).
+ * A server is four choices, in this order: its protocol, its bindings
+ * (the ports it listens on, each on an interface), its terminal (what its
+ * clients are) and its application (what runs behind). The New server
+ * dialog asks them as four steps; the server's Overview shows them first,
+ * each with a Change opening the same section in a dialog
+ * (setup-dialog.tsx; the ids below are the dialogs' names in a link,
+ * /servers/<uid>#bindings).
  */
 export const SETUP_SECTION = {
   protocol: 'protocol',
-  port: 'port',
+  bindings: 'bindings',
   terminal: 'terminal',
   application: 'application',
 } as const
@@ -79,18 +79,18 @@ function runsSessions(catalog: Catalog, draft: ServerDraft): boolean {
   return p === undefined || p.runsEmulation
 }
 
-/** The server as saved, for the Port step: its own ports are not taken from its point of view. */
+/** The server as saved, for the Bindings step: its own ports are not taken from its point of view. */
 export type StoredAddrs = { uid: string; addrs: readonly string[] }
 
 /**
- * The Port step: the server's addresses, one row each (the port, the
+ * The Bindings step: the server's bindings, one row each (the port, the
  * protocol's usual one until typed, and the interface), checked live as
- * they are typed (usePortCheck, a check per row). A server may listen on
- * several: "Add an address" adds a row, each but the last can go. Rows of
+ * they are typed (usePortCheck, a check per row). A server may have
+ * several: "Add a binding" adds a row, each but the last can go. Rows of
  * one server that overlap are flagged here; the check of another server's
  * ports leaves the server's own out. `stored`: the server as saved.
  */
-export function PortFields({
+export function BindingFields({
   catalog,
   draft,
   onChange,
@@ -108,7 +108,7 @@ export function PortFields({
   return (
     <Stack gap={4}>
       {rows.map((_, i) => (
-        <AddrRowFields
+        <BindingRowFields
           key={i}
           index={i}
           many={many}
@@ -122,7 +122,7 @@ export function PortFields({
       ))}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Button variant="text" size="sm" icon="add" onClick={() => onChange(draft.addAddr())}>
-          Add an address
+          Add a binding
         </Button>
         <span className="text-xs text-on-surface-variant">
           {many
@@ -134,8 +134,8 @@ export function PortFields({
   )
 }
 
-/** One address of the Port step: port, interface, what the check says, and Remove when there are several. */
-function AddrRowFields({
+/** One binding of the Bindings step: port, interface, what the check says, and Remove when there are several. */
+function BindingRowFields({
   index: i,
   many,
   catalog,
@@ -165,7 +165,7 @@ function AddrRowFields({
     <Stack gap={3}>
       <div className="flex flex-wrap items-center gap-4">
         <div className="w-full sm:w-36">
-          <Field label={many ? `Port ${i + 1}` : 'Port'} type="number" value={row.port} onChange={(port) => set({ port })} />
+          <Field label={many ? `Binding ${i + 1}: port` : 'Port'} type="number" value={row.port} onChange={(port) => set({ port })} />
         </div>
         <div className="min-w-0 flex-1 basis-48">
           <Select
@@ -177,7 +177,7 @@ function AddrRowFields({
         </div>
         {many && (
           <Button variant="text" size="sm" tone="error" onClick={() => onChange(draft.removeAddr(i))}>
-            Remove
+            Remove this binding
           </Button>
         )}
       </div>
@@ -194,7 +194,7 @@ function AddrRowFields({
       {addrProblem !== '' && <Note tone="error">{addrProblem}</Note>}
       {overlaps >= 0 && (
         <Note tone="error">
-          Overlaps address {overlaps + 1}: the same port on the same interface (or one of them on every interface). Choose
+          Overlaps binding {overlaps + 1}: the same port on the same interface (or one of them on every interface). Choose
           another port or interface.
         </Note>
       )}
@@ -208,7 +208,7 @@ function AddrRowFields({
       {addr.privileged && (port === null || port.error === '') && (
         <Note>
           Port {addr.port} is below 1024: pipelette opens it only with the right to (root, or CAP_NET_BIND_SERVICE).
-          Without, {many ? 'the server runs on its other addresses and shows why this one did not open' : 'the server is saved and shows why it did not open'}.
+          Without, {many ? 'the server runs on its other bindings and shows why this one did not open' : 'the server is saved and shows why it did not open'}.
         </Note>
       )}
     </Stack>
@@ -220,7 +220,8 @@ function AddrRowFields({
  * displays where the protocol serves them, or a fixed type, under its
  * family), then what the choice needs: the type for clients that do not
  * say (the client's), the EBCDIC code page (IBM displays). `withCharset`:
- * the host's character set too, for a character terminal (Settings).
+ * the host's character set too, for a character terminal (the Overview's
+ * Terminal dialog).
  */
 export function TerminalFields({
   catalog,
@@ -350,7 +351,8 @@ function TerminalChoiceDetails({ item, draft }: { item: ServerTerminalItem; draf
  * The Application step: the application picker, offering only what the
  * Terminal can run (IBM displays: the form applications), with "the
  * account's choice" where the protocol has accounts; the application's
- * own settings too with `withSettings` (Settings), and the terminal type
+ * own settings too with `withSettings` (the Overview's Application
+ * dialog), and the terminal type
  * it suits offered while the Terminal is the client's.
  */
 export function ApplicationFields({
@@ -428,10 +430,9 @@ export function ApplicationFields({
 /**
  * The Overview's first card: the four choices, read only, each with a
  * button opening it in a dialog (`onEdit`, SetupDialog; the protocol is
- * kept, so its button opens its settings). Without `onEdit` (Settings
- * holds unsaved changes) the buttons lead to the section in Settings.
+ * kept, so its button opens its settings).
  */
-export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit?: (section: SetupSection) => void }) {
+export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit: (section: SetupSection) => void }) {
   const catalog = useCatalog()
   const v = server.view
   const draft = ServerDraft.of(v, catalog)
@@ -439,22 +440,23 @@ export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit?: (
   const runs = proto === undefined || proto.runsEmulation
   const e = server.endpoint
   const eps = server.endpoints
-  const go = (section: SetupSection) => () =>
-    onEdit !== undefined ? onEdit(section) : navigate(`${serverHref(server.uid, 'settings')}#${section}`)
+  const go = (section: SetupSection) => () => onEdit(section)
 
   const terminal = runs ? new ServerTerminalMenu(catalog, draft) : undefined
   const term = terminal?.summary
   const none = serverNone(catalog, v.proto)
   const landing = new LandingMenu(catalog, draft.backend, none, v.proto).chosen
   const notSessions = `${proto?.title ?? v.proto} connections are not terminal sessions`
-  const where = (ep: (typeof eps)[number]) => {
-    const itf = ep.address.interfaceLabel
-    return `${itf.title}${itf.hint !== '' ? ` (${itf.hint})` : ''}`
-  }
-  const portLine =
+  // The first binding as the title; the line says the rest: whether it is
+  // bound, the others, one not open.
+  const first = eps[0]
+  const bindingsLine =
     eps.length === 1
-      ? `${where(eps[0] ?? { address: e.address, configured: '', live: false, error: '' })} · ${e.live ? 'bound' : 'configured'}`
-      : eps.map((ep) => `${ep.address.port}: ${where(ep)}${ep.error !== '' ? ', not open' : ''}`).join(' · ')
+      ? `${e.live ? 'bound' : 'configured'}${first !== undefined && first.error !== '' ? ', not open' : ''}`
+      : eps
+          .slice(1)
+          .map((ep) => `${ep.address.label}${ep.error !== '' ? ', not open' : ''}`)
+          .join(' · ')
 
   return (
     <Card title="Setup">
@@ -467,10 +469,10 @@ export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit?: (
           onAction={go(SETUP_SECTION.protocol)}
         />
         <SetupTile
-          label={eps.length > 1 ? 'Ports' : 'Port'}
-          title={<span className="font-mono">{eps.map((ep) => ep.address.port).join(', ')}</span>}
-          line={portLine}
-          onAction={go(SETUP_SECTION.port)}
+          label={eps.length > 1 ? `Bindings (${eps.length})` : 'Binding'}
+          title={<span className="font-mono">{first?.address.label ?? ''}</span>}
+          line={bindingsLine}
+          onAction={go(SETUP_SECTION.bindings)}
         />
         {term !== undefined ? (
           <SetupTile

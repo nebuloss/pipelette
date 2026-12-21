@@ -100,24 +100,24 @@ export class Server {
     }
   }
 
-  /** Every address it is set to listen on, in order. */
+  /** Its bindings, as the API gives them (`addrs`), in order. */
   get addrs(): string[] {
     const a = this.view.addrs
     return a !== undefined && a.length > 0 ? a : [this.view.addr]
   }
 
-  /** Its first address, as configured. */
+  /** Its first binding, as configured. */
   get address(): Address {
     return Address.parse(this.addrs[0] ?? '')
   }
 
-  /** Accepting connections: running, on all its addresses or some. */
+  /** Accepting connections: running, on all its bindings or some. */
   get running(): boolean {
     return this.view.state === 'running' || this.view.state === 'partial'
   }
 
   /**
-   * Where it is served, one per address: the address bound while it runs
+   * Where it is served, one per binding: the address bound while it runs
    * (the port the system chose for port 0, the interface as bound), else
    * the one configured, with why it is not open when it should be.
    */
@@ -139,11 +139,12 @@ export class Server {
   }
 
   /**
-   * Where it can be reached: each bound address once running, else what
-   * is configured, the wildcards said (see listeningLabel).
+   * Where it can be reached: its bindings, each as bound once running, else
+   * as configured, port on interface ("2323 on all interfaces; 23 on
+   * 127.0.0.1 (loopback)").
    */
   get where(): string {
-    return this.endpoints.map((e) => listeningLabel(e.address.toString())).join('; ')
+    return this.endpoints.map((e) => e.address.label).join('; ')
   }
 
   get tone(): Tone {
@@ -239,10 +240,10 @@ function loginField(catalog: Catalog, proto: string) {
   return catalog.extension(KIND.protocol, proto)?.info.options?.find((f) => f.name === LOGIN_OPTION && f.type === 'bool')
 }
 
-/** One address of a draft, as its row edits it: the interface's host ('' every one) and the port. */
+/** One binding of a draft, as its row edits it: the interface's host ('' every one) and the port. */
 export type AddrRow = { host: string; port: string }
 
-/** Where a server is served, one address. */
+/** Where a server is served, one binding. */
 export interface Endpoint {
   /** Bound once it runs, else as configured. */
   address: Address
@@ -258,7 +259,7 @@ export interface Endpoint {
 type Plain = {
   name: string
   enabled: boolean
-  /** Its addresses, at least one. */
+  /** Its bindings, at least one. */
   addrs: readonly AddrRow[]
   term: string
   /** term for every session, whatever the client asks for. */
@@ -360,17 +361,17 @@ export class ServerDraft {
     return this.copy({ plain: { ...this.plain, ...patch } })
   }
 
-  /** Address i changed. */
+  /** Binding i changed. */
   withAddr(i: number, patch: Partial<AddrRow>): ServerDraft {
     return this.with({ addrs: this.plain.addrs.map((a, j) => (j === i ? { ...a, ...patch } : a)) })
   }
 
-  /** Another address: on the first one's interface, no port yet. */
+  /** Another binding: on the first one's interface, no port yet. */
   addAddr(): ServerDraft {
     return this.with({ addrs: [...this.plain.addrs, { host: this.plain.addrs[0]?.host ?? '', port: '' }] })
   }
 
-  /** Address i taken out; the last one stays. */
+  /** Binding i taken out; the last one stays. */
   removeAddr(i: number): ServerDraft {
     if (this.plain.addrs.length <= 1) return this
     return this.with({ addrs: this.plain.addrs.filter((_, j) => j !== i) })
@@ -494,18 +495,18 @@ export class ServerDraft {
     return this.copy({ transportOptions: o })
   }
 
-  /** Its addresses, in order. */
+  /** Its bindings, in order. */
   get addresses(): Address[] {
     return this.plain.addrs.map((a) => new Address(a.host, a.port))
   }
 
-  /** Its first address. */
+  /** Its first binding. */
   get address(): Address {
     return this.addresses[0] ?? new Address('', '')
   }
 
   /**
-   * For each address, the earlier one it overlaps (its index), or -1: the
+   * For each binding, the earlier one it overlaps (its index), or -1: the
    * server would fail to open the second.
    */
   get overlaps(): number[] {
@@ -531,10 +532,10 @@ export class ServerDraft {
     const many = this.plain.addrs.length > 1
     this.addresses.forEach((a, i) => {
       const p = a.problem()
-      if (p !== '') out.push(many ? `Address ${i + 1}: ${p}` : p)
+      if (p !== '') out.push(many ? `Binding ${i + 1}: ${p}` : p)
     })
     this.overlaps.forEach((j, i) => {
-      if (j >= 0) out.push(`Address ${i + 1} overlaps address ${j + 1}: the same port on the same interface.`)
+      if (j >= 0) out.push(`Binding ${i + 1} overlaps binding ${j + 1}: the same port on the same interface.`)
     })
     const m = this.plain.maxConns.trim()
     if (m !== '' && (!/^\d+$/.test(m) || Number(m) < 1 || Number(m) > 1_000_000)) {
@@ -576,18 +577,6 @@ export class ServerDraft {
 /** The first form application that is on (the forms application); '' when there is none. */
 function firstFormApplication(catalog: Catalog): string {
   return catalog.on(KIND.backend).find((b) => new Landing(b).device === 'form')?.name ?? ''
-}
-
-/**
- * An address as the UI says it: a server on every interface (":port", which
- * Go reports as "[::]:port", or "0.0.0.0:port") is "all interfaces".
- */
-export function listeningLabel(addr: string): string {
-  const m = /^(.*):(\d+)$/.exec(addr)
-  if (m === null) return addr
-  const [, host, port] = m
-  if (host === '' || host === '[::]' || host === '::' || host === '0.0.0.0') return `all interfaces, port ${port}`
-  return addr
 }
 
 /** A server as a proxy's Overview lists it: where its tunnels can lead. */

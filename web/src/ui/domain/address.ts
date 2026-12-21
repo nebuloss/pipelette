@@ -1,4 +1,10 @@
 /**
+ * A binding: one (interface, port) pair a server listens on, as Go writes
+ * it (net.JoinHostPort) in the API's `addrs`: "host:port", the host empty
+ * for every interface and bracketed when it is IPv6 — ":2222",
+ * "127.0.0.1:5000", "[::1]:23". The UI says it as "port on interface"
+ * (`label`). The API keeps its word, an address.
+ *
  * A listening address as Go writes it (net.JoinHostPort): "host:port", the
  * host empty for every interface and bracketed when it is IPv6 — ":2222",
  * "127.0.0.1:5000", "[::1]:23".
@@ -83,5 +89,19 @@ export class Address {
     if (this.host === '0.0.0.0') return { title: 'All IPv4 interfaces', hint: 'not IPv6' }
     if (this.loopback) return { title: 'Loopback only', hint: `${this.host}: this machine alone` }
     return { title: this.host, hint: 'this address only' }
+  }
+
+  /**
+   * The binding as the UI says it, port on interface: "2323 on all
+   * interfaces", "23 on 127.0.0.1 (loopback)", "23 on 10.0.0.5".
+   */
+  get label(): string {
+    const h = this.host.trim().replace(/^\[|\]$/g, '')
+    let on: string
+    if (h === '' || h === '::') on = 'all interfaces'
+    else if (h === '0.0.0.0') on = 'all IPv4 interfaces'
+    else if (this.loopback) on = `${h} (loopback)`
+    else on = h
+    return `${this.port.trim() === '' ? '?' : this.port.trim()} on ${on}`
   }
 }

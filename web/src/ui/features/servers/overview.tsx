@@ -1,50 +1,63 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type Limits } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { KIND } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
 import { useLoader } from '../../hooks'
-import { serverHref } from '../../route'
-import { Card, InlineLink, Note, Stat, StatGrid, Verbatim } from '../../primitives'
+import { Button, Card, Note, Stat, StatGrid, Verbatim } from '../../primitives'
 import { POLL_MS } from './parts'
 import { ProxyCard } from './proxy'
 import { ServerSetupCard } from './setup'
-import { ApplicationSettingsCard, SetupDialog, type SetupPart } from './setup-dialog'
+import { ApplicationSettingsCard, ServerCard, SetupDialog, partOfHash, type SetupPart } from './setup-dialog'
 
 /**
- * /servers/<id>: the server's overview. Its four choices first (protocol,
- * port, terminal, application), each Change opening it in a dialog saved
- * from there; its application's settings, the same; then its state now;
- * a proxy's reach. While Settings holds unsaved changes, the buttons lead
- * there instead: two edits of one server would undo each other.
+ * /servers/<id>: the server's overview, where everything it has is
+ * changed, each part from its card in a dialog saved from there. Its four
+ * choices first (protocol, bindings, terminal, application), then its
+ * application's settings, then the server itself (its connection, and
+ * removing it); then its state now, and a proxy's reach. Its name and its
+ * switch are in the page's header.
+ *
+ * A link may name a dialog (/servers/<id>#bindings, or a Settings page's
+ * old anchor, #port): it opens on arrival, and the hash goes when it is
+ * closed.
  */
 export function ServerOverview({
   server,
   accounts,
-  settingsDirty,
   onSaved,
 }: {
   server: Server
   /** The server's account names, for a setting that names one. */
   accounts: readonly string[]
-  /** Settings has unsaved changes. */
-  settingsDirty: boolean
   /** Read the server again after a save. */
   onSaved: () => void
 }) {
   const catalog = useCatalog()
   const protocol = catalog.extension(KIND.protocol, server.view.proto)
-  const [editing, setEditing] = useState<SetupPart | null>(null)
-  const edit = settingsDirty ? undefined : setEditing
+  const [editing, setEditing] = useState<SetupPart | null>(() => partOfHash(window.location.hash))
+  // A link followed while the Overview is open (navigate, back and forward).
+  useEffect(() => {
+    const onPop = () => {
+      const part = partOfHash(window.location.hash)
+      if (part !== null) setEditing(part)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  const close = () => {
+    setEditing(null)
+    const { pathname, search, hash } = window.location
+    if (hash !== '') window.history.replaceState(null, '', pathname + search)
+  }
   return (
     <>
-      <ServerSetupCard server={server} onEdit={edit} />
-      <ApplicationSettingsCard server={server} onEdit={edit === undefined ? undefined : () => edit('app-settings')} />
-      <StatusCard server={server} />
+      <ServerSetupCard server={server} onEdit={setEditing} />
+      <ApplicationSettingsCard server={server} onEdit={() => setEditing('app-settings')} />
+      <ServerCard server={server} onEdit={() => setEditing('connection')} />
+      <StatusCard server={server} onBindings={() => setEditing('bindings')} />
       {protocol?.proxy !== undefined && <ProxyCard server={server} />}
-      {editing !== null && (
-        <SetupDialog server={server} part={editing} accounts={accounts} onClose={() => setEditing(null)} onSaved={onSaved} />
-      )}
+      {editing !== null && <SetupDialog server={server} part={editing} accounts={accounts} onClose={close} onSaved={onSaved} />}
     </>
   )
 }
@@ -60,8 +73,11 @@ function limitsHint(own: number | undefined, limits: Limits | null): string {
   return limits === null ? 'no limit of its own' : `limit ${limits.max_conns} (all servers, ${limits.conns} open)`
 }
 
-/** Its figures now: connections open, accepted and refused, since when; or why it is not listening. */
-function StatusCard({ server: s }: { server: Server }) {
+/**
+ * Its figures now: connections open, accepted and refused, since when; or
+ * why it is not listening, with the bindings dialog a click away.
+ */
+function StatusCard({ server: s, onBindings }: { server: Server; onBindings: () => void }) {
   const v = s.view
   // The global limit and every server's open connections, live.
   const limits = useLoader((signal) => api.status.limits(signal), { every: POLL_MS })
@@ -79,15 +95,19 @@ function StatusCard({ server: s }: { server: Server }) {
     const inUse = /address already in use/i.test(v.error ?? '')
     return (
       <Card title="Status">
-        <p className="mt-0 mb-3 text-sm text-on-surface">It should be listening on {s.where}, and is not:</p>
+        <p className="mt-0 mb-3 text-sm text-on-surface">It should be listening ({s.where}), and is not:</p>
         <Verbatim>{v.error ?? 'not running'}</Verbatim>
         {(denied || inUse) && (
-          <p className="mt-3 mb-0 text-sm text-on-surface-variant">
-            {denied
-              ? 'Ports below 1024 need root or the CAP_NET_BIND_SERVICE capability. Choose a port from 1024 up, or give pipelette the capability.'
-              : 'Another program, or another server here, already listens on that port. Choose another port.'} The port is in{' '}
-            <InlineLink href={`${serverHref(s.uid, 'settings')}#port`}>Settings</InlineLink>.
-          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="m-0 min-w-0 flex-1 text-sm text-on-surface-variant">
+              {denied
+                ? 'Ports below 1024 need root or the CAP_NET_BIND_SERVICE capability. Choose a port from 1024 up, or give pipelette the capability.'
+                : 'Another program, or another server here, already listens on that port. Choose another port.'}
+            </p>
+            <Button variant="outlined" size="sm" onClick={onBindings}>
+              Change the bindings
+            </Button>
+          </div>
         )}
       </Card>
     )
@@ -99,15 +119,20 @@ function StatusCard({ server: s }: { server: Server }) {
         <div className="mb-4">
           <Note tone="warn">
             <p className="m-0">
-              Partly running: it listens on {s.endpoints.length - down.length} of its {s.endpoints.length} addresses. Not on:
+              Partly running: it listens on {s.endpoints.length - down.length} of its {s.endpoints.length} bindings. Not on:
             </p>
             <ul className="m-0 mt-1 list-disc pl-5">
               {down.map((e) => (
                 <li key={e.configured}>
-                  <span className="font-mono">{e.configured}</span>: {e.error}
+                  binding <span className="font-mono">{e.address.label}</span>: {e.error}
                 </li>
               ))}
             </ul>
+            <div className="mt-2">
+              <Button variant="text" size="sm" onClick={onBindings}>
+                Change the bindings
+              </Button>
+            </div>
           </Note>
         </div>
       )}
