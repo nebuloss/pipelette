@@ -98,14 +98,17 @@ export function NewAccount({
           )}
           {p.method === 'open' && <Muted>{form.password.none}</Muted>}
 
-          <EmulationSections
-            catalog={catalog}
-            place={accountPlace(s, catalog)}
-            draft={draft.landing}
-            onChange={(l) => setDraft(draft.withLanding(l))}
-            termNote={accountTermNote(s)}
-          />
-          {s.forcedBackend !== '' && (
+          {/* Only where its sessions run one: not on FTP or a proxy. */}
+          {s.runsSessions(catalog) && (
+            <EmulationSections
+              catalog={catalog}
+              place={accountPlace(s, catalog)}
+              draft={draft.landing}
+              onChange={(l) => setDraft(draft.withLanding(l))}
+              termNote={accountTermNote(s)}
+            />
+          )}
+          {s.runsSessions(catalog) && s.forcedBackend !== '' && (
             <Muted size="xs">Kept with the account, but this server gives every session its own application.</Muted>
           )}
 

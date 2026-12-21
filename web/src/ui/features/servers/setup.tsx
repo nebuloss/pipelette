@@ -23,8 +23,10 @@ import { PortStatus, usePortCheck } from './port-check'
 /**
  * A server is four choices, in this order: its protocol, its bindings
  * (the ports it listens on, each on an interface), its terminal (what its
- * clients are) and its application (what runs behind). The New server
- * dialog asks them as four steps; the server's Overview shows them first,
+ * clients are) and its application (what runs behind); the last two only
+ * where its protocol's connections are terminal sessions (its metadata,
+ * `runsEmulation`). The New server dialog asks them as steps; the
+ * server's Overview shows them first,
  * each with a Change opening the same section in a dialog
  * (setup-dialog.tsx; the ids below are the dialogs' names in a link,
  * /servers/<uid>#bindings).
@@ -70,6 +72,15 @@ function NoSessions({ catalog, draft }: { catalog: Catalog; draft: ServerDraft }
   if (draft.proto === '') return <Muted>Chosen once the protocol is.</Muted>
   const p = draft.protocol(catalog)
   return <Muted>None: {p?.title ?? draft.proto} connections are not terminal sessions.</Muted>
+}
+
+/**
+ * Whether the draft has a Terminal and an Application to choose: no
+ * protocol yet (they wait for it), or one whose connections are terminal
+ * sessions (one not built in is assumed to).
+ */
+export function hasSessionSteps(catalog: Catalog, draft: ServerDraft): boolean {
+  return draft.proto === '' || runsSessions(catalog, draft)
 }
 
 /** Whether the draft's protocol runs terminal sessions (one not built in is assumed to). */
@@ -428,25 +439,34 @@ export function ApplicationFields({
 }
 
 /**
- * The Overview's first card: the four choices, read only, each with a
- * button opening it in a dialog (`onEdit`, SetupDialog; the protocol is
- * kept, so its button opens its settings).
+ * The Overview's first card: the choices its protocol has, read only, each
+ * with a button opening it in a dialog (`onEdit`, SetupDialog): the
+ * protocol (Change protocol; Settings where it has any) and the bindings
+ * always; the terminal and the application only where its connections
+ * are terminal sessions (the protocol's metadata says: chargen, FTP or a
+ * proxy has neither, so two tiles).
  */
-export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit: (section: SetupSection) => void }) {
+export function ServerSetupCard({
+  server,
+  onEdit,
+}: {
+  server: Server
+  onEdit: (section: SetupSection | typeof CHANGE_PROTOCOL) => void
+}) {
   const catalog = useCatalog()
   const v = server.view
   const draft = ServerDraft.of(v, catalog)
   const proto = catalog.extension(KIND.protocol, v.proto)
   const runs = proto === undefined || proto.runsEmulation
+  const hasSettings = proto === undefined || (proto.info.options ?? []).length > 0
   const e = server.endpoint
   const eps = server.endpoints
-  const go = (section: SetupSection) => () => onEdit(section)
+  const go = (section: SetupSection | typeof CHANGE_PROTOCOL) => () => onEdit(section)
 
   const terminal = runs ? new ServerTerminalMenu(catalog, draft) : undefined
   const term = terminal?.summary
   const none = serverNone(catalog, v.proto)
   const landing = new LandingMenu(catalog, draft.backend, none, v.proto).chosen
-  const notSessions = `${proto?.title ?? v.proto} connections are not terminal sessions`
   // The first binding as the title; the line says the rest: whether it is
   // bound, the others, one not open.
   const first = eps[0]
@@ -465,16 +485,18 @@ export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit: (s
           label="Protocol"
           title={proto?.title ?? v.proto}
           line={`${e.transport}${proto !== undefined ? ` · ${proto.summary}` : ''}`}
-          action="Settings"
-          onAction={go(SETUP_SECTION.protocol)}
+          actions={[
+            ...(hasSettings ? [{ label: 'Settings', onClick: go(SETUP_SECTION.protocol) }] : []),
+            { label: 'Change protocol', onClick: go(CHANGE_PROTOCOL) },
+          ]}
         />
         <SetupTile
           label={eps.length > 1 ? `Bindings (${eps.length})` : 'Binding'}
           title={<span className="font-mono">{first?.address.label ?? ''}</span>}
           line={bindingsLine}
-          onAction={go(SETUP_SECTION.bindings)}
+          actions={[{ label: 'Change', onClick: go(SETUP_SECTION.bindings) }]}
         />
-        {term !== undefined ? (
+        {term !== undefined && (
           <SetupTile
             label="Terminal"
             title={term.title}
@@ -483,51 +505,52 @@ export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit: (s
                 ? term.line
                 : `${term.line} · character set ${catalog.charsetName(draft.plain.charset)}`
             }
-            onAction={go(SETUP_SECTION.terminal)}
+            actions={[{ label: 'Change', onClick: go(SETUP_SECTION.terminal) }]}
           />
-        ) : (
-          <SetupTile label="Terminal" title="None" line={notSessions} />
         )}
-        {runs ? (
+        {runs && (
           <SetupTile
             label="Application"
             title={draft.backend === '' ? none.label : (landing?.title ?? draft.backend)}
             line={draft.backend === '' ? sentence(none.hint) : (landing?.summary ?? 'Not built into this pipelette')}
-            onAction={go(SETUP_SECTION.application)}
+            actions={[{ label: 'Change', onClick: go(SETUP_SECTION.application) }]}
             note={landing?.ext.off === true ? <OffNote landing={landing} /> : undefined}
           />
-        ) : (
-          <SetupTile label="Application" title="None" line={notSessions} />
         )}
       </div>
     </Card>
   )
 }
 
-/** One of the four choices on the Overview. */
+/** The Overview's dialog that gives a server another protocol (change-protocol.tsx), by its name in a link. */
+export const CHANGE_PROTOCOL = 'change-protocol'
+
+/** One of the choices on the Overview, with the buttons that change it. */
 function SetupTile({
   label,
   title,
   line,
-  action = 'Change',
-  onAction,
+  actions = [],
   note,
 }: {
   label: string
   title: ReactNode
   line: string
-  action?: string
-  onAction?: () => void
+  actions?: { label: string; onClick: () => void }[]
   note?: ReactNode
 }) {
   return (
     <div className={`${tile} flex flex-col gap-1 px-4 py-3`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Overline>{label}</Overline>
-        {onAction !== undefined && (
-          <Button variant="text" size="sm" onClick={onAction}>
-            {action}
-          </Button>
+        {actions.length > 0 && (
+          <span className="flex flex-wrap gap-1">
+            {actions.map((a) => (
+              <Button key={a.label} variant="text" size="sm" onClick={a.onClick}>
+                {a.label}
+              </Button>
+            ))}
+          </span>
         )}
       </div>
       <div className="text-base text-on-surface">{title}</div>

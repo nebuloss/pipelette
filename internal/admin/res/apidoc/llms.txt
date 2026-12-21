@@ -49,6 +49,12 @@
   port: GET /api/ports/check?addr=:2323[&listener={id}][&proto=telnet]
   (one binding at a time) says whether it is free, which server or the host
   holds it, a free `suggestion` and the ports `taken` near it.
+- Another protocol for a server: POST /api/listeners/{id}/protocol?dry_run=1
+  `{"proto":"ssh"}` answers what would change (`changes`: options reset,
+  terminal and application adapted, the rest kept; `accounts` renamed or
+  that would not fit), then the same without dry_run applies it. A PUT
+  with another `proto` applies the same rules. An account that does not
+  fit is kept with a `problem` and cannot sign in until fixed or removed.
 - Accounts of a server: GET|POST /api/listeners/{id}/accounts
   `{"name","password"}`; PUT /api/accounts/{id}; PUT /api/accounts/{id}/password.
   An account is a name and an optional password (and SSH keys on SSH):

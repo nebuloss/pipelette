@@ -71,10 +71,14 @@ function ExistingServer({
     { deps: [id], every: POLL_MS },
   )
 
-  // The rail's heading: its state and address, and no Accounts entry for a
-  // type without accounts.
+  // The rail's heading: its state and address, and only the pages its
+  // protocol has: no Accounts for one without accounts (unless some are
+  // kept from the protocol it had before), no Sessions for one whose
+  // connections are not terminal sessions (the catalog says, never the
+  // protocol's name).
   const proto = data?.proto
-  const hasAccounts = proto !== undefined && catalog.accountType(proto) !== undefined
+  const hasAccounts = proto !== undefined && (catalog.accountType(proto) !== undefined || (accounts?.length ?? 0) > 0)
+  const hasSessions = data === null || new Server(data).runsSessions(catalog)
   // The trail's name for it, the header being on some pages only.
   const loadedName = data?.name
   useEffect(() => {
@@ -86,9 +90,9 @@ function ExistingServer({
     describeItem('servers', id, {
       status: { label: s.stateLabel, tone: s.tone },
       detail: `${catalog.protocolTitle(data.proto)} · ${s.where}`,
-      without: hasAccounts ? [] : ['accounts'],
+      without: [...(hasAccounts ? [] : ['accounts' as const]), ...(hasSessions ? [] : ['sessions' as const])],
     })
-  }, [id, data, hasAccounts, catalog])
+  }, [id, data, hasAccounts, hasSessions, catalog])
 
   if (loading && data === null) return <Loading />
   if (data === null) {
@@ -153,6 +157,8 @@ function ExistingServer({
           onSaved={() => {
             setLoadError('')
             void reload()
+            // A protocol change may rename or flag accounts.
+            void reloadAccounts()
           }}
         />
       )}

@@ -71,8 +71,11 @@ with SSH keys and no password logs on only with a key.
 | charset | its sessions' character set; default the server's |
 
 Changes apply to the next login; sessions already open go on. A
-server's protocol is chosen when it is added and kept: its accounts and
-options are that protocol's. For another protocol, add another server.
+server that changes protocol keeps its accounts: each is checked against
+the new protocol's form; one written otherwise there (an MPE user, upper
+case) is renamed, one that does not fit (keys where keys do not sign in,
+a protocol without accounts) is kept with a `problem` and cannot sign in
+until it is fixed or removed.
 
 ## Servers
 
@@ -88,7 +91,7 @@ server with several bindings runs on those that open: partly running
 | Field | API field | Meaning |
 |---|---|---|
 | Name | `name` | shown in logs; default `<proto>@<addr>` |
-| Type | `proto` | the protocol: see below, or `pipelette list` |
+| Type | `proto` | the protocol: see below, or `pipelette list`. Another one may be given (Overview, Change protocol): its options start at their defaults, the terminal and backend adapt (below) |
 | Bindings (port on interface) | `addrs` | every `host:port` it listens on, at once; an empty host (`:23`) listens on every address; no two may overlap |
 | | `addr` | the first of `addrs`; sent alone, the one address |
 | Enabled | `enabled` | a disabled server is kept but closed |
@@ -99,6 +102,20 @@ server with several bindings runs on those that open: partly running
 | Character set | `charset` | what every session sends and reads: `utf-8` (default), `iso-8859-1` … `16`, `cp437`, `cp850`, `cp852`, `cp866`, `cp1250` … `cp1258`, `koi8-r`, `koi8-u`, `hp-roman8`, `dec-mcs`, `viscii`, `mac-roman`; any name or alias of the catalog (kind `charset`), stored as its id. The client's Remote character set must be the same |
 | Connections at most (Server card, Connection, Advanced) | `max_conns` | this server's concurrent connections; more are closed at once and counted in `refused`. `0` (a new server's): no limit of its own. The global limit (below) always applies as well. A server saved before keeps its value (32 then) |
 | Transport | `transport`, `transport_options` | `tcp` (default), `tls` |
+
+**Changing a server's protocol** (`POST /api/listeners/{id}/protocol`,
+or a `PUT` with another `proto`), decided in one place (control):
+
+| Part | Becomes |
+|---|---|
+| `options` | the new protocol's defaults (a PUT's options other than the stored ones are taken as the new protocol's) |
+| `term`, `term_force` | no emulation: `vt100`, not forced; after a protocol without one: the new one's starting type (`hp2392` on NS/VT); clients that never say (raw, NS/VT): the type chosen if one was (forced, or the old protocol's one type), else the starting type, never forced; clients that say after ones that did not: the old type as the fallback, not forced; telnet's IBM displays: the client's type |
+| `backend`, `backend_options` | no emulation: none; after a protocol without one: none (the account's choice); otherwise kept |
+| `transport`, `transport_options`, `addrs`, `max_conns`, `charset`, `name`, `enabled` | kept |
+| accounts | kept; renamed where the new protocol writes the name otherwise, `problem` set (not loaded) where they do not fit |
+
+What a request sets itself (another `term`, another `backend`) is taken:
+only what is carried over is adapted.
 
 **The global limit.** Settings, Limits: "Connections at most, all servers
 together", default 256, 1 to 100000, in the state database (table
@@ -315,7 +332,8 @@ PF3 or PF12 leaves a panel.
 
 TCP, then a TLS handshake, then the protocol: telnet over TLS (`telnets`,
 TTerm's "SSL" security) is `"proto": "telnet", "transport": "tls"`. Chosen
-when the server is created.
+when the server is created; kept when it changes protocol (every protocol
+runs on it).
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -341,6 +359,7 @@ settings, 404, 409 name already used, 401, 429).
 | `GET /api/overview` | counts by state, open connections, live sessions, version; `process`: memory resident and its limit (GOMEMLIMIT or cgroup), Go heap, goroutines, collections, CPUs, Go version, free disk of the state directory |
 | `GET /api/catalog` | every extension with its specifications and option descriptions; a backend's `landing` (`title`, `phrase`, `group`, `emulates`, `device`, `logon`, `terms`), the backend kind's `groups`, a protocol's `native` devices, a protocol's `account` when it has accounts (`name`: label, help, example; `password`: label, help, `none`; `keys` where keys sign in; `logon`); the terminal kind's `families`, and each terminal type's `family`, `aliases` and `features`; a protocol's `server` (`title`, `group` from the kind's `server_groups`, usual `port`, `emulation`, `reports_term`, starting `term`) |
 | `GET`, `POST /api/listeners`; `GET`, `PUT`, `DELETE /api/listeners/{id}`; `PUT /api/listeners/{id}/enabled` | servers, with their state, error, bound address and connection counts |
+| `POST /api/listeners/{id}/protocol[?dry_run=1]` | another protocol, `{"proto":"ssh"}`, the rest adapted (Servers, "Changing a server's protocol"); with `dry_run`, only what it would do: `server`, `changes`, `accounts` that are renamed or would not fit. A `PUT` with another `proto` applies the same rules |
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |
 | `PUT /api/extensions/{kind}/{name}` `{"on": bool}` | turn an extension on or off (Settings); answers the catalog, whose kinds list `off` |

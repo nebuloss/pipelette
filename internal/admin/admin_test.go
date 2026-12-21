@@ -221,9 +221,9 @@ func TestServerLifecycle(t *testing.T) {
 	if _, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
 		t.Error("disabled server still accepts")
 	}
-	// It keeps its type: echo cannot become chargen.
-	if st := c.do("PUT", path, map[string]any{"name": "e", "enabled": true, "proto": "chargen", "addr": addr}, nil); st != 400 {
-		t.Fatalf("type change: %d", st)
+	// Another protocol: echo becomes chargen (then echo again below).
+	if st := c.do("PUT", path, map[string]any{"name": "e", "enabled": false, "proto": "chargen", "addr": addr}, &v); st != 200 || v.Proto != "chargen" {
+		t.Fatalf("protocol change: %d %+v", st, v)
 	}
 	// Rename it and enable it again.
 	if st := c.do("PUT", path, map[string]any{"name": "e2", "enabled": true, "proto": "echo", "addr": addr}, &v); st != 200 || v.State != "running" {
@@ -357,9 +357,20 @@ func TestAccountsLive(t *testing.T) {
 	if st := c.do("POST", spath+"/keys", map[string]string{"line": key}, &s); st != 200 || len(s.Keys) != 1 || s.HasPassword {
 		t.Fatalf("add key: %d %+v", st, s)
 	}
-	// A server keeps its type.
-	if st := c.do("PUT", fmt.Sprintf("/api/listeners/%d", sv.ID), map[string]any{"name": "s", "proto": "telnet", "addr": freeAddr(t)}, &e); st != 400 {
-		t.Errorf("ssh server changed to telnet: %d %+v", st, e)
+	// Telnet takes no keys: a dry run says bob would not fit, and
+	// changes nothing.
+	var pc struct {
+		DryRun   bool `json:"dry_run"`
+		Accounts []struct {
+			Name, Problem string
+		}
+	}
+	if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/protocol?dry_run=1", sv.ID), map[string]any{"proto": "telnet"}, &pc); st != 200 || !pc.DryRun ||
+		len(pc.Accounts) != 1 || !strings.Contains(pc.Accounts[0].Problem, "keys") {
+		t.Errorf("ssh to telnet, dry run: %d %+v", st, pc)
+	}
+	if c.do("GET", fmt.Sprintf("/api/listeners/%d", sv.ID), nil, &sv); sv.Proto != "ssh" {
+		t.Errorf("a dry run changed it: %+v", sv)
 	}
 	if st := c.do("DELETE", fmt.Sprintf("%s/keys/%d", spath, s.Keys[0].ID), nil, &s); st != 200 || len(s.Keys) != 0 {
 		t.Errorf("delete key: %d %+v", st, s)

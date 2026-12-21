@@ -104,9 +104,12 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
     <Stack gap={4}>
       <ListToolbar
         action={
-          <AddButton onClick={() => setAdding(true)} disabled={!running || !terminal}>
-            New session
-          </AddButton>
+          // Only where the admin terminal opens sessions: not offered elsewhere.
+          terminal ? (
+            <AddButton onClick={() => setAdding(true)} disabled={!running}>
+              New session
+            </AddButton>
+          ) : undefined
         }
       >
         <Freshness updatedAt={updatedAt} refreshing={refreshing} every={POLL_MS} />

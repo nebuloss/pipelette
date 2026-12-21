@@ -8,14 +8,15 @@ import { useAction } from '../../hooks'
 import { navigate, serverHref } from '../../route'
 import { Actions, Banner, Button, CatalogPicker, Field, KeyValue, Modal, Segmented, Stack, Switch } from '../../primitives'
 import { SpecChips } from '../options'
-import { ApplicationFields, BindingFields, Step, TerminalFields } from './setup'
+import { ApplicationFields, BindingFields, Step, TerminalFields, hasSessionSteps } from './setup'
 
 /**
  * Adding a server, in a dialog of four steps: its protocol (a picker under
  * the protocols' groups, with what each is; its transport when more than
  * one is on), its bindings (a port, the protocol's usual one until typed,
  * on an interface; several if it is to listen on more), its terminal (the client's type, a fixed one, IBM displays) and
- * its application (only what the terminal can run); then an optional
+ * its application (only what the terminal can run), these two only for a
+ * protocol whose connections are terminal sessions; then an optional
  * name. Everything else starts at its defaults and is changed on the
  * server's Overview, where it opens once created.
  */
@@ -25,8 +26,11 @@ export function NewServer({ onClose }: { onClose: () => void }) {
   const { pending, error, setError, run } = useAction()
   const p = draft.plain
   const menu = new ProtocolMenu(catalog, draft.proto)
+  // Terminal and Application only where its connections are terminal
+  // sessions (the protocol's metadata says): two steps for chargen.
+  const sessions = hasSessionSteps(catalog, draft)
   // How connections are accepted: plain TCP, or TLS first (telnet over
-  // TLS). Chosen here only: a server keeps it.
+  // TLS); any protocol runs on either.
   const transports = catalog.on(KIND.transport)
   const transport = catalog.extension(KIND.transport, draft.transport)
 
@@ -78,12 +82,16 @@ export function NewServer({ onClose }: { onClose: () => void }) {
           <Step n={2} title="Bindings">
             <BindingFields catalog={catalog} draft={draft} onChange={setDraft} />
           </Step>
-          <Step n={3} title="Terminal">
-            <TerminalFields catalog={catalog} draft={draft} onChange={setDraft} disabled={pending} />
-          </Step>
-          <Step n={4} title="Application">
-            <ApplicationFields catalog={catalog} draft={draft} onChange={setDraft} disabled={pending} />
-          </Step>
+          {sessions && (
+            <>
+              <Step n={3} title="Terminal">
+                <TerminalFields catalog={catalog} draft={draft} onChange={setDraft} disabled={pending} />
+              </Step>
+              <Step n={4} title="Application">
+                <ApplicationFields catalog={catalog} draft={draft} onChange={setDraft} disabled={pending} />
+              </Step>
+            </>
+          )}
           <div>
             <Field label="Name (optional)" value={p.name} onChange={(name) => setDraft(draft.with({ name }))} />
             <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
@@ -116,7 +124,7 @@ export function NewServer({ onClose }: { onClose: () => void }) {
  * what its sessions are, what it carries natively, the terminal type a
  * server starts with, what it follows and how mature it is.
  */
-function ProtocolDetails({ item, catalog }: { item: ProtocolItem; catalog: Catalog }) {
+export function ProtocolDetails({ item, catalog }: { item: ProtocolItem; catalog: Catalog }) {
   const pr = item.protocol
   const rows: [string, ReactNode][] = []
   if (pr.usualPort !== '') rows.push(['Usual port', <span className="font-mono">{pr.usualPort}</span>])

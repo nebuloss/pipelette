@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -148,7 +149,18 @@ func (c *Control) setAccounts(ctx context.Context, l model.Listener) error {
 	if err != nil {
 		return err
 	}
-	return c.srv.SetAccounts(l.Name, l.Proto, as)
+	// An account that does not fit the server's protocol (kept when the
+	// protocol changed, AccountView.Problem) is not loaded: it cannot sign
+	// in, and the others still can.
+	fit := as[:0]
+	for _, a := range as {
+		if p := c.accountProblem(l.Proto, a); p != "" {
+			c.log.Debug("An account does not fit its server's protocol: not loaded", "listener", l.Name, "account", a.Name, "problem", p)
+			continue
+		}
+		fit = append(fit, a)
+	}
+	return c.srv.SetAccounts(l.Name, l.Proto, fit)
 }
 
 // open opens a listener with its accounts.
@@ -307,7 +319,8 @@ func (c *Control) CreateListener(ctx context.Context, l model.Listener) (Listene
 }
 
 // UpdateListener replaces a listener. A running one is closed, with its
-// connections, and opened again with the new settings.
+// connections, and opened again with the new settings. Another protocol
+// is taken with the rest adapted to it (protocol.go).
 //
 // enabled nil keeps whether it is on as stored, read under the same lock as
 // the update: a settings save never undoes the switch flipped just before.
@@ -318,24 +331,55 @@ func (c *Control) UpdateListener(ctx context.Context, l model.Listener, enabled 
 }
 
 func (c *Control) updateListener(ctx context.Context, l model.Listener, enabled *bool) (ListenerView, error) {
+	v, _, err := c.update(ctx, l, enabled, false)
+	return v, err
+}
+
+// update replaces a listener; another protocol is adapted to (adapt,
+// planAccounts), and what that did is returned. dry: nothing is written,
+// the view is the listener as it would be.
+func (c *Control) update(ctx context.Context, l model.Listener, enabled *bool, dry bool) (ListenerView, *ProtocolChange, error) {
 	old, err := c.st.Listener(ctx, l.ID)
 	if err != nil {
-		return ListenerView{}, err
+		return ListenerView{}, nil, err
 	}
 	l.Enabled = old.Enabled
 	if enabled != nil {
 		l.Enabled = *enabled
 	}
-	// A server's type is chosen when it is added: its accounts and
-	// settings are the protocol's. Another protocol is another server.
+	var pc *ProtocolChange
+	var plan accountPlan
 	if l.Proto != old.Proto {
-		return ListenerView{}, invalid(fmt.Errorf("a server keeps its type (%s): add a %s server instead", old.Proto, l.Proto))
+		if _, ok := plugin.Protocols.Info(l.Proto); !ok {
+			return ListenerView{}, nil, invalid(fmt.Errorf("unknown protocol %q", l.Proto))
+		}
+		var changes, more []Change
+		l, changes = adapt(old, l)
+		if plan, more, err = c.planAccounts(ctx, l.ID, l.Proto); err != nil {
+			return ListenerView{}, nil, err
+		}
+		pc = &ProtocolChange{DryRun: dry, Changes: append(changes, more...), Accounts: plan.fits}
+		if pc.Accounts == nil {
+			pc.Accounts = []AccountFit{}
+		}
 	}
+	// A dry run checks as Save would: what is turned off is refused only
+	// when it is saved, as here.
 	if err := c.checkListener(ctx, &l, true); err != nil {
-		return ListenerView{}, err
+		return ListenerView{}, nil, err
+	}
+	if dry {
+		return c.viewOf(l), pc, nil
 	}
 	if err := c.st.UpdateListener(ctx, l); err != nil {
-		return ListenerView{}, err
+		return ListenerView{}, nil, err
+	}
+	if err := c.renameAccounts(ctx, plan.renames); err != nil {
+		return ListenerView{}, nil, err
+	}
+	if pc != nil {
+		c.log.Info("Changed a server's protocol", "listener", l.Name, "from", old.Proto, "proto", l.Proto,
+			"renamed_accounts", len(plan.renames), "unfit_accounts", len(plan.fits)-len(plan.renames))
 	}
 	c.log.Info("Changed a server", "listener", l.Name, "proto", l.Proto, "addrs", l.Addrs, "enabled", l.Enabled)
 	// A rename and nothing else: the running listener takes the new name
@@ -344,7 +388,8 @@ func (c *Control) updateListener(ctx context.Context, l model.Listener, enabled 
 	renamed.Name = l.Name
 	if old.Name != l.Name && sameListener(renamed, l) {
 		if c.srv.Rename(old.Name, l.Name) {
-			return c.Listener(ctx, l.ID)
+			v, err := c.Listener(ctx, l.ID)
+			return v, pc, err
 		}
 	}
 	if old.Name != l.Name || !l.Enabled {
@@ -356,16 +401,23 @@ func (c *Control) updateListener(ctx context.Context, l model.Listener, enabled 
 			// so does the database, so what is stored is what runs.
 			if _, back := c.srv.Addr(old.Name); back && old.Name == l.Name {
 				if rerr := c.st.UpdateListener(ctx, old); rerr != nil {
-					return ListenerView{}, rerr
+					return ListenerView{}, nil, rerr
+				}
+				if rerr := c.renameAccounts(ctx, plan.olds); rerr != nil {
+					return ListenerView{}, nil, rerr
+				}
+				if rerr := c.setAccounts(ctx, old); rerr != nil {
+					c.log.Error("Could not load the accounts", "listener", old.Name, "err", rerr)
 				}
 				c.errMu.Lock()
 				delete(c.openErr, l.ID)
 				c.errMu.Unlock()
-				return ListenerView{}, invalid(fmt.Errorf("not applied, it still runs as before: %w", err))
+				return ListenerView{}, nil, invalid(fmt.Errorf("not applied, it still runs as before: %w", err))
 			}
 		}
 	}
-	return c.Listener(ctx, l.ID)
+	v, err := c.Listener(ctx, l.ID)
+	return v, pc, err
 }
 
 // SetListenerEnabled opens or closes a listener and remembers it.
@@ -419,10 +471,14 @@ func (c *Control) Through(id uint64) int64 { return c.srv.Through(id) }
 type AccountView struct {
 	model.Account
 	HasPassword bool `json:"has_password"`
+	// Problem, when set, says why it cannot sign in on its server's
+	// protocol (one it was not made for: the server changed protocol). It
+	// is kept, not loaded, until it is fixed or removed.
+	Problem string `json:"problem,omitempty"`
 }
 
-func accountView(a model.Account) AccountView {
-	return AccountView{Account: a, HasPassword: a.Password != ""}
+func (c *Control) accountView(a model.Account, proto string) AccountView {
+	return AccountView{Account: a, HasPassword: a.Password != "", Problem: c.accountProblem(proto, a)}
 }
 
 // Accounts returns every account.
@@ -431,16 +487,25 @@ func (c *Control) Accounts(ctx context.Context) ([]AccountView, error) {
 	if err != nil {
 		return nil, err
 	}
+	ls, err := c.st.Listeners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	proto := map[int64]string{}
+	for _, l := range ls {
+		proto[l.ID] = l.Proto
+	}
 	out := make([]AccountView, len(as))
 	for i, a := range as {
-		out[i] = accountView(a)
+		out[i] = c.accountView(a, proto[a.Listener])
 	}
 	return out, nil
 }
 
 // AccountsOf returns one server's accounts.
 func (c *Control) AccountsOf(ctx context.Context, listener int64) ([]AccountView, error) {
-	if _, err := c.st.Listener(ctx, listener); err != nil {
+	l, err := c.st.Listener(ctx, listener)
+	if err != nil {
 		return nil, err
 	}
 	as, err := c.st.AccountsOf(ctx, listener)
@@ -449,7 +514,7 @@ func (c *Control) AccountsOf(ctx context.Context, listener int64) ([]AccountView
 	}
 	out := make([]AccountView, len(as))
 	for i, a := range as {
-		out[i] = accountView(a)
+		out[i] = c.accountView(a, l.Proto)
 	}
 	return out, nil
 }
@@ -457,7 +522,14 @@ func (c *Control) AccountsOf(ctx context.Context, listener int64) ([]AccountView
 // Account returns one account.
 func (c *Control) Account(ctx context.Context, id int64) (AccountView, error) {
 	a, err := c.st.Account(ctx, id)
-	return accountView(a), err
+	if err != nil {
+		return AccountView{}, err
+	}
+	l, err := c.st.Listener(ctx, a.Listener)
+	if err != nil {
+		return AccountView{}, err
+	}
+	return c.accountView(a, l.Proto), nil
 }
 
 // NewAccount is what the admin UI sends to create an account: the
@@ -505,7 +577,7 @@ func (c *Control) CreateAccount(ctx context.Context, listener int64, n NewAccoun
 		return AccountView{}, err
 	}
 	c.log.Info("Added an account", "account", a.Name, "listener", l.Name)
-	return accountView(a), c.reloadAccounts(ctx, listener)
+	return c.accountView(a, l.Proto), c.reloadAccounts(ctx, listener)
 }
 
 // AccountChange is what the admin UI sends to change an account's
@@ -624,22 +696,36 @@ func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.
 		return AccountView{}, err
 	}
 	before := a.Name
-	if err := edit(&a); err != nil {
-		return AccountView{}, invalid(err)
-	}
-	a.Normalize()
 	l, err := c.st.Listener(ctx, a.Listener)
 	if err != nil {
 		return AccountView{}, err
 	}
+	// An account that did not fit its server's protocol (it changed) may
+	// still be edited towards fitting: only a problem it did not have is
+	// refused.
+	had := problems(c.srv.CheckAccount(l.Proto, a))
+	if err := edit(&a); err != nil {
+		return AccountView{}, invalid(err)
+	}
+	a.Normalize()
 	c.srv.NormalizeAccount(l.Proto, &a)
 	if a.Name != before {
 		if err := invalid(accountInUse(l, before, "renamed")); err != nil {
 			return AccountView{}, err
 		}
 	}
-	if err := invalid(c.srv.CheckAccount(l.Proto, a)); err != nil {
-		return AccountView{}, err
+	if err := c.srv.CheckAccount(l.Proto, a); err != nil && len(had) == 0 {
+		return AccountView{}, invalid(err)
+	} else if err != nil {
+		var added []string
+		for _, p := range problems(err) {
+			if !slices.Contains(had, p) {
+				added = append(added, p)
+			}
+		}
+		if len(added) > 0 {
+			return AccountView{}, invalid(errors.New(strings.Join(added, "; ")))
+		}
 	}
 	if err := write(a); err != nil {
 		return AccountView{}, err
@@ -649,6 +735,14 @@ func (c *Control) changeAccount(ctx context.Context, id int64, edit func(*model.
 		return AccountView{}, err
 	}
 	return c.Account(ctx, id)
+}
+
+// problems are an error's lines (errors.Join), each one problem.
+func problems(err error) []string {
+	if err == nil {
+		return nil
+	}
+	return strings.Split(err.Error(), "\n")
 }
 
 // ---- catalog and overview

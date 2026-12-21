@@ -177,6 +177,16 @@ export class Server {
     return this.view.state === 'failed'
   }
 
+  /**
+   * Whether its connections are terminal sessions that run an application,
+   * as its protocol's metadata says (FTP, a proxy or chargen: no); one not
+   * built in is assumed to. Without, it has no terminal, application or
+   * sessions to show.
+   */
+  runsSessions(catalog: Catalog): boolean {
+    return catalog.extension(KIND.protocol, this.view.proto)?.runsEmulation ?? true
+  }
+
   /** The backend it sets for everyone, overriding the accounts'; '' for none. */
   get forcedBackend(): string {
     return this.view.backend ?? ''

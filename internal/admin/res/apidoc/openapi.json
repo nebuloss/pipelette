@@ -545,7 +545,7 @@
     }
    },
    "put": {
-    "summary": "Replace a server's settings (its proto cannot change). Restarts it, closing its connections, unless only the name changed. Omit `enabled` to keep it.",
+    "summary": "Replace a server's settings. Restarts it, closing its connections, unless only the name changed. Omit `enabled` to keep it. Another `proto` is taken with the rest adapted as POST /api/listeners/{id}/protocol does (options sent that differ from the stored ones are the new protocol's).",
     "tags": [
      "servers"
     ],
@@ -656,6 +656,69 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ListenerView"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
+  "/api/listeners/{id}/protocol": {
+   "post": {
+    "summary": "Give a server another protocol, the rest adapted: protocol options reset to the new protocol's defaults; terminal none where it runs no emulation, its starting type after one that ran none, a fixed type where clients never say theirs, the client's type instead of IBM displays; application cleared where it runs no emulation, the default after one that ran none; transport, bindings, connection limit, character set, name and switch kept. Accounts are kept: renamed to the form the protocol writes (MPE users upper case), or flagged (`problem`) and unable to sign in when they do not fit. With `dry_run=1`, nothing changes: the answer is what would be. Restarts the server, closing its connections.",
+    "tags": [
+     "servers"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The server's UUID (`uid`) or its row number (`id`).",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "dry_run",
+      "in": "query",
+      "required": false,
+      "description": "1 or true: change nothing, answer what the change would do.",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "proto": {
+          "type": "string",
+          "description": "The new protocol (a `protocol` of GET /api/catalog), not the server's now."
+         }
+        },
+        "required": [
+         "proto"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProtocolChange"
         }
        }
       }
@@ -1997,6 +2060,10 @@
      "charset": {
       "type": "string",
       "description": "The character set of its sessions, over the server's (id, PuTTY name or alias; stored as the id); empty: the server's."
+     },
+     "problem": {
+      "type": "string",
+      "description": "Why it cannot sign in on its server's protocol, which it was not made for (the server changed protocol): kept, not loaded, until it is fixed or removed. Absent when it signs in."
      }
     },
     "description": "An account: a name and an optional password, SSH keys where the protocol takes them. Never the hash."
@@ -2946,6 +3013,101 @@
     "required": [
      "max_conns",
      "conns"
+    ]
+   },
+   "ProtocolChange": {
+    "type": "object",
+    "description": "What changing a server's protocol does (or, in a dry run, would do).",
+    "properties": {
+     "server": {
+      "$ref": "#/components/schemas/ListenerView",
+      "description": "The server after; in a dry run as it would be, with its state now."
+     },
+     "dry_run": {
+      "type": "boolean"
+     },
+     "changes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ProtocolChangePart"
+      }
+     },
+     "accounts": {
+      "type": "array",
+      "description": "The accounts it touches: renamed, or kept but unable to sign in.",
+      "items": {
+       "$ref": "#/components/schemas/AccountFit"
+      }
+     }
+    },
+    "required": [
+     "server",
+     "dry_run",
+     "changes",
+     "accounts"
+    ]
+   },
+   "ProtocolChangePart": {
+    "type": "object",
+    "properties": {
+     "part": {
+      "type": "string",
+      "enum": [
+       "protocol",
+       "options",
+       "terminal",
+       "application",
+       "transport",
+       "kept",
+       "accounts"
+      ]
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "changed",
+       "reset",
+       "cleared",
+       "kept"
+      ],
+      "description": "reset: to the new protocol's default; cleared: the new protocol has none."
+     },
+     "text": {
+      "type": "string",
+      "description": "What it does, in plain words."
+     }
+    },
+    "required": [
+     "part",
+     "action",
+     "text"
+    ]
+   },
+   "AccountFit": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "uid": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "rename": {
+      "type": "string",
+      "description": "The name it is stored under after: the form the new protocol writes."
+     },
+     "problem": {
+      "type": "string",
+      "description": "Why it cannot sign in under the new protocol; kept, flagged, until fixed or removed."
+     }
+    },
+    "required": [
+     "id",
+     "uid",
+     "name"
     ]
    }
   }

@@ -24,19 +24,27 @@ import {
   useConfirm,
 } from '../../primitives'
 import { Advanced, OptionsForm } from '../options'
-import { ApplicationFields, BindingFields, TerminalFields, serverNone, type SetupSection } from './setup'
+import { ApplicationFields, BindingFields, CHANGE_PROTOCOL, TerminalFields, serverNone, type SetupSection } from './setup'
 
 /**
  * What the Overview edits in a dialog: one of the four choices (the
- * protocol's being its settings, the protocol itself is kept), the
- * application's settings alone, or the connection (the transport's
+ * protocol's being its settings), another protocol (change-protocol.tsx),
+ * the application's settings alone, or the connection (the transport's
  * settings and the server's own connection limit). There is no Settings
  * page: everything a server has is edited from one of these.
  */
-export type SetupPart = SetupSection | 'app-settings' | 'connection'
+export type SetupPart = SetupSection | typeof CHANGE_PROTOCOL | 'app-settings' | 'connection'
 
 /** Every part, by the id a link names it by (/servers/<uid>#<part>). */
-export const SERVER_DIALOGS: readonly SetupPart[] = ['protocol', 'bindings', 'terminal', 'application', 'app-settings', 'connection']
+export const SERVER_DIALOGS: readonly SetupPart[] = [
+  'protocol',
+  CHANGE_PROTOCOL,
+  'bindings',
+  'terminal',
+  'application',
+  'app-settings',
+  'connection',
+]
 
 /**
  * The part a location's hash opens, or null. The Settings page's anchors
@@ -69,7 +77,7 @@ export function SetupDialog({
   onSaved,
 }: {
   server: Server
-  part: SetupPart
+  part: Exclude<SetupPart, typeof CHANGE_PROTOCOL>
   /** The server's account names, for a setting that names one. */
   accounts: readonly string[]
   onClose: () => void
@@ -107,7 +115,8 @@ export function SetupDialog({
       body = (
         <Stack gap={4}>
           <Muted>
-            {protoTitle} over {draft.transport.toUpperCase()}: a server keeps its protocol and transport. Its settings:
+            {protoTitle} over {draft.transport.toUpperCase()}. Its settings (another protocol: Change protocol, on the
+            Overview):
           </Muted>
           <OptionsForm
             model={draft.protoOptions}
@@ -148,23 +157,23 @@ export function SetupDialog({
       break
     case 'connection': {
       const transport = catalog.extension(KIND.transport, draft.transport)
+      // A transport without settings (TCP): the limit alone, not folded away.
+      const settings = !draft.transportOptions.empty
       title = 'Connection'
-      body = (
+      body = settings ? (
         <Stack gap={4}>
           <Muted>
             How connections are accepted: {draft.transport.toUpperCase()}
-            {transport !== undefined ? ` (${transport.summary})` : ''}, kept since the server was made; its settings, and
+            {transport !== undefined ? ` (${transport.summary})` : ''}, chosen when the server was made; its settings, and
             how many at once.
           </Muted>
-          <OptionsForm
-            model={draft.transportOptions}
-            onChange={(m) => setDraft(draft.withTransportOptions(m))}
-            empty={`${draft.transport.toUpperCase()} has no settings.`}
-          />
+          <OptionsForm model={draft.transportOptions} onChange={(m) => setDraft(draft.withTransportOptions(m))} />
           <Advanced count={1} set={draft.plain.maxConns.trim() === '' ? 0 : 1}>
             <MaxConnsField draft={draft} onChange={setDraft} />
           </Advanced>
         </Stack>
+      ) : (
+        <MaxConnsField draft={draft} onChange={setDraft} />
       )
       break
     }

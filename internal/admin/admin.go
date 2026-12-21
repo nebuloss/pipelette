@@ -137,6 +137,7 @@ func (a *Admin) routes() {
 	authed("GET /api/listeners/{id}", a.getListener)
 	authed("PUT /api/listeners/{id}", a.updateListener)
 	authed("PUT /api/listeners/{id}/enabled", a.enableListener)
+	authed("POST /api/listeners/{id}/protocol", a.changeProtocol)
 	authed("DELETE /api/listeners/{id}", a.deleteListener)
 	authed("GET /api/listeners/{id}/terminals", a.listTerminals)
 	authed("POST /api/listeners/{id}/terminals", a.openTerminal)
@@ -393,6 +394,33 @@ func (a *Admin) enableListener(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, v)
+}
+
+// changeProtocol gives a server another protocol, the rest adapted to it
+// (control.ChangeProtocol); ?dry_run=1 answers what it would do and
+// changes nothing.
+func (a *Admin) changeProtocol(w http.ResponseWriter, r *http.Request) error {
+	id, err := a.pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	dry := false
+	if q := r.URL.Query().Get("dry_run"); q != "" {
+		if dry, err = strconv.ParseBool(q); err != nil {
+			return &badRequest{"dry_run: 1, true, 0 or false"}
+		}
+	}
+	var in struct {
+		Proto string `json:"proto"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	pc, err := a.ctl.ChangeProtocol(r.Context(), id, in.Proto, dry)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, pc)
 }
 
 func (a *Admin) deleteListener(w http.ResponseWriter, r *http.Request) error {

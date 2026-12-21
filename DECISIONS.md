@@ -3,6 +3,67 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## A server may change its protocol; only what it has is shown (2026-12-21)
+
+Replaces "A server keeps its type" (2026-12-14), which refused another
+`proto` because a server's accounts and options were its protocol's.
+That held while a protocol owned the whole server. Since the layers
+(docs/ARCHITECTURE.md; "One terminal-type layer", "A server is four
+choices") made the protocol, the terminal and the application
+independent, most of a server means the same under another protocol:
+its bindings, limit, transport, character set, application and
+accounts. What does not is adapted, in one place, control/protocol.go
+(`adapt`, `planAccounts`), for `POST /api/listeners/{id}/protocol` and a
+`PUT` with another `proto` alike:
+
+- **Options** start at the new protocol's defaults: another protocol's
+  mean nothing to it. A PUT whose options differ from the stored ones
+  sent them for the new protocol, so they are taken.
+- **Terminal and application** follow the metadata (`ServerMeta`):
+  without an emulation, none (term back to vt100, backend cleared);
+  after a protocol without one, the new one's starting type and the
+  default application, as a new server gets; where clients never say
+  their type, a fixed one (the one chosen if one was, else the starting
+  type); where they say after a protocol where they did not, the old
+  type as the fallback; telnet's IBM displays (its option `ibm`, gone
+  with the options) become the client's type. A backend is otherwise
+  kept: the forms rule of server.runBackend covers a block terminal.
+- **Transport** is kept: no protocol declares a transport it cannot run
+  on, so "TLS only where the protocol supports it" has nothing to check;
+  a per-protocol list can come with the first protocol that needs one.
+- **Accounts are kept, never deleted.** Each is checked against the new
+  protocol's account form (`CheckAccount`). A name the protocol writes
+  otherwise (NS/VT's upper-case MPE users) is renamed when that is all
+  that is wrong and the name is free. One that still does not fit (keys
+  where they do not sign in, a name MPE refuses, a protocol without
+  accounts) is kept and flagged, not deleted: the admin decides, and a
+  change back restores it. The flag is computed, not stored
+  (`AccountView.problem`: CheckAccount against the server's protocol
+  now), so no migration and nothing to keep in step; `setAccounts`
+  loads only the accounts that fit, so the others cannot sign in and do
+  not stop the rest from loading (SetAccounts refuses a whole table with
+  one bad account). An edit of a flagged account is refused only for a
+  problem it did not have, so it can be fixed in steps (a password set
+  while its keys are still there, then the keys removed).
+- **A dry run** (`?dry_run=1`) runs the same code and the same checks,
+  then answers without writing: the server as it would be, `changes`
+  (part, action changed/reset/cleared/kept, text) and the `accounts`
+  renamed or unfit. The UI shows it before Save: the dialog decides
+  nothing.
+- A protocol change whose server then opens on no binding is undone, the
+  account renames with it, as any refused change.
+
+**Only what a server's protocol has is shown**, decided by the catalog's
+metadata, never a protocol's name: without `server.emulation` (FTP, the
+proxies, the small services) no Terminal or Application tile, no
+Application settings card, no Sessions page, and New server drops those
+two steps; without `server.terminal`, no New session; without accounts
+(`auth` and `account`), no Accounts page, unless accounts are kept from
+a former protocol, then listed unused, to remove; without protocol
+options, no Settings on the Protocol tile; on FTP and the proxies an
+account has no application. The Protocol tile's **Change protocol** is
+always there.
+
 ## Bindings, and no Settings page on a server (2026-12-21)
 
 - **"Binding", not "port".** The second of a server's four choices is
@@ -985,7 +1046,8 @@ in the configuration.
 
 ## A server keeps its type; its address is a port and an interface (2026-12-14)
 
-- A server's protocol is chosen when it is added and cannot change: its
+- (Replaced on 2026-12-21: a server may change its protocol, see "A
+  server may change its protocol".) A server's protocol is chosen when it is added and cannot change: its
   accounts and options are that protocol's. The PUT refuses another
   protocol (400); the UI shows it read-only. For another protocol, add
   another server.

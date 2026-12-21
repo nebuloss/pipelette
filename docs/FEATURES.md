@@ -35,12 +35,13 @@ server has no Settings page: everything is changed from its
 (Save restarts the server; a refusal stays in the dialog, with why).
 The cards, in order:
 
-- **Setup**: the four choices, each with a Change (the protocol's:
-  Settings, its options with their Advanced fold-out; the protocol
-  itself is kept). Bindings, Terminal (with the character set, or the
-  EBCDIC code page on IBM displays) and Application (with its settings)
-  open the same sections as the New server steps.
-- **Application settings**: the server's application and its settings
+- **Setup**: the choices its protocol has, each with a Change. The
+  protocol's tile has **Change protocol** (below) and, where the
+  protocol has options, **Settings** (its options with their Advanced
+  fold-out). Bindings, Terminal (with the character set, or the EBCDIC
+  code page on IBM displays) and Application (with its settings) open
+  the same sections as the New server steps.
+- **Application settings** (where sessions run one): the server's application and its settings
   not at their default ("Borders: ascii"), or "Defaults", or "No
   settings"; Edit opens them alone. Both come from the application's
   manifest of options (EXTENDING.md, "An application").
@@ -52,13 +53,13 @@ The cards, in order:
 - **Status**, then a proxy's reach.
 
 A link opens the Overview with a dialog: `/servers/<uid>#bindings`
-(also `#protocol`, `#terminal`, `#application`, `#app-settings`,
-`#connection`). The former Settings page's links still land:
+(also `#protocol`, `#change-protocol`, `#terminal`, `#application`,
+`#app-settings`, `#connection`). The former Settings page's links still land:
 `/servers/<uid>/settings#port` opens the Bindings dialog.
 
 | Choice | In the UI | Stored as |
 |---|---|---|
-| Protocol | picker by group, transport (TCP, TLS) beside it; kept once made | `proto`, `transport` |
+| Protocol | picker by group, transport (TCP, TLS) beside it; Change protocol on the Overview | `proto`, `transport` |
 | Bindings | one row per binding, port and interface, each checked live (below); "Add a binding" for another. Shown as "2323 on all interfaces", "23 on 127.0.0.1 (loopback)" | `addrs` (`addr` is the first) |
 | Terminal | the client's terminal type (with the type for clients that do not say), a fixed type, or IBM 3270 / IBM 5250 displays (telnet), with the EBCDIC code page; on the Overview the host character set too | `term`, `term_force`; telnet `options.ibm` (`"3270"`, `"5250"`; default `"auto"`) and `options.code_page`; `charset` |
 | Application | picker by group; on IBM displays only the form applications (the forms); "the account's choice" where the protocol has accounts | `backend`, `backend_options` (absent: the account's) |
@@ -67,6 +68,49 @@ Protocols without terminal sessions (FTP, the small services, the
 proxies) have no terminal or application. Telnet's `ibm` at `"off"`
 (IBM terminal types get the application like any other) is under the
 protocol's Advanced settings.
+
+### What each kind of server shows
+
+Decided by the protocol's metadata in the catalog (`server.emulation`,
+`server.terminal`, `auth`/`account`, `options`), never by its name, in
+the Overview, the rail and the New server dialog:
+
+| Protocol | Setup tiles | Application settings | Accounts | Sessions (New session) | Proxy card |
+|---|---|---|---|---|---|
+| telnet, SSH | Protocol (Settings, Change protocol), Bindings, Terminal, Application | yes | yes | yes (yes) | no |
+| raw TCP, HP NS/VT | the same four | yes | yes | yes (yes) | no |
+| FTP | Protocol (Settings, Change protocol), Bindings | no | yes, without an application | no | no |
+| SOCKS, HTTP CONNECT | Protocol (Settings, Change protocol), Bindings | no | yes, without an application | no | yes |
+| echo, discard, chargen, daytime, time | Protocol (Change protocol only: no options), Bindings | no | no (unless kept from a protocol it had before) | no | no |
+
+Every server has Server (transport, limit, Connection, Remove) and
+Status. New server asks the Terminal and Application steps only for a
+protocol whose sessions run one: two steps for chargen.
+
+### Changing a server's protocol
+
+**Change protocol**, on the Protocol tile: the protocol picker (the
+same as New server), then a preview from the server (a dry run: what
+changes, what goes back to the new protocol's default, what goes, what
+is kept, the accounts renamed or that will not fit), then Save, which
+restarts the server. The server adapts it, in one place, the same for
+the API's `POST /api/listeners/{id}/protocol` and a `PUT` with another
+`proto` (CONFIGURATION.md, "Changing a server's protocol"):
+
+- protocol settings: the new protocol's defaults;
+- terminal: none where its connections are not terminal sessions; the
+  new protocol's starting type after one that had none; a fixed type
+  where clients never say theirs (raw, NS/VT: the one chosen, else its
+  starting type); the client's type instead of IBM displays (telnet's);
+- application: none where sessions run none; the default (the account's
+  choice) after a protocol that had none; kept otherwise;
+- transport, bindings, connection limit, character set, name, switch:
+  kept;
+- accounts: kept. One the new protocol writes otherwise is renamed
+  (`guest` becomes `GUEST` on NS/VT); one that does not fit (an SSH key
+  on telnet, a name MPE refuses) is kept, flagged "cannot sign in" on
+  the Accounts page with why, until it is fixed or removed. A protocol
+  without accounts keeps them unused, listed to remove.
 
 ## Server types (protocols)
 
@@ -174,6 +218,9 @@ PuTTY matrix.
 
 - Signs in with **Password**, **SSH key** (SSH only) or **Open** (no
   password: the name alone).
+- An account made under the server's former protocol that does not fit
+  the new one is kept and flagged: it cannot sign in until fixed (a
+  password instead of its keys, a name the protocol takes) or removed.
 - Telnet and raw ask `login:`/`Password:` unless `login` is off; then
   every connection runs as the account named in the server's `account`
   option.

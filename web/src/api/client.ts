@@ -27,6 +27,7 @@ import type {
   NewAccountBody,
   Overview,
   PortCheck,
+  ProtocolChange,
   Session,
 } from './types'
 
@@ -116,6 +117,15 @@ export class ServersApi extends Resource {
   /** Replaces it, and restarts it: its open connections are closed. */
   update(id: ItemId, body: ListenerBody): Promise<ListenerView> {
     return this.http.put<ListenerView>(path`/api/listeners/${id}`, body)
+  }
+
+  /**
+   * Gives it another protocol, the rest adapted by the server (options
+   * reset, terminal and application to what the protocol has, accounts
+   * checked); with dryRun, changes nothing and says what would.
+   */
+  changeProtocol(id: ItemId, proto: string, dryRun: boolean): Promise<ProtocolChange> {
+    return this.http.post<ProtocolChange>(path`/api/listeners/${id}/protocol` + (dryRun ? '?dry_run=1' : ''), { proto })
   }
 
   setEnabled(id: ItemId, enabled: boolean): Promise<ListenerView> {

@@ -59,9 +59,9 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
           <>
             <p>
               A server is a protocol on one or more bindings, a port on an interface each: telnet on 23, SSH on 22… It is
-              four choices: protocol, bindings, terminal and application; its protocol is kept once it is made. Open one:
-              its Overview changes everything else, each part in a dialog. A change applies at once, closing its open
-              connections.
+              four choices: protocol, bindings, terminal and application (the last two only where its connections are
+              terminal sessions). Open one: its Overview changes any of them, the protocol too, each part in a dialog. A
+              change applies at once, closing its open connections.
             </p>
             <p>The switch opens or closes a server without forgetting it.</p>
           </>

@@ -58,13 +58,7 @@ export function AccountsCard({
   const proto = s.view.proto
   const form = catalog.accountForm(proto)
 
-  if (form === undefined) {
-    return (
-      <Card title="Accounts">
-        <Muted>This server type has no accounts: anyone who connects is served.</Muted>
-      </Card>
-    )
-  }
+  if (form === undefined) return <UnusedAccounts server={s} accounts={accounts} error={error} onChanged={onChanged} />
   const off = s.loginOff(catalog)
   const runsAs = off ? s.runsAs : ''
   const list = accounts ?? []
@@ -124,6 +118,13 @@ export function AccountsCard({
             Application: {catalog.emulationTitle(s.forcedBackend)} for every session on this server, whatever each account says.
           </Note>
         )}
+        {list.some((a) => a.problem !== '') && (
+          <Note tone="warn">
+            {list.filter((a) => a.problem !== '').length === 1 ? 'One account was' : 'Some accounts were'} made for
+            another protocol and {list.filter((a) => a.problem !== '').length === 1 ? 'does' : 'do'} not fit{' '}
+            {catalog.protocolTitle(proto)}: kept, but unable to sign in until fixed or removed (each one&rsquo;s page says why).
+          </Note>
+        )}
         <ErrorBanner error={error} />
         {accounts === null ? (
           error === '' && <Loading />
@@ -146,7 +147,12 @@ export function AccountsCard({
 /** One account: its name, how it signs in and its emulation; a link to its page. */
 function AccountRow({ account: a, server: s, runsAs }: { account: Account; server: Server; runsAs: boolean }) {
   const catalog = useCatalog()
-  const landing = s.forcedBackend !== '' ? `Application: ${catalog.emulationTitle(s.forcedBackend)} (this server's choice)` : a.landing(catalog)
+  // Where its connections run no application (FTP, a proxy), nothing to say of one.
+  const landing = !s.runsSessions(catalog)
+    ? ''
+    : s.forcedBackend !== ''
+      ? `Application: ${catalog.emulationTitle(s.forcedBackend)} (this server's choice)`
+      : a.landing(catalog)
   const href = accountHref(s.uid, a.uid)
   return (
     <li className={tile}>
@@ -157,9 +163,10 @@ function AccountRow({ account: a, server: s, runsAs }: { account: Account; serve
       >
         <span className="min-w-0 flex-1 basis-48">
           <span className="block truncate font-medium text-on-surface">{a.name}</span>
-          <span className="block truncate text-xs text-on-surface-variant">{landing}</span>
+          {landing !== '' && <span className="block truncate text-xs text-on-surface-variant">{landing}</span>}
         </span>
         {runsAs && <Chip>every connection (login off)</Chip>}
+        {a.problem !== '' && <Chip tone="warn">cannot sign in</Chip>}
         <SignInChip account={a} />
         <span aria-hidden className="grid size-9 place-items-center text-on-surface-variant">
           <svg viewBox="0 0 24 24" className="size-5 fill-current">
@@ -168,6 +175,73 @@ function AccountRow({ account: a, server: s, runsAs }: { account: Account; serve
         </span>
       </a>
     </li>
+  )
+}
+
+/**
+ * The Accounts page of a server whose protocol has no accounts: nothing
+ * to say but that, unless it has accounts kept from the protocol it had
+ * before (it changed): those are listed, unused, each to remove, and come
+ * back into use if the server takes a protocol with accounts again.
+ */
+function UnusedAccounts({
+  server: s,
+  accounts,
+  error,
+  onChanged,
+}: {
+  server: Server
+  accounts: Account[] | null
+  error: string
+  onChanged: () => void
+}) {
+  const catalog = useCatalog()
+  const confirm = useConfirm()
+  const list = accounts ?? []
+  const title = catalog.protocolTitle(s.view.proto)
+  if (list.length === 0) {
+    return (
+      <Card title="Accounts">
+        <ErrorBanner error={error} />
+        <Muted>{title} servers have no accounts: anyone who connects is served.</Muted>
+      </Card>
+    )
+  }
+  const remove = (a: Account) =>
+    void confirm({
+      title: `Remove ${a.name}?`,
+      body: <p>It is forgotten: it would sign in again only if this server took a protocol with accounts.</p>,
+      confirmLabel: 'Remove account',
+      tone: 'danger',
+      action: async () => {
+        try {
+          await api.accounts.remove(a.uid)
+        } finally {
+          onChanged()
+        }
+      },
+    })
+  return (
+    <Card title="Accounts">
+      <Stack gap={4}>
+        <Note>
+          {title} servers have no accounts: anyone who connects is served. These were made under the protocol it had
+          before; they are kept, unused, and sign in again if it takes a protocol with accounts.
+        </Note>
+        <ErrorBanner error={error} />
+        <Stack gap={2} as="ul">
+          {list.map((a) => (
+            <li key={a.id} className={`${tile} flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3`}>
+              <span className="min-w-0 flex-1 basis-48 truncate font-medium text-on-surface">{a.name}</span>
+              <Chip>unused</Chip>
+              <Button variant="text" size="sm" tone="error" onClick={() => remove(a)}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </Stack>
+      </Stack>
+    </Card>
   )
 }
 
@@ -220,6 +294,14 @@ export function AccountPage({
     // How it signs in is the first thing in the card, as the choice: no
     // chip beside the name saying it again.
     <Card heading={<EditableTitle value={a.name} label={form.name.label} onSave={rename} size="card" />}>
+      {a.problem !== '' && (
+        <div className="mb-4">
+          <Note tone="warn">
+            It cannot sign in on this {catalog.protocolTitle(s.view.proto)} server: {a.problem}. It was made for another
+            protocol and is kept: fix it here, or remove it.
+          </Note>
+        </div>
+      )}
       {/* Keyed: what was typed for one account (a password, a key) does not
           stay on screen for the next one opened. */}
       <AccountEditor key={a.uid} account={a} server={s} form={form} onChanged={onChanged} />
@@ -239,13 +321,17 @@ function AccountEditor({
   form: AccountFormInfo
   onChanged: () => void
 }) {
+  const catalog = useCatalog()
   return (
     <Stack gap={6}>
       {/* The choice carries its own label, "Signs in with". */}
       <SignInPart account={a} form={form} onChanged={onChanged} />
-      <Section title="Application">
-        <LandingPart account={a} server={s} onChanged={onChanged} />
-      </Section>
+      {/* Only where its sessions run one: not on FTP or a proxy. */}
+      {s.runsSessions(catalog) && (
+        <Section title="Application">
+          <LandingPart account={a} server={s} onChanged={onChanged} />
+        </Section>
+      )}
       <RemovePart account={a} server={s} form={form} onChanged={onChanged} />
     </Stack>
   )

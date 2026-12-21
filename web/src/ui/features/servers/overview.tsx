@@ -7,15 +7,18 @@ import { useLoader } from '../../hooks'
 import { Button, Card, Note, Stat, StatGrid, Verbatim } from '../../primitives'
 import { POLL_MS } from './parts'
 import { ProxyCard } from './proxy'
-import { ServerSetupCard } from './setup'
+import { ChangeProtocolDialog } from './change-protocol'
+import { CHANGE_PROTOCOL, ServerSetupCard } from './setup'
 import { ApplicationSettingsCard, ServerCard, SetupDialog, partOfHash, type SetupPart } from './setup-dialog'
 
 /**
  * /servers/<id>: the server's overview, where everything it has is
- * changed, each part from its card in a dialog saved from there. Its four
- * choices first (protocol, bindings, terminal, application), then its
- * application's settings, then the server itself (its connection, and
- * removing it); then its state now, and a proxy's reach. Its name and its
+ * changed, each part from its card in a dialog saved from there. Its
+ * choices first (protocol, bindings, and where its connections are
+ * terminal sessions terminal and application), then its application's
+ * settings (same condition), then the server itself (its connection, and
+ * removing it); then its state now, and a proxy's reach. Only what its
+ * protocol has is shown, as the catalog's metadata says. Its name and its
  * switch are in the page's header.
  *
  * A link may name a dialog (/servers/<id>#bindings, or a Settings page's
@@ -57,7 +60,10 @@ export function ServerOverview({
       <ServerCard server={server} onEdit={() => setEditing('connection')} />
       <StatusCard server={server} onBindings={() => setEditing('bindings')} />
       {protocol?.proxy !== undefined && <ProxyCard server={server} />}
-      {editing !== null && <SetupDialog server={server} part={editing} accounts={accounts} onClose={close} onSaved={onSaved} />}
+      {editing === CHANGE_PROTOCOL && <ChangeProtocolDialog server={server} onClose={close} onSaved={onSaved} />}
+      {editing !== null && editing !== CHANGE_PROTOCOL && (
+        <SetupDialog server={server} part={editing} accounts={accounts} onClose={close} onSaved={onSaved} />
+      )}
     </>
   )
 }

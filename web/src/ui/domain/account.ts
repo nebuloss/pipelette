@@ -78,6 +78,15 @@ export class Account {
     return this.view.name
   }
 
+  /**
+   * Why it cannot sign in on its server's protocol, which it was not made
+   * for (the server changed protocol); '' when it signs in. It is kept,
+   * unused, until it is fixed or removed.
+   */
+  get problem(): string {
+    return this.view.problem ?? ''
+  }
+
   /** No password and no keys: anyone who knows the name logs on. */
   get open(): boolean {
     return !this.hasPassword && this.keys.length === 0

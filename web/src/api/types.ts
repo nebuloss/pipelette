@@ -359,6 +359,34 @@ export interface ListenerBody {
   max_conns?: number
 }
 
+/** One thing a protocol change does (control.Change). */
+export interface ProtocolChangePart {
+  part: 'protocol' | 'options' | 'terminal' | 'application' | 'transport' | 'kept' | 'accounts'
+  /** reset: to the new protocol's default; cleared: the new protocol has none. */
+  action: 'changed' | 'reset' | 'cleared' | 'kept'
+  text: string
+}
+
+/** An account a protocol change touches (control.AccountFit). */
+export interface AccountFit {
+  id: number
+  uid: string
+  name: string
+  /** Stored under this name after: the form the new protocol writes. */
+  rename?: string
+  /** Why it cannot sign in under the new protocol: kept, flagged. */
+  problem?: string
+}
+
+/** POST /api/listeners/{id}/protocol (control.ProtocolChange). */
+export interface ProtocolChange {
+  /** After; in a dry run, as it would be, with its state now. */
+  server: ListenerView
+  dry_run: boolean
+  changes: ProtocolChangePart[]
+  accounts: AccountFit[]
+}
+
 /** A stored listener and what became of it (control.ListenerView). */
 export interface ListenerView {
   id: number
@@ -460,6 +488,12 @@ export interface AccountView {
   has_password: boolean
   /** Its sessions' character set; absent: the server's. */
   charset?: string
+  /**
+   * Why it cannot sign in on its server's protocol, which it was not made
+   * for (the server changed protocol): kept, not loaded, until fixed or
+   * removed. Absent: it signs in.
+   */
+  problem?: string
 }
 
 /**
