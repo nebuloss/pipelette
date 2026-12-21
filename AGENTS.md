@@ -108,7 +108,7 @@ deployment").
 | `internal/model` | what the admin edits: `Listener` (a server), `Account`, `Key`; defaults and validation |
 | `internal/store` | SQLite state database, schema in `migrations/*.sql` |
 | `internal/control` | the one path for changes: validate, write the database, apply to the server; `defaults.json` seeds a new database |
-| `internal/admin` | admin JSON API, sign-in sessions, the embedded UI (`webdist/`) |
+| `internal/admin` | admin JSON API, sign-in sessions, the embedded UI (`webdist/`); `termclient/`, the web terminal's client side of each protocol (telnet, raw, ssh, hpvt, IBM 3270 and 5250 displays in block mode) |
 | `internal/server` | runs listeners live: open, replace, close (with their connections), accounts swap, max_conns, status |
 | `web/` | the admin UI (TypeScript, React, Tailwind, Vite) |
 | `internal/session` | the protocol-independent session: data, size, TERM, env, events |

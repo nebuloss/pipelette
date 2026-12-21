@@ -68,16 +68,16 @@ const (
 
 // Orders inside Write To Display.
 const (
-	ordSOH  byte = 0x01
-	ordRA   byte = 0x02
-	ordEA   byte = 0x03
-	ordTD   byte = 0x10
-	ordSBA  byte = 0x11
-	ordWEA  byte = 0x12
-	ordIC   byte = 0x13
-	ordMC   byte = 0x14
-	ordWDSF byte = 0x15
-	ordSF   byte = 0x1D
+	ord5SOH  byte = 0x01
+	ord5RA   byte = 0x02
+	ord5EA   byte = 0x03
+	ord5TD   byte = 0x10
+	ord5SBA  byte = 0x11
+	ord5WEA  byte = 0x12
+	ord5IC   byte = 0x13
+	ord5MC   byte = 0x14
+	ord5WDSF byte = 0x15
+	ord5SF   byte = 0x1D
 )
 
 // Field format word (two bytes, the first 01xxxxxx).
@@ -251,7 +251,7 @@ func (h *host5250) record(rec []byte) error {
 		// RFC 4777 10: a Startup Response Record; a code not starting
 		// with I is a failure.
 		if code := ebcdic.Decode(rec[16:20]); !strings.HasPrefix(code, "I") {
-			s.msg = "startup response " + code
+			s.msg = strings.ReplaceAll(oia.Startup, "{code}", code)
 		}
 		return nil
 	}
@@ -557,7 +557,7 @@ func (h *host5250) orders(d []byte) (int, error) {
 		switch b {
 		case esc5250:
 			return i, nil
-		case ordSOH:
+		case ord5SOH:
 			if err := need(2); err != nil {
 				return i, err
 			}
@@ -572,7 +572,7 @@ func (h *host5250) orders(d []byte) (int, error) {
 			}
 			h.table, h.read = nil, 0
 			i += 2 + n
-		case ordRA:
+		case ord5RA:
 			if err := need(4); err != nil {
 				return i, err
 			}
@@ -588,7 +588,7 @@ func (h *host5250) orders(d []byte) (int, error) {
 				}
 			}
 			i += 4
-		case ordEA:
+		case ord5EA:
 			if err := need(4); err != nil {
 				return i, err
 			}
@@ -611,7 +611,7 @@ func (h *host5250) orders(d []byte) (int, error) {
 				}
 			}
 			i += 3 + n
-		case ordTD:
+		case ord5TD:
 			if err := need(3); err != nil {
 				return i, err
 			}
@@ -625,7 +625,7 @@ func (h *host5250) orders(d []byte) (int, error) {
 				h.addr = (h.addr + 1) % s.size()
 			}
 			i += 3 + n
-		case ordSBA, ordIC, ordMC:
+		case ord5SBA, ord5IC, ord5MC:
 			if err := need(3); err != nil {
 				return i, err
 			}
@@ -634,20 +634,20 @@ func (h *host5250) orders(d []byte) (int, error) {
 				return i, err
 			}
 			switch b {
-			case ordSBA:
+			case ord5SBA:
 				h.addr = a
-			case ordIC:
+			case ord5IC:
 				h.ic = a
-			case ordMC:
+			case ord5MC:
 				s.cursor = a
 			}
 			i += 3
-		case ordWEA:
+		case ord5WEA:
 			if err := need(3); err != nil {
 				return i, err
 			}
 			i += 3 // extended attributes: not shown
-		case ordWDSF:
+		case ord5WDSF:
 			if err := need(3); err != nil {
 				return i, err
 			}
@@ -659,7 +659,7 @@ func (h *host5250) orders(d []byte) (int, error) {
 				return i, err
 			}
 			i += 1 + n // windows, selection fields, scroll bars: not drawn
-		case ordSF:
+		case ord5SF:
 			n, err := h.startField(d[i+1:])
 			if err != nil {
 				return i, err
@@ -720,8 +720,8 @@ func (h *host5250) errorCode(d []byte) int {
 	i := 0
 	for i < len(d) && d[i] != esc5250 {
 		switch b := d[i]; {
-		case b == ordIC || b == ordSBA || b == ordMC:
-			if i+2 < len(d) && b == ordIC {
+		case b == ord5IC || b == ord5SBA || b == ord5MC:
+			if i+2 < len(d) && b == ord5IC {
 				if a, err := h.at(d[i+1], d[i+2]); err == nil {
 					h.ic = a
 				}
@@ -894,7 +894,7 @@ func (h *host5250) readData(code, read byte) []byte {
 		}
 	default:
 		for _, m := range mods {
-			d = append(d, ordSBA, byte(m.start/s.cols+1), byte(m.start%s.cols+1))
+			d = append(d, ord5SBA, byte(m.start/s.cols+1), byte(m.start%s.cols+1))
 			d = append(d, h.page.Encode(h.fieldText(m.start, m.text))...)
 		}
 	}
@@ -963,14 +963,14 @@ func (h *host5250) saveData() []byte {
 	if !s.locked && h.read == 0 {
 		cc2 = 0x08
 	}
-	d = append(d, esc5250, cmdWriteToDisplay, 0x00, cc2, ordSBA, 1, 1)
+	d = append(d, esc5250, cmdWriteToDisplay, 0x00, cc2, ord5SBA, 1, 1)
 	for a := 0; a < s.size(); a++ {
 		if f := h.field(a + 1); f != nil && f.attr == a && h.attrs[a] != 0 {
 			ffw := f.ffw &^ ffwMDT
 			if f.mdt {
 				ffw |= ffwMDT
 			}
-			d = append(d, ordSF, byte(ffw>>8), byte(ffw))
+			d = append(d, ord5SF, byte(ffw>>8), byte(ffw))
 			for _, w := range f.fcw {
 				d = append(d, byte(w>>8), byte(w))
 			}
@@ -984,7 +984,7 @@ func (h *host5250) saveData() []byte {
 		d = append(d, b)
 	}
 	c := s.cursorAddr()
-	d = append(d, ordIC, byte(c/s.cols+1), byte(c%s.cols+1))
+	d = append(d, ord5IC, byte(c/s.cols+1), byte(c%s.cols+1))
 	if h.read != 0 {
 		d = append(d, esc5250, h.read, 0x00, 0x00)
 	}

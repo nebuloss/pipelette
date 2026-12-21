@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	_ "embed"
+	"encoding/json"
 	"fmt"
 	"net"
 	"regexp"
@@ -20,6 +22,27 @@ import (
 	"github.com/nebuloss/pipelette/internal/term/canvas"
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
+
+// oia is the operator information line's texts (res/oia.json).
+var oia struct {
+	System    string `json:"system"`
+	Insert    string `json:"insert"`
+	Locked    string `json:"locked"`
+	NoField   string `json:"no_field"`
+	NotInPage string `json:"not_in_page"`
+	Protected string `json:"protected"`
+	NoKey     string `json:"no_key"`
+	Startup   string `json:"startup"`
+}
+
+//go:embed res/oia.json
+var oiaJSON []byte
+
+func init() {
+	if err := json.Unmarshal(oiaJSON, &oia); err != nil || oia.Locked == "" || oia.Startup == "" {
+		panic(fmt.Sprintf("termclient: res/oia.json: %v", err))
+	}
+}
 
 // The admin terminal as an IBM 3270 or 5250 display: the browser's
 // xterm.js is a character terminal, so the client keeps the block-mode
@@ -322,10 +345,10 @@ func (s *blockScreen) draw(cv *canvas.Canvas) (row, col int) {
 	if s.rows < rows {
 		info := " " + s.name
 		if s.locked {
-			info += "   X SYSTEM"
+			info += "   " + oia.System
 		}
 		if s.form != nil && s.form.Inserting() {
-			info += "   ^ Insert"
+			info += "   " + oia.Insert
 		}
 		if s.msg != "" {
 			info += "   " + s.msg
@@ -633,13 +656,13 @@ func (b *blockTerm) act(tr *telnetRecords, host blockHost, acts []charmode.Actio
 		switch {
 		case a.Key != "":
 			if s.locked {
-				s.msg = "X ⌐ (keyboard locked)"
+				s.msg = oia.Locked
 				continue
 			}
 			s.commit()
 			rec := host.aid(a.Key)
 			if rec == nil {
-				s.msg = string(a.Key) + ": not on this terminal"
+				s.msg = strings.ReplaceAll(oia.NoKey, "{key}", string(a.Key))
 				continue
 			}
 			s.msg = ""
@@ -654,14 +677,14 @@ func (b *blockTerm) act(tr *telnetRecords, host blockHost, acts []charmode.Actio
 		case a.Rune != 0:
 			switch {
 			case s.locked:
-				s.msg = "X ⌐ (keyboard locked)"
+				s.msg = oia.Locked
 			case s.form == nil:
-				s.msg = "X ⌐ (no input field)"
+				s.msg = oia.NoField
 			default:
 				if _, ok := b.page.Byte(a.Rune); !ok {
-					s.msg = fmt.Sprintf("X ⌐ %q is not in code page %s", a.Rune, b.page.Name)
+					s.msg = strings.NewReplacer("{char}", strconv.Quote(string(a.Rune)), "{page}", b.page.Name).Replace(oia.NotInPage)
 				} else if !s.form.Type(a.Rune) {
-					s.msg = "X ⌐ (protected or numeric)"
+					s.msg = oia.Protected
 				} else {
 					s.msg = ""
 				}

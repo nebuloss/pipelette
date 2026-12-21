@@ -3,6 +3,23 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## The web terminal as an IBM 3270 or 5250 display (2026-12-21)
+
+The admin terminal can be an IBM display: termclient speaks TN3270
+(classic and TN3270E, RFC 1576 and 2355) and TN5250 (RFC 1205, 2877,
+4777) as a client, decodes the data streams into a screen of fields
+(block.go: fields, attributes, the operator information line) and draws
+it on xterm.js through term/canvas, so only changes are sent. Fields are
+edited in pipelette (form/fieldedit) as on a real display, and only an
+action key (Enter, PF, PA, Clear...) sends a record: the browser is a
+character terminal, the keys come through charmode's key map (Shift F1
+to F12 for PF13 to PF24, Ctrl-P 1..3 for PA1..PA3, Ctrl-L for Clear).
+The client is written from the specifications (GA23-0059, SA21-9247) and
+tested against pipelette's own servers; what it leaves out (5250 field
+rules beyond protect and numeric, WEA and WDSF, GE graphics, ATTN on
+3270...) is listed in termclient/CONFORMANCE.md. Its texts are in
+`res/oia.json`.
+
 ## Ports checked while typed: GET /api/ports/check (2026-12-21)
 
 A port clash was found only on Save: the server was stored, then

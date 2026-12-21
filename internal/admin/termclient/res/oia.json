@@ -1,0 +1,11 @@
+{
+  "_comment": "The operator information line of the admin terminal's IBM displays (block.go): the indicators and the messages shown when a key is refused. {key}, {char}, {page}, {code} are replaced.",
+  "system": "X SYSTEM",
+  "insert": "^ Insert",
+  "locked": "X ⌐ (keyboard locked)",
+  "no_field": "X ⌐ (no input field)",
+  "not_in_page": "X ⌐ {char} is not in code page {page}",
+  "protected": "X ⌐ (protected or numeric)",
+  "no_key": "{key}: not on this terminal",
+  "startup": "startup response {code}"
+}

@@ -38,6 +38,12 @@ const classic = `{"negotiation_timeout_ms":1000,"offer":["terminal-type","suppre
 
 func open3270(t *testing.T, termType string, z termclient.Size, options string) *display {
 	t.Helper()
+	return open3270Page(t, termType, z, options, "")
+}
+
+// open3270Page is open3270 with the terminal in that code page.
+func open3270Page(t *testing.T, termType string, z termclient.Size, options, page string) *display {
+	t.Helper()
 	l := model.Listener{Proto: "telnet", Backend: "forms"}
 	if options != "" {
 		l.Options = []byte(options)
@@ -53,7 +59,7 @@ func open3270(t *testing.T, termType string, z termclient.Size, options string) 
 	t.Cleanup(cancel)
 	go func() {
 		d.done <- termclient.Run(ctx, "telnet", conn, termclient.Term{
-			Input: d.in, Resize: d.resize, Output: d.output, Size: z, TermType: termType,
+			Input: d.in, Resize: d.resize, Output: d.output, Size: z, TermType: termType, CodePage: page,
 		})
 	}()
 	return d
@@ -260,4 +266,20 @@ func TestTN3270Colours(t *testing.T) {
 	}
 	d.send(pf3)
 	d.see("3270 TEST MENU")
+}
+
+// A host in code page 297 (telnet option code_page) and the terminal in
+// the same page, as the admin UI opens it: accents typed come back.
+func TestTN3270CodePage(t *testing.T) {
+	d := open3270Page(t, "IBM-3278-2", termclient.Size{Cols: 80, Rows: 25},
+		`{"negotiation_timeout_ms":1000,"offer":["terminal-type","suppress-go-ahead"],"code_page":"297"}`, "297")
+	d.signOn()
+	d.send("1\r")
+	d.see("FIELDS")
+	d.send("àéç§\r")
+	d.see(`F1 = "àéç§"`)
+	d.send(pf3)
+	d.see("3270 TEST MENU")
+	d.send(pf3)
+	d.ended()
 }
