@@ -159,7 +159,15 @@ function ExistingServer({
       )}
 
       {page === '' && (
-<ServerOverview server={server} />
+<ServerOverview
+          server={server}
+          accounts={namesOf(accounts)}
+          settingsDirty={edit.dirty}
+          onSaved={() => {
+            setLoadError('')
+            void reload()
+          }}
+        />
       )}
       {page === 'accounts' &&
         (account === null ? (

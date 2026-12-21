@@ -203,5 +203,5 @@ function Shell({ version, path, onSignOut }: { version: string; path: string[]; 
 async function siblingsOf(s: Siblings, catalog: Catalog): Promise<NavLink[]> {
   if (s.kind === 'sections') return SECTION_LINKS
   const list = await api.servers.list()
-  return list.map((l) => ({ href: serverHref(l.uid, s.page), label: l.name, detail: `${catalog.protocolTitle(l.proto)} · ${l.addr}` }))
+  return list.map((l) => ({ href: serverHref(l.uid, s.page), label: l.name, detail: `${catalog.protocolTitle(l.proto)} · ${(l.addrs ?? [l.addr]).join(', ')}` }))
 }

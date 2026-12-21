@@ -3,6 +3,73 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## A server on several addresses (2026-12-21)
+
+A server listens on any number of (interface, port) pairs at once:
+`model.Listener.Addrs`, "host:port" each.
+
+- **API:** `addrs` is the list; `addr` stays, always its first, so the
+  clients and scripts that post `addr` alone (scripts/interop.sh, the
+  recipes) get one address as before. Both sent and disagreeing are
+  refused rather than one silently winning: a client that read a server
+  and changed `addr` only would otherwise lose its change.
+- **Storage:** migration 015 replaces the `addr` column by `addrs`, a
+  JSON array (`json_array(addr)` for every stored server). A list in one
+  column, not a table: it is read and written with its server, never
+  queried by address.
+- **Validation:** two addresses of one server may not overlap, by the
+  port check's rule (same port, the same host or either on every
+  interface; moved to `model.HostsOverlap`). Overlap with other servers
+  stays advice from the port check, as before: Save does not refuse it.
+- **Running:** one net listener per address, all feeding the one
+  handler, max_conns slots and counters. Replacing a server reopens all
+  its addresses: the handler is built from the whole configuration, and
+  its connections close on any change already, so reopening only what
+  changed would keep nothing. Open fails, and the old server comes back,
+  only when no address opens.
+- **Partly open:** a server with some addresses open and others not
+  (permission denied below 1024, in use) runs on those that opened, in
+  the new state **`partial`**, not `failed`: it accepts connections, so
+  it counts as running in the overview (with its own `partial` count),
+  and the Overview's Status says which addresses are not open and why
+  (`listening`, per address: `bound` or `error`). An accept loop dying
+  on one address makes that address's error the same way. A server on
+  none is `failed`.
+- The proxies reach a server by any of its ports; the port check takes
+  one address and treats every address of the edited server as its own;
+  sessions say the address they came in on (`local`).
+- **UI:** the Port section (New server, Settings, the Overview's dialog)
+  is a list of rows, port and interface, each with its own live check;
+  rows of one server that overlap are flagged in the form. The servers
+  list, still sorted by the first port, shows every port.
+
+## Editing from the Overview, the settings manifest (2026-12-21)
+
+- Each of the Overview's four choices opens its section in a dialog
+  (`SetupDialog`), the same component Settings and New server draw, on a
+  copy of the stored server, saved from the dialog; the protocol's
+  button opens its settings, the protocol itself being kept. A refused
+  save stays in the dialog with why; a save that leaves the server not
+  listening everywhere says so before the dialog is closed. While the
+  Settings page holds unsaved changes, the buttons lead there as before:
+  two drafts of one server would each undo the other's save.
+- An **Application settings** card on the Overview lists the server's
+  application and its settings not at their default, with Edit opening
+  them alone in a dialog. Accounts already had theirs (Application
+  settings on the account's page), which now benefits from the same
+  summary.
+- The manifest is each extension's `res/options.json` (`[]plugin.Field`):
+  no second description. It gained `section` (a heading grouping
+  consecutive fields in the form; none on an advanced field, which is
+  under Advanced) and `short` (the name in a summary line, at most 24
+  characters), both checked by `MustFields`; a summary says a choice by
+  its `choice_info` title. Progress, the one application with many
+  settings, groups them in Terminal and Formats; menu, forms and
+  progress give their long labels a short name. Every application with
+  settings has its manifest and an `options_test.go` (forms' check moved
+  there); mpe, without settings, has a test that it describes none and
+  refuses any.
+
 ## Step 4: recipes per extension, a generated test matrix (2026-12-21)
 
 - docs/EXTENDING.md is one recipe per kind (protocol and the channels it

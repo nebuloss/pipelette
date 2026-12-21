@@ -36,7 +36,7 @@ export function EnableSwitch({ view, onChanged }: { view: ListenerView; onChange
 
 /** "3 open", with the totals on hover. */
 export function ConnFigures({ view: v }: { view: ListenerView }) {
-  if (v.state !== 'running') return null
+  if (v.state !== 'running' && v.state !== 'partial') return null
   return (
     <Tip tip={`${v.total} accepted since it started${v.refused > 0 ? `, ${v.refused} refused over the limit` : ''}`}>
       <span className="tabular-nums">

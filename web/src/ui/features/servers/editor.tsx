@@ -4,7 +4,7 @@ import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
 import { shapeProtocolField } from '../../domain/server-terminal'
 import { Card, Field, Muted, Stack } from '../../primitives'
 import { OptionsForm } from '../options'
-import { ApplicationFields, PortFields, SETUP_SECTION, TerminalFields } from './setup'
+import { ApplicationFields, PortFields, SETUP_SECTION, TerminalFields, type StoredAddrs } from './setup'
 
 export { interfaceOptions, isLoopback } from './setup'
 
@@ -27,8 +27,8 @@ export function ServerEditor({
   onChange: (d: ServerDraft) => void
   catalog: Catalog
   accounts: readonly string[]
-  /** The server as saved: its own port is not taken from its point of view. */
-  stored: { uid: string; addr: string }
+  /** The server as saved: its own ports are not taken from its point of view. */
+  stored: StoredAddrs
 }) {
   const proto = draft.protocol(catalog)
   const title = proto?.title ?? draft.proto
@@ -46,7 +46,7 @@ export function ServerEditor({
         </Card>
       </Anchored>
       <Anchored id={SETUP_SECTION.port}>
-        <Card title="Port">
+        <Card title={draft.plain.addrs.length > 1 ? 'Ports' : 'Port'}>
           {/* No name here: it is renamed in the page's header, where it is read. */}
           <PortFields catalog={catalog} draft={draft} onChange={onChange} stored={stored} />
         </Card>

@@ -1,24 +1,47 @@
+import { useState } from 'react'
 import { useCatalog } from '../../catalog'
 import { KIND } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
 import { serverHref } from '../../route'
-import { Card, InlineLink, Stat, StatGrid, Verbatim } from '../../primitives'
+import { Card, InlineLink, Note, Stat, StatGrid, Verbatim } from '../../primitives'
 import { ProxyCard } from './proxy'
 import { ServerSetupCard } from './setup'
+import { ApplicationSettingsCard, SetupDialog, type SetupPart } from './setup-dialog'
 
 /**
  * /servers/<id>: the server's overview. Its four choices first (protocol,
- * port, terminal, application), read only, each Change leading to its
- * section in Settings; then its state now; a proxy's reach.
+ * port, terminal, application), each Change opening it in a dialog saved
+ * from there; its application's settings, the same; then its state now;
+ * a proxy's reach. While Settings holds unsaved changes, the buttons lead
+ * there instead: two edits of one server would undo each other.
  */
-export function ServerOverview({ server }: { server: Server }) {
+export function ServerOverview({
+  server,
+  accounts,
+  settingsDirty,
+  onSaved,
+}: {
+  server: Server
+  /** The server's account names, for a setting that names one. */
+  accounts: readonly string[]
+  /** Settings has unsaved changes. */
+  settingsDirty: boolean
+  /** Read the server again after a save. */
+  onSaved: () => void
+}) {
   const catalog = useCatalog()
   const protocol = catalog.extension(KIND.protocol, server.view.proto)
+  const [editing, setEditing] = useState<SetupPart | null>(null)
+  const edit = settingsDirty ? undefined : setEditing
   return (
     <>
-      <ServerSetupCard server={server} />
+      <ServerSetupCard server={server} onEdit={edit} />
+      <ApplicationSettingsCard server={server} onEdit={edit === undefined ? undefined : () => edit('app-settings')} />
       <StatusCard server={server} />
       {protocol?.proxy !== undefined && <ProxyCard server={server} />}
+      {editing !== null && (
+        <SetupDialog server={server} part={editing} accounts={accounts} onClose={() => setEditing(null)} onSaved={onSaved} />
+      )}
     </>
   )
 }
@@ -53,8 +76,25 @@ function StatusCard({ server: s }: { server: Server }) {
       </Card>
     )
   }
+  const down = s.endpoints.filter((e) => e.error !== '')
   return (
     <Card title="Status">
+      {v.state === 'partial' && (
+        <div className="mb-4">
+          <Note tone="warn">
+            <p className="m-0">
+              Partly running: it listens on {s.endpoints.length - down.length} of its {s.endpoints.length} addresses. Not on:
+            </p>
+            <ul className="m-0 mt-1 list-disc pl-5">
+              {down.map((e) => (
+                <li key={e.configured}>
+                  <span className="font-mono">{e.configured}</span>: {e.error}
+                </li>
+              ))}
+            </ul>
+          </Note>
+        </div>
+      )}
       <StatGrid columns={4}>
         <Stat label="Open" value={v.conns} hint={`of ${v.max_conns} at most`} dense />
         <Stat label="Accepted" value={v.total} hint="since it started" dense />

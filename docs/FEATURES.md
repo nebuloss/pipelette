@@ -9,7 +9,7 @@ admin API is described by `GET /api/openapi.json` and, in brief, by
 ## The model in five lines
 
 - A **server** (`listener` in the API) is four choices: a **protocol**,
-  a **port** (and interface), a **terminal** (what its clients are) and
+  a **port** and interface (or several: one server on many addresses), a **terminal** (what its clients are) and
   an **application** (what runs behind). Servers and accounts live in
   the state database and change live from the admin UI or API: no
   restart.
@@ -31,12 +31,19 @@ admin API is described by `GET /api/openapi.json` and, in brief, by
 
 The New server dialog asks four steps, then an optional name; the
 server's Settings has the same four cards first, and its Overview shows
-them first, each with a Change leading to its card.
+them first, each with a Change (the protocol's: Settings) that opens the
+same section in a dialog, saved from there (Save restarts the server;
+a refusal stays in the dialog). Under them, the **Application settings**
+card lists the server's application and its settings not at their
+default ("Borders: ascii"), or "Defaults", or "No settings"; Edit opens
+them in a dialog. Both come from the application's manifest of options
+(EXTENDING.md, "An application"). While Settings holds unsaved changes,
+the Overview's buttons lead there instead.
 
 | Choice | In the UI | Stored as |
 |---|---|---|
 | Protocol | picker by group, transport (TCP, TLS) beside it; kept once made | `proto`, `transport` |
-| Port | port and interface, checked live (below) | `addr` |
+| Port | one row per address, port and interface, each checked live (below); "Add an address" for another | `addrs` (`addr` is the first) |
 | Terminal | the client's terminal type (with the type for clients that do not say), a fixed type, or IBM 3270 / IBM 5250 displays (telnet), with the EBCDIC code page; in Settings the host character set too | `term`, `term_force`; telnet `options.ibm` (`"3270"`, `"5250"`; default `"auto"`) and `options.code_page`; `charset` |
 | Application | picker by group; on IBM displays only the form applications (the forms); "the account's choice" where the protocol has accounts | `backend`, `backend_options` (absent: the account's) |
 
@@ -59,15 +66,30 @@ protocol's Advanced settings.
 | `socks`, `httpconnect` | 1080, 3128 | Proxies to pipelette's own servers: the port the client asks for picks the server, whatever the host. To test a client's proxy settings. |
 | `echo`, `discard`, `chargen`, `daytime`, `time` | 7007, 9009, 1919, 1313, 3737 | RFC 862-868 small services, no sessions. |
 
+**Several addresses.** A server listens on every address it has, at
+once: 2323 on all interfaces and 23 on loopback, or 2323 on one
+interface's address and 2424 on another's. Same accounts, same
+max_conns (counted over all), same sessions (Sessions says which address
+each came in on); a proxy reaches it by any of its ports. Two addresses
+of one server may not overlap (the same port on the same interface, or
+one of them on every interface). One that cannot open (in use, below
+1024 without the right) leaves the server **partly running** on the
+others: its state is `partial`, `listening` gives each address's `bound`
+or `error`, the Overview's Status lists those not open. A server on none
+is failed. In the API, `"addrs":[":2323","127.0.0.1:23"]`; a client that
+sends only `addr` gets that one address; `addr` with `addrs` must be
+its first.
+
 **Choosing a port.** The servers list is sorted by port, each row led by
-its port. While a port is typed (New server, a server's Settings), the
+its ports. While a port is typed (New server, a server's Settings), the
 UI checks it before Save: it says when the port is already used, by which
 server (a link) or by another program on the host, when a server
 switched off is set on it, or when it cannot be opened (no right to a
 port below 1024), offers "Use <port>" with the next free one, and lists
 the ports taken within 10 of it. The API is
 `GET /api/ports/check?addr=:2323[&listener={id}][&proto=telnet]`:
-`{free, servers, host, error, suggestion, taken}`. It tests the host by
+`{free, servers, host, error, suggestion, taken}`, one address at a time
+(every address of `listener` is its own). It tests the host by
 listening on the address and closing at once. Save still refuses or
 reports a busy address as before.
 

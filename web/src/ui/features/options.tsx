@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { OFF_HINT, type Catalog, type Extension } from '../domain/catalog'
 import type { DraftValue, OptionField, OptionsModel } from '../domain/options'
 import { useCatalog } from '../catalog'
-import { Checkbox, ChoiceCards, Chip, Field, Muted, Note, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
+import { Checkbox, ChoiceCards, Chip, Field, Muted, Note, Overline, Select, Stack, Switch, TextArea, tile, type SelectOption } from '../primitives'
 
 /**
  * The form of an extension's options, drawn from its fields (OptionsModel):
@@ -58,7 +58,16 @@ export function OptionsForm({
           Stored settings this extension no longer has are left out when saved: {model.dropped.join(', ')}.
         </Note>
       )}
-      {basic.map(input)}
+      {sectioned(basic).map(([title, fields], i) =>
+        title === '' ? (
+          fields.map(input)
+        ) : (
+          <section key={`section-${i}`} aria-label={title} className={`flex flex-col gap-4 ${i > 0 ? 'mt-2' : ''}`}>
+            <Overline as="h3">{title}</Overline>
+            {fields.map(input)}
+          </section>
+        ),
+      )}
       {advanced.length > 0 && (
         <div>
           <button
@@ -85,6 +94,17 @@ export function OptionsForm({
       )}
     </Stack>
   )
+}
+
+/** Fields in their order, grouped by section (plugin.Field.Section): [heading, fields], '' for the unnamed group. */
+function sectioned(fields: OptionField[]): [string, OptionField[]][] {
+  const out: [string, OptionField[]][] = []
+  for (const f of fields) {
+    const last = out[out.length - 1]
+    if (last !== undefined && last[0] === f.section) last[1].push(f)
+    else out.push([f.section, [f]])
+  }
+  return out
 }
 
 /** Under a field: its help, its default, or what is wrong with it. */

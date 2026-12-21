@@ -31,7 +31,8 @@ export default function Overview() {
   const overview = useLoader((signal) => api.status.overview(signal), { every: POLL_MS })
   const servers = useLoader((signal) => api.servers.list(signal), { every: POLL_MS })
   const o = overview.data
-  const failed = (servers.data ?? []).map((v) => new Server(v)).filter((s) => s.failed)
+  // Partly running ones too: an address of theirs is not listening.
+  const failed = (servers.data ?? []).map((v) => new Server(v)).filter((s) => s.failed || s.view.state === 'partial')
 
   return (
     <Page>
@@ -41,7 +42,10 @@ export default function Overview() {
           <Loading />
         ) : (
           <StatGrid columns={4}>
-            <Stat label="Servers running" value={o.running} hint={`of ${o.listeners}`} tone={o.running > 0 ? 'ok' : undefined} />
+            <Stat
+              label="Servers running"
+              value={o.running}
+              hint={`of ${o.listeners}${(o.partial ?? 0) > 0 ? `, ${o.partial} partly` : ''}`} tone={o.running > 0 ? 'ok' : undefined} />
             <Stat label="Failed" value={o.failed} hint="should run and do not" tone={o.failed > 0 ? 'error' : undefined} />
             <Stat label="Switched off" value={o.disabled} />
             <Stat label="Open connections" value={o.conns} hint={`${o.sessions} live session${o.sessions === 1 ? '' : 's'}`} />
@@ -55,7 +59,10 @@ export default function Overview() {
       {o !== null && o.process !== undefined && <HealthCard p={o.process} />}
 
       {failed.length > 0 && (
-        <Card title="Failed servers" info={<p>Stored and switched on, but not listening. Open one to see why and fix it.</p>}>
+        <Card
+          title="Failed servers"
+          info={<p>Stored and switched on, but not listening, or not on all their addresses. Open one to see why and fix it.</p>}
+        >
           <Stack gap={2} as="ul">
             {failed.map((s) => (
               <li key={s.id} className={`${tile} px-4 py-3`}>
@@ -65,6 +72,7 @@ export default function Overview() {
                   </AppLink>
                   <span className="text-xs text-on-surface-variant">
                     {catalog.protocolTitle(s.view.proto)} · {s.where}
+                    {s.failed ? '' : ' · partly running'}
                   </span>
                 </div>
                 <p className="m-0 mt-1 font-mono text-xs break-words text-error">{s.view.error}</p>

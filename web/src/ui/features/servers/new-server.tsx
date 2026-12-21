@@ -87,7 +87,7 @@ export function NewServer({ onClose }: { onClose: () => void }) {
           <div>
             <Field label="Name (optional)" value={p.name} onChange={(name) => setDraft(draft.with({ name }))} />
             <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-              {p.name.trim() === '' && draft.proto !== '' && p.port !== ''
+              {p.name.trim() === '' && draft.proto !== '' && draft.address.port !== ''
                 ? `Empty: ${draft.defaultName}.`
                 : 'How logs and this page call it. No spaces.'}
             </p>

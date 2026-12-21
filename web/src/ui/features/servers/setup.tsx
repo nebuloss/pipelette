@@ -4,7 +4,8 @@ import type { NetInterface } from '../../../api/types'
 import { useCatalog } from '../../catalog'
 import { KIND, type Catalog } from '../../domain/catalog'
 import { LandingMenu, blockTerminalFilter, type LandingNone } from '../../domain/landing'
-import { SERVER_DEFAULTS, ServerDraft, type Server } from '../../domain/server'
+import { Address } from '../../domain/address'
+import { SERVER_DEFAULTS, ServerDraft, type AddrRow, type Server } from '../../domain/server'
 import {
   CODE_PAGE_OPTION,
   CODE_PAGES,
@@ -24,9 +25,9 @@ import { PortStatus, usePortCheck } from './port-check'
  * A server is four choices, in this order: its protocol, its port, its
  * terminal (what its clients are) and its application (what runs behind).
  * The New server dialog asks them as four steps; the server's Settings
- * edits them in the same order, and its Overview shows them first, read
- * only, each with a Change leading to its section in Settings (the ids
- * below).
+ * edits them in the same order, and its Overview shows them first, each
+ * with a Change opening the same section in a dialog (setup-dialog.tsx;
+ * the ids below are Settings' anchors).
  */
 export const SETUP_SECTION = {
   protocol: 'protocol',
@@ -34,6 +35,9 @@ export const SETUP_SECTION = {
   terminal: 'terminal',
   application: 'application',
 } as const
+
+/** One of the four choices, by its section id. */
+export type SetupSection = (typeof SETUP_SECTION)[keyof typeof SETUP_SECTION]
 
 /** What the application '' means on a server: each account's own, or the default where there are no accounts. */
 export function serverNone(catalog: Catalog, proto: string): LandingNone {
@@ -75,10 +79,16 @@ function runsSessions(catalog: Catalog, draft: ServerDraft): boolean {
   return p === undefined || p.runsEmulation
 }
 
+/** The server as saved, for the Port step: its own ports are not taken from its point of view. */
+export type StoredAddrs = { uid: string; addrs: readonly string[] }
+
 /**
- * The Port step: the port (the protocol's usual one until typed) and the
- * interface, checked live as it is typed (usePortCheck). `stored`: the
- * server as saved, whose own port is not taken from its point of view.
+ * The Port step: the server's addresses, one row each (the port, the
+ * protocol's usual one until typed, and the interface), checked live as
+ * they are typed (usePortCheck, a check per row). A server may listen on
+ * several: "Add an address" adds a row, each but the last can go. Rows of
+ * one server that overlap are flagged here; the check of another server's
+ * ports leaves the server's own out. `stored`: the server as saved.
  */
 export function PortFields({
   catalog,
@@ -89,49 +99,116 @@ export function PortFields({
   catalog: Catalog
   draft: ServerDraft
   onChange: (d: ServerDraft) => void
-  stored?: { uid: string; addr: string }
+  stored?: StoredAddrs
 }) {
   const interfaces = useLoader((signal) => api.status.interfaces(signal)).data ?? []
-  const p = draft.plain
-  const addr = draft.address
+  const rows = draft.plain.addrs
+  const overlaps = draft.overlaps
+  const many = rows.length > 1
+  return (
+    <Stack gap={4}>
+      {rows.map((_, i) => (
+        <AddrRowFields
+          key={i}
+          index={i}
+          many={many}
+          catalog={catalog}
+          draft={draft}
+          onChange={onChange}
+          stored={stored}
+          interfaces={interfaces}
+          overlaps={overlaps[i] ?? -1}
+        />
+      ))}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button variant="text" size="sm" icon="add" onClick={() => onChange(draft.addAddr())}>
+          Add an address
+        </Button>
+        <span className="text-xs text-on-surface-variant">
+          {many
+            ? 'It listens on all of them at once: the same server, accounts and connections.'
+            : 'Another port, or another interface: 2323 everywhere and 23 on loopback, say.'}
+        </span>
+      </div>
+    </Stack>
+  )
+}
+
+/** One address of the Port step: port, interface, what the check says, and Remove when there are several. */
+function AddrRowFields({
+  index: i,
+  many,
+  catalog,
+  draft,
+  onChange,
+  stored,
+  interfaces,
+  overlaps,
+}: {
+  index: number
+  many: boolean
+  catalog: Catalog
+  draft: ServerDraft
+  onChange: (d: ServerDraft) => void
+  stored?: StoredAddrs
+  interfaces: NetInterface[]
+  /** The earlier row it overlaps, or -1. */
+  overlaps: number
+}) {
+  const row = draft.plain.addrs[i] ?? { host: '', port: '' }
+  const addr = draft.addresses[i] ?? new Address('', '')
   const port = usePortCheck(addr, stored?.uid, draft.proto)
-  const addrProblem = p.port === '' || stored === undefined ? '' : addr.problem()
+  const addrProblem = row.port === '' || stored === undefined ? '' : addr.problem()
   const chosen = draft.protocol(catalog)
+  const set = (patch: Partial<AddrRow>) => onChange(draft.withAddr(i, patch))
   return (
     <Stack gap={3}>
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <div className="w-full sm:w-36">
-          <Field label="Port" type="number" value={p.port} onChange={(port) => onChange(draft.with({ port }))} />
+          <Field label={many ? `Port ${i + 1}` : 'Port'} type="number" value={row.port} onChange={(port) => set({ port })} />
         </div>
         <div className="min-w-0 flex-1 basis-48">
           <Select
             label="Interface"
-            value={p.host}
-            options={interfaceOptions(interfaces, p.host)}
-            onChange={(host) => onChange(draft.with({ host }))}
+            value={row.host}
+            options={interfaceOptions(interfaces, row.host)}
+            onChange={(host) => set({ host })}
           />
         </div>
+        {many && (
+          <Button variant="text" size="sm" tone="error" onClick={() => onChange(draft.removeAddr(i))}>
+            Remove
+          </Button>
+        )}
       </div>
       <p className="m-0 px-1 text-xs text-on-surface-variant">
-        {chosen !== undefined && chosen.usualPort !== '' && p.port === chosen.usualPort
-          ? `Port ${p.port}: ${chosen.title}'s usual test port here. `
+        {chosen !== undefined && chosen.usualPort !== '' && row.port === chosen.usualPort
+          ? `Port ${row.port}: ${chosen.title}'s usual test port here. `
           : ''}
         {addr.allInterfaces
           ? 'All interfaces: reachable from outside.'
-          : isLoopback(interfaces, p.host)
+          : isLoopback(interfaces, row.host)
             ? 'Loopback: reachable from this machine only.'
             : 'Only through this interface.'}
       </p>
       {addrProblem !== '' && <Note tone="error">{addrProblem}</Note>}
-      <PortStatus
-        report={port}
-        onUse={(n) => onChange(draft.with({ port: n }))}
-        own={stored !== undefined && addr.toString() === stored.addr}
-      />
+      {overlaps >= 0 && (
+        <Note tone="error">
+          Overlaps address {overlaps + 1}: the same port on the same interface (or one of them on every interface). Choose
+          another port or interface.
+        </Note>
+      )}
+      {overlaps < 0 && (
+        <PortStatus
+          report={port}
+          onUse={(n) => set({ port: n })}
+          own={stored !== undefined && stored.addrs.includes(addr.toString())}
+        />
+      )}
       {addr.privileged && (port === null || port.error === '') && (
         <Note>
           Port {addr.port} is below 1024: pipelette opens it only with the right to (root, or CAP_NET_BIND_SERVICE).
-          Without, the server is saved and shows why it did not open.
+          Without, {many ? 'the server runs on its other addresses and shows why this one did not open' : 'the server is saved and shows why it did not open'}.
         </Note>
       )}
     </Stack>
@@ -350,25 +427,34 @@ export function ApplicationFields({
 
 /**
  * The Overview's first card: the four choices, read only, each with a
- * Change opening its section in Settings (the protocol is kept: its
- * settings are there).
+ * button opening it in a dialog (`onEdit`, SetupDialog; the protocol is
+ * kept, so its button opens its settings). Without `onEdit` (Settings
+ * holds unsaved changes) the buttons lead to the section in Settings.
  */
-export function ServerSetupCard({ server }: { server: Server }) {
+export function ServerSetupCard({ server, onEdit }: { server: Server; onEdit?: (section: SetupSection) => void }) {
   const catalog = useCatalog()
   const v = server.view
   const draft = ServerDraft.of(v, catalog)
   const proto = catalog.extension(KIND.protocol, v.proto)
   const runs = proto === undefined || proto.runsEmulation
   const e = server.endpoint
-  const itf = e.address.interfaceLabel
-  const go = (section: string) => () => navigate(`${serverHref(server.uid, 'settings')}#${section}`)
+  const eps = server.endpoints
+  const go = (section: SetupSection) => () =>
+    onEdit !== undefined ? onEdit(section) : navigate(`${serverHref(server.uid, 'settings')}#${section}`)
 
   const terminal = runs ? new ServerTerminalMenu(catalog, draft) : undefined
   const term = terminal?.summary
   const none = serverNone(catalog, v.proto)
   const landing = new LandingMenu(catalog, draft.backend, none, v.proto).chosen
-  const changes = draft.backend !== '' ? draft.backendOptions.changes : []
   const notSessions = `${proto?.title ?? v.proto} connections are not terminal sessions`
+  const where = (ep: (typeof eps)[number]) => {
+    const itf = ep.address.interfaceLabel
+    return `${itf.title}${itf.hint !== '' ? ` (${itf.hint})` : ''}`
+  }
+  const portLine =
+    eps.length === 1
+      ? `${where(eps[0] ?? { address: e.address, configured: '', live: false, error: '' })} · ${e.live ? 'bound' : 'configured'}`
+      : eps.map((ep) => `${ep.address.port}: ${where(ep)}${ep.error !== '' ? ', not open' : ''}`).join(' · ')
 
   return (
     <Card title="Setup">
@@ -381,9 +467,9 @@ export function ServerSetupCard({ server }: { server: Server }) {
           onAction={go(SETUP_SECTION.protocol)}
         />
         <SetupTile
-          label="Port"
-          title={<span className="font-mono">{e.address.port}</span>}
-          line={`${itf.title}${itf.hint !== '' ? ` (${itf.hint})` : ''} · ${e.live ? 'bound' : 'configured'}`}
+          label={eps.length > 1 ? 'Ports' : 'Port'}
+          title={<span className="font-mono">{eps.map((ep) => ep.address.port).join(', ')}</span>}
+          line={portLine}
           onAction={go(SETUP_SECTION.port)}
         />
         {term !== undefined ? (
@@ -404,13 +490,7 @@ export function ServerSetupCard({ server }: { server: Server }) {
           <SetupTile
             label="Application"
             title={draft.backend === '' ? none.label : (landing?.title ?? draft.backend)}
-            line={
-              draft.backend === ''
-                ? sentence(none.hint)
-                : `${landing?.summary ?? 'Not built into this pipelette'}${
-                    changes.length > 0 ? ` · ${changes.map(([l, x]) => `${l}: ${x}`).join(' · ')}` : ''
-                  }`
-            }
+            line={draft.backend === '' ? sentence(none.hint) : (landing?.summary ?? 'Not built into this pipelette')}
             onAction={go(SETUP_SECTION.application)}
             note={landing?.ext.off === true ? <OffNote landing={landing} /> : undefined}
           />

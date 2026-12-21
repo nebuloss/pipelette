@@ -48,7 +48,7 @@ export function ProxyCard({ server: s }: { server: Server }) {
           A client set to use this proxy asks for a host and a port; pipelette connects it to its own server on that port,
           whatever the host. Nothing outside pipelette is reached.
         </p>
-        {s.view.state !== 'running' && <Muted>This proxy is not running: nothing goes through it until it is switched on.</Muted>}
+        {!s.running && <Muted>This proxy is not running: nothing goes through it until it is switched on.</Muted>}
 
         <Section title="Reachable through it">
           {data === null ? (
@@ -58,7 +58,7 @@ export function ProxyCard({ server: s }: { server: Server }) {
           ) : (
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {targets.map((t) => (
-                <TargetRow key={t.server.id} target={t} />
+                <TargetRow key={`${t.server.id}:${t.port}`} target={t} />
               ))}
             </ul>
           )}

@@ -14,7 +14,10 @@ export interface Overview {
   /** When this pipelette started (ISO time). */
   started: string
   listeners: number
+  /** Running, partly running ones included. */
   running: number
+  /** Running on some of their addresses only. */
+  partial?: number
   failed: number
   disabled: number
   /** Connections open now, over every server. */
@@ -78,6 +81,10 @@ export interface FieldSpec {
   /** What the extension uses when the field is absent. */
   default?: unknown
   advanced?: boolean
+  /** The heading it is listed under in the settings form; absent: the first, unnamed group. */
+  section?: string
+  /** Its name in a summary ("Borders: ascii"); absent: label. */
+  short?: string
   /** Shown only when every named field has this value. */
   show_if?: Record<string, unknown>
   /**
@@ -306,7 +313,18 @@ export interface TerminalFamilyInfo {
 /** A JSON object of an extension's options, as stored. */
 export type Options = Record<string, unknown>
 
-export type ListenerState = 'running' | 'failed' | 'disabled'
+/** partial: running on some of its addresses only (listening says which). */
+export type ListenerState = 'running' | 'partial' | 'failed' | 'disabled'
+
+/** One address of a server while it is enabled (server.AddrStatus). */
+export interface AddrStatus {
+  /** As configured. */
+  addr: string
+  /** As bound (the port chosen for :0); absent when not open. */
+  bound?: string
+  /** Why it does not accept connections. */
+  error?: string
+}
 
 /** What is sent to create or replace a listener (model.Listener). */
 export interface ListenerBody {
@@ -317,7 +335,10 @@ export interface ListenerBody {
   options?: Options
   transport?: string
   transport_options?: Options
+  /** The first of addrs. */
   addr: string
+  /** Every address it listens on, host:port each. */
+  addrs: string[]
   backend?: string
   backend_options?: Options
   term?: string
@@ -339,7 +360,10 @@ export interface ListenerView {
   options?: Options
   transport: string
   transport_options?: Options
+  /** The first of addrs. */
   addr: string
+  /** Every address it listens on, host:port each; absent from an old server: [addr]. */
+  addrs?: string[]
   backend?: string
   backend_options?: Options
   term: string
@@ -350,8 +374,10 @@ export interface ListenerView {
   state: ListenerState
   /** Why it is not running when it should be. */
   error?: string
-  /** The address actually bound. */
+  /** The first address actually bound. */
   bound?: string
+  /** Each address while it is enabled, in the order of addrs. */
+  listening?: AddrStatus[]
   /** Since when it has been running (ISO time). */
   since?: string
   /** Connections open now. */
@@ -501,6 +527,8 @@ export interface LiveSession {
   protocol: string
   user?: string
   remote: string
+  /** The server's address it came in on. */
+  local?: string
   term?: string
   /** What the client asked for, when the server forces its own or it differs. */
   requested_term?: string

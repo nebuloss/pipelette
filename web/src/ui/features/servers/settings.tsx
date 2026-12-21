@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, type ListenerView } from '../../../api/client'
 import type { Catalog } from '../../domain/catalog'
-import { ServerDraft, listeningLabel, type Server } from '../../domain/server'
+import { Server, ServerDraft } from '../../domain/server'
 import { useAction } from '../../hooks'
 import { navigate, pathOf } from '../../route'
 import { Banner, Button, DangerZone, ErrorBanner, UnsavedBar, useConfirm } from '../../primitives'
@@ -141,7 +141,7 @@ export function ServerSettings({
           onChange={edit.setDraft}
           catalog={catalog}
           accounts={accounts}
-          stored={{ uid: server.uid, addr: data.addr }}
+          stored={{ uid: server.uid, addrs: server.addrs }}
         />
         <ErrorBanner error={error} />
         {dirty && (
@@ -170,11 +170,19 @@ export function ServerSettings({
   )
 }
 
-/** What a save came to: running again, or stored but not open. */
-function SavedBanner({ view }: { view: ListenerView }) {
+/** What a save came to: running again (on all its addresses or some), or stored but not open. */
+export function SavedBanner({ view }: { view: ListenerView }) {
   if (view.state === 'failed') {
     return <Banner tone="warn">Saved, but it did not open: {view.error}</Banner>
   }
   if (view.state === 'disabled') return <Banner>Saved. It is switched off.</Banner>
-  return <Banner tone="ok">Saved and restarted: listening on {listeningLabel(view.bound ?? view.addr)}.</Banner>
+  const where = new Server(view).where
+  if (view.state === 'partial') {
+    return (
+      <Banner tone="warn">
+        Saved and restarted, but not on every address: {view.error}. Listening on {where}.
+      </Banner>
+    )
+  }
+  return <Banner tone="ok">Saved and restarted: listening on {where}.</Banner>
 }

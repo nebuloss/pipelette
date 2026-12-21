@@ -97,7 +97,7 @@ function ExtensionRow({ ext, stops }: { ext: Extension; stops: boolean }) {
               <ul className="m-0 list-disc pl-5">
                 {running.map((s) => (
                   <li key={s.id}>
-                    <span className="font-medium text-on-surface">{s.name}</span> <span className="font-mono text-xs">{s.addr}</span>
+                    <span className="font-medium text-on-surface">{s.name}</span> <span className="font-mono text-xs">{(s.addrs ?? [s.addr]).join(", ")}</span>
                     {s.conns > 0 && ` · ${s.conns} open now`}
                   </li>
                 ))}

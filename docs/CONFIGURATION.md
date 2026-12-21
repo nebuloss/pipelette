@@ -80,13 +80,16 @@ In the admin UI, **Servers**. Each has a type (the protocol) and its
 settings; saving restarts that server alone, closing its open
 connections. A server whose address cannot be bound (in use, or a port
 below 1024 without the capability) is kept, shown as failed with the
-reason, and retried when it is saved again or at the next start.
+reason, and retried when it is saved again or at the next start. A
+server on several addresses runs on those that open: partly running
+(`partial`), the others' reasons shown.
 
 | Field | API field | Meaning |
 |---|---|---|
 | Name | `name` | shown in logs; default `<proto>@<addr>` |
 | Type | `proto` | the protocol: see below, or `pipelette list` |
-| Host, Port | `addr` | `host:port`; an empty host (`:23`) listens on every address |
+| Ports (interface, port) | `addrs` | every `host:port` it listens on, at once; an empty host (`:23`) listens on every address; no two may overlap |
+| | `addr` | the first of `addrs`; sent alone, the one address |
 | Enabled | `enabled` | a disabled server is kept but closed |
 | Settings | `options` | the protocol's options (below) |
 | Backend | `backend`, `backend_options` | forces a backend for everyone on this server; otherwise each account's own |

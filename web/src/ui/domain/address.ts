@@ -21,7 +21,7 @@ export class Address {
   }
 
   get allInterfaces(): boolean {
-    return this.host === '' || this.host === '0.0.0.0' || this.host === '::'
+    return this.host === '' || this.host === '0.0.0.0' || this.host === '::' || this.host === '[::]'
   }
 
   /** The port as a number, or NaN when it is not one. */
@@ -48,6 +48,23 @@ export class Address {
     const host = this.host.trim()
     const h = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
     return `${h}:${this.port.trim()}`
+  }
+
+  /**
+   * Whether two addresses of one server would clash (model.AddrsOverlap):
+   * the same port, not 0, on the same host or either on every interface.
+   * Hosts are compared as written, localhost as both loopbacks.
+   */
+  overlaps(other: Address): boolean {
+    const p = this.portNumber
+    if (Number.isNaN(p) || p === 0 || p !== other.portNumber) return false
+    if (this.allInterfaces || other.allInterfaces) return true
+    const norm = (h: string) => {
+      const x = h.trim().toLowerCase().replace(/^\[|\]$/g, '')
+      return x === 'localhost' ? ['127.0.0.1', '::1'] : [x === '0:0:0:0:0:0:0:1' ? '::1' : x]
+    }
+    const a = norm(this.host)
+    return norm(other.host).some((h) => a.includes(h))
   }
 
   /** Bound to the loopback interface only: reachable from this machine alone. */

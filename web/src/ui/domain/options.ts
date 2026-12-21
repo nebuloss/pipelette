@@ -51,6 +51,16 @@ export class OptionField {
     return this.spec.advanced === true
   }
 
+  /** The heading it is listed under (plugin.Field.Section); '' for the first, unnamed group. */
+  get section(): string {
+    return this.spec.section ?? ''
+  }
+
+  /** Its name in a summary: short, else its label. */
+  get short(): string {
+    return this.spec.short ?? this.label
+  }
+
   get hasDefault(): boolean {
     return this.spec.default !== undefined && this.spec.default !== null
   }
@@ -304,11 +314,16 @@ export class OptionsModel {
   }
 
   /**
-   * The fields that differ from their default, as label and value said
-   * shortly ("Banner: off"): what a summary lists of the settings.
+   * The fields that differ from their default, by their short name and
+   * value said shortly ("Borders: ascii", a choice by its title): what a
+   * summary lists of the settings.
    */
   get changes(): [string, string][] {
-    return Object.entries(this.toWire() ?? {}).map(([name, v]) => [this.field(name)?.label ?? name, sayValue(v)])
+    return Object.entries(this.toWire() ?? {}).map(([name, v]) => {
+      const f = this.field(name)
+      const said = f !== undefined && f.choiceInfo.length > 0 ? f.valueTitle(v) : sayValue(v)
+      return [f?.short ?? name, said]
+    })
   }
 }
 

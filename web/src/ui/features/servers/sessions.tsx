@@ -97,7 +97,7 @@ export function SessionsCard({ server, accounts }: { server: Server; accounts: A
   })
   const catalog = useCatalog()
   const [adding, setAdding] = useState(false)
-  const running = server.view.state === 'running'
+  const running = server.running
   // The catalog says which protocols the admin terminal opens (server.terminal).
   const terminal = catalog.extension(KIND.protocol, server.view.proto)?.opensTerminal === true
   return (
@@ -180,6 +180,8 @@ function SessionRow({ server, session: s, onChanged }: { server: Server; session
         subtitle={[
           s.term ? `${s.term}${s.requested_term && s.requested_term !== s.term ? ` (asked ${s.requested_term})` : ''}` : '',
           `${s.cols}×${s.rows}`,
+          // Which of its addresses it came in on, when it has several.
+          server.addrs.length > 1 && !admin && s.local !== undefined && s.local !== '' ? `on ${s.local}` : '',
           charsetFact(catalog, s),
           `since ${ago(s.started)}`,
           s.id !== 0 ? `#${s.id}` : '',

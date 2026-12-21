@@ -56,7 +56,8 @@ export class Server {
       options: v.options,
       transport: v.transport,
       transport_options: v.transport_options,
-      addr: v.addr,
+      addr: this.addrs[0] ?? v.addr,
+      addrs: this.addrs,
       backend: v.backend,
       backend_options: v.backend_options,
       term: v.term,
@@ -97,34 +98,58 @@ export class Server {
     }
   }
 
+  /** Every address it is set to listen on, in order. */
+  get addrs(): string[] {
+    const a = this.view.addrs
+    return a !== undefined && a.length > 0 ? a : [this.view.addr]
+  }
+
+  /** Its first address, as configured. */
   get address(): Address {
-    return Address.parse(this.view.addr)
+    return Address.parse(this.addrs[0] ?? '')
+  }
+
+  /** Accepting connections: running, on all its addresses or some. */
+  get running(): boolean {
+    return this.view.state === 'running' || this.view.state === 'partial'
   }
 
   /**
-   * Where it is served: the address bound while it runs (the port the
-   * system chose for port 0, the interface as bound), else the one
-   * configured; and its transport.
+   * Where it is served, one per address: the address bound while it runs
+   * (the port the system chose for port 0, the interface as bound), else
+   * the one configured, with why it is not open when it should be.
    */
+  get endpoints(): Endpoint[] {
+    const listening = this.view.listening ?? []
+    return this.addrs.map((a, i) => {
+      const st = listening[i]
+      const bound = this.running ? (st?.bound ?? (i === 0 && listening.length === 0 ? this.view.bound : undefined)) : undefined
+      const live = bound !== undefined && bound !== ''
+      return { address: live ? Address.parse(bound) : Address.parse(a), configured: a, live, error: st?.error ?? '' }
+    })
+  }
+
+  /** Its first endpoint, and its transport. */
   get endpoint(): { address: Address; live: boolean; transport: string } {
-    const live = this.view.state === 'running' && (this.view.bound ?? '') !== ''
-    const address = live ? Address.parse(this.view.bound ?? '') : this.address
+    const e = this.endpoints[0] ?? { address: this.address, live: false }
     const t = this.view.transport
-    return { address, live, transport: t === 'tls' ? 'TLS' : t === 'tcp' || t === '' ? 'TCP' : t.toUpperCase() }
+    return { address: e.address, live: e.live, transport: t === 'tls' ? 'TLS' : t === 'tcp' || t === '' ? 'TCP' : t.toUpperCase() }
   }
 
   /**
-   * Where it can be reached: the bound address once running, else what is
-   * configured, the wildcards said (see listeningLabel).
+   * Where it can be reached: each bound address once running, else what
+   * is configured, the wildcards said (see listeningLabel).
    */
   get where(): string {
-    return listeningLabel(this.view.state === 'running' && this.view.bound !== undefined ? this.view.bound : this.view.addr)
+    return this.endpoints.map((e) => listeningLabel(e.address.toString())).join('; ')
   }
 
   get tone(): Tone {
     switch (this.view.state) {
       case 'running':
         return 'ok'
+      case 'partial':
+        return 'warn'
       case 'failed':
         return 'error'
       default:
@@ -136,6 +161,8 @@ export class Server {
     switch (this.view.state) {
       case 'running':
         return 'running'
+      case 'partial':
+        return 'partly running'
       case 'failed':
         return 'failed'
       default:
@@ -210,12 +237,27 @@ function loginField(catalog: Catalog, proto: string) {
   return catalog.extension(KIND.protocol, proto)?.info.options?.find((f) => f.name === LOGIN_OPTION && f.type === 'bool')
 }
 
+/** One address of a draft, as its row edits it: the interface's host ('' every one) and the port. */
+export type AddrRow = { host: string; port: string }
+
+/** Where a server is served, one address. */
+export interface Endpoint {
+  /** Bound once it runs, else as configured. */
+  address: Address
+  /** As configured. */
+  configured: string
+  /** Bound now. */
+  live: boolean
+  /** Why it does not accept connections; '' when it does, or is not meant to. */
+  error: string
+}
+
 /** The plain fields of a draft, the ones `with` changes. */
 type Plain = {
   name: string
   enabled: boolean
-  host: string
-  port: string
+  /** Its addresses, at least one. */
+  addrs: readonly AddrRow[]
   term: string
   /** term for every session, whatever the client asks for. */
   termForce: boolean
@@ -239,7 +281,7 @@ type Parts = {
  * A server being added or edited: an editable copy, immutable like the
  * options it holds, that knows what is wrong with it and what to send.
  *
- * The address is edited as a host and a port; each extension's options as
+ * Each address is edited as a host and a port; each extension's options as
  * its own OptionsModel. Changing an extension starts its options afresh:
  * another protocol's settings mean nothing to the new one.
  */
@@ -264,7 +306,7 @@ export class ServerDraft {
     const ts = catalog.on(KIND.transport)
     const transport = ts.find((t) => t.name === SERVER_DEFAULTS.transport)?.name ?? ts[0]?.name ?? ''
     return new ServerDraft(
-      { name: '', enabled: true, host: '', port: '', term: SERVER_DEFAULTS.term, termForce: false, charset: DEFAULT_CHARSET, maxConns: String(SERVER_DEFAULTS.maxConns) },
+      { name: '', enabled: true, addrs: [{ host: '', port: '' }], term: SERVER_DEFAULTS.term, termForce: false, charset: DEFAULT_CHARSET, maxConns: String(SERVER_DEFAULTS.maxConns) },
       proto,
       OptionsModel.from(catalog.extension(KIND.protocol, proto)?.info.options),
       transport,
@@ -276,14 +318,15 @@ export class ServerDraft {
 
   /** The draft of a stored server, as it is. */
   static of(v: ListenerView, catalog: Catalog): ServerDraft {
-    const addr = Address.parse(v.addr)
     const backend = v.backend ?? ''
     return new ServerDraft(
       {
         name: v.name,
         enabled: v.enabled,
-        host: addr.host,
-        port: addr.port,
+        addrs: new Server(v).addrs.map((a) => {
+          const p = Address.parse(a)
+          return { host: p.host, port: p.port }
+        }),
         term: v.term || SERVER_DEFAULTS.term,
         termForce: v.term_force === true,
         charset: v.charset || DEFAULT_CHARSET,
@@ -314,6 +357,22 @@ export class ServerDraft {
     return this.copy({ plain: { ...this.plain, ...patch } })
   }
 
+  /** Address i changed. */
+  withAddr(i: number, patch: Partial<AddrRow>): ServerDraft {
+    return this.with({ addrs: this.plain.addrs.map((a, j) => (j === i ? { ...a, ...patch } : a)) })
+  }
+
+  /** Another address: on the first one's interface, no port yet. */
+  addAddr(): ServerDraft {
+    return this.with({ addrs: [...this.plain.addrs, { host: this.plain.addrs[0]?.host ?? '', port: '' }] })
+  }
+
+  /** Address i taken out; the last one stays. */
+  removeAddr(i: number): ServerDraft {
+    if (this.plain.addrs.length <= 1) return this
+    return this.with({ addrs: this.plain.addrs.filter((_, j) => j !== i) })
+  }
+
   withProto(name: string, catalog: Catalog): ServerDraft {
     if (name === this.proto) return this
     return this.copy({ proto: name, protoOptions: OptionsModel.from(catalog.extension(KIND.protocol, name)?.info.options) })
@@ -328,8 +387,8 @@ export class ServerDraft {
     const before = this.protocol(catalog)
     const after = catalog.extension(KIND.protocol, name)
     let d = this.withProto(name, catalog)
-    const port = this.plain.port
-    if (port === '' || port === (before?.usualPort ?? '')) d = d.with({ port: after?.usualPort ?? '' })
+    const port = this.plain.addrs[0]?.port ?? ''
+    if (port === '' || port === (before?.usualPort ?? '')) d = d.withAddr(0, { port: after?.usualPort ?? '' })
     const startTerm = (p: Extension | undefined) => (p?.startTerm ?? '') || SERVER_DEFAULTS.term
     if (this.plain.term === startTerm(before)) d = d.with({ term: startTerm(after) })
     // A fixed type means nothing where the client never says its own.
@@ -432,8 +491,23 @@ export class ServerDraft {
     return this.copy({ transportOptions: o })
   }
 
+  /** Its addresses, in order. */
+  get addresses(): Address[] {
+    return this.plain.addrs.map((a) => new Address(a.host, a.port))
+  }
+
+  /** Its first address. */
   get address(): Address {
-    return new Address(this.plain.host, this.plain.port)
+    return this.addresses[0] ?? new Address('', '')
+  }
+
+  /**
+   * For each address, the earlier one it overlaps (its index), or -1: the
+   * server would fail to open the second.
+   */
+  get overlaps(): number[] {
+    const as = this.addresses
+    return as.map((a, i) => as.slice(0, i).findIndex((b) => a.problem() === '' && b.problem() === '' && a.overlaps(b)))
   }
 
   protocol(catalog: Catalog): Extension | undefined {
@@ -451,8 +525,14 @@ export class ServerDraft {
     if (this.proto === '') out.push('Choose a protocol.')
     const n = nameProblem(this.plain.name, { required: false })
     if (n !== '') out.push(n)
-    const a = this.address.problem()
-    if (a !== '') out.push(a)
+    const many = this.plain.addrs.length > 1
+    this.addresses.forEach((a, i) => {
+      const p = a.problem()
+      if (p !== '') out.push(many ? `Address ${i + 1}: ${p}` : p)
+    })
+    this.overlaps.forEach((j, i) => {
+      if (j >= 0) out.push(`Address ${i + 1} overlaps address ${j + 1}: the same port on the same interface.`)
+    })
     const m = this.plain.maxConns.trim()
     if (m !== '' && (!/^\d+$/.test(m) || Number(m) > 1_000_000)) {
       out.push('Max connections is a whole number, 0 or more.')
@@ -474,6 +554,7 @@ export class ServerDraft {
       transport: this.transport,
       transport_options: this.transportOptions.toWire(),
       addr: this.address.toString(),
+      addrs: this.addresses.map((a) => a.toString()),
       backend: this.backend === '' ? undefined : this.backend,
       backend_options: this.backend === '' ? undefined : this.backendOptions.toWire(),
       term: this.plain.term,
@@ -523,9 +604,9 @@ export interface ProxyTarget {
 export function proxyTargets(proxy: Server, all: readonly ListenerView[]): ProxyTarget[] {
   const out = all
     .filter((v) => v.id !== proxy.id)
-    .map((v) => {
+    .flatMap((v) => {
       const s = new Server(v)
-      return { server: s, port: s.endpoint.address.port, running: v.state === 'running' }
+      return s.endpoints.map((e) => ({ server: s, port: e.address.port, running: s.running && e.live }))
     })
   const num = (p: string) => (/^\d+$/.test(p) ? Number(p) : Number.MAX_SAFE_INTEGER)
   return out.sort((a, b) => Number(b.running) - Number(a.running) || num(a.port) - num(b.port) || a.server.name.localeCompare(b.server.name))

@@ -173,7 +173,8 @@ maturity (`experimental`, `stable`) and the JSON schema of its options.
 `pipelette list` prints all registries from that metadata, and the docs
 table is generated from it, so documentation cannot drift.
 
-Configuration stays generic: the core reads `proto`, `transport`, `addr`,
+Configuration stays generic: the core reads `proto`, `transport`, `addrs`
+(one or more addresses; `addr` the first),
 `backend`, `term` and passes the listener's `options` object, untouched, to
 the extension that owns it. An unknown name fails at start with the list
 of registered ones. The file carries `"version": 1` so the format can

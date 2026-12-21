@@ -246,6 +246,23 @@ replaced by the forms application (`model.FormBackend`) and the log
 says so. The backend only knows `*session.Session`; no protocol imports
 it.
 
+**Its settings: the manifest.** `res/options.json` is the application's
+settings manifest, and the only thing to write for its settings to
+appear in the admin UI: the server's Overview gets an **Application
+settings** card (the settings not at their default, each as its
+`short` name, else its `label`, and its value, a choice by its
+`choice_info` title) with Edit opening the form in a dialog; the
+Settings page, the New session dialog and each account's Application
+settings draw the same form (`OptionsForm`). Give a field a `section`
+("Terminal", "Formats") to group a long form under headings: a
+section's fields are consecutive, the unnamed group first, an advanced
+field has none (it is folded under Advanced). Give it a `short` (24
+characters at most) when its label is long for a summary line.
+`plugin.MustFields` checks both. An application without settings has
+no file: the card says "No settings" and offers no Edit; its
+`options_test.go` checks that it has no fields and refuses any option
+(`internal/backend/mpe`).
+
 **Tests:** the application through `plugintest.Start` with
 `Backend: "<name>"` and `Conn.ExpectScreen` (`Emulate` for the size and
 character set); `options_test.go`. The matrix runs it on every protocol
@@ -302,7 +319,7 @@ be built, and `pipelette check-config` catches mistakes in the database.
 
 **Describe them for the admin UI** in a `res/options.json` next to the
 code, a list of `plugin.Field` (name, label, type, help, default,
-choices, `advanced`, `show_if`, `choice_info`), embedded and passed as
+choices, `advanced`, `show_if`, `choice_info`, `section`, `short`), embedded and passed as
 `Options: plugin.MustFields(optionsJSON)` in the `Info`. The UI draws
 the settings form from it. Add an `options_test.go` calling
 `plugintest.CheckFields(t, info, Options{})`, which fails when the file
