@@ -41,10 +41,14 @@
   (`charset`, with `charset_missing`: characters sent as `?`).
 - Servers: GET /api/listeners; POST /api/listeners
   `{"name","proto","addr":":2323","enabled":true}`; PUT /api/listeners/{id}/enabled
-  `{"enabled":false}`; DELETE /api/listeners/{id}. Before choosing a
-  port: GET /api/ports/check?addr=:2323[&listener={id}][&proto=telnet]
-  says whether it is free, which server or the host holds it, a free
-  `suggestion` and the ports `taken` near it.
+  `{"enabled":false}`; DELETE /api/listeners/{id}. A server may listen on
+  several addresses at once: `"addrs":[":2323","127.0.0.1:23"]` (`addr`
+  is the first; sent alone, the one address). `state` `partial`: some
+  addresses did not open, `listening` says each one's `bound` or
+  `error`. Before choosing a port: GET
+  /api/ports/check?addr=:2323[&listener={id}][&proto=telnet] (one
+  address at a time) says whether it is free, which server or the host
+  holds it, a free `suggestion` and the ports `taken` near it.
 - Accounts of a server: GET|POST /api/listeners/{id}/accounts
   `{"name","password"}`; PUT /api/accounts/{id}; PUT /api/accounts/{id}/password.
   An account is a name and an optional password (and SSH keys on SSH):

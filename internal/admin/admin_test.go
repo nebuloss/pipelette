@@ -159,18 +159,24 @@ func TestCrossSiteRefused(t *testing.T) {
 }
 
 type listenerView struct {
-	ID           int64           `json:"id"`
-	UID          string          `json:"uid"`
-	Name         string          `json:"name"`
-	Enabled      bool            `json:"enabled"`
-	Proto        string          `json:"proto"`
-	Addr         string          `json:"addr"`
-	Options      json.RawMessage `json:"options"`
-	State        string          `json:"state"`
-	Error        string          `json:"error"`
-	Bound        string          `json:"bound"`
-	AccountsOnly bool            `json:"accounts_only"`
-	Accounts     []int64         `json:"accounts"`
+	ID        int64           `json:"id"`
+	UID       string          `json:"uid"`
+	Name      string          `json:"name"`
+	Enabled   bool            `json:"enabled"`
+	Proto     string          `json:"proto"`
+	Addr      string          `json:"addr"`
+	Addrs     []string        `json:"addrs"`
+	Options   json.RawMessage `json:"options"`
+	State     string          `json:"state"`
+	Error     string          `json:"error"`
+	Bound     string          `json:"bound"`
+	Listening []struct {
+		Addr  string `json:"addr"`
+		Bound string `json:"bound"`
+		Error string `json:"error"`
+	} `json:"listening"`
+	AccountsOnly bool    `json:"accounts_only"`
+	Accounts     []int64 `json:"accounts"`
 }
 
 func TestServerLifecycle(t *testing.T) {

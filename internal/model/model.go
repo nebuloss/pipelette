@@ -33,14 +33,14 @@ const (
 	DefaultMaxConns = 32
 )
 
-// Listener is one address and the extensions serving it.
+// Listener is a server: its addresses and the extensions serving them.
 type Listener struct {
 	// ID is the database key; 0 for a listener not stored yet.
 	ID int64 `json:"id"`
 	// UID is its stable public id (a UUID): the admin UI's URLs.
 	UID string `json:"uid"`
 	// Name identifies the listener in logs and in the admin UI; defaults
-	// to "<proto>@<addr>".
+	// to "<proto>@<addr>" (the first address).
 	Name string `json:"name"`
 	// Enabled listeners are open; a disabled one is kept but closed.
 	Enabled          bool            `json:"enabled"`
@@ -48,7 +48,12 @@ type Listener struct {
 	Options          json.RawMessage `json:"options,omitempty"`
 	Transport        string          `json:"transport"`
 	TransportOptions json.RawMessage `json:"transport_options,omitempty"`
-	Addr             string          `json:"addr"`
+	// Addrs are where it listens, "host:port" each (the host empty for
+	// every interface), all at once: 2323 on every interface and 23 on
+	// 127.0.0.1, say. Addr is the first, for the clients that know only
+	// one: given alone, it is the one address (normalAddrs).
+	Addr  string   `json:"addr"`
+	Addrs []string `json:"addrs"`
 	// Backend, when set, is used whatever the user's own backend is.
 	Backend        string          `json:"backend,omitempty"`
 	BackendOptions json.RawMessage `json:"backend_options,omitempty"`
@@ -67,7 +72,7 @@ type Listener struct {
 // Normalize fills in the defaults.
 func (l *Listener) Normalize() {
 	l.Name = strings.TrimSpace(l.Name)
-	l.Addr = strings.TrimSpace(l.Addr)
+	l.normalAddrs()
 	if l.Transport == "" {
 		l.Transport = DefaultTransport
 	}
@@ -99,8 +104,8 @@ func (l Listener) Validate() error {
 	if l.Proto == "" {
 		errs = append(errs, errors.New("proto is required"))
 	}
-	if l.Addr == "" {
-		errs = append(errs, errors.New("addr is required"))
+	if err := l.checkAddrs(); err != nil {
+		errs = append(errs, err)
 	}
 	if l.MaxConns < 0 {
 		errs = append(errs, errors.New("max_conns is negative"))

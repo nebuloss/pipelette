@@ -453,3 +453,35 @@ func TestMigrateAccountsNameAndPassword(t *testing.T) {
 		t.Errorf("guest column left: %d %v", n, err)
 	}
 }
+
+// A database of migration 014: each server's one address becomes its
+// list of one (015), and the list round-trips.
+func TestMigrateAddrs(t *testing.T) {
+	ctx := context.Background()
+	s := openAt(t, 14,
+		`INSERT INTO listeners (id, uid, name, enabled, proto, transport, addr, backend, backend_options, term, max_conns, options) VALUES
+			(1, 'u1', 'tn', 1, 'telnet', 'tcp', ':2323', '', '', 'vt100', 32, ''),
+			(2, 'u2', 'lo', 1, 'raw', 'tcp', '127.0.0.1:9000', '', '', 'vt100', 32, '')`)
+	for id, want := range map[int64]string{1: ":2323", 2: "127.0.0.1:9000"} {
+		l, err := s.Listener(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.Addr != want || len(l.Addrs) != 1 || l.Addrs[0] != want {
+			t.Errorf("listener %d: addr %q addrs %q, want %q", id, l.Addr, l.Addrs, want)
+		}
+	}
+	l, _ := s.Listener(ctx, 1)
+	l.Addrs = []string{":2323", "127.0.0.1:23"}
+	if err := s.UpdateListener(ctx, l); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Listener(ctx, 1)
+	if got.Addr != ":2323" || len(got.Addrs) != 2 || got.Addrs[1] != "127.0.0.1:23" {
+		t.Errorf("after update: addr %q addrs %q", got.Addr, got.Addrs)
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT count(*) FROM pragma_table_info('listeners') WHERE name = 'addr'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("addr column left: %d %v", n, err)
+	}
+}

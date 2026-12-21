@@ -69,7 +69,9 @@ type listener struct {
 	log       *slog.Logger
 	slots     chan struct{}
 
-	nl      net.Listener
+	// addrs are its addresses, in order, each with its net listener;
+	// all feed the one handler, slots and counts.
+	addrs   []*bound
 	ctx     context.Context
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup // the accept loop and every connection
@@ -77,7 +79,6 @@ type listener struct {
 	conns   atomic.Int64
 	total   atomic.Int64
 	refused atomic.Int64
-	failed  atomic.Pointer[string] // accept loop error, if it died
 
 	onConn func(Conn)
 	openMu sync.Mutex
@@ -93,6 +94,27 @@ type listener struct {
 	// through: the proxy listener a live session's connection came
 	// through, by session id; absent for a direct one.
 	through map[uint64]int64
+}
+
+// bound is one address of a listener: open, or why not.
+type bound struct {
+	addr string       // as configured
+	nl   net.Listener // nil: it did not open
+	err  atomic.Pointer[string]
+}
+
+// up: open and accepting.
+func (b *bound) up() bool { return b.nl != nil && b.err.Load() == nil }
+
+// main is the first address that opened: what Open returns, the admin
+// terminal's local address. Every listener started has one.
+func (l *listener) main() net.Listener {
+	for _, b := range l.addrs {
+		if b.nl != nil {
+			return b.nl
+		}
+	}
+	return nil
 }
 
 // Conn is one connection of a listener, for the connection log: who,
@@ -376,9 +398,11 @@ func (s *Server) runBackend(lc model.Listener) func(context.Context, *session.Se
 // ErrClosed is returned by Open once Shutdown has been called.
 var ErrClosed = errors.New("server is shut down")
 
-// Open starts a listener and returns its bound address. A listener of the
-// same name is closed first, with its connections; if the new one cannot
-// open, the old one is opened again and the error returned.
+// Open starts a listener on each of its addresses and returns the first
+// bound. A listener of the same name is closed first, with its
+// connections; if the new one opens on none of its addresses, the old one
+// is opened again and the error returned. One that opens on some only
+// runs there, the others' errors in its Status.
 func (s *Server) Open(lc model.Listener) (net.Addr, error) {
 	l, err := s.prepare(lc)
 	if err != nil {
@@ -414,23 +438,45 @@ func (s *Server) Open(lc model.Listener) (net.Addr, error) {
 		return nil, err
 	}
 	s.running[l.cfg.Name] = l
-	return l.nl.Addr(), nil
+	return l.main().Addr(), nil
 }
 
 func (s *Server) start(l *listener) error {
 	ctx, cancel := context.WithCancel(context.Background())
-	nl, err := l.transport(ctx, l.cfg.Addr, l.cfg.TransportOptions, plugin.TransportEnv{Log: l.log, StateDir: s.opt.StateDir})
-	if err != nil {
-		cancel()
-		return err
+	l.addrs = nil
+	var errs []error
+	for _, a := range l.cfg.AddrList() {
+		b := &bound{addr: a}
+		l.addrs = append(l.addrs, b)
+		nl, err := l.transport(ctx, a, l.cfg.TransportOptions, plugin.TransportEnv{Log: l.log, StateDir: s.opt.StateDir})
+		if err != nil {
+			msg := err.Error()
+			b.err.Store(&msg)
+			errs = append(errs, err)
+			continue
+		}
+		b.nl = nl
 	}
-	l.nl, l.ctx, l.cancel, l.since = nl, ctx, cancel, time.Now()
-	l.log.Info("Server is listening", "addr", nl.Addr().String(), "proto", l.cfg.Proto, "transport", l.cfg.Transport)
-	l.wg.Add(1)
-	go func() {
-		defer l.wg.Done()
-		l.accept(ctx)
-	}()
+	if l.main() == nil {
+		cancel()
+		if len(errs) == 0 {
+			return errors.New("no address to listen on")
+		}
+		return errors.Join(errs...)
+	}
+	l.ctx, l.cancel, l.since = ctx, cancel, time.Now()
+	for _, b := range l.addrs {
+		if b.nl == nil {
+			l.log.Error("Server could not listen on one of its addresses", "addr", b.addr, "err", *b.err.Load())
+			continue
+		}
+		l.log.Info("Server is listening", "addr", b.nl.Addr().String(), "proto", l.cfg.Proto, "transport", l.cfg.Transport)
+		l.wg.Add(1)
+		go func() {
+			defer l.wg.Done()
+			l.accept(ctx, b)
+		}()
+	}
 	return nil
 }
 
@@ -472,14 +518,26 @@ func (s *Server) Shutdown() {
 
 // Status is what the admin UI shows of a running listener.
 type Status struct {
-	Name string    `json:"name"`
+	Name string `json:"name"`
+	// Addr is the first address bound (Open's).
 	Addr string    `json:"addr"`
 	At   time.Time `json:"since"`
-	// Conns is open now; Total since it opened; Refused over max_conns.
+	// Conns is open now; Total since it opened; Refused over max_conns:
+	// every address together.
 	Conns   int64 `json:"conns"`
 	Total   int64 `json:"total"`
 	Refused int64 `json:"refused"`
-	// Error is set when the accept loop died.
+	// Addrs is each configured address, in order: where it is bound, or
+	// why it is not (it did not open, its accept loop died).
+	Addrs []AddrStatus `json:"addrs"`
+}
+
+// AddrStatus is one address of a running listener.
+type AddrStatus struct {
+	// Addr is as configured; Bound as bound (the port chosen for 0).
+	Addr  string `json:"addr"`
+	Bound string `json:"bound,omitempty"`
+	// Error: why it does not accept connections.
 	Error string `json:"error,omitempty"`
 }
 
@@ -488,10 +546,17 @@ func (s *Server) Running() []Status {
 	s.mu.Lock()
 	out := make([]Status, 0, len(s.running))
 	for _, l := range s.running {
-		st := Status{Name: l.Name(), Addr: l.nl.Addr().String(), At: l.since,
+		st := Status{Name: l.Name(), Addr: l.main().Addr().String(), At: l.since,
 			Conns: l.conns.Load(), Total: l.total.Load(), Refused: l.refused.Load()}
-		if e := l.failed.Load(); e != nil {
-			st.Error = *e
+		for _, b := range l.addrs {
+			as := AddrStatus{Addr: b.addr}
+			if b.nl != nil {
+				as.Bound = b.nl.Addr().String()
+			}
+			if e := b.err.Load(); e != nil {
+				as.Error = *e
+			}
+			st.Addrs = append(st.Addrs, as)
 		}
 		out = append(out, st)
 	}
@@ -500,7 +565,7 @@ func (s *Server) Running() []Status {
 	return out
 }
 
-// Addr returns a running listener's bound address.
+// Addr returns a running listener's first bound address.
 func (s *Server) Addr(name string) (net.Addr, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -508,20 +573,29 @@ func (s *Server) Addr(name string) (net.Addr, bool) {
 	if !ok {
 		return nil, false
 	}
-	return l.nl.Addr(), true
+	return l.main().Addr(), true
 }
 
 func (l *listener) stop() {
 	l.cancel()
-	l.nl.Close()
+	for _, b := range l.addrs {
+		if b.nl != nil {
+			b.nl.Close()
+		}
+	}
 	// Every connection is closed by its AfterFunc, which ends its session.
 	l.wg.Wait()
-	l.log.Info("Server stopped listening", "addr", l.nl.Addr().String())
+	for _, b := range l.addrs {
+		if b.nl != nil {
+			l.log.Info("Server stopped listening", "addr", b.nl.Addr().String())
+		}
+	}
 }
 
-func (l *listener) accept(ctx context.Context) {
+// accept serves one of its addresses until the listener stops.
+func (l *listener) accept(ctx context.Context, b *bound) {
 	for {
-		c, err := l.nl.Accept()
+		c, err := b.nl.Accept()
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -532,8 +606,8 @@ func (l *listener) accept(ctx context.Context) {
 				continue
 			}
 			msg := err.Error()
-			l.failed.Store(&msg)
-			l.log.Error("Server stopped accepting connections", "err", err)
+			b.err.Store(&msg)
+			l.log.Error("Server stopped accepting connections", "addr", b.addr, "err", err)
 			return
 		}
 		if !l.take(c) {
@@ -811,30 +885,40 @@ func (s *Server) Connect(name string, remote net.Addr) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	sc := &addrConn{Conn: srv, local: l.nl.Addr(), remote: remote}
+	sc := &addrConn{Conn: srv, local: l.main().Addr(), remote: remote}
 	if !l.take(sc) {
 		client.Close()
 		srv.Close()
 		return nil, ErrFull
 	}
 	go l.serve(l.ctx, sc)
-	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr()}, nil
+	return &addrConn{Conn: client, local: remote, remote: l.main().Addr()}, nil
 }
 
 // ErrNoServer: no running server listens on the port a proxy asked for.
 var ErrNoServer = errors.New("no pipelette server on that port")
 
 // Reach opens a connection inside the process to the running listener
-// bound on port, for a proxy (SOCKS, HTTP CONNECT) on listener from: the
-// tunnel ends at pipelette's own servers, never further. The connection
-// counts as the target's, with the client's address, not as an admin one.
+// bound on port (on any of its addresses), for a proxy (SOCKS, HTTP
+// CONNECT) on listener from: the tunnel ends at pipelette's own servers,
+// never further. The connection counts as the target's, with the
+// client's address, not as an admin one.
 func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Conn, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var l *listener
+	var nl net.Listener
 	for _, r := range s.running {
-		if a, ok := r.nl.Addr().(*net.TCPAddr); ok && a.Port == port && r != from && r.ctx.Err() == nil {
-			l = r
+		if r == from || r.ctx.Err() != nil {
+			continue
+		}
+		for _, b := range r.addrs {
+			if a, ok := addrOf(b); ok && a.Port == port {
+				l, nl = r, b.nl
+				break
+			}
+		}
+		if l != nil {
 			break
 		}
 	}
@@ -845,7 +929,7 @@ func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Co
 	if err != nil {
 		return nil, "", err
 	}
-	sc := &addrConn{Conn: srv, local: reachedAt(local, l.nl.Addr()), remote: remote, proxied: true}
+	sc := &addrConn{Conn: srv, local: reachedAt(local, nl.Addr()), remote: remote, proxied: true}
 	if from != nil {
 		sc.proxy = from.cfg.ID
 	}
@@ -855,7 +939,7 @@ func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Co
 		return nil, "", ErrFull
 	}
 	var served net.Conn = sc
-	if w, ok := l.nl.(plugin.Wrapper); ok {
+	if w, ok := nl.(plugin.Wrapper); ok {
 		// The tunnel's client speaks what a direct one does: TLS on a
 		// TLS listener.
 		served = w.Wrap(sc)
@@ -864,7 +948,16 @@ func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Co
 	if from != nil {
 		from.reached(remote, l.cfg.ID)
 	}
-	return &addrConn{Conn: client, local: remote, remote: l.nl.Addr(), proxied: true}, l.Name(), nil
+	return &addrConn{Conn: client, local: remote, remote: nl.Addr(), proxied: true}, l.Name(), nil
+}
+
+// addrOf is an open address's bound TCP address.
+func addrOf(b *bound) (*net.TCPAddr, bool) {
+	if !b.up() {
+		return nil, false
+	}
+	a, ok := b.nl.Addr().(*net.TCPAddr)
+	return a, ok
 }
 
 // reachedAt is the local address a tunnelled connection gets: the

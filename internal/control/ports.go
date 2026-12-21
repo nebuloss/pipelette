@@ -3,13 +3,12 @@ package control
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"sort"
 	"strconv"
-	"strings"
 	"syscall"
 
+	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/plugin"
 )
 
@@ -45,9 +44,10 @@ type PortCheck struct {
 
 // PortUser is a stored server on a port.
 type PortUser struct {
-	ID    int64  `json:"id"`
-	UID   string `json:"uid"`
-	Name  string `json:"name"`
+	ID   int64  `json:"id"`
+	UID  string `json:"uid"`
+	Name string `json:"name"`
+	// Addr is its address on that port (one of its Addrs).
 	Addr  string `json:"addr"`
 	State State  `json:"state"`
 }
@@ -68,49 +68,49 @@ const maxTries = 2000
 
 // CheckPort says whether a server could listen on addr ("host:port", the
 // host empty for every interface). ignore is the server being edited (0:
-// none): its own port is not taken from its point of view, and a bind
-// failing because it runs there is not a clash. proto, if known, gives
+// none): its own ports (every address of it) are not taken from its point
+// of view, and a bind failing because it runs there is not a clash; two
+// of its own addresses overlapping is Validate's to say. proto, if known, gives
 // where a suggestion starts for a port below 1024: its usual test port
 // (plugin.ServerMeta.Port).
 //
 // It tests the host by listening on the address and closing at once:
 // a local bind, nothing is sent anywhere.
 func (c *Control) CheckPort(ctx context.Context, addr string, ignore int64, proto string) (PortCheck, error) {
-	host, ps, err := net.SplitHostPort(strings.TrimSpace(addr))
+	host, port, err := model.SplitAddr(addr)
 	if err != nil {
-		return PortCheck{}, invalid(fmt.Errorf("addr: %w", err))
+		return PortCheck{}, invalid(err)
 	}
-	port, err := strconv.Atoi(ps)
-	if err != nil || port < 0 || port > 65535 {
-		return PortCheck{}, invalid(fmt.Errorf("addr: the port is a number from 0 to 65535"))
-	}
+	ps := strconv.Itoa(port)
 	views, err := c.Listeners(ctx)
 	if err != nil {
 		return PortCheck{}, err
 	}
 	type held struct {
 		v    ListenerView
+		addr string
 		host string
 		port int
 	}
-	var others []held
-	var self *held
+	var others, self []held
 	for _, v := range views {
-		h, p, ok := portOf(v)
-		if !ok {
-			continue
+		for i, a := range v.Addrs {
+			h, p, ok := portOf(v, i)
+			if !ok {
+				continue
+			}
+			if v.ID == ignore {
+				self = append(self, held{v, a, h, p})
+				continue
+			}
+			others = append(others, held{v, a, h, p})
 		}
-		if v.ID == ignore {
-			self = &held{v, h, p}
-			continue
-		}
-		others = append(others, held{v, h, p})
 	}
 	// on lists the other servers on port p whose interface overlaps.
 	on := func(p int) []held {
 		var out []held
 		for _, o := range others {
-			if o.port == p && hostsOverlap(host, o.host) {
+			if o.port == p && model.HostsOverlap(host, o.host) {
 				out = append(out, o)
 			}
 		}
@@ -123,11 +123,16 @@ func (c *Control) CheckPort(ctx context.Context, addr string, ignore int64, prot
 			return false
 		}
 		for _, u := range users {
-			if u.v.State == Running {
+			if u.v.State == Running || u.v.State == Partial {
 				return false
 			}
 		}
-		return self == nil || self.v.State != Running || self.port != p || !hostsOverlap(host, self.host)
+		for _, o := range self {
+			if (o.v.State == Running || o.v.State == Partial) && o.port == p && model.HostsOverlap(host, o.host) {
+				return false
+			}
+		}
+		return true
 	}
 
 	out := PortCheck{Addr: net.JoinHostPort(host, ps), Port: port, Free: true, Servers: []PortUser{}, Taken: []TakenPort{}}
@@ -135,8 +140,13 @@ func (c *Control) CheckPort(ctx context.Context, addr string, ignore int64, prot
 		return out, nil // the system chooses a free one when it opens
 	}
 	users := on(port)
+	seen := map[int64]bool{}
 	for _, u := range users {
-		out.Servers = append(out.Servers, PortUser{ID: u.v.ID, UID: u.v.UID, Name: u.v.Name, Addr: u.v.Addr, State: u.v.State})
+		if seen[u.v.ID] {
+			continue
+		}
+		seen[u.v.ID] = true
+		out.Servers = append(out.Servers, PortUser{ID: u.v.ID, UID: u.v.UID, Name: u.v.Name, Addr: u.addr, State: u.v.State})
 		if u.v.Enabled {
 			out.Free = false
 		}
@@ -192,59 +202,24 @@ func (c *Control) CheckPort(ctx context.Context, addr string, ignore int64, prot
 	return out, nil
 }
 
-// portOf is where a stored server is: its configured host, and the port
-// it holds (the bound one while it runs, which says the port the system
-// chose for port 0). A server on port 0 that does not run holds none.
-func portOf(v ListenerView) (string, int, bool) {
-	host, ps, err := net.SplitHostPort(v.Addr)
+// portOf is where a stored server's address i is: its configured host,
+// and the port it holds (the bound one while it runs, which says the port
+// the system chose for port 0). An address on port 0 that is not bound
+// holds none.
+func portOf(v ListenerView, i int) (string, int, bool) {
+	host, p, err := model.SplitAddr(v.Addrs[i])
 	if err != nil {
 		return "", 0, false
 	}
-	if v.State == Running && v.Bound != "" {
-		if _, bp, err := net.SplitHostPort(v.Bound); err == nil {
-			ps = bp
+	if i < len(v.Listening) && v.Listening[i].Bound != "" {
+		if _, bp, err := model.SplitAddr(v.Listening[i].Bound); err == nil {
+			p = bp
 		}
 	}
-	p, err := strconv.Atoi(ps)
-	if err != nil || p == 0 {
+	if p == 0 {
 		return "", 0, false
 	}
 	return host, p, true
-}
-
-// hostsOverlap reports whether two listening hosts can clash on a port:
-// the same address, or either on every interface.
-func hostsOverlap(a, b string) bool {
-	if wildcard(a) || wildcard(b) {
-		return true
-	}
-	ia, ib := hostIPs(a), hostIPs(b)
-	for _, x := range ia {
-		for _, y := range ib {
-			if x.Equal(y) {
-				return true
-			}
-		}
-	}
-	return len(ia) == 0 && len(ib) == 0 && strings.EqualFold(a, b)
-}
-
-func wildcard(h string) bool {
-	h = strings.Trim(h, "[]")
-	return h == "" || h == "0.0.0.0" || h == "::"
-}
-
-// hostIPs is a host as addresses, without asking a resolver: an IP, or
-// localhost as both loopbacks. Another name is compared as written.
-func hostIPs(h string) []net.IP {
-	h = strings.Trim(h, "[]")
-	if strings.EqualFold(h, "localhost") {
-		return []net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback}
-	}
-	if ip := net.ParseIP(h); ip != nil {
-		return []net.IP{ip}
-	}
-	return nil
 }
 
 // bindTest listens on host:port over TCP, as the transports do, and

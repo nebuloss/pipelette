@@ -38,7 +38,10 @@ type sessionView struct {
 	Protocol    string `json:"protocol"`
 	User        string `json:"user,omitempty"`
 	Remote      string `json:"remote"`
-	Term        string `json:"term,omitempty"`
+	// Local is the server's address it came in on (one of its addresses;
+	// the proxy's, with the server's port, through a tunnel).
+	Local string `json:"local,omitempty"`
+	Term  string `json:"term,omitempty"`
 	// RequestedTerm is the TERM the client asked for, when it differs or
 	// the server forces its own.
 	RequestedTerm string `json:"requested_term,omitempty"`
@@ -79,6 +82,9 @@ func viewOfSession(s *session.Session, uid string) sessionView {
 		} else {
 			v.Remote = r.String()
 		}
+	}
+	if l := s.Local(); l != nil {
+		v.Local = l.String()
 	}
 	z := s.Size()
 	v.Cols, v.Rows = z.Cols, z.Rows

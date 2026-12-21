@@ -153,7 +153,7 @@ func start(t testing.TB, edit func([]model.Account) []model.Account, stateDir st
 	}
 	out := map[string]string{}
 	for _, l := range listeners {
-		if l.Addr == "" {
+		if l.Addr == "" && len(l.Addrs) == 0 {
 			l.Addr = "127.0.0.1:0"
 		}
 		if l.Name == "" {

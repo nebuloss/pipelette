@@ -158,7 +158,7 @@ func (c *Control) open(ctx context.Context, l model.Listener) error {
 	defer c.errMu.Unlock()
 	if err != nil {
 		c.openErr[l.ID] = err.Error()
-		c.log.Error("Could not start the server", "listener", l.Name, "addr", l.Addr, "err", err)
+		c.log.Error("Could not start the server", "listener", l.Name, "addrs", l.Addrs, "err", err)
 		return err
 	}
 	delete(c.openErr, l.ID)
@@ -181,6 +181,10 @@ const (
 	Running  State = "running"
 	Disabled State = "disabled"
 	Failed   State = "failed"
+	// Partial: it runs on some of its addresses, not on the others
+	// (permission denied below 1024, an address in use): Listening says
+	// which. It accepts connections, so it counts as running too.
+	Partial State = "partial"
 )
 
 // ListenerView is a stored listener and what became of it.
@@ -189,13 +193,17 @@ type ListenerView struct {
 	State State `json:"state"`
 	// Error says why it is not running when it should be.
 	Error string `json:"error,omitempty"`
-	// Bound is the address actually bound, Since when, Conns open now,
-	// Total accepted since, Refused over max_conns.
-	Bound   string    `json:"bound,omitempty"`
-	Since   time.Time `json:"since,omitzero"`
-	Conns   int64     `json:"conns"`
-	Total   int64     `json:"total"`
-	Refused int64     `json:"refused"`
+	// Bound is the first address actually bound, Since when, Conns open
+	// now, Total accepted since, Refused over max_conns (every address
+	// together).
+	Bound string `json:"bound,omitempty"`
+	// Listening is each address while it should run (enabled), in the
+	// order of Addrs: bound, or why not.
+	Listening []server.AddrStatus `json:"listening,omitempty"`
+	Since     time.Time           `json:"since,omitzero"`
+	Conns     int64               `json:"conns"`
+	Total     int64               `json:"total"`
+	Refused   int64               `json:"refused"`
 }
 
 // Listeners returns every stored listener with its state.
@@ -234,10 +242,20 @@ func (c *Control) view(l model.Listener, running map[string]server.Status) Liste
 		return v
 	}
 	if st, ok := running[l.Name]; ok {
-		v.State, v.Bound, v.Since, v.Conns, v.Total, v.Refused = Running, st.Addr, st.At, st.Conns, st.Total, st.Refused
-		if st.Error != "" {
-			v.State, v.Error = Failed, st.Error
+		v.State, v.Bound, v.Since, v.Conns, v.Total, v.Refused, v.Listening = Running, st.Addr, st.At, st.Conns, st.Total, st.Refused, st.Addrs
+		var errs []string
+		for _, a := range st.Addrs {
+			if a.Error != "" {
+				errs = append(errs, a.Error)
+			}
 		}
+		switch {
+		case len(errs) == len(st.Addrs):
+			v.State = Failed
+		case len(errs) > 0:
+			v.State = Partial
+		}
+		v.Error = strings.Join(errs, "; ")
 		return v
 	}
 	v.State = Failed
@@ -246,6 +264,10 @@ func (c *Control) view(l model.Listener, running map[string]server.Status) Liste
 	c.errMu.Unlock()
 	if v.Error == "" {
 		v.Error = "not running"
+	}
+	// Open's error names each address that failed (net.OpError).
+	for _, a := range l.Addrs {
+		v.Listening = append(v.Listening, server.AddrStatus{Addr: a, Error: v.Error})
 	}
 	return v
 }
@@ -274,7 +296,7 @@ func (c *Control) CreateListener(ctx context.Context, l model.Listener) (Listene
 	if err != nil {
 		return ListenerView{}, err
 	}
-	c.log.Info("Added a server", "listener", l.Name, "proto", l.Proto, "addr", l.Addr)
+	c.log.Info("Added a server", "listener", l.Name, "proto", l.Proto, "addrs", l.Addrs)
 	if l.Enabled {
 		c.open(ctx, l)
 	}
@@ -312,7 +334,7 @@ func (c *Control) updateListener(ctx context.Context, l model.Listener, enabled 
 	if err := c.st.UpdateListener(ctx, l); err != nil {
 		return ListenerView{}, err
 	}
-	c.log.Info("Changed a server", "listener", l.Name, "proto", l.Proto, "addr", l.Addr, "enabled", l.Enabled)
+	c.log.Info("Changed a server", "listener", l.Name, "proto", l.Proto, "addrs", l.Addrs, "enabled", l.Enabled)
 	// A rename and nothing else: the running listener takes the new name
 	// in place, its connections go on.
 	renamed := old
@@ -676,10 +698,12 @@ type Overview struct {
 	Started   time.Time `json:"started"`
 	Listeners int       `json:"listeners"`
 	Running   int       `json:"running"`
-	Failed    int       `json:"failed"`
-	Disabled  int       `json:"disabled"`
-	Conns     int64     `json:"conns"`
-	Accounts  int       `json:"accounts"`
+	// Partial ones are counted in Running too.
+	Partial  int   `json:"partial"`
+	Failed   int   `json:"failed"`
+	Disabled int   `json:"disabled"`
+	Conns    int64 `json:"conns"`
+	Accounts int   `json:"accounts"`
 }
 
 // Overview counts listeners by state, open connections and accounts.
@@ -697,6 +721,9 @@ func (c *Control) Overview(ctx context.Context) (Overview, error) {
 		switch l.State {
 		case Running:
 			o.Running++
+		case Partial:
+			o.Running++
+			o.Partial++
 		case Failed:
 			o.Failed++
 		case Disabled:

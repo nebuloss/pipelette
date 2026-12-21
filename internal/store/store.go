@@ -113,15 +113,23 @@ func (s *Store) migrate(ctx context.Context) (bool, error) {
 
 // ---- listeners
 
-const listenerCols = `id, uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns, term_force, charset`
+const listenerCols = `id, uid, name, enabled, proto, options, transport, transport_options, addrs, backend, backend_options, term, max_conns, term_force, charset`
 
 type scanner interface{ Scan(...any) error }
 
 func scanListener(r scanner) (model.Listener, error) {
 	var l model.Listener
-	var opts, topts, bopts string
-	err := r.Scan(&l.ID, &l.UID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &l.Addr, &l.Backend, &bopts, &l.Term, &l.MaxConns, &l.TermForce, &l.Charset)
+	var opts, topts, bopts, addrs string
+	err := r.Scan(&l.ID, &l.UID, &l.Name, &l.Enabled, &l.Proto, &opts, &l.Transport, &topts, &addrs, &l.Backend, &bopts, &l.Term, &l.MaxConns, &l.TermForce, &l.Charset)
 	l.Options, l.TransportOptions, l.BackendOptions = raw(opts), raw(topts), raw(bopts)
+	if err == nil {
+		if jerr := json.Unmarshal([]byte(addrs), &l.Addrs); jerr != nil {
+			return l, fmt.Errorf("listener %d: addrs: %w", l.ID, jerr)
+		}
+		if len(l.Addrs) > 0 {
+			l.Addr = l.Addrs[0]
+		}
+	}
 	return l, err
 }
 
@@ -152,9 +160,9 @@ func (s *Store) Listener(ctx context.Context, id int64) (model.Listener, error) 
 // CreateListener stores a new listener and returns it with its ID.
 func (s *Store) CreateListener(ctx context.Context, l model.Listener) (model.Listener, error) {
 	l.UID = NewUID()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (uid, name, enabled, proto, options, transport, transport_options, addr, backend, backend_options, term, max_conns, term_force, charset)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO listeners (uid, name, enabled, proto, options, transport, transport_options, addrs, backend, backend_options, term, max_conns, term_force, charset)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		l.UID, l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.TermForce, l.Charset)
+		l.UID, l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), addrsText(l), l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.TermForce, l.Charset)
 	if err != nil {
 		return l, conflict(err)
 	}
@@ -165,8 +173,8 @@ func (s *Store) CreateListener(ctx context.Context, l model.Listener) (model.Lis
 // UpdateListener replaces the listener with l.ID.
 func (s *Store) UpdateListener(ctx context.Context, l model.Listener) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE listeners SET name = ?, enabled = ?, proto = ?, options = ?, transport = ?, transport_options = ?,
-		addr = ?, backend = ?, backend_options = ?, term = ?, max_conns = ?, term_force = ?, charset = ? WHERE id = ?`,
-		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), l.Addr, l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.TermForce, l.Charset, l.ID)
+		addrs = ?, backend = ?, backend_options = ?, term = ?, max_conns = ?, term_force = ?, charset = ? WHERE id = ?`,
+		l.Name, l.Enabled, l.Proto, text(l.Options), l.Transport, text(l.TransportOptions), addrsText(l), l.Backend, text(l.BackendOptions), l.Term, l.MaxConns, l.TermForce, l.Charset, l.ID)
 	return affected(res, conflict(err))
 }
 
@@ -339,6 +347,16 @@ func raw(s string) json.RawMessage {
 }
 
 func text(r json.RawMessage) string { return string(r) }
+
+// addrsText is a listener's addresses as stored: a JSON array.
+func addrsText(l model.Listener) string {
+	as := l.AddrList()
+	if as == nil {
+		as = []string{}
+	}
+	j, _ := json.Marshal(as)
+	return string(j)
+}
 
 func notFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
