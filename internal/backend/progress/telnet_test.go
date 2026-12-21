@@ -220,7 +220,7 @@ func TestCharsets(t *testing.T) {
 	c.Expect("Menu principal")
 	c.Expect("\x1b(0") // the frames in DEC line drawing
 	c.Send("8")
-	c.Expect("affich\xe9s \xab ? \xbb : ? ? ? ?") // œ Ÿ Œ €
+	c.Expect("affich\xe9s \xab ? \xbb : U+0153 U+0178 U+0152 U+20AC") // œ Ÿ Œ €
 	c.Expect(": e9 3f")
 }
 

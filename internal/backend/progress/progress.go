@@ -805,7 +805,9 @@ func (a *app) charsetPage() error {
 		var missing []string
 		for _, r := range msg("charset.check") {
 			if r != ' ' && !cs.Has(r) {
-				missing = append(missing, string(r))
+				// By code point: the character itself would be sent
+				// as "?" in this very set.
+				missing = append(missing, fmt.Sprintf("U+%04X", r))
 			}
 		}
 		if len(missing) > 0 {

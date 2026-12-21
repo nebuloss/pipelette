@@ -117,6 +117,16 @@ func TestWriterSequences(t *testing.T) {
 			}
 			return w.SetCharset(screen.ASCII)
 		}, "\x1b(B\x1b)0\x0elqk\x0f"},
+		// A space stays a space in the line-drawing set: a frame's inside.
+		{"xterm", func(w screen.Writer) error {
+			if err := w.SetCharset(screen.LineDrawing); err != nil {
+				return err
+			}
+			if err := w.Text("x  x"); err != nil {
+				return err
+			}
+			return w.SetCharset(screen.ASCII)
+		}, "\x1b(0x  x\x1b(B"},
 	}
 	for _, c := range cases {
 		got, err := draw(t, c.term, c.f)

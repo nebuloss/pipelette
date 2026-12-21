@@ -143,6 +143,11 @@ func (c *capWriter) Text(s string) error {
 		for _, r := range s {
 			if b, ok := c.acs[r]; ok {
 				c.buf.WriteByte(b)
+			} else if r == ' ' {
+				// The DEC Special Graphics set leaves the space a
+				// space (VT100 User Guide, table 3-9): a frame's
+				// inside is blank, not unknown.
+				c.buf.WriteByte(' ')
 			} else {
 				c.buf.WriteByte('?')
 			}
