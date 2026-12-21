@@ -26,6 +26,17 @@ func TestDraw(t *testing.T) {
 	}
 }
 
+// Faint (SGR 2) is kept per cell until SGR 22 or 0.
+func TestFaint(t *testing.T) {
+	s := New(Options{Cols: 20, Rows: 2})
+	s.Write([]byte("\x1b[2mnote\x1b[22mhost\x1b[2mx\x1b[0my"))
+	for col, want := range []bool{true, true, true, true, false, false, false, false, true, false} {
+		if got := s.At(0, col).Faint; got != want {
+			t.Errorf("column %d faint %v, want %v", col, got, want)
+		}
+	}
+}
+
 // Line drawing comes out as box characters, in either designation.
 func TestLineDrawing(t *testing.T) {
 	s := New(Options{Cols: 10, Rows: 2})

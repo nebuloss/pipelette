@@ -142,7 +142,11 @@ func (b *browser) sane() {
 }
 
 // Protocols the web terminal drives, and the emulations: every pair
-// opens, signs in, does one thing and ends cleanly.
+// opens, signs in, does one thing and ends cleanly. The generated matrix
+// (internal/matrix) opens every protocol, terminal kind and application
+// of the registries signed in already and checks what all have in
+// common; these scripts go further for the applications they name: the
+// protocol's sign-in, keys, the application's own end.
 var (
 	matrixProtos   = []string{"hpvt", "raw", "ssh", "telnet"} // termclient.Protocols, sorted
 	matrixBackends = []string{"shell", "menu", "echo", "mpe", "forms"}

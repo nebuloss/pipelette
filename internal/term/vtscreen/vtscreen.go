@@ -2,7 +2,7 @@
 // server sends to a grid of characters, so a test checks what the user
 // would see rather than the bytes that drew it. It knows the ECMA-48
 // subset pipelette's ANSI profiles use (cursor position, erase in
-// display and line, SGR reverse and underline), the DEC line-drawing set
+// display and line, SGR reverse, underline and faint), the DEC line-drawing set
 // (ESC ( 0, ESC ( B, SO and SI), and, for telnet, strips IAC commands.
 // Other sequences are cut by vtparse and ignored.
 package vtscreen
@@ -32,6 +32,9 @@ type Cell struct {
 	R         rune
 	Reverse   bool
 	Underline bool
+	// Faint: SGR 2, which the web terminal's own notes use (an SSH host
+	// key, an exit status), so a test tells them from the host's text.
+	Faint bool
 	// Gen is the write that last changed the cell (see Screen.Gen).
 	Gen int
 }
@@ -43,6 +46,7 @@ type Screen struct {
 	row, col   int
 	reverse    bool
 	underline  bool
+	faint      bool
 	line       bool // the DEC line-drawing set is in use
 	g0line     bool // G0 is the line-drawing set (ESC ( 0)
 	shifted    bool // SO: G1, which is the line-drawing set
@@ -309,7 +313,11 @@ func (s *Screen) csi(params []byte, final byte) {
 		for _, p := range ps {
 			switch p {
 			case 0:
-				s.reverse, s.underline = false, false
+				s.reverse, s.underline, s.faint = false, false, false
+			case 2:
+				s.faint = true
+			case 22:
+				s.faint = false
 			case 4:
 				s.underline = true
 			case 7:
@@ -349,6 +357,6 @@ func (s *Screen) print(r rune) {
 		s.lineFeed()
 	}
 	s.gen++
-	s.cells[s.row*s.cols+s.col] = Cell{R: r, Reverse: s.reverse, Underline: s.underline, Gen: s.gen}
+	s.cells[s.row*s.cols+s.col] = Cell{R: r, Reverse: s.reverse, Underline: s.underline, Faint: s.faint, Gen: s.gen}
 	s.col++
 }
