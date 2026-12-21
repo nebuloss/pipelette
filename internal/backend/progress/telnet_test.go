@@ -34,10 +34,10 @@ func TestLotFormOnXterm(t *testing.T) {
 	c := dial(t, "xterm", "")
 	c.Expect("Menu principal")
 	c.Expect("RETURN ou F1 : lancer ; F4 : quitter.")
-	c.Send("1")
-	c.Send("\x1b[11~") // F1: GO runs the item chosen
-	c.Expect("Fiche lot")
+	c.Send("\x1b[11~") // F1: GO runs the item chosen (the first)
+	c.Expect("Menu principal > Fiche lot")
 	c.Expect("Numéro du lot de fabrication")
+	c.Expect("F1 : enregistrer ; F2 : aide ; F4 : abandonner, retour au menu.")
 	c.Send("l26a\t")
 	c.Expect("L26A")
 	c.Expect("Libellé du produit")
@@ -81,7 +81,7 @@ func TestLotFormOnXterm(t *testing.T) {
 func TestKeysOnVT220(t *testing.T) {
 	c := dial(t, "vt220", "")
 	c.Expect("RETURN ou PF1 : lancer ; PF4 : quitter.")
-	c.Send("6\r")
+	c.Send("6")
 	c.Expect("Inspecteur des touches")
 	c.Expect("vt220 > vt220v7kf > v7kf")
 	c.Expect("GO : PF1, DO, CTRL-X")
@@ -107,7 +107,7 @@ func TestKeysOnVT220(t *testing.T) {
 	c.Send("\x1bOS")
 	c.Expect("Menu principal")
 	// HELP in a form: F11 ? on a vt220.
-	c.Send("1\x1bOP")
+	c.Send("1")
 	c.Expect("Fiche lot")
 	c.Send("\x1b[23~?")
 	c.Expect(" Aide ")
@@ -125,7 +125,7 @@ func TestKeysOnVT220(t *testing.T) {
 func TestStockBrowse(t *testing.T) {
 	c := dial(t, "xterm", "")
 	c.Expect("Menu principal")
-	c.Send("3\r")
+	c.Send("3")
 	c.Expect("Stock des produits finis")
 	c.Expect("Désignation")
 	c.Expect("Pâté de campagne")
@@ -149,7 +149,7 @@ func TestStockBrowse(t *testing.T) {
 func TestAlerts(t *testing.T) {
 	c := dial(t, "xterm", "")
 	c.Expect("Menu principal")
-	c.Send("5\r")
+	c.Send("5")
 	c.Expect("Boîtes d'alerte")
 	c.Send("\r")
 	c.Expect(" Message ")
@@ -171,7 +171,7 @@ func TestAlerts(t *testing.T) {
 func TestOrder(t *testing.T) {
 	c := dial(t, "xterm", "")
 	c.Expect("Menu principal")
-	c.Send("2\r")
+	c.Send("2")
 	c.Expect("Saisie de commande")
 	c.Send("42\tÉpicerie Fine\t24122026\tzz\t12\t")
 	c.Send("\x18") // CTRL-X: GO
@@ -189,7 +189,7 @@ func TestOrder(t *testing.T) {
 func TestMessages(t *testing.T) {
 	c := dial(t, "xterm", "")
 	c.Expect("Menu principal")
-	c.Send("4\r")
+	c.Send("4")
 	c.Expect("Zone de messages")
 	c.Send("\r\r\r")
 	c.Expect("Message 3 : accents é è ê à ç ô û ï œ Œ « guillemets » et l'euro €.")
@@ -208,18 +208,41 @@ func TestCharsets(t *testing.T) {
 	c := dialSet(t, "vt220", "iso-8859-15", `{"line_drawing":"ascii"}`)
 	c.Expect("Conserverie du Val d'Or\xe9e")
 	c.Expect("+--")
-	c.Send("8\r")
+	c.Send("8")
 	c.Expect("\xa4")
 	c.Expect(": e9 a4")
 	c.Send("\x1bOS")
-	c.Send("1\r")
+	c.Send("1")
 	c.Send("\t\xe9\xbd")
 	c.Expect("\xe9\xbd")
 
 	c = dialSet(t, "vt220", "iso-8859-1", "")
 	c.Expect("Menu principal")
 	c.Expect("\x1b(0") // the frames in DEC line drawing
-	c.Send("8\r")
+	c.Send("8")
 	c.Expect("affich\xe9s \xab ? \xbb : ? ? ? ?") // œ Ÿ Œ €
 	c.Expect(": e9 3f")
+}
+
+// Going back: BACKSPACE leaves a page or a browse, RETURN leaves a page
+// with nothing else to do; arrows then RETURN still run a choice.
+func TestNavigation(t *testing.T) {
+	c := dial(t, "xterm", "")
+	c.Expect("Numéro, ou flèches puis RETURN ou F1 : lancer ; F4 : quitter.")
+	c.Send("8")
+	c.Expect("RETURN ou F4 : retour au menu.")
+	c.Send("\r")
+	c.Expect("Menu principal")
+	c.Send("3")
+	c.Expect("Stock des produits finis")
+	c.Expect("F4 : retour au menu.")
+	c.Send("\x7f") // BACKSPACE (PuTTY's default ^?)
+	c.Expect("Menu principal")
+	c.Send("7")
+	c.Expect("RETURN ou F4 : retour au menu.")
+	c.Send("\r")
+	c.Expect("Menu principal")
+	// The selection moved to 7: two down is 0, Quitter.
+	c.Send("\x1b[B\x1b[B\r")
+	c.Expect("Voulez-vous quitter l'application ?")
 }

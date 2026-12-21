@@ -262,6 +262,13 @@ func (u *ui) clear(title string) error {
 	left := msg("app.header")
 	right := title
 	head := " " + left
+	if home := msg("menu.title"); title != home {
+		// Where the screen is: the main menu, then the screen, when
+		// the row has room for both.
+		if t := msg("header.trail", "menu", home, "screen", title); u.cols-width(head)-width(t)-2 > 0 {
+			right = t
+		}
+	}
 	if room := u.cols - width(head) - width(right) - 2; room > 0 {
 		head += strings.Repeat(" ", room) + right + " "
 	}

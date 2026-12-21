@@ -81,9 +81,9 @@ func TestResize(t *testing.T) {
 	h.expect("\x1b[24;1H")
 	h.s.SetSize(session.Size{Cols: 100, Rows: 30})
 	h.expect("\x1b[30;1H")
-	h.expect("Flèches ou numéro")
+	h.expect("Numéro, ou flèches")
 	// The browse shows as many rows as the frame holds.
-	h.key("3\r")
+	h.key("3")
 	h.expect("Haricots verts")
 	h.s.SetSize(session.Size{Cols: 80, Rows: 12})
 	h.expect("\x1b[2J")
@@ -100,7 +100,7 @@ func TestResize(t *testing.T) {
 func TestConventionsAndForcedTable(t *testing.T) {
 	h := start(t, "xterm", Options{KeyTable: "vt220", NumericFormat: "american", DateFormat: "mdy"})
 	h.expect("RETURN ou PF1 : lancer ; PF4 : quitter.")
-	h.key("1\x1bOP")
+	h.key("1")
 	h.expect("Fiche lot")
 	h.key("A\t\t1234\t12.5\t12312026\t")
 	h.expect("  1,234")

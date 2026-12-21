@@ -316,6 +316,12 @@ func (e *entry) run() error {
 	if err := redraw(); err != nil {
 		return err
 	}
+	// What the form's keys do, once, in the message area: the status
+	// line keeps the STATUS default.
+	if err := u.message(msg("form.keys", "go", u.keys.Label("GO"), "help", u.keys.Label("HELP"),
+		"end", u.keys.Label("END-ERROR"))); err != nil {
+		return err
+	}
 	for {
 		f := e.fields[e.cur]
 		if err := u.cursor(f.row, f.col+min(e.pos, f.f.width-1)); err != nil {

@@ -17,13 +17,17 @@ match.unknown: inconnu, type de repli
 status.input: Entrez les données ou appuyez sur {key} pour terminer.
 status.pause: Appuyez sur la barre d'espacement pour continuer.
 status.insert: Insert
-status.menu: Flèches ou numéro : choisir ; RETURN ou {go} : lancer ; {end} : quitter.
-status.browse: Flèches, PAGE-UP/DOWN, lettre : chercher ; RETURN : détail ; {end} : fin.
+status.menu: Numéro, ou flèches puis RETURN ou {go} : lancer ; {end} : quitter.
+status.browse: Flèches, PAGE-UP/DOWN, initiale ; RETURN : détail ; {end} : retour au menu.
 status.alert: Flèches ou TAB : choisir un bouton ; RETURN ou {go} : valider.
-status.messages: RETURN ou {go} : message suivant ; {end} : fin.
-status.alerts: RETURN ou {go} : boîte suivante ; {end} : fin.
-status.keys: Appuyez sur des touches ; {end} deux fois de suite pour terminer.
-status.end: Appuyez sur {end} pour terminer.
+status.messages: RETURN ou {go} : message suivant ; {end} : retour au menu.
+status.alerts: RETURN ou {go} : boîte suivante ; {end} : retour au menu.
+status.keys: Appuyez sur des touches ; {end} deux fois de suite : retour au menu.
+status.end: RETURN ou {end} : retour au menu.
+status.keytable: Flèches, PAGE-UP/DOWN, initiale ; RETURN ou {end} : retour au menu.
+
+# The header's right side on a screen other than the main menu.
+header.trail: {menu} > {screen}
 
 # The main menu.
 menu.title: Menu principal
@@ -49,6 +53,7 @@ err.mandatory: ** {label} : saisie obligatoire.
 err.positive: ** {label} doit être supérieur à zéro.
 err.after: ** {label} doit être postérieure à : {other}.
 err.lookup: ** {label} : {value} n'existe pas dans le stock.
+form.keys: {go} : enregistrer ; {help} : aide ; {end} : abandonner, retour au menu.
 undo: Saisie annulée (UNDO) : les valeurs initiales sont rétablies.
 help.title: Aide
 help.field: {label}

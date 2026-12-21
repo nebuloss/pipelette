@@ -185,21 +185,23 @@ func (b *browse) run() error {
 			b.sel = 0
 		case "END":
 			b.sel = last
-		case "END-ERROR", "UNIX-END":
+		case "END-ERROR", "UNIX-END", "BACKSPACE":
 			return nil
 		case "RETURN", "GO":
-			if b.choose != nil {
-				if err := b.choose(b.sel); err != nil {
-					return err
-				}
-				keep := u.msgs
-				if err := b.draw(); err != nil {
-					return err
-				}
-				u.msgs = keep
-				if err := u.drawMessages(); err != nil {
-					return err
-				}
+			if b.choose == nil {
+				// No detail to show: RETURN goes back.
+				return nil
+			}
+			if err := b.choose(b.sel); err != nil {
+				return err
+			}
+			keep := u.msgs
+			if err := b.draw(); err != nil {
+				return err
+			}
+			u.msgs = keep
+			if err := u.drawMessages(); err != nil {
+				return err
 			}
 			continue
 		case "":

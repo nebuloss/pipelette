@@ -3,6 +3,20 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## Progress-style application: navigation (2026-12-21)
+
+The application's menus were hard to move around on a real terminal:
+a number only moved the highlight, F4 was the only way back, and
+nothing said where a screen was. Now a number runs its choice;
+BACKSPACE (which edits nothing on a page or in a browse) goes back as
+END-ERROR does; RETURN leaves a page or a browse with nothing to
+choose; the header shows the trail when it fits; a form opens with its
+keys in the message area. These are the application's choices, which a
+Progress application makes for itself; the key functions and their
+bindings (PROTERMCAP) are unchanged. ESC is deliberately not a back
+key: every PROTERMCAP entry served uses it as the first key of chords,
+and binding it would break ESC-? (HELP) and the others.
+
 ## 2026-12-18: the host character set, at the session boundary
 
 PuTTY's Translation settings (Remote character set, UTF-8 line drawing,

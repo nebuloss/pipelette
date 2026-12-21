@@ -357,6 +357,7 @@ func (a *app) mainMenu() error {
 				return err
 			}
 		case "":
+			// A choice's number runs it: no RETURN to press after it.
 			found := false
 			for i, it := range menuItems {
 				if k.Rune != 0 && string(k.Rune) == it.key {
@@ -368,6 +369,12 @@ func (a *app) mainMenu() error {
 					return err
 				}
 				continue
+			}
+			if err := draw(); err != nil {
+				return err
+			}
+			if err := a.run(menuItems[a.sel].action); err != nil {
+				return err
 			}
 		default:
 			if err := u.bell(); err != nil {
@@ -506,8 +513,20 @@ func (a *app) page(title string, lines []string) (int, error) {
 	return row, nil
 }
 
-// waitEnd waits for END-ERROR, redrawing after a resize; other keys go
-// to onKey (nil: they ring the bell).
+// isBack reports a key that leaves a page or a browse for the menu:
+// END-ERROR, UNIX-END (the stty eof character), or BACKSPACE, which
+// edits nothing there.
+func isBack(k *keyEvent) bool {
+	switch k.Fn {
+	case "END-ERROR", "UNIX-END", "BACKSPACE":
+		return true
+	}
+	return false
+}
+
+// waitEnd waits for a back key (isBack), redrawing after a resize;
+// other keys go to onKey (nil: RETURN and GO go back too, the rest
+// ring the bell).
 func (a *app) waitEnd(draw func() error, onKey func(k *keyEvent) error) error {
 	u := a.u
 	if err := draw(); err != nil {
@@ -530,10 +549,14 @@ func (a *app) waitEnd(draw func() error, onKey func(k *keyEvent) error) error {
 		if ev.key == nil {
 			continue
 		}
-		if ev.key.Fn == "END-ERROR" || ev.key.Fn == "UNIX-END" {
+		if isBack(ev.key) {
 			return nil
 		}
 		if onKey == nil {
+			// A page with nothing to do: RETURN goes back too.
+			if ev.key.Fn == "RETURN" || ev.key.Fn == "GO" {
+				return nil
+			}
 			if err := u.bell(); err != nil {
 				return err
 			}
@@ -746,7 +769,7 @@ func (a *app) keyTable() error {
 	u := a.u
 	t := u.keys
 	b := &browse{u: u, title: msg("keytable.title", "entry", t.Name), search: 0,
-		status: msg("status.browse", "end", u.keys.Label("END-ERROR")),
+		status: msg("status.keytable", "end", u.keys.Label("END-ERROR")),
 		cols: []column{
 			{Label: msg("keytable.col.function"), Width: 20},
 			{Label: msg("keytable.col.label"), Width: 18},

@@ -92,6 +92,15 @@ the reason given), **delegated** (handled by another component, named),
 - A logical field takes the first letter of a label for that label.
 - RETURN in the last field of a frame is GO, as data entry screens
   usually behave; not checked against the sources read.
+- Navigation is the application's own, not Progress's: a menu choice's
+  number runs it; BACKSPACE, as well as END-ERROR, leaves a page or a
+  browse; RETURN leaves a page or a browse that has nothing to choose;
+  the header shows "Menu principal > screen" when the row has room; a
+  form opens with its keys (GO, HELP, END-ERROR) in the message area,
+  the status line keeping the STATUS default. A lone ESC is not a back
+  key: it is the start of ESC chords (ESC-?, ESC-<, ESC ESC [A...) in
+  every PROTERMCAP entry here, and waits for the next key as Progress
+  does.
 - The client's messages ("** ...") are in pipelette's French wording,
   without Progress message numbers: they are not Progress's texts.
 - Buttons are drawn `< Oui >`, the focused one in reverse video; the
