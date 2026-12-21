@@ -270,6 +270,59 @@
     }
    }
   },
+  "/api/ports/check": {
+   "get": {
+    "summary": "Whether a server can listen on an address, before saving it: the servers on its port, whether something else on the host holds it, a free port to use instead and the ports held near it.",
+    "description": "Tests the host by listening on the address and closing at once (a local bind; nothing is sent). A server switched off on the port is listed but leaves it free: both cannot run at once. Port 0 is always free (the system chooses).",
+    "tags": [
+     "servers"
+    ],
+    "parameters": [
+     {
+      "name": "addr",
+      "in": "query",
+      "required": true,
+      "description": "The address as a server's `addr`: `host:port`, the host empty for every interface (`:2323`, `127.0.0.1:2323`, `[::1]:23`).",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "listener",
+      "in": "query",
+      "required": false,
+      "description": "The server being edited (uid or id): its own port is not taken.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "proto",
+      "in": "query",
+      "required": false,
+      "description": "The protocol: for a port below 1024, the suggestion starts at its usual test port (the catalog's `server.port`).",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortCheck"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/api/extensions/{kind}/{name}": {
    "put": {
     "summary": "Turn an extension on or off (servers using it close or reopen). Transports are always on.",
@@ -2436,6 +2489,81 @@
       "type": "array",
       "items": {
        "type": "string"
+      }
+     }
+    }
+   },
+   "PortCheck": {
+    "type": "object",
+    "properties": {
+     "addr": {
+      "type": "string",
+      "description": "The address checked."
+     },
+     "port": {
+      "type": "integer"
+     },
+     "free": {
+      "type": "boolean",
+      "description": "No enabled server is on the port (on an overlapping interface) and nothing else on the host holds it."
+     },
+     "servers": {
+      "type": "array",
+      "description": "The other servers on this port whose interface overlaps (the same address, or either on every interface), switched off ones included.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "uid": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "addr": {
+         "type": "string"
+        },
+        "state": {
+         "type": "string",
+         "enum": [
+          "running",
+          "disabled",
+          "failed"
+         ]
+        }
+       }
+      }
+     },
+     "host": {
+      "type": "boolean",
+      "description": "Something outside pipelette's servers listens there."
+     },
+     "error": {
+      "type": "string",
+      "description": "Why the bind test failed otherwise: `permission denied` (below 1024 without the right), `cannot assign requested address` (not an address of this machine)."
+     },
+     "suggestion": {
+      "type": "integer",
+      "description": "The next port a server could open on, when this one is taken, cannot be opened or is set for a server switched off; absent otherwise."
+     },
+     "taken": {
+      "type": "array",
+      "description": "The other ports held within 10 of this one: by a server (named) or by the host (no name).",
+      "items": {
+       "type": "object",
+       "properties": {
+        "port": {
+         "type": "integer"
+        },
+        "server": {
+         "type": "string"
+        },
+        "uid": {
+         "type": "string"
+        }
+       }
       }
      }
     }

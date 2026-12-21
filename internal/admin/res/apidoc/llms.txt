@@ -41,7 +41,10 @@
   (`charset`, with `charset_missing`: characters sent as `?`).
 - Servers: GET /api/listeners; POST /api/listeners
   `{"name","proto","addr":":2323","enabled":true}`; PUT /api/listeners/{id}/enabled
-  `{"enabled":false}`; DELETE /api/listeners/{id}
+  `{"enabled":false}`; DELETE /api/listeners/{id}. Before choosing a
+  port: GET /api/ports/check?addr=:2323[&listener={id}][&proto=telnet]
+  says whether it is free, which server or the host holds it, a free
+  `suggestion` and the ports `taken` near it.
 - Accounts of a server: GET|POST /api/listeners/{id}/accounts
   `{"name","password"}`; PUT /api/accounts/{id}; PUT /api/accounts/{id}/password.
   An account is a name and an optional password (and SSH keys on SSH):

@@ -3,6 +3,35 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## Ports checked while typed: GET /api/ports/check (2026-12-21)
+
+A port clash was found only on Save: the server was stored, then
+showed "address already in use". The server dialogs now ask, 300 ms
+after typing pauses, `GET /api/ports/check?addr=&listener=&proto=`
+(control.CheckPort). It answers the stored servers on that port whose
+interface overlaps (the same address, or either on every interface;
+`localhost` as both loopbacks, other names compared as written, no
+resolver asked), whether something else on the host holds it, a reason
+it cannot open otherwise, a free port to use instead and the ports held
+within 10 of it.
+
+The host is tested by listening on the address over TCP and closing at
+once: a local bind, which is what the transports do (both are TCP);
+nothing is sent. Only "address already in use" counts as taken, and not
+when a running pipelette server (the one edited included) explains it:
+a server's own port is free for it. Another failure (permission denied
+below 1024, an address this machine lacks) is reported as `error`, the
+port otherwise free. A server switched off on the port leaves it free
+(only one can run) but is listed, with a suggestion. The suggestion is
+the next port, from the typed one, that no stored server uses and that
+binds now; for a port below 1024 it starts at the protocol's usual test
+port (plugin.ServerMeta.Port), which needs no privilege. Port 0 is
+always free. The check is advice: it races with anything opening a port
+after it, so the Save-time behaviour is unchanged.
+
+The servers list is sorted by port, each row led by its port, so the
+ports used and the gaps read down the list.
+
 ## Screen updates by difference: term/canvas (2026-12-21)
 
 The Progress-style application drew every screen from a cleared

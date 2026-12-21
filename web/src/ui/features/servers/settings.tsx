@@ -133,7 +133,13 @@ export function ServerSettings({
     <>
       {saved !== null && !dirty && <SavedBanner view={saved} />}
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-        <ServerEditor draft={draft} onChange={edit.setDraft} catalog={catalog} accounts={accounts} />
+        <ServerEditor
+          draft={draft}
+          onChange={edit.setDraft}
+          catalog={catalog}
+          accounts={accounts}
+          stored={{ uid: server.uid, addr: data.addr }}
+        />
         <ErrorBanner error={error} />
         {dirty && (
           <UnsavedBar busy={pending} onDiscard={edit.discard} label="Save and restart">

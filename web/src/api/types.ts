@@ -337,6 +337,40 @@ export interface ListenerView {
   refused: number
 }
 
+/** A stored server on a checked port (control.PortUser). */
+export interface PortUser {
+  id: number
+  uid: string
+  name: string
+  addr: string
+  state: ListenerState
+}
+
+/** A port held near a checked one: by a server (named), or by the host. */
+export interface TakenPort {
+  port: number
+  server?: string
+  uid?: string
+}
+
+/** GET /api/ports/check: whether a server can listen on an address (control.PortCheck). */
+export interface PortCheck {
+  addr: string
+  port: number
+  /** No enabled server is on it and nothing else on the host holds it. */
+  free: boolean
+  /** The other servers on the port, on an overlapping interface; switched-off ones too. */
+  servers: PortUser[]
+  /** Something outside pipelette's servers listens there. */
+  host: boolean
+  /** Why it cannot be opened otherwise ("permission denied"). */
+  error?: string
+  /** A port a server could open on instead; absent when this one is fine. */
+  suggestion?: number
+  /** The other ports held within 10 of it. */
+  taken: TakenPort[]
+}
+
 /** One SSH public key of an account. */
 export interface KeyView {
   id: number

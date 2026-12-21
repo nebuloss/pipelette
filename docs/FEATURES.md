@@ -36,6 +36,18 @@ admin API is described by `GET /api/openapi.json` and, in brief, by
 | `socks`, `httpconnect` | 1080, 3128 | Proxies to pipelette's own servers: the port the client asks for picks the server, whatever the host. To test a client's proxy settings. |
 | `echo`, `discard`, `chargen`, `daytime`, `time` | 7007, 9009, 1919, 1313, 3737 | RFC 862-868 small services, no sessions. |
 
+**Choosing a port.** The servers list is sorted by port, each row led by
+its port. While a port is typed (New server, a server's Settings), the
+UI checks it before Save: it says when the port is already used, by which
+server (a link) or by another program on the host, when a server
+switched off is set on it, or when it cannot be opened (no right to a
+port below 1024), offers "Use <port>" with the next free one, and lists
+the ports taken within 10 of it. The API is
+`GET /api/ports/check?addr=:2323[&listener={id}][&proto=telnet]`:
+`{free, servers, host, error, suggestion, taken}`. It tests the host by
+listening on the address and closing at once. Save still refuses or
+reports a busy address as before.
+
 The web terminal in the admin UI (and `POST /api/listeners/{id}/terminals`)
 opens on telnet, ssh, raw and hpvt: the protocols whose catalog entry has
 `server.terminal`.
