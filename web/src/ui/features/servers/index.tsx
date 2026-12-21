@@ -37,7 +37,8 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
   const { data, error, loading, reload, refreshing, updatedAt } = useLoader((signal) => api.servers.list(signal), {
     every: POLL_MS,
   })
-  const servers = (data ?? []).map((v) => new Server(v))
+  // By port, so the ports used, and the gaps between them, read down the list.
+  const servers = (data ?? []).map((v) => new Server(v)).sort(byPort)
   const running = servers.filter((s) => s.view.state === 'running').length
   const conns = servers.reduce((n, s) => n + s.view.conns, 0)
 
@@ -76,16 +77,17 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
               <li key={s.id}>
                 <ListRow
                   href={serverHref(s.uid)}
+                  leading={<PortBadge server={s} />}
                   title={s.name}
                   subtitle={
-                    s.failed ? (
-                      <span className="text-error">{s.view.error}</span>
-                    ) : (
-                      <>
-                        {s.where}
-                        {s.forcedBackend !== '' && <> · emulation: {catalog.emulationTitle(s.forcedBackend)} for everyone</>}
-                      </>
-                    )
+                    <>
+                      {s.where}
+                      {s.failed ? (
+                        <span className="text-error"> · {s.view.error}</span>
+                      ) : (
+                        s.forcedBackend !== '' && <> · emulation: {catalog.emulationTitle(s.forcedBackend)} for everyone</>
+                      )}
+                    </>
                   }
                   chips={
                     <>
@@ -102,5 +104,28 @@ export default function Servers({ adding: deepLinked = false }: { adding?: boole
         )}
       </Card>
     </Page>
+  )
+}
+
+/** The port a server holds: the bound one while it runs, else the one set. */
+function portOf(s: Server): number {
+  const p = s.endpoint.address.portNumber
+  return Number.isNaN(p) ? Number.MAX_SAFE_INTEGER : p
+}
+
+function byPort(a: Server, b: Server): number {
+  return portOf(a) - portOf(b) || a.name.localeCompare(b.name)
+}
+
+/** Its port, first in its row, so the list reads as the ports in use. */
+function PortBadge({ server: s }: { server: Server }) {
+  const port = s.endpoint.address.port
+  return (
+    <span
+      className={`w-12 shrink-0 text-right font-mono text-sm tabular-nums ${s.view.state === 'running' ? 'text-on-surface' : 'text-on-surface-variant'}`}
+      title={`Port ${port}`}
+    >
+      {port}
+    </span>
   )
 }

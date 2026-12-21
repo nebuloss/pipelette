@@ -22,6 +22,7 @@ import {
 } from '../../primitives'
 import { SpecChips } from '../options'
 import { interfaceOptions, isLoopback } from './editor'
+import { PortStatus, usePortCheck } from './port-check'
 
 /**
  * Adding a server, in a dialog: only what it cannot do without — its
@@ -46,6 +47,7 @@ export function NewServer({ onClose }: { onClose: () => void }) {
   const transports = catalog.on(KIND.transport)
   const transport = catalog.extension(KIND.transport, draft.transport)
   const addr = draft.address
+  const port = usePortCheck(addr, undefined, draft.proto)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -126,7 +128,8 @@ export function NewServer({ onClose }: { onClose: () => void }) {
                 ? 'Loopback: reachable from this machine only.'
                 : 'Only through this interface.'}
           </p>
-          {addr.privileged && (
+          <PortStatus report={port} onUse={(p) => setDraft(draft.with({ port: p }))} />
+          {addr.privileged && (port === null || port.error === '') && (
             <Note>
               Port {addr.port} is below 1024: pipelette opens it only with the right to (root, or CAP_NET_BIND_SERVICE).
               Without, the server is saved and shows why it did not open.

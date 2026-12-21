@@ -121,6 +121,7 @@ func (a *Admin) routes() {
 	authed("GET /api/overview", a.overview)
 	authed("GET /api/catalog", a.catalog)
 	authed("GET /api/interfaces", a.interfaces)
+	authed("GET /api/ports/check", a.checkPort)
 	authed("PUT /api/extensions/{kind}/{name}", a.setExtension)
 	authed("GET /api/connections", a.connections)
 	authed("GET /api/requests", a.apiRequests)

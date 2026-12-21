@@ -4,6 +4,8 @@ import (
 	"net"
 	"net/http"
 	"sort"
+
+	"github.com/nebuloss/pipelette/internal/store"
 )
 
 // netInterface is one of the machine's network interfaces, for the
@@ -44,4 +46,28 @@ func (a *Admin) interfaces(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	return writeJSON(w, http.StatusOK, out)
+}
+
+// checkPort answers GET /api/ports/check?addr=host:port[&listener=<id>]
+// [&proto=<name>]: whether a server can listen there, who holds it if
+// not, a free port to use instead and the ports held near it, for the
+// server dialogs while the port is typed (control.CheckPort).
+func (a *Admin) checkPort(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	if q.Get("addr") == "" {
+		return &badRequest{msg: "want ?addr=host:port (the host empty for every interface)"}
+	}
+	var ignore int64
+	if s := q.Get("listener"); s != "" {
+		id, err := a.idOf(r, store.Listeners, s)
+		if err != nil {
+			return err
+		}
+		ignore = id
+	}
+	pc, err := a.ctl.CheckPort(r.Context(), q.Get("addr"), ignore, q.Get("proto"))
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, pc)
 }

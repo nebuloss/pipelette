@@ -25,6 +25,7 @@ import type {
   ListenerView,
   NewAccountBody,
   Overview,
+  PortCheck,
   Session,
 } from './types'
 
@@ -112,6 +113,19 @@ export class ServersApi extends Resource {
 
   remove(id: ItemId): Promise<void> {
     return this.http.send('DELETE', path`/api/listeners/${id}`)
+  }
+
+  /**
+   * Whether a server could listen on addr, before it is saved: who holds the
+   * port, a free one instead, the ports held near it. `server` is the one
+   * being edited (its own port is not taken); `proto` starts a suggestion for
+   * a port below 1024 at its usual test port.
+   */
+  checkPort(addr: string, { server, proto }: { server?: ItemId; proto?: string }, signal?: AbortSignal): Promise<PortCheck> {
+    const q = new URLSearchParams({ addr })
+    if (server !== undefined) q.set('listener', String(server))
+    if (proto !== undefined && proto !== '') q.set('proto', proto)
+    return this.http.get<PortCheck>(`/api/ports/check?${q.toString()}`, signal)
   }
 }
 
