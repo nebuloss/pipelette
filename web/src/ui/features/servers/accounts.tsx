@@ -120,7 +120,7 @@ export function AccountsCard({
         )}
         {s.forcedBackend !== '' && (
           <Note>
-            Emulation: {catalog.emulationTitle(s.forcedBackend)} for every session on this server, whatever each account says.
+            Application: {catalog.emulationTitle(s.forcedBackend)} for every session on this server, whatever each account says.
           </Note>
         )}
         <ErrorBanner error={error} />
@@ -145,7 +145,7 @@ export function AccountsCard({
 /** One account: its name, how it signs in and its emulation; a link to its page. */
 function AccountRow({ account: a, server: s, runsAs }: { account: Account; server: Server; runsAs: boolean }) {
   const catalog = useCatalog()
-  const landing = s.forcedBackend !== '' ? `Emulation: ${catalog.emulationTitle(s.forcedBackend)} (this server's choice)` : a.landing(catalog)
+  const landing = s.forcedBackend !== '' ? `Application: ${catalog.emulationTitle(s.forcedBackend)} (this server's choice)` : a.landing(catalog)
   const href = accountHref(s.uid, a.uid)
   return (
     <li className={tile}>
@@ -242,7 +242,7 @@ function AccountEditor({
     <Stack gap={6}>
       {/* The choice carries its own label, "Signs in with". */}
       <SignInPart account={a} form={form} onChanged={onChanged} />
-      <Section title="Emulation">
+      <Section title="Application">
         <LandingPart account={a} server={s} onChanged={onChanged} />
       </Section>
       <RemovePart account={a} server={s} form={form} onChanged={onChanged} />
@@ -534,7 +534,7 @@ function KeysPart({
 }
 
 /**
- * Its emulation once signed in, read only, and "Emulation settings"
+ * Its application once signed in, read only, and "Application settings"
  * opening the dialog that changes it; saved there, for the next sign-in.
  */
 function LandingPart({ account: a, server: s, onChanged }: { account: Account; server: Server; onChanged: () => void }) {
@@ -545,12 +545,12 @@ function LandingPart({ account: a, server: s, onChanged }: { account: Account; s
   return (
     <Stack gap={3}>
       {s.forcedBackend !== '' && (
-        <Muted>Kept with the account; this server&rsquo;s emulation, {catalog.emulationTitle(s.forcedBackend)}, applies to every session instead.</Muted>
+        <Muted>Kept with the account; this server&rsquo;s application, {catalog.emulationTitle(s.forcedBackend)}, applies to every session instead.</Muted>
       )}
       <EmulationSummary catalog={catalog} place={place} draft={draft} />
       <Actions>
         <Button variant="tonal" icon="advanced" onClick={() => setOpen(true)}>
-          Emulation settings
+          Application settings
         </Button>
       </Actions>
       {open && (

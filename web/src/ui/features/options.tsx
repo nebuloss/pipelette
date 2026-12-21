@@ -14,6 +14,7 @@ export function OptionsForm({
   onChange,
   accounts = [],
   empty,
+  shape,
 }: {
   model: OptionsModel
   onChange: (m: OptionsModel) => void
@@ -21,6 +22,12 @@ export function OptionsForm({
   accounts?: readonly string[]
   /** What to say when the extension has no options; nothing when left out. */
   empty?: ReactNode
+  /**
+   * How a field is drawn here: itself, another (narrower choices, folded
+   * away), or null, not at all: a field another part of the page owns.
+   * Its value is kept and sent either way.
+   */
+  shape?: (f: OptionField) => OptionField | null
 }) {
   const catalog = useCatalog()
   const [open, setOpen] = useState(false)
@@ -37,7 +44,12 @@ export function OptionsForm({
       onChange={(v) => onChange(model.set(f.name, v))}
     />
   )
-  const advanced = model.advanced
+  const shown = [...model.basic, ...model.advanced]
+    .map((f) => (shape === undefined ? f : shape(f)))
+    .filter((f): f is OptionField => f !== null)
+  const basic = shown.filter((f) => !f.advanced)
+  const advanced = shown.filter((f) => f.advanced)
+  if (shown.length === 0) return empty === undefined ? null : <Muted>{empty}</Muted>
   const changedAdvanced = advanced.filter((f) => model.isSet(f.name)).length
   return (
     <Stack gap={4}>
@@ -46,7 +58,7 @@ export function OptionsForm({
           Stored settings this extension no longer has are left out when saved: {model.dropped.join(', ')}.
         </Note>
       )}
-      {model.basic.map(input)}
+      {basic.map(input)}
       {advanced.length > 0 && (
         <div>
           <button

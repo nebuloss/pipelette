@@ -270,22 +270,33 @@ lists in `Info.Native` the devices it carries natively beyond the
 stream; any other device the server emulates on the stream
 (`termio.Stream`, `form/charmode`).
 
-The admin UI calls the backend chosen for a session its emulation. It
-states only what a protocol does natively, by what the user observes:
-"Lines edited by the terminal (HP NS/VT)" for a record device the
-protocol lists in `Native`, "Native block mode" for a form device;
-everything else is pipelette's and goes unsaid. Every terminal type has
-a family (`plugin.TerminalFamilies`, a fixed ordered set, given in
-`profiles.json`). Emulations (by group) and terminal types (by family)
-are chosen in one modal picker, `CatalogPicker`. A server's and an
-account's emulation are changed in one dialog, Emulation settings
-(`EmulationModal`): emulation, its settings, terminal type (chosen first
-as the client's, with a fallback for clients that do not say, or a fixed
-type, for a server whose protocol reports it, `ServerMeta.ReportsTerm`;
-else always the server's; for an account, the server's or a specific
-type), saved at once. The server's Overview and the account's page show it
-read only (`EmulationSummary`); the new-account and new-session dialogs
-use the same sections (`EmulationSections`).
+The admin UI calls the backend chosen for a session its **application**
+(the API keeps `backend`). It states only what a protocol does
+natively, by what the user observes: "Lines edited by the terminal (HP
+NS/VT)" for a record device the protocol lists in `Native`, "Native
+block mode" for a form device; everything else is pipelette's and goes
+unsaid. Every terminal type has a family (`plugin.TerminalFamilies`, a
+fixed ordered set, given in `profiles.json`). Applications (by group)
+and terminal types (by family) are chosen in one modal picker,
+`CatalogPicker`.
+
+A server is four choices in the UI, in this order: **protocol**,
+**port**, **terminal**, **application** (`features/servers/setup.tsx`),
+the New server dialog's four steps, the first four cards of its
+Settings, saved with the rest of the draft, and the first card of its
+Overview, read only. The Terminal is one picker
+(`domain/server-terminal.ts`): the client's type (with the fallback type
+for clients that do not say, where the protocol reports one,
+`ServerMeta.ReportsTerm`), a fixed type (`term_force`), or on telnet the
+IBM 3270 or 5250 displays (its option `ibm`, with the code page). The
+Application picker is filtered by what the Terminal can run, by the
+landing's device: IBM displays (a block terminal) are offered only the
+`form` applications; a stream terminal every one. An account's
+application is changed in its Application settings dialog
+(`EmulationModal`: application, its settings, the account's terminal
+type, the server's or a specific one, and character set); the
+new-account and new-session dialogs use the same sections
+(`EmulationSections`).
 
 Every protocol registers a `plugin.ServerMeta` (`Info.Server`): its
 title for people ("Telnet", "HP NS/VT"), its group (`terminal`, `file`,

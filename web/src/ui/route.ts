@@ -104,7 +104,7 @@ export const trafficHref = (page: TrafficPageId = '', query = '') =>
 const SETTINGS_KINDS: { kind: string; id: string; label: string; icon: IconName }[] = [
   { kind: 'protocol', id: 'protocols', label: 'Protocols', icon: 'protocols' },
   // The UI's word for a backend is its emulation, everywhere.
-  { kind: 'backend', id: 'backends', label: 'Emulations', icon: 'backends' },
+  { kind: 'backend', id: 'backends', label: 'Applications', icon: 'backends' },
   { kind: 'shell command', id: 'shell-commands', label: 'Shell commands', icon: 'commands' },
   { kind: 'telnet option', id: 'telnet-options', label: 'Telnet options', icon: 'telnetOptions' },
   { kind: 'telnet block mode', id: 'block-modes', label: 'IBM block modes', icon: 'telnetOptions' },

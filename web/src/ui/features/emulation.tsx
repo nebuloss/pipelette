@@ -103,7 +103,7 @@ export function EmulationSections({
   const suggestion = fixed === undefined ? chosen?.suggestedTerm(catalog, effective, isDefault) : undefined
   return (
     <Stack gap={5}>
-      <Section title="Emulation">
+      <Section title="Application">
         {fixed !== undefined ? (
           <Muted>{fixed}</Muted>
         ) : (
@@ -153,7 +153,7 @@ export function EmulationSections({
               disabled={disabled}
             />
             <Muted size="xs">
-              {CHARSET_HINT} The emulations write and read Unicode; the server translates at the connection, and sends
+              {CHARSET_HINT} The applications write and read Unicode; the server translates at the connection, and sends
               what the set lacks as ?.
             </Muted>
           </Stack>
@@ -327,7 +327,7 @@ export function EmulationModal({
     if (await run('save', () => onSave(draft))) onClose()
   }
   return (
-    <Modal title="Emulation settings" onClose={onClose} size="lg">
+    <Modal title="Application settings" onClose={onClose} size="lg">
       <Stack gap={5}>
         <EmulationSections
           catalog={catalog}

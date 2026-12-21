@@ -22,14 +22,10 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
   useEffect(() => {
     if (data === null) return
     const next = ServerDraft.of(data, catalog)
+    // An edit under way keeps what is typed: Save sends it all.
     if (draft === null || base === null || draft.sameAs(base)) {
       setBase(next)
       setDraft(next)
-    } else {
-      // An edit under way: it keeps what is typed, and takes the emulation
-      // as stored, which the emulation settings save on their own.
-      setBase(base.withStoredLanding(data, catalog))
-      setDraft(draft.withStoredLanding(data, catalog))
     }
     // Only a new read decides; the draft changing is the user typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,9 +64,11 @@ export function useServerDraft(data: ListenerView | null, catalog: Catalog) {
 export type ServerDraftState = ReturnType<typeof useServerDraft>
 
 /**
- * /servers/<uid>/settings: its address, its protocol's settings and its
- * connections (its emulation is on the Overview), with Save and Discard on a bar while anything is
- * changed, and removing it at the bottom.
+ * /servers/<uid>/settings: its four choices (protocol, port, terminal,
+ * application), its protocol's settings and its connections, with Save
+ * and Discard on a bar while anything is changed, and removing it at the
+ * bottom. A link to one of the choices (#terminal, from the Overview)
+ * scrolls to it.
  */
 export function ServerSettings({
   server,
@@ -92,6 +90,11 @@ export function ServerSettings({
   const confirm = useConfirm()
   const { pending, error, setError, run } = useAction()
   const hasAccounts = catalog.accountType(data.proto) !== undefined
+  const ready = draft !== null
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (ready && id !== '') document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }, [ready])
   if (draft === null) return null
 
   const submit = async (e: FormEvent) => {
