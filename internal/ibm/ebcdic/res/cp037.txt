@@ -1,4 +1,4 @@
-# IBM code page 037 (EBCDIC, US/Canada), as the 3270 data stream uses it:
+# IBM code page 037 (EBCDIC, US, Canada, Netherlands, Portugal, Brazil), from glibc iconv IBM037:
 # row N holds EBCDIC 0xN0 to 0xNF, as Unicode code points in hex.
 0000 0001 0002 0003 009C 0009 0086 007F 0097 008D 008E 000B 000C 000D 000E 000F
 0010 0011 0012 0013 009D 0085 0008 0087 0018 0019 0092 008F 001C 001D 001E 001F

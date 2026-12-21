@@ -214,3 +214,61 @@ func (mt *matcher) flush() []result {
 	mt.pending, mt.seq = nil, nil
 	return out
 }
+
+// Action is a key after the key map: a form key (Key), a field editing
+// operation (Op), or a character typed (Rune). An unmapped control key
+// or sequence is none of these.
+type Action struct {
+	Key  form.Key
+	Op   fieldedit.Op
+	Rune rune
+}
+
+// Reader turns what a character terminal's keyboard sends into
+// actions, with the key map and the profile's key capabilities: the
+// form terminal's keyboard for a client that draws a block-mode screen
+// on a character terminal (the admin UI's 3270 and 5250 terminals).
+type Reader struct {
+	dec *term.Decoder
+	mt  matcher
+}
+
+// NewReader reads the keys of a terminal of profile p.
+func (m *Keymap) NewReader(p term.Profile) *Reader {
+	return &Reader{dec: p.NewDecoder(), mt: matcher{m: m}}
+}
+
+// Feed takes bytes and returns the actions they complete.
+func (r *Reader) Feed(b []byte) []Action {
+	var out []Action
+	for _, k := range r.dec.Feed(b) {
+		out = append(out, actions(r.mt.feed(k))...)
+	}
+	return out
+}
+
+// Pending reports whether a key may still be completed: the caller
+// calls Flush after its ESC timeout.
+func (r *Reader) Pending() bool { return r.dec.Pending() || len(r.mt.pending) > 0 }
+
+// Flush ends what is pending: a lone ESC, a sequence never finished.
+func (r *Reader) Flush() []Action {
+	var out []Action
+	for _, k := range r.dec.Flush() {
+		out = append(out, actions(r.mt.feed(k))...)
+	}
+	return append(out, actions(r.mt.flush())...)
+}
+
+func actions(rs []result) []Action {
+	var out []Action
+	for _, x := range rs {
+		switch {
+		case x.act != nil:
+			out = append(out, Action{Key: x.act.key, Op: x.act.op})
+		case x.key.Rune != 0:
+			out = append(out, Action{Rune: x.key.Rune})
+		}
+	}
+	return out
+}

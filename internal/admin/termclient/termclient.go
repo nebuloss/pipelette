@@ -1,7 +1,8 @@
 // Package termclient is the client side of the admin UI's terminal: it
 // speaks a listener's protocol over a connection from server.Connect and
 // relays a terminal, the browser's, to it. Telnet gets a small client
-// (RFC 854 with ECHO, SGA, TTYPE, NAWS), SSH the x/crypto/ssh client
+// (RFC 854 with ECHO, SGA, TTYPE, NAWS), or for an IBM terminal type a
+// 3270 or 5250 display drawn on the browser's terminal (block.go), SSH the x/crypto/ssh client
 // with a pty, HP NS/VT a terminal monitor that edits the host's reads
 // (hpvt.go); raw TCP is a plain byte stream. Other protocols (proxies,
 // small services, FTP) carry no terminal session: Supports says which
@@ -43,6 +44,9 @@ type Term struct {
 	// the browser is UTF-8, so a single-byte set is translated both ways,
 	// as a client whose Remote character set is right does. Nil: UTF-8.
 	Charset func() *charset.Set
+	// CodePage is the EBCDIC code page of an IBM 3270 or 5250 host
+	// (internal/ibm/ebcdic); empty: 037.
+	CodePage string
 }
 
 // translate makes t's Output and Input carry UTF-8 when the host sends
@@ -108,6 +112,11 @@ func Run(ctx context.Context, proto string, conn net.Conn, t Term) error {
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	defer conn.Close()
+	if proto == "telnet" && IBMFamily(t.termType()) != "" {
+		// Block mode: the host's text is EBCDIC, the screen drawn here
+		// in UTF-8, whatever the session's character set.
+		return quiet(runIBM(ctx, conn, t))
+	}
 	t = t.translate(ctx.Done())
 	switch proto {
 	case "telnet":
