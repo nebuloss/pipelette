@@ -26,6 +26,20 @@ const (
 	ttypeSEND = 1
 )
 
+func init() { RegisterProtocol("telnet", telnetProtocol{}) }
+
+// telnetProtocol is telnet: a stream as an NVT (telnetClient), or the
+// record channel (telnetrec.go) for a device that needs one.
+type telnetProtocol struct{}
+
+func (telnetProtocol) Stream(ctx context.Context, conn net.Conn, t Term) error {
+	return runTelnet(ctx, conn, t)
+}
+
+func (telnetProtocol) Records(conn net.Conn, id Identity) Records {
+	return newTelnetRecords(conn, id)
+}
+
 // telnetClient answers the server's offers as a plain terminal does: it
 // lets the server echo and drop go-aheads, tells its terminal type and
 // size, and refuses the rest. Every request is answered once (a request

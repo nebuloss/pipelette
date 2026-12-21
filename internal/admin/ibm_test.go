@@ -49,7 +49,9 @@ func TestCatalogBlockDisplays(t *testing.T) {
 					t.Errorf("%s: block facts %+v", e.Name, b)
 					continue
 				}
-				if d := termclient.Display(b.Term); d == nil || string(d.Family) != b.Family {
+				// A display: it opens on telnet's records, not on a
+				// stream alone.
+				if termclient.Check("telnet", b.Term) != nil || termclient.Check("raw", b.Term) == nil {
 					t.Errorf("%s: the admin terminal does not take %s as a %s display", e.Name, b.Term, b.Family)
 				}
 				families[b.Family]++

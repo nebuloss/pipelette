@@ -28,7 +28,7 @@ func newDS(t *testing.T, termType string, z Size) *ds3270 {
 		d.bells += bytes.Count(b, []byte("\a"))
 		return nil
 	}}, termType, cp037)
-	d.sendRec = func(b []byte) error { d.sent = append(d.sent, append([]byte(nil), b...)); return nil }
+	d.send = func(b []byte) error { d.sent = append(d.sent, append([]byte(nil), b...)); return nil }
 	return d
 }
 
@@ -382,23 +382,5 @@ func TestBadRecords(t *testing.T) {
 		if err := d.record(r); err == nil {
 			t.Errorf("% x accepted", r)
 		}
-	}
-}
-
-// TN3270E: the header on what is sent, records of other data types
-// skipped.
-func TestTN3270EHeader(t *testing.T) {
-	d := newDS(t, "IBM-3278-2", Size{Cols: 80, Rows: 25})
-	d.eMode.Store(true)
-	d.apply(t, append([]byte{0, 0, 0, 0, 0}, rec(0xF5, 0xC3, sba(0), ordSF, code6[0], "E")...),
-		append([]byte{0x05, 0, 0, 0, 1}, "NVT"...))
-	if d.rowText(0) != " E" || d.s.locked {
-		t.Fatalf("row %q", d.rowText(0))
-	}
-	if got := d.aid(form.PA2); !bytes.Equal(got, []byte{0, 0, 0, 0, 0, 0x6E}) {
-		t.Errorf("PA2 % x", got)
-	}
-	if got := d.aid(form.PA2); !bytes.Equal(got, []byte{0, 0, 0, 0, 1, 0x6E}) {
-		t.Errorf("sequence % x", got)
 	}
 }

@@ -200,6 +200,24 @@ func TestTerminalRefusesOtherProtocols(t *testing.T) {
 	}
 }
 
+// An IBM display runs on records: a server whose protocol carries none
+// (SSH) refuses one before connecting, and a printer type is no web
+// terminal at all.
+func TestTerminalRefusesBlockOnStream(t *testing.T) {
+	c, _ := setup(t)
+	c.login()
+	var v listenerView
+	c.do("POST", "/api/listeners", map[string]any{"name": "s", "enabled": true, "proto": "ssh", "addr": freeAddr(t)}, &v)
+	if v.State != "running" {
+		t.Fatalf("%+v", v)
+	}
+	for _, term := range []string{"IBM-3278-2", "IBM-3287-1"} {
+		if st := c.do("POST", fmt.Sprintf("/api/listeners/%d/terminals", v.ID), map[string]any{"term": term}, nil); st != 400 {
+			t.Errorf("%s on an SSH server: %d", term, st)
+		}
+	}
+}
+
 // ?account= connects signed in already: no prompt, on every protocol
 // (NS/VT through the terminal's own NS/VT client); an account of another
 // server is refused.

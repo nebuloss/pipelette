@@ -144,13 +144,13 @@ func (b *browser) sane() {
 // Protocols the web terminal drives, and the emulations: every pair
 // opens, signs in, does one thing and ends cleanly.
 var (
-	matrixProtos   = []string{"telnet", "ssh", "raw", "hpvt"}
+	matrixProtos   = []string{"hpvt", "raw", "ssh", "telnet"} // termclient.Protocols, sorted
 	matrixBackends = []string{"shell", "menu", "echo", "mpe", "forms"}
 )
 
 func TestMatrix(t *testing.T) {
-	if !slicesEqual(matrixProtos, termclient.Protocols) {
-		t.Fatalf("the matrix covers %v, the terminal drives %v", matrixProtos, termclient.Protocols)
+	if !slicesEqual(matrixProtos, termclient.Protocols()) {
+		t.Fatalf("the matrix covers %v, the terminal drives %v", matrixProtos, termclient.Protocols())
 	}
 	for _, proto := range matrixProtos {
 		for _, backend := range matrixBackends {

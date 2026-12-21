@@ -298,12 +298,12 @@ function NewSession({
               value={device}
               onChange={setDevice}
               options={[
-                { value: '', label: 'Character terminal', hint: "A VT-style terminal, in this server's emulation." },
+                { value: '', label: 'Character terminal', hint: "A VT-style terminal (xterm), in this server's emulation." },
                 ...displays.map((d) => ({
                   value: d.term,
                   label: d.term,
                   hint: `${d.title}, ${d.rows}×${d.cols}`,
-                  group: `IBM ${d.family} (block mode)`,
+                  group: `${d.familyTitle} (block mode)`,
                 })),
               ]}
             />

@@ -1,12 +1,38 @@
 # Conformance: termclient (the admin UI's terminal, client side)
 
+The web terminal has the server's layers (`client.go`,
+docs/ARCHITECTURE.md "Terminal types and device binding"): client
+protocols by name (`telnet`, `ssh`, `raw`, `hpvt`), each giving a byte
+stream and, for telnet, a record channel (`telnetrec.go`); client
+devices by the terminal type's class and family in `term.Profiles`: the
+character terminal (any stream type, an HP one included) and the 3270
+and 5250 displays below, which need the record channel. A display on a
+protocol without one, or a printer type, is refused before connecting
+(`TestBind`, `TestTerminalRefusesBlockOnStream`).
+
+## Telnet record channel (telnetrec.go)
+
+What the displays run on; it knows nothing of 3270 or 5250: the device's
+`Identity` (terminal type, device type, environment) says what to
+negotiate.
+
+| Section | Requirement | Status | Test |
+|---|---|---|---|
+| RFC 856, RFC 885 | BINARY and EOR agreed both ways; records ended by IAC EOR, IAC doubled | done | `TestTelnetRecordsIdentity`, `TestTN3270Classic` |
+| RFC 1091 | TERMINAL-TYPE IS the identity's terminal type | done | `TestTelnetRecordsIdentity` |
+| RFC 2355 | TN3270E agreed only when the identity names a device type; refused after a DEVICE-TYPE REJECT | done | `TestTelnetRecordsTN3270E`, `TestTelnetRecordsTN3270ERejected`, `TestTelnetRecordsIdentity` |
+| RFC 2355 8 | the header taken off 3270-DATA records, other data types dropped; added to what is sent, numbered | done | `TestTelnetRecordsTN3270E` |
+| RFC 1572 | NEW-ENVIRON agreed only when the identity gives an environment; every SEND answered IS with all its values, VAR or USERVAR, codes escaped | done | `TestTelnetRecordsEnviron`, `TestEnviron5250` |
+| | text the host sends while records are off (a refused terminal) given apart, for the information line | done | `TestTelnetRecordsText` |
+
 ## IBM 3270 display (tn3270.go)
 
 Implements: **RFC 1576** (TN3270 Current Practices), **RFC 2355**
 (TN3270 Enhancements) without functions, **IBM GA23-0059** (3270 Data
 Stream Programmer's Reference) for a display: `tn3270.go`, on the
-block-mode core of `block.go` (screen, local field editing, telnet
-records, the event loop).
+block-mode core of `block.go` (screen, local field editing, the event
+loop) and telnet's record channel (`telnetrec.go`, which negotiates
+TN3270E for the device type the display names and frames its records).
 
 Status legend: **done** (implemented, test named), **refused** (on purpose,
 the reason given), **delegated** (handled by another component, named),
@@ -15,12 +41,12 @@ the reason given), **delegated** (handled by another component, named),
 | Section | Requirement | Status | Test |
 |---|---|---|---|
 | RFC 1576 | TERMINAL-TYPE IBM-3278-n / IBM-3279-n (n 2 to 5, -E), IBM-DYNAMIC | done | `TestTN3270Classic`, `TestTN3270Model5` |
-| RFC 1576 | BINARY and EOR both ways; records ended by IAC EOR, IAC doubled | done (`block.go`, `telnetRecords`) | `TestTN3270Classic` |
+| RFC 1576 | BINARY and EOR both ways; records ended by IAC EOR, IAC doubled | delegated: the record channel (`telnetrec.go`) | `TestTN3270Classic` |
 | RFC 2355 3 | WILL TN3270E when the server asks | done | `TestTN3270Enhanced` |
 | RFC 2355 5.1 | DEVICE-TYPE REQUEST with the terminal type, no LU name asked; the LU name the server gives shown on the information line | done | `TestTN3270Enhanced` |
 | RFC 2355 5.1 | DEVICE-TYPE REJECT | done: WONT TN3270E, the session goes on in classic TN3270 | |
 | RFC 2355 7 | FUNCTIONS REQUEST | done: none asked; a counter-proposal is answered IS with none | `TestTN3270Enhanced` |
-| RFC 2355 8 | the five-byte header; 3270-DATA records applied, other data types skipped; inbound 3270-DATA numbered | done | `TestTN3270EHeader`, `TestTN3270Enhanced` |
+| RFC 2355 8 | the five-byte header; 3270-DATA records applied, other data types skipped; inbound 3270-DATA numbered | delegated: the record channel (`telnetrec.go`) | `TestTelnetRecordsTN3270E`, `TestTN3270Enhanced` |
 | RFC 2355 | RESPONSES, BIND-IMAGE, SYSREQ, SCS-CTL-CODES functions; printers (IBM-3287) | refused: a display needs none of them | |
 | GA23-0059 3 | Write, Erase/Write, Erase/Write Alternate, Erase All Unprotected, Read Buffer, Read Modified, Read Modified All, Write Structured Field; local (F1 F5 7E 6F F2 F6 6E F3) and SNA (01 05 0D 0F 02 06 0E 11) codes | done | `TestWriteOrders`, `TestReadModified`, `TestReadBuffer`, `TestEraseAllUnprotected`, `TestQueryReplies` |
 | GA23-0059 3 | WCC: reset MDT (before the orders), keyboard restore (unlock, AID reset), sound alarm (BEL to the browser) | done | `TestWriteOrders`, `TestWriteMoreOrders` |
@@ -81,8 +107,8 @@ the reason given), **delegated** (handled by another component, named),
 | Section | Requirement | Status | Test |
 |---|---|---|---|
 | RFC 1205 2 | TERMINAL-TYPE IBM-3179-2, IBM-5555-C01, IBM-5251-11, IBM-5291-1, IBM-5292-2 (24x80); IBM-3477-FC, IBM-3477-FG, IBM-3180-2 (27x132) | done | `TestTN5250SignOn`, `TestTN5250Exit`, `TestTN5250Wide` |
-| RFC 1205 2 | BINARY and EOR both ways, records ended by IAC EOR, IAC doubled | delegated: block.go's `telnetRecords` | `TestTN5250SignOn` |
-| RFC 1572, RFC 2877 5, RFC 4777 | NEW-ENVIRON: WILL; every SEND answered with IS: VAR USER (`Term.User`, upper case) when set, USERVAR KBDTYPE, CODEPAGE, CHARSET of the code page | done | `TestEnviron5250`, `TestTN5250SignOn`, `TestTN5250Wide` |
+| RFC 1205 2 | BINARY and EOR both ways, records ended by IAC EOR, IAC doubled | delegated: the record channel (`telnetrec.go`) | `TestTN5250SignOn` |
+| RFC 1572, RFC 2877 5, RFC 4777 | NEW-ENVIRON: the display's environment (its `Identity`), which the record channel sends as IS to every SEND: VAR USER (`Term.User`, upper case) when set, USERVAR KBDTYPE, CODEPAGE, CHARSET of the code page | done | `TestEnviron5250`, `TestTN5250SignOn`, `TestTN5250Wide` |
 | RFC 4777 5 | automatic sign-on (IBMRSEED, IBMSUBSPW) | refused: the terminal holds no password; the host's sign-on display follows (or none, the connection being signed in) | `TestTN5250SignOn` |
 | RFC 4777 10 | Startup Response Record | done: a failure code shown on the information line, the record not taken for data | `TestDecode5250CancelStartup` |
 | RFC 1205 3 | GDS header: length, record type 12A0, variable header length, flags, opcode; checked inbound, built outbound | done | `TestDecode5250Orders`, `TestDecode5250Fields` |

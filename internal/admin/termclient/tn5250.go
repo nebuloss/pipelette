@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
-	"net"
 	"sort"
 	"strings"
 	"unicode"
 
 	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
+	"github.com/nebuloss/pipelette/internal/term"
 )
 
 // The 5250 display (RFC 1205, RFC 2877, RFC 4777 as a client; IBM
@@ -147,37 +147,25 @@ func newHost5250(s *blockScreen, page *ebcdic.Page, tt string, send func([]byte)
 // wide5250: the terminal type has the 27x132 alternate screen (its
 // entry in term.Profiles).
 func wide5250(tt string) bool {
-	b := Display(tt)
+	b := display(tt)
 	return b != nil && b.AltRows == 27 && b.AltCols == 132
 }
 
-// run5250 is the 5250 display.
-func run5250(ctx context.Context, conn net.Conn, t Term, termType string, page *ebcdic.Page) error {
+// run5250 is the 5250 display. Over telnet it gives its environment
+// in NEW-ENVIRON (RFC 2877, RFC 4777).
+func run5250(ctx context.Context, ch Channels, t Term, _ term.Profile) error {
+	termType, page := displayOf(t)
 	s := newBlockScreen(24, 80, termType)
-	tr := newTelnetRecords(conn, termType)
-	h := newHost5250(s, page, termType, tr.sendRecord)
+	h := newHost5250(s, page, termType, nil)
 	h.user = t.User
 	h.bell = func() { t.Output([]byte{7}) }
-	tr.will = func(opt byte) bool { return opt == optNewEnviron }
-	tr.sub = func(opt byte, data []byte) error {
-		if opt == optNewEnviron && len(data) > 0 && data[0] == envSEND {
-			return tr.sendSub(optNewEnviron, h.environ())
-		}
-		return nil
+	rc, err := ch.Records(Identity{TermType: termType, Environ: h.environ()})
+	if err != nil {
+		return err
 	}
-	return runBlock(ctx, tr, newBlockTerm(t, s, page), h)
+	h.send = rc.Send
+	return runBlock(ctx, rc, newBlockTerm(t, s, page), h)
 }
-
-// NEW-ENVIRON (RFC 1572).
-const (
-	optNewEnviron = 39
-	envIS         = 0
-	envSEND       = 1
-	envVAR        = 0
-	envVALUE      = 1
-	envESC        = 2
-	envUSERVAR    = 3
-)
 
 // The RFC 2877 keyboard types and character sets of the code pages
 // (CODEPAGE is the page's number; the euro pages 11xx are character
@@ -189,35 +177,24 @@ var kbd5250 = map[string]string{
 	"871": "ICB", "1149": "ICB",
 }
 
-// environ is the IS answer to a SEND: USER when the terminal is signed
-// in already, the keyboard type, code page and character set. Neither
-// IBMRSEED nor IBMSUBSPW: no automatic sign-on, the host shows its
-// sign-on display.
-func (h *host5250) environ() []byte {
-	b := []byte{envIS}
-	add := func(kind byte, name, value string) {
-		b = append(append(b, kind), name...)
-		b = append(b, envVALUE)
-		for _, x := range []byte(value) {
-			if x <= envUSERVAR {
-				b = append(b, envESC)
-			}
-			b = append(b, x)
-		}
-	}
+// environ is the environment the display gives: USER when the
+// terminal is signed in already, the keyboard type, code page and
+// character set. Neither IBMRSEED nor IBMSUBSPW: no automatic sign-on,
+// the host shows its sign-on display.
+func (h *host5250) environ() []EnvVar {
+	var vars []EnvVar
 	if h.user != "" {
-		add(envVAR, "USER", strings.ToUpper(h.user))
+		vars = append(vars, EnvVar{Name: "USER", Value: strings.ToUpper(h.user)})
 	}
 	if k, ok := kbd5250[h.page.Name]; ok {
-		add(envUSERVAR, "KBDTYPE", k)
+		vars = append(vars, EnvVar{User: true, Name: "KBDTYPE", Value: k})
 	}
-	add(envUSERVAR, "CODEPAGE", strings.TrimLeft(h.page.Name, "0"))
+	vars = append(vars, EnvVar{User: true, Name: "CODEPAGE", Value: strings.TrimLeft(h.page.Name, "0")})
 	cs := "697"
 	if strings.HasPrefix(h.page.Name, "11") {
 		cs = "695"
 	}
-	add(envUSERVAR, "CHARSET", cs)
-	return b
+	return append(vars, EnvVar{User: true, Name: "CHARSET", Value: cs})
 }
 
 // rec5250 wraps data in a GDS header (RFC 1205 3).
@@ -432,7 +409,7 @@ func (h *host5250) structured(sf []byte) error {
 // serial number, 256 input fields; no further capability claimed.
 func (h *host5250) queryReply() []byte {
 	dev, model := "5555", "C01"
-	if b := Display(h.tt); b != nil {
+	if b := display(h.tt); b != nil {
 		if d, m, ok := strings.Cut(b.Model, "-"); ok {
 			dev, model = d, m
 		}

@@ -37,6 +37,8 @@ const BLOCK_MODE: Record<string, string> = { '3270': 'tn3270', '5250': 'tn5250' 
 export interface IBMDisplay {
   /** 3270 or 5250. */
   family: string
+  /** Its family's heading in the registry: "IBM 3270". */
+  familyTitle: string
   /** As the terminal announces it: IBM-3279-2-E. */
   term: string
   title: string
@@ -344,6 +346,7 @@ export class Catalog {
       const alt = (b.alt_rows ?? 0) > 0 && (b.alt_cols ?? 0) > 0
       out.push({
         family: b.family,
+        familyTitle: this.terminalFamilies.find((f) => f.id === t.family)?.title ?? `IBM ${b.family}`,
         term: b.term ?? t.name.toUpperCase(),
         title: t.summary,
         rows: alt ? b.alt_rows! : (b.rows ?? 24),

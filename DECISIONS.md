@@ -3,6 +3,44 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## Step 3: the web terminal as layers over the terminal-type registry (2026-12-21)
+
+- `admin/termclient` has the server's three layers (`client.go`):
+  client protocols registered by name (`RegisterProtocol`: telnet, ssh,
+  raw, hpvt), client devices registered by class and block family
+  (`RegisterDevice`: stream; block 3270 and 5250), and `Run`, which binds
+  the protocol of the server to the device of `term.Lookup`'s class and
+  family. `Protocols()` and `Supports` come from the registry, so the
+  catalog test (`ServerMeta.Terminal`) checks the registrations.
+- A protocol always gives a stream; a `RecordProtocol` also opens a
+  record channel (`Records`: Run, Recv, Text, Send, DeviceName). Only
+  telnet has one. NS/VT's reads are records, but the client edits them
+  for a character terminal, and the only device that would take them is
+  HP block mode, which the web terminal does not do: NS/VT is a stream.
+- Telnet's record negotiation (BINARY, EOR, TTYPE, TN3270E with its
+  header and sequence numbers, NEW-ENVIRON) moved out of the 3270 and
+  5250 displays into the record channel (`telnetrec.go`). What a
+  display has to say goes in an `Identity`: the terminal type, a device
+  type (the 3270 asks TN3270E with it; the 5250 names none, so TN3270E
+  is refused as before), an environment (the 5250's USER, KBDTYPE,
+  CODEPAGE, CHARSET; the 3270 gives none, so NEW-ENVIRON is refused as
+  before). The channel knows no family.
+- The lookup is (class, family), then (class, ""): hp2392, a stream
+  type of block family hp, gets the character terminal, as before.
+- Two behaviours changed on purpose, both on paths the UI never offered:
+  a block display on a protocol without records (SSH, raw, NS/VT) used
+  to open a character session announcing the IBM TERM, and a printer
+  type used to be a character terminal; both are now refused, by the
+  API before connecting (`termclient.Check`, 400) and by `Run`.
+- The admin UI already took the displays from the registry, grouped by
+  family and filtered by the telnet server's `ibm` option and the block
+  modes on; only the wording changed ("IBM 3270", "IBM 5250" next to
+  "Character terminal").
+- 3270 address encoding and the order and command codes are still
+  defined twice (here and in the server's 3270): sharing them as a
+  helper library below both waits for the server's move to
+  `form/ibm3270`, done in parallel.
+
 ## Step 1: one terminal-type registry (2026-12-21)
 
 - The IBM types are entries of `term.Profiles`, read from

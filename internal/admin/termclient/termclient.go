@@ -1,12 +1,16 @@
 // Package termclient is the client side of the admin UI's terminal: it
 // speaks a listener's protocol over a connection from server.Connect and
-// relays a terminal, the browser's, to it. Telnet gets a small client
-// (RFC 854 with ECHO, SGA, TTYPE, NAWS), or for an IBM terminal type a
-// 3270 or 5250 display drawn on the browser's terminal (block.go), SSH the x/crypto/ssh client
-// with a pty, HP NS/VT a terminal monitor that edits the host's reads
-// (hpvt.go); raw TCP is a plain byte stream. Other protocols (proxies,
-// small services, FTP) carry no terminal session: Supports says which
-// do.
+// relays a terminal, the browser's, to it. It has the server's layers
+// (client.go): client protocols by name, each giving a byte stream and,
+// where the wire has one, a record channel (telnet.go: RFC 854 with
+// ECHO, SGA, TTYPE, NAWS, or BINARY and EOR records with TN3270E and
+// NEW-ENVIRON; ssh.go: the x/crypto/ssh client with a pty; hpvt.go: an
+// HP NS/VT terminal monitor that edits the host's reads; raw TCP, a
+// plain byte stream), and client devices by the terminal type's class
+// and family: a character terminal passed through to xterm.js, or a
+// 3270 or 5250 display drawn on it (block.go, tn3270.go, tn5250.go).
+// Other protocols (proxies, small services, FTP) carry no terminal
+// session: Supports says which do.
 //
 // It never opens a connection itself: the connection is given, and it is
 // pipelette's own.
@@ -15,12 +19,14 @@ package termclient
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
-	"slices"
 	"sync"
 
 	"github.com/nebuloss/pipelette/internal/charset"
+	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/term"
 )
 
 // Term is the terminal on the browser side.
@@ -105,38 +111,36 @@ type Size struct {
 // what is announced unless another is chosen.
 const TermType = "xterm-256color"
 
-// Run relays t over conn with proto's client until either side ends.
+// Run relays t over conn until either side ends: the client protocol
+// of proto carries the client device of t's terminal type (client.go).
 func Run(ctx context.Context, proto string, conn net.Conn, t Term) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	defer conn.Close()
-	if proto == "telnet" && Display(t.termType()) != nil {
-		// Block mode: the host's text is EBCDIC, the screen drawn here
-		// in UTF-8, whatever the session's character set.
-		return quiet(runIBM(ctx, conn, t))
+	b, err := bind(proto, t.termType())
+	if err != nil {
+		return fmt.Errorf("termclient: %w", err)
 	}
-	t = t.translate(ctx.Done())
-	switch proto {
-	case "telnet":
-		return runTelnet(ctx, conn, t)
-	case "ssh":
-		return runSSH(ctx, conn, t)
-	case "hpvt":
-		return runHPVT(ctx, conn, t)
-	default:
-		return runRaw(ctx, conn, t)
-	}
+	return quiet(b.device.Run(ctx, Channels{proto: b.proto, conn: conn}, t, b.prof))
 }
 
-// Protocols are the protocols whose servers the terminal drives: those
-// that carry a terminal session.
-var Protocols = []string{"telnet", "ssh", "raw", "hpvt"}
+// The character terminal: the session passes through to xterm.js, text
+// translated from the host's character set.
+func init() {
+	RegisterDevice(plugin.ClassStream, "", ClientDevice{Run: func(ctx context.Context, ch Channels, t Term, _ term.Profile) error {
+		return ch.Stream(ctx, t.translate(ctx.Done()))
+	}})
+	RegisterProtocol("raw", rawProtocol{})
+}
 
-// Supports reports whether the terminal can open a session on a server
-// of protocol proto.
-func Supports(proto string) bool { return slices.Contains(Protocols, proto) }
+// rawProtocol is raw TCP: a byte stream, nothing negotiated.
+type rawProtocol struct{}
+
+func (rawProtocol) Stream(ctx context.Context, conn net.Conn, t Term) error {
+	return runRaw(ctx, conn, t)
+}
 
 // runRaw copies bytes both ways.
 func runRaw(ctx context.Context, conn net.Conn, t Term) error {

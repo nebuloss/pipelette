@@ -9,6 +9,15 @@ import (
 	xssh "golang.org/x/crypto/ssh"
 )
 
+func init() { RegisterProtocol("ssh", sshProtocol{}) }
+
+// sshProtocol is SSH: a shell channel on a pty, a stream only.
+type sshProtocol struct{}
+
+func (sshProtocol) Stream(ctx context.Context, conn net.Conn, t Term) error {
+	return runSSH(ctx, conn, t)
+}
+
 // runSSH logs in as PuTTY does, asking the name and the password in the
 // terminal, then opens a shell on a pty sized like the terminal.
 func runSSH(ctx context.Context, conn net.Conn, t Term) error {

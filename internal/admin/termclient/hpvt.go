@@ -82,6 +82,17 @@ type vtRead struct {
 	timer *time.Timer
 }
 
+func init() { RegisterProtocol("hpvt", hpvtProtocol{}) }
+
+// hpvtProtocol is NS/VT: a stream to the device. Its reads are records,
+// but the client edits them for a character terminal (above); no client
+// device takes NS/VT records (HP block mode is not on the web terminal).
+type hpvtProtocol struct{}
+
+func (hpvtProtocol) Stream(ctx context.Context, conn net.Conn, t Term) error {
+	return runHPVT(ctx, conn, t)
+}
+
 func runHPVT(ctx context.Context, conn net.Conn, t Term) error {
 	c := &vtClient{conn: conn, out: t.Output, lineTerm: '\r'}
 	errc := make(chan error, 2)

@@ -96,20 +96,32 @@ code page) that knows nothing of telnet. Any form application then runs
 on every form terminal.
 
 **The web terminal mirrors this.** `admin/termclient` has the same three
-layers on the client side:
+layers on the client side (`client.go`):
 
-- client protocols (telnet, ssh, raw, hpvt), registered by name: each
-  gives a stream and, where the wire has one, a record channel;
-- client devices, chosen by the terminal type's class and family from
-  `term.Profiles`, never by protocol name: `stream` passes the session
-  through to xterm.js (with character-set translation); `block` of family
-  3270 or 5250 runs that display on the record channel and draws it
-  through `term/canvas`;
+- client protocols, registered by name (`RegisterProtocol`: telnet, ssh,
+  raw, hpvt): each gives a stream (`ClientProtocol.Stream`) and, where
+  the wire has one, a record channel (`RecordProtocol.Records`, telnet
+  only: BINARY and EOR records, TN3270E framing, `telnetrec.go`). NS/VT
+  is a stream: its client edits the host's reads for a character
+  terminal. The protocol does the negotiation; what a device has to
+  tell it (terminal type, a device type for TN3270E, environment values
+  for NEW-ENVIRON) is an `Identity`, so the protocol knows no family;
+- client devices, registered by class and block family
+  (`RegisterDevice`) and chosen from `term.Lookup`, never by protocol
+  name: `stream` passes the session through to xterm.js (with
+  character-set translation), any stream type included (hp2392 too:
+  there is no HP block device); `block` of family 3270 or 5250 runs that
+  display on the record channel and draws it through `term/canvas`;
+- `Run` binds them: the protocol of the server, the device of the TERM.
+  A device that needs records on a protocol without them, or a type
+  with no device (a printer), is refused (`termclient.Check`, which the
+  API calls before connecting);
 - the admin UI offers the terminal types from the same registry, grouped
   by family, and filters them by what the server's emulation can run on.
 
 A new terminal kind on the web terminal is one client device registered
-for its class and family; a new protocol, one client protocol.
+for its class and family; a new protocol, one client protocol
+(docs/EXTENDING.md, "The web terminal").
 
 ## The stream device
 

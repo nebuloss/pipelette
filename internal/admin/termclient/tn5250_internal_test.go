@@ -342,7 +342,7 @@ func TestDecode5250SaveRestore(t *testing.T) {
 func TestEnviron5250(t *testing.T) {
 	f := newFake5250(t, "IBM-3179-2")
 	f.h.user = "test"
-	got := f.h.environ()
+	got := encodeEnviron(f.h.environ())
 	want := join5250([]byte{0, 0}, []byte("USER"), []byte{1}, []byte("TEST"),
 		[]byte{3}, []byte("KBDTYPE"), []byte{1}, []byte("USB"),
 		[]byte{3}, []byte("CODEPAGE"), []byte{1}, []byte("37"),
@@ -352,7 +352,7 @@ func TestEnviron5250(t *testing.T) {
 	}
 	f.h.page = ebcdic.MustLookup("1141")
 	f.h.user = ""
-	if got := string(f.h.environ()); strings.Contains(got, "USER\x01") || !strings.Contains(got, "AGB") || !strings.Contains(got, "1141") || !strings.Contains(got, "695") {
+	if got := string(encodeEnviron(f.h.environ())); strings.Contains(got, "USER\x01") || !strings.Contains(got, "AGB") || !strings.Contains(got, "1141") || !strings.Contains(got, "695") {
 		t.Errorf("1141: %q", got)
 	}
 }

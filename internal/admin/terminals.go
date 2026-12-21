@@ -210,7 +210,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	}
 	if !termclient.Supports(l.Proto) {
 		return &badRequest{msg: fmt.Sprintf("a %s server carries no terminal session: the admin terminal opens %s sessions",
-			l.Proto, strings.Join(termclient.Protocols, ", "))}
+			l.Proto, strings.Join(termclient.Protocols(), ", "))}
 	}
 	var remote net.Addr = &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)}
 	if ap, err := net.ResolveTCPAddr("tcp", r.RemoteAddr); err == nil {
@@ -231,11 +231,16 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 			return &badRequest{msg: fmt.Sprintf("backend %s: %v", in.Backend, err)}
 		}
 	}
-	tid := store.NewUID()
 	termType := strings.TrimSpace(in.Term)
 	if termType == "" {
 		termType = termclient.TermType
 	}
+	// The terminal type must be one the web terminal can be on this
+	// protocol (a block display needs records).
+	if err := termclient.Check(l.Proto, termType); err != nil {
+		return &badRequest{msg: err.Error()}
+	}
+	tid := store.NewUID()
 	// Marked as the admin terminal's, with its id: its session is listed
 	// as this terminal (sessions.go); with a user, signed in already; its
 	// TERM for the protocols that negotiate none.

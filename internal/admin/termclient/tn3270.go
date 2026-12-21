@@ -3,11 +3,7 @@ package termclient
 import (
 	"context"
 	"fmt"
-	"net"
 	"slices"
-	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
@@ -16,9 +12,9 @@ import (
 )
 
 // The IBM 3270 display (GA23-0059, "3270 Data Stream Programmer's
-// Reference"), over TN3270 (RFC 1576: the terminal type, BINARY and
-// EOR) or TN3270E (RFC 2355: device type, no functions, the five-byte
-// header). The host's records are applied to the block screen
+// Reference"), on a record channel: over telnet, TN3270 (RFC 1576) or
+// TN3270E (RFC 2355), which the channel negotiates and frames
+// (telnetrec.go) from the display's Identity. The host's records are applied to the block screen
 // (block.go): Write, Erase/Write (Alternate), Erase All Unprotected,
 // the read commands and Write Structured Field, in their SNA and local
 // codes; the orders SF, SFE, SBA, SA, MF, IC, PT, RA, EUA and GE. An AID
@@ -173,21 +169,6 @@ type fattr struct {
 	color, hl uint8 // extended (SFE, MF)
 }
 
-// TN3270E (RFC 2355 section 8).
-const (
-	optTN3270E = 40
-
-	eDeviceType = 2
-	eFunctions  = 3
-	eIs         = 4
-	eReject     = 6
-	eRequest    = 7
-	eSend       = 8
-	eConnect    = 1
-
-	dt3270Data = 0x00
-)
-
 // host3270 is the display: the block screen and the host's data stream.
 type host3270 struct {
 	s        *blockScreen
@@ -196,25 +177,20 @@ type host3270 struct {
 	def, alt [2]int
 	color    bool // a 3279 (or DYNAMIC): the Color query reply
 	out      func([]byte) error
-	// sendRec sends a record (the telnet client's).
-	sendRec func([]byte) error
+	// send sends a record (the record channel's).
+	send func([]byte) error
+	// deviceName is the name the host gave the device (the channel's
+	// DeviceName); nil: none.
+	deviceName func() string
 
 	attrs    []fattr // by address, meaningful where the cell is a field attribute
 	lastAID  byte    // the last AID sent
 	unfmtMDT bool    // an unformatted screen was typed in
-
-	// TN3270E, set by the telnet reader.
-	tr      *telnetRecords
-	eMode   atomic.Bool
-	refused atomic.Bool
-	luMu    sync.Mutex
-	lu      string
-	seq     uint16
 }
 
 func new3270(t Term, termType string, page *ebcdic.Page) *host3270 {
 	h := &host3270{page: page, termType: termType, out: t.Output, lastAID: aidNone}
-	b := Display(termType)
+	b := display(termType)
 	h.def, h.alt = sizes3270(b, t.Size)
 	// DYNAMIC answers the Color query as a 3279 does.
 	h.color = b != nil && (b.Color || b.Dynamic)
@@ -223,77 +199,26 @@ func new3270(t Term, termType string, page *ebcdic.Page) *host3270 {
 	return h
 }
 
-// run3270 is the 3270 display.
-func run3270(ctx context.Context, conn net.Conn, t Term, termType string, page *ebcdic.Page) error {
+// run3270 is the 3270 display. Over telnet it asks for TN3270E with its
+// terminal type as the device type; the host may refuse it and go on in
+// classic TN3270.
+func run3270(ctx context.Context, ch Channels, t Term, _ term.Profile) error {
+	termType, page := displayOf(t)
 	h := new3270(t, termType, page)
-	tr := newTelnetRecords(conn, termType)
-	tr.will = func(opt byte) bool { return opt == optTN3270E && !h.refused.Load() }
-	tr.sub = h.sub
-	h.tr = tr
-	h.sendRec = tr.sendRecord
-	return runBlock(ctx, tr, newBlockTerm(t, h.s, page), h)
-}
-
-// sub answers TN3270E's negotiation: the terminal type as the device
-// type, no functions. A rejected device type turns TN3270E off: the
-// host goes on in classic TN3270.
-func (h *host3270) sub(opt byte, d []byte) error {
-	if opt != optTN3270E || len(d) < 2 {
-		return nil
+	rc, err := ch.Records(Identity{TermType: termType, DeviceType: termType})
+	if err != nil {
+		return err
 	}
-	switch {
-	case d[0] == eSend && d[1] == eDeviceType:
-		return h.tr.sendSub(optTN3270E, append([]byte{eDeviceType, eRequest}, h.termType...))
-	case d[0] == eDeviceType && d[1] == eIs:
-		rest := d[2:]
-		if i := strings.IndexByte(string(rest), eConnect); i >= 0 {
-			h.luMu.Lock()
-			h.lu = string(rest[i+1:])
-			h.luMu.Unlock()
-		}
-		return h.tr.sendSub(optTN3270E, []byte{eFunctions, eRequest})
-	case d[0] == eDeviceType && d[1] == eReject:
-		h.refused.Store(true)
-		h.tr.mu.Lock()
-		h.tr.us[optTN3270E] = false
-		h.tr.mu.Unlock()
-		return h.tr.write([]byte{tIAC, tWONT, optTN3270E})
-	case d[0] == eFunctions && d[1] == eRequest:
-		// A counter-proposal: none was asked, so none is taken.
-		h.eMode.Store(true)
-		return h.tr.sendSub(optTN3270E, []byte{eFunctions, eIs})
-	case d[0] == eFunctions && d[1] == eIs:
-		h.eMode.Store(true)
-	}
-	return nil
+	h.send, h.deviceName = rc.Send, rc.DeviceName
+	return runBlock(ctx, rc, newBlockTerm(t, h.s, page), h)
 }
-
-// frame adds the TN3270E header (3270-DATA) when it is on.
-func (h *host3270) frame(rec []byte) []byte {
-	if !h.eMode.Load() {
-		return rec
-	}
-	out := append([]byte{dt3270Data, 0, 0, byte(h.seq >> 8), byte(h.seq)}, rec...)
-	h.seq++
-	return out
-}
-
-func (h *host3270) send(rec []byte) error { return h.sendRec(h.frame(rec)) }
 
 // record applies one host record.
 func (h *host3270) record(rec []byte) error {
-	if h.eMode.Load() {
-		// RFC 2355: 3270-DATA is the screen's; the other data types
-		// (responses, NVT, SSCP-LU) carry nothing for it.
-		if len(rec) < 5 || rec[0] != dt3270Data {
-			return nil
+	if h.deviceName != nil {
+		if lu := h.deviceName(); lu != "" {
+			h.s.name = h.termType + " " + lu
 		}
-		rec = rec[5:]
-		h.luMu.Lock()
-		if h.lu != "" {
-			h.s.name = h.termType + " " + h.lu
-		}
-		h.luMu.Unlock()
 	}
 	if len(rec) == 0 {
 		return nil
@@ -737,7 +662,7 @@ func (h *host3270) aid(k form.Key) []byte {
 		h.rebuild()
 		h.s.edit()
 	}
-	return h.frame(h.readModified(code, false))
+	return h.readModified(code, false)
 }
 
 // Write Structured Field: the structured fields a display acts on.

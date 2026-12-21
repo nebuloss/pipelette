@@ -137,6 +137,33 @@ existing extension updated, and an entry in `DECISIONS.md`.
    `AGENTS.md`. If a fresh install should offer it, add a server to
    `internal/control/res/defaults.json` (what a new database starts with).
 
+## The web terminal
+
+The admin UI's terminal (`internal/admin/termclient`) has its own two
+registries, filled from `init` in that package (docs/ARCHITECTURE.md,
+"The web terminal mirrors this"):
+
+- **A client protocol** for a server protocol the terminal should open:
+  a type with `Stream(ctx, conn, t Term) error` (relay the terminal over
+  the connection, negotiating as a character terminal), plus
+  `Records(conn, id Identity) Records` if the wire carries records.
+  Register it under the server protocol's name,
+  `RegisterProtocol("name", p)`, and set `Terminal: true` in that
+  protocol's `ServerMeta` (`TestCatalogSaysWhichProtocolsTheTerminalOpens`
+  checks both agree). Add it to the matrix test (`matrix_test.go`).
+  Whatever a device has to say during the negotiation comes from its
+  `Identity`; never test the terminal type or family in a protocol.
+- **A client device** for a kind of terminal type:
+  `RegisterDevice(class, family, ClientDevice{Records: ..., Run: ...})`.
+  `Run(ctx, ch Channels, t Term, p term.Profile)` uses `ch.Stream` or
+  `ch.Records(Identity{...})`; set `Records` when it needs the record
+  channel, so a protocol without one is refused before connecting. The
+  device is chosen by the type's class and family (then the class
+  alone), so a new kind is this one registration and its entries in
+  `term/res/profiles/`. Test it end to end against the real server
+  (`plugintest.Start`, as `tn3270_test.go`), and add its rows to
+  `termclient/CONFORMANCE.md`.
+
 ## Data-only extensions
 
 No resource is written in Go source (see DECISIONS.md): texts, seeded

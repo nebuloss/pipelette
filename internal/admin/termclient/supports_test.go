@@ -17,7 +17,7 @@ func TestCatalogSaysWhichProtocolsTheTerminalOpens(t *testing.T) {
 			t.Errorf("%s: server.terminal %v, termclient.Supports %v", info.Name, got, want)
 		}
 	}
-	for _, p := range termclient.Protocols {
+	for _, p := range termclient.Protocols() {
 		if _, ok := plugin.Protocols.Info(p); !ok {
 			t.Errorf("termclient.Protocols names %s, which is no protocol", p)
 		}

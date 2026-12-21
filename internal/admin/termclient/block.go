@@ -1,16 +1,13 @@
 package termclient
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"net"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/form"
@@ -54,9 +51,9 @@ func init() {
 // (tn3270.go, tn5250.go); the keyboard is then locked until the host
 // writes again.
 
-// Display is the block facts of an IBM 3270 or 5250 display's terminal
+// display is the block facts of an IBM 3270 or 5250 display's terminal
 // type, as term.Profiles has them; nil for any other type.
-func Display(termType string) *term.Block {
+func display(termType string) *term.Block {
 	p, exact := term.Lookup(termType)
 	if p == nil || !exact {
 		return nil
@@ -371,177 +368,6 @@ type blockHost interface {
 	aid(k form.Key) []byte
 }
 
-// telnetRecords is the telnet client of a block-mode terminal: BINARY
-// and EOR both ways (RFC 856, RFC 885), the terminal type (RFC 1091),
-// records ended by IAC EOR with IAC doubled; a family adds options
-// (TN3270E, NEW-ENVIRON) through will and sub.
-type telnetRecords struct {
-	conn     net.Conn
-	termType string
-	mu       sync.Mutex
-	us, them map[byte]bool
-	// will says whether the client agrees to do an option the server
-	// asks for besides BINARY, EOR, TTYPE and SGA.
-	will func(opt byte) bool
-	// sub handles a subnegotiation other than TTYPE.
-	sub func(opt byte, data []byte) error
-	// records, and text sent before record mode (a host that refused
-	// the terminal), go to the caller.
-	recs chan []byte
-	text chan []byte
-}
-
-const (
-	optBinary = 0
-	optEOR    = 25
-	tEOR      = 239
-)
-
-func newTelnetRecords(conn net.Conn, termType string) *telnetRecords {
-	return &telnetRecords{conn: conn, termType: termType, us: map[byte]bool{}, them: map[byte]bool{},
-		recs: make(chan []byte, 16), text: make(chan []byte, 16)}
-}
-
-func (c *telnetRecords) write(b []byte) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	_, err := c.conn.Write(b)
-	return err
-}
-
-// sendRecord sends a record: IAC doubled, IAC EOR at the end.
-func (c *telnetRecords) sendRecord(rec []byte) error {
-	out := make([]byte, 0, len(rec)+8)
-	for _, x := range rec {
-		out = append(out, x)
-		if x == tIAC {
-			out = append(out, tIAC)
-		}
-	}
-	return c.write(append(out, tIAC, tEOR))
-}
-
-// sendSub sends IAC SB opt data IAC SE, IAC doubled.
-func (c *telnetRecords) sendSub(opt byte, data []byte) error {
-	out := []byte{tIAC, tSB, opt}
-	for _, x := range data {
-		out = append(out, x)
-		if x == tIAC {
-			out = append(out, tIAC)
-		}
-	}
-	return c.write(append(out, tIAC, tSE))
-}
-
-// recordMode reports whether records are on: EOR both ways.
-func (c *telnetRecords) recordMode() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.us[optEOR] && c.them[optEOR]
-}
-
-// read parses the server's stream until it ends; it closes recs.
-func (c *telnetRecords) read() error {
-	defer close(c.recs)
-	defer close(c.text)
-	r := bufio.NewReader(c.conn)
-	var data []byte
-	for {
-		b, err := r.ReadByte()
-		if err != nil {
-			return err
-		}
-		if b != tIAC {
-			data = append(data, b)
-			if !c.recordMode() && r.Buffered() == 0 {
-				c.text <- data
-				data = nil
-			}
-			continue
-		}
-		cmd, err := r.ReadByte()
-		if err != nil {
-			return err
-		}
-		switch cmd {
-		case tIAC:
-			data = append(data, tIAC)
-		case tEOR:
-			c.recs <- data
-			data = nil
-		case tDO, tDONT, tWILL, tWONT:
-			opt, err := r.ReadByte()
-			if err != nil {
-				return err
-			}
-			if err := c.negotiate(cmd, opt); err != nil {
-				return err
-			}
-		case tSB:
-			sub, err := readSub(r)
-			if err != nil {
-				return err
-			}
-			if len(sub) == 0 {
-				continue
-			}
-			if sub[0] == optTType && len(sub) >= 2 && sub[1] == ttypeSEND {
-				if err := c.sendSub(optTType, append([]byte{ttypeIS}, c.termType...)); err != nil {
-					return err
-				}
-				continue
-			}
-			if c.sub != nil {
-				if err := c.sub(sub[0], sub[1:]); err != nil {
-					return err
-				}
-			}
-		}
-	}
-}
-
-func (c *telnetRecords) negotiate(cmd, opt byte) error {
-	c.mu.Lock()
-	var reply []byte
-	switch cmd {
-	case tDO:
-		want := opt == optBinary || opt == optEOR || opt == optTType || opt == optSGA || (c.will != nil && c.will(opt))
-		if want != c.us[opt] || !want {
-			c.us[opt] = want
-			if want {
-				reply = []byte{tIAC, tWILL, opt}
-			} else {
-				reply = []byte{tIAC, tWONT, opt}
-			}
-		}
-	case tDONT:
-		if c.us[opt] {
-			c.us[opt] = false
-			reply = []byte{tIAC, tWONT, opt}
-		}
-	case tWILL:
-		want := opt == optBinary || opt == optEOR || opt == optSGA
-		if want != c.them[opt] || !want {
-			c.them[opt] = want
-			if want {
-				reply = []byte{tIAC, tDO, opt}
-			} else {
-				reply = []byte{tIAC, tDONT, opt}
-			}
-		}
-	case tWONT:
-		if c.them[opt] {
-			c.them[opt] = false
-			reply = []byte{tIAC, tDONT, opt}
-		}
-	}
-	c.mu.Unlock()
-	if reply == nil {
-		return nil
-	}
-	return c.write(reply)
-}
-
 // blockTerm runs a block-mode screen on the browser's terminal.
 type blockTerm struct {
 	t    Term
@@ -585,9 +411,9 @@ func (b *blockTerm) show() error {
 
 // runBlock runs a block-mode terminal: records from the host to host,
 // keys from the browser to the fields or, for an AID, to the host.
-func runBlock(ctx context.Context, tr *telnetRecords, b *blockTerm, host blockHost) error {
+func runBlock(ctx context.Context, rc Records, b *blockTerm, host blockHost) error {
 	errc := make(chan error, 1)
-	go func() { errc <- tr.read() }()
+	go func() { errc <- rc.Run() }()
 	if err := b.show(); err != nil {
 		return err
 	}
@@ -598,7 +424,7 @@ func runBlock(ctx context.Context, tr *telnetRecords, b *blockTerm, host blockHo
 			return ctx.Err()
 		case err := <-errc:
 			return err
-		case rec, ok := <-tr.recs:
+		case rec, ok := <-rc.Recv():
 			if !ok {
 				return <-errc
 			}
@@ -606,7 +432,7 @@ func runBlock(ctx context.Context, tr *telnetRecords, b *blockTerm, host blockHo
 			if err := host.record(rec); err != nil {
 				b.s.msg = err.Error()
 			}
-		case txt, ok := <-tr.text:
+		case txt, ok := <-rc.Text():
 			if !ok {
 				continue
 			}
@@ -618,7 +444,7 @@ func runBlock(ctx context.Context, tr *telnetRecords, b *blockTerm, host blockHo
 			if !ok {
 				return nil
 			}
-			if err := b.act(tr, host, b.keys.Feed(in)); err != nil {
+			if err := b.act(rc, host, b.keys.Feed(in)); err != nil {
 				return err
 			}
 			escTimer = nil
@@ -627,7 +453,7 @@ func runBlock(ctx context.Context, tr *telnetRecords, b *blockTerm, host blockHo
 			}
 		case <-escTimer:
 			escTimer = nil
-			if err := b.act(tr, host, b.keys.Flush()); err != nil {
+			if err := b.act(rc, host, b.keys.Flush()); err != nil {
 				return err
 			}
 		case z := <-b.t.Resize:
@@ -640,7 +466,7 @@ func runBlock(ctx context.Context, tr *telnetRecords, b *blockTerm, host blockHo
 }
 
 // act does what keys do.
-func (b *blockTerm) act(tr *telnetRecords, host blockHost, acts []charmode.Action) error {
+func (b *blockTerm) act(rc Records, host blockHost, acts []charmode.Action) error {
 	s := b.s
 	for _, a := range acts {
 		switch {
@@ -657,7 +483,7 @@ func (b *blockTerm) act(tr *telnetRecords, host blockHost, acts []charmode.Actio
 			}
 			s.msg = ""
 			s.locked = true
-			if err := tr.sendRecord(rec); err != nil {
+			if err := rc.Send(rec); err != nil {
 				return err
 			}
 		case a.Op != "":
@@ -684,20 +510,20 @@ func (b *blockTerm) act(tr *telnetRecords, host blockHost, acts []charmode.Actio
 	return nil
 }
 
-// runIBM runs the display of the terminal type's family.
-func runIBM(ctx context.Context, conn net.Conn, t Term) error {
+// The 3270 and 5250 displays, on a record channel. The host's text is
+// EBCDIC and the screen drawn here in UTF-8, whatever the session's
+// character set: no translation.
+func init() {
+	RegisterDevice(plugin.ClassBlock, plugin.Block3270, ClientDevice{Records: true, Run: run3270})
+	RegisterDevice(plugin.ClassBlock, plugin.Block5250, ClientDevice{Records: true, Run: run5250})
+}
+
+// displayOf is what a display device starts from: the terminal type as
+// announced (upper case) and the host's code page.
+func displayOf(t Term) (termType string, page *ebcdic.Page) {
 	page, ok := ebcdic.Lookup(t.CodePage)
 	if !ok {
 		page = ebcdic.MustLookup("")
 	}
-	tt := strings.ToUpper(t.termType())
-	b := Display(tt)
-	switch {
-	case b == nil:
-		return fmt.Errorf("termclient: %s is not an IBM display", tt)
-	case b.Family == plugin.Block3270:
-		return run3270(ctx, conn, t, tt, page)
-	default:
-		return run5250(ctx, conn, t, tt, page)
-	}
+	return strings.ToUpper(t.termType()), page
 }
