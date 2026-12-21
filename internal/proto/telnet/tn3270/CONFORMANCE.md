@@ -10,7 +10,7 @@ the reason given), **delegated** (handled by another component, named),
 
 | Section | Requirement | Status | Test |
 |---|---|---|---|
-| RFC 1576 | TERMINAL-TYPE IBM-3278-n / 3279-n (-E), IBM-DYNAMIC | done | `TestClassic` |
+| RFC 1576 | TERMINAL-TYPE IBM-3278-n / 3279-n (-E), IBM-DYNAMIC | done (the 3270 displays of `term.Profiles`, `term/res/profiles/ibm.json`, with their screens; the TN3270E device types are those and the 3287 printer) | `TestClassic` |
 | RFC 1576 | BINARY and EOR in both directions before 3270 data | done: requested, the connection closed if refused | `TestClassic` |
 | RFC 1576 | records ended by IAC EOR, IAC doubled | done (telnet record mode) | `TestClassic` |
 | RFC 2355 3 | DO TN3270E by the server; WILL by the client | done (default offer) | `TestEnhanced` |

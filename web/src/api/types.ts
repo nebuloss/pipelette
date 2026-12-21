@@ -132,16 +132,31 @@ export interface ExtensionInfo {
   features?: string[] | null
   /** A character set's names (plugin.CharsetMeta); its id is `name`. */
   charset?: CharsetInfo | null
-  /** A telnet block mode's display terminal types (plugin.Display). */
-  displays?: BlockDisplay[] | null
+  /** A terminal type's device class and block facts (plugin.TerminalMeta). */
+  terminal?: TerminalMeta | null
 }
 
-/** A block-mode display terminal type (plugin.Display): IBM-3279-2-E. */
-export interface BlockDisplay {
-  term: string
-  title: string
-  rows: number
-  cols: number
+/** What a terminal type is (plugin.TerminalMeta): a character terminal, a block display, a printer. */
+export interface TerminalMeta {
+  class: 'stream' | 'block' | 'printer'
+  block?: BlockMeta | null
+}
+
+/** A terminal type's block facts (plugin.BlockMeta): IBM-3279-2-E, family 3270, 24×80 and 24×80. */
+export interface BlockMeta {
+  /** 3270, 5250, or hp (a stream terminal with HP block mode). */
+  family: string
+  /** The type as the terminal announces it, upper case; absent for a stream terminal. */
+  term?: string
+  model?: string
+  rows?: number
+  cols?: number
+  alt_rows?: number
+  alt_cols?: number
+  color?: boolean
+  extended?: boolean
+  dynamic?: boolean
+  dbcs?: boolean
 }
 
 /** A character set as the catalog describes it (plugin.CharsetMeta). */

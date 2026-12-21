@@ -155,8 +155,8 @@ only, pick "IBM 3270 host" or "IBM 5250 host" in the New server dialog
 page (`"code_page":"297"` for French; default 037): another terminal type
 is told which IBM types to use and disconnected. In the admin UI, New
 session on such a server has a Terminal choice: an IBM display
-(IBM-3279-2-E, IBM-3477-FC... as the catalog's `telnet block mode`
-entries list them in `displays`), which the web terminal emulates in
+(IBM-3279-2-E, IBM-3477-FC...: the catalog's terminal types of class
+`block`, with their family and screens in `terminal`), which the web terminal emulates in
 block mode, in the server's code page.
 
 **A raw server straight into the shell, no login:** create the server

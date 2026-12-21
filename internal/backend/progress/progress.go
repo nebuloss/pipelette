@@ -165,7 +165,7 @@ func init() {
 }
 
 func (o Options) check() error {
-	if p, _ := term.Lookup(o.FallbackTerm); p == nil {
+	if p, _ := term.LookupStream(o.FallbackTerm); p == nil {
 		return fmt.Errorf("fallback_term %q: no such terminal profile", o.FallbackTerm)
 	}
 	if o.KeyTable != "auto" && keyData.Entries[o.KeyTable] == nil {
@@ -213,10 +213,10 @@ func (b *Backend) Run(ctx context.Context, s *session.Session) error {
 	ld.SetModes(ldisc.MakeRaw(saved))
 
 	u := &ui{ctx: ctx, s: s, o: b.o, input: make(chan []byte, 16)}
-	p, exact := term.Lookup(s.Term())
+	p, exact := term.LookupStream(s.Term())
 	switch {
 	case p == nil:
-		p, _ = term.Lookup(b.o.FallbackTerm)
+		p, _ = term.LookupStream(b.o.FallbackTerm)
 		u.match = msg("match.unknown")
 	case exact:
 		u.match = msg("match.exact")

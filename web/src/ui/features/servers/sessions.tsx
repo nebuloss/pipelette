@@ -303,14 +303,14 @@ function NewSession({
                   value: d.term,
                   label: d.term,
                   hint: `${d.title}, ${d.rows}×${d.cols}`,
-                  group: d.mode === 'tn3270' ? 'IBM 3270 (block mode)' : 'IBM 5250 (block mode)',
+                  group: `IBM ${d.family} (block mode)`,
                 })),
               ]}
             />
           )}
           {ibm !== undefined ? (
             <Banner tone="neutral">
-              {`An IBM ${ibm.mode === 'tn3270' ? '3270' : '5250'} display, ${ibm.rows}×${ibm.cols}, on the forms application: fields are edited here and sent with an action key. `}
+              {`An IBM ${ibm.family} display, ${ibm.rows}×${ibm.cols}, on the forms application: fields are edited here and sent with an action key. `}
               {'Enter: Enter · F1–F12: PF1–PF12 · Shift F1–F12: PF13–PF24 · Ctrl-L: Clear · Ctrl-P then 1, 2, 3: PA1–PA3 · Ctrl-P then S, A: SysReq, Attention · Page Up, Down: Roll Down, Up · Insert: insert mode · Tab, Shift Tab: next, previous field · Ctrl-K: erase to the end of the field.'}
             </Banner>
           ) : (

@@ -12,11 +12,9 @@ package tn5250
 
 import (
 	"context"
-	_ "embed"
 	"fmt"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"log/slog"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,10 +25,8 @@ import (
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 	"github.com/nebuloss/pipelette/internal/session"
+	"github.com/nebuloss/pipelette/internal/term"
 )
-
-//go:embed res/displays.json
-var displaysJSON []byte
 
 func init() {
 	telnet.RegisterBlockMode(plugin.Info{
@@ -43,19 +39,26 @@ func init() {
 			{ID: "SC30-3533", Title: "IBM 5250 Functions Reference"},
 		},
 		Maturity: plugin.Experimental,
-		Displays: plugin.MustDisplays(displaysJSON),
 	}, telnet.BlockMode{Match: match, Serve: serve})
 }
 
-// termRE: the 5250 terminal types of RFC 1205, RFC 2877 and RFC 4777.
-var termRE = regexp.MustCompile(`(?i)^IBM-(5555-[BCG]0[12]|3477-F[CG]|3180-2|3179-2|3196-A1|5292-2|5291-1|5251-11)$`)
+// entry is a terminal type's entry in term.Profiles, found by its exact
+// name only.
+func entry(t string) term.Device {
+	p, exact := term.Lookup(t)
+	if p == nil || !exact {
+		return term.Device{}
+	}
+	return p.Device()
+}
 
-// wideRE: the 27x132 ones.
-var wideRE = regexp.MustCompile(`(?i)^IBM-(3477-F[CG]|3180-2)$`)
+// isDisplay: a 5250 display's terminal type (RFC 1205, RFC 2877, RFC
+// 4777).
+func isDisplay(t string) bool { return entry(t).Display(plugin.Block5250) }
 
 func match(c *telnet.Conn) bool {
 	s := c.Session()
-	return termRE.MatchString(s.RequestedTerm()) || isPrinter(s.RequestedTerm(), s.Env())
+	return isDisplay(s.RequestedTerm()) || isPrinter(s.RequestedTerm(), s.Env())
 }
 
 // formsApp is the application a 5250 display runs (backend/forms,
@@ -85,8 +88,8 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 		a.page = ebcdic.MustLookup("")
 	}
 	a.s.SetFact("tn5250.code-page", a.page.Name)
-	if wideRE.MatchString(a.ttype) {
-		a.rows, a.cols = 27, 132
+	if b := entry(a.ttype).Block; b != nil {
+		a.rows, a.cols = b.Alternate()
 	}
 	c.StartRecords()
 	if !c.RequestRecords(ctx, 5*time.Second) {

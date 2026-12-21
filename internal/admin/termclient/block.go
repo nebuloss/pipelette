@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +17,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/form/charmode"
 	"github.com/nebuloss/pipelette/internal/form/fieldedit"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
+	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/term"
 	"github.com/nebuloss/pipelette/internal/term/canvas"
 	"github.com/nebuloss/pipelette/internal/term/screen"
@@ -54,28 +54,18 @@ func init() {
 // (tn3270.go, tn5250.go); the keyboard is then locked until the host
 // writes again.
 
-// IBM terminal families.
-const (
-	family3270 = "3270"
-	family5250 = "5250"
-)
-
-var (
-	re3270 = regexp.MustCompile(`^IBM-(327[89]-[2-5](-E)?|DYNAMIC)$`)
-	re5250 = regexp.MustCompile(`^IBM-(5555-[BC]01|5555-G0[12]|3477-F[CG]|3486-BA|3487-H[ACG]|3180-2|3179-2|3196-A1|5292-2|5291-1|5251-11)$`)
-)
-
-// IBMFamily is the block-mode family a terminal type belongs to: "3270",
-// "5250", or "" for a character terminal.
-func IBMFamily(termType string) string {
-	t := strings.ToUpper(strings.TrimSpace(termType))
-	switch {
-	case re3270.MatchString(t):
-		return family3270
-	case re5250.MatchString(t):
-		return family5250
+// Display is the block facts of an IBM 3270 or 5250 display's terminal
+// type, as term.Profiles has them; nil for any other type.
+func Display(termType string) *term.Block {
+	p, exact := term.Lookup(termType)
+	if p == nil || !exact {
+		return nil
 	}
-	return ""
+	d := p.Device()
+	if !d.Display(plugin.Block3270) && !d.Display(plugin.Block5250) {
+		return nil
+	}
+	return d.Block
 }
 
 // The colours of the 3270 (GA23-0059, colour identifications F1 to F7),
@@ -701,8 +691,11 @@ func runIBM(ctx context.Context, conn net.Conn, t Term) error {
 		page = ebcdic.MustLookup("")
 	}
 	tt := strings.ToUpper(t.termType())
-	switch IBMFamily(tt) {
-	case family3270:
+	b := Display(tt)
+	switch {
+	case b == nil:
+		return fmt.Errorf("termclient: %s is not an IBM display", tt)
+	case b.Family == plugin.Block3270:
 		return run3270(ctx, conn, t, tt, page)
 	default:
 		return run5250(ctx, conn, t, tt, page)

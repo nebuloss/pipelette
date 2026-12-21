@@ -34,7 +34,7 @@ func TestEmbeddedProfiles(t *testing.T) {
 		"icl7561", "linux", "mcdp12", "pt250", "putty", "putty-256color", "qnx", "scoansi", "t27", "tandem653", "tvi955",
 		"v103", "v105", "vip7800", "vp60", "vt100", "vt102", "vt220", "vt52", "wang2110", "wy160", "wy50", "wy60",
 		"wyse-vp", "xterm", "xterm-256color"}
-	if got := strings.Join(Profiles.Names(), " "); got != strings.Join(want, " ") {
+	if got := strings.Join(StreamNames(), " "); got != strings.Join(want, " ") {
 		t.Errorf("profiles: %s", got)
 	}
 	for _, n := range want {

@@ -33,6 +33,28 @@ at the end of each line and at each attribute change (HP 2392A, 4-24
 and B-1): the writer selects it again after a cursor move or an
 attribute. `soft-labels` is a screen feature: `pln` and `smln`.
 
+## Device class and block facts
+
+Every entry says its device class (`Profile.Device`, `plugin.TerminalMeta`,
+in the catalog as `terminal`): `stream` for the terminfo entries,
+`block` and `printer` for the IBM types of `profiles/ibm.json`, which
+have no terminfo. A block display gives its family (3270 or 5250), the
+TERM as the terminal announces it, model, default and alternate screens
+(IBM GA23-0059 for the 3278/3279 models 2 to 5: 24x80, 32x80, 43x80,
+27x132 alternate on a 24x80 default; IBM-DYNAMIC from the query), colour,
+`-E` (extended attributes, query), DBCS; the 5250 types are those RFC
+1205, RFC 2877 and RFC 4777 name, 3477-FC/FG and 3180-2 with the 27x132
+alternate. A stream entry with `"block": {"family": "hp"}` (hp2392) has
+HP format mode and page block mode. `Lookup` finds a block or printer
+type by its exact name only (case ignored): the "-suffix" fallback lands
+on stream entries alone, so IBM-3279-2-X is unknown, not IBM-3279-2.
+`LookupStream` and `StreamNames` are for code that draws: they never
+return a block or printer type, whose profile has no capability, no
+feature and no key (its writer returns `screen.ErrUnsupported` for every
+drawing operation but text). Tests: `TestBlockEntries`,
+`TestBlockScreens`, `TestBlockLookup`, `TestHPBlockFamily`,
+`TestBlockProfileInert`, `TestLoadBlockProfilesErrors`.
+
 ## Entries corrected from the manuals
 
 `hp2392` started as ncurses' entry and now follows the HP 2392A Display

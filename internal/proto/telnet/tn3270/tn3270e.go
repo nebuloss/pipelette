@@ -62,10 +62,6 @@ const (
 	dtPrinEOJ = 0x08
 )
 
-// deviceTypes are the device types served: 3278/3279 models 2 to 5 (-E:
-// extended, Query Replies), the dynamic size, and the 3287 printer.
-var deviceTypeRE = regexp.MustCompile(`^IBM-(327[89]-[2-5](-E)?|DYNAMIC|3287-1)$`)
-
 var luRE = regexp.MustCompile(`^[A-Z0-9@#$]{1,8}$`)
 
 var luSeq atomic.Uint32
@@ -128,7 +124,9 @@ func (e *e3270) deviceRequest(b []byte) {
 		}
 	}
 	device := strings.ToUpper(string(typ))
-	if !deviceTypeRE.MatchString(device) {
+	// The device types served are the 3270 displays and printers of
+	// term.Profiles (deviceType, app.go).
+	if _, ok := deviceType(device); !ok {
 		e.c.Log().Info("Refused a TN3270E device type", "device_type", device)
 		e.c.SendSub(telnet.OptTN3270E, eDeviceType, eReject, eReason, reasonInvDeviceType)
 		return
@@ -163,7 +161,8 @@ func (e *e3270) serves(f byte) bool {
 	case fnResponses, fnSysreq:
 		return true
 	case fnSCSCtlCodes:
-		return strings.HasPrefix(e.device, "IBM-3287")
+		d, _ := deviceType(e.device)
+		return d.Class == plugin.ClassPrinter
 	}
 	return false
 }

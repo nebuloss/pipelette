@@ -46,21 +46,31 @@ Three things decide what a session is, and each is known in one place:
 **Every terminal type is one entry in `term.Profiles`**, whatever its
 kind: vt220 and xterm (terminfo), hp2392, IBM-3279-2-E, IBM-3477-FC, the
 IBM-3812-1 printer. An entry says its **device class** and, for a block
-terminal, its block facts:
+terminal, its block facts (`Profile.Device()`, a `term.Device`:
+`plugin.TerminalMeta`, in the catalog as `terminal`):
 
 - `stream`: a character terminal (terminfo capabilities, drawing, key
   decoding). An HP terminal with format mode and block mode is a stream
-  terminal whose entry also names its block family (`hp`), in place of
-  the former `XHPBLOCK` extra.
+  terminal whose entry also names its block family (`"block":
+  {"family": "hp"}` in `profiles.json`).
 - `block`: a terminal that exchanges whole screens of fields (IBM 3270,
-  IBM 5250): family, model, default and alternate sizes, colour,
-  extended attributes. It has no terminfo.
-- `printer`: an IBM 3287 or 5250 printer.
+  IBM 5250): family, the TERM it announces, model, default and alternate
+  screens, colour, extended attributes (3270 `-E`), dynamic size
+  (IBM-DYNAMIC), DBCS (`term.Block`, `plugin.BlockMeta`). It has no
+  terminfo: its entries are in `term/res/profiles/ibm.json`, and its
+  profile draws nothing (no capability, no feature, no key).
+- `printer`: an IBM 3287 or 5250 printer: family and model.
 
 Code never recognises a terminal type by its name: no regular expression
 or prefix on TERM outside `term`. The server's block modes, the web
 terminal and the admin UI's pickers all ask `term.Lookup` and read the
-class and family. A new model is one data entry in `term/res/profiles/`.
+class and family. `Lookup` finds a block or printer type by its exact
+name only (the "-suffix" fallback lands on stream entries alone); code
+that draws asks `term.LookupStream` or `term.StreamNames`, which never
+give a block type. `term.IBMNamed` says whether an unknown TERM follows
+IBM's naming (a 5250 printer type the server does not know is refused
+with "device not valid", RFC 2877). A new model is one data entry in
+`term/res/profiles/`.
 
 **Binding** puts the three together in one function per device, not in
 the protocol and not in the application:
@@ -203,8 +213,8 @@ their soft keys. A terminal whose kind changes mid-session (an HP
 terminal refusing block mode) returns `form.ErrChanged` from Read, and
 the application lays out and shows the panel again. Which form terminal
 a stream session gets is decided in one place, `backend/forms`:
-`form/hpblock` when the terminal profile has the `XHPBLOCK` extra, else
-`form/charmode`. Applications register with `form.RegisterApp`; a protocol runs one by
+`form/hpblock` when the terminal type is a stream terminal of block
+family `hp`, else `form/charmode`. Applications register with `form.RegisterApp`; a protocol runs one by
 name (`form.Run(ctx, "forms", t, form.Session{...})`), so it never
 imports a backend. Wire-specific features hook in without the
 application knowing the wire: `form.Hooks{Command}` lets 3270 add

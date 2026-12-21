@@ -1,5 +1,5 @@
 {
-  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its family (the heading the admin UI lists it under, one of plugin.TerminalFamilies), its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names); XEOM: sent after each block of output, for block-mode terminals whose keyboard stays locked until the host ends its message. XACSL (present, empty): the line-drawing set ends at the end of each line and at each attribute change (HP), so it is selected again after a cursor move or an attribute. XHPBLOCK (present, empty): an HP terminal with format mode and page block mode (HP 2392A Reference Manual 4-23, table 3-1, table 6-3), on which the forms backend runs in block mode (form/hpblock). note: what a partial entry leaves out, shown in its summary. Entries without an ncurses source (t27, vip7800, 97801, v103, v105, mcdp12, freedom100, icl7561, wang2110) are written for pipelette from the manuals, terminfo entries and open-source emulators in their specs, in that order; TTerm for Linux is a client they are tested with, and the only source of the parts their specs and .ti headers say so (most of icl7561 and the Wang-specific part of wang2110).",
+  "_comment": "pipelette's additions to the ncurses entries in this directory: the documents each terminal type follows, its family (the heading the admin UI lists it under, one of plugin.TerminalFamilies), its identification (the query and a regular expression its reply matches), whether it takes UTF-8, and capabilities terminfo has no standard name for. Extra values use terminfo string syntax. XDHLT/XDHLB/XDWL/XSWL: DEC line size (DECDHL top/bottom, DECDWL, DECSWL); XALN: DECALN screen alignment; XG0UK/XG0US: designate the UK/US national set into G0; setrgbf/setrgbb: direct colour (the ncurses extended names); XEOM: sent after each block of output, for block-mode terminals whose keyboard stays locked until the host ends its message. XACSL (present, empty): the line-drawing set ends at the end of each line and at each attribute change (HP), so it is selected again after a cursor move or an attribute. block: {\"family\": \"hp\"} marks an HP terminal with format mode and page block mode (HP 2392A Reference Manual 4-23, table 3-1, table 6-3), on which the forms run in block mode (form/hpblock); it stays a stream terminal. The IBM block-mode types, which have no terminfo, are in ibm.json. note: what a partial entry leaves out, shown in its summary. Entries without an ncurses source (t27, vip7800, 97801, v103, v105, mcdp12, freedom100, icl7561, wang2110) are written for pipelette from the manuals, terminfo entries and open-source emulators in their specs, in that order; TTerm for Linux is a client they are tested with, and the only source of the parts their specs and .ti headers say so (most of icl7561 and the Wang-specific part of wang2110).",
   "ansi": {
     "specs": [
       {
@@ -296,9 +296,11 @@
       "query": "\\E*s\\^\\021",
       "reply": "^(2392A|7009[24])[\\r\\n]*$"
     },
+    "block": {
+      "family": "hp"
+    },
     "extra": {
-      "XACSL": "",
-      "XHPBLOCK": ""
+      "XACSL": ""
     }
   },
   "ibm3151": {

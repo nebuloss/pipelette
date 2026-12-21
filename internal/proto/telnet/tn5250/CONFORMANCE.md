@@ -14,7 +14,7 @@ the reason given), **delegated** (handled by another component, named),
 
 | Section | Requirement | Status | Test |
 |---|---|---|---|
-| RFC 1205 2 | TERMINAL-TYPE IBM-5555-C01, IBM-3477-FC, IBM-3180-2, IBM-3179-2... | done (the types of RFC 1205, 2877 and 4777) | `TestWide`, `TestNarrow` |
+| RFC 1205 2 | TERMINAL-TYPE IBM-5555-C01, IBM-3477-FC, IBM-3180-2, IBM-3179-2... | done (the types of RFC 1205, 2877 and 4777: the 5250 displays of `term.Profiles`, `term/res/profiles/ibm.json`, with their screens) | `TestWide`, `TestNarrow` |
 | RFC 1205 2 | BINARY and EOR both ways | done: requested, the connection closed if refused | `TestWide` |
 | RFC 1205 3 | GDS header: length, type 12A0, variable header (flags, opcode) | done | `TestRecord` |
 | RFC 1205 3 | opcodes Put/Get (sent), No-op with ATN or SRQ flags (received) | done | `TestWide` |

@@ -17,7 +17,7 @@ func TestDrawEverywhere(t *testing.T) {
 	if len(Sorted()) < 10 {
 		t.Fatalf("only %d screens", len(Sorted()))
 	}
-	for _, name := range term.Profiles.Names() {
+	for _, name := range term.StreamNames() {
 		p, _ := term.Lookup(name)
 		for _, s := range Sorted() {
 			var out bytes.Buffer

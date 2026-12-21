@@ -129,7 +129,7 @@ deployment").
 | `internal/proto/ftp` | FTP server, passive only, on vfs |
 | `internal/proto/socks`, `internal/proto/httpconnect`, `.../tunnel` | SOCKS4/4A/5 and HTTP CONNECT proxies to pipelette's own listeners |
 | `internal/proto/ssh/sftp`, `.../scp`, `.../kexlog` | SFTP v3 server, scp/rcp server side, reader of the client's clear-text KEXINIT |
-| `internal/term` | terminal types: terminfo entries (`profiles/*.ti`) + `profiles.json`, tparm, key decoder, identification |
+| `internal/term` | the one terminal-type registry: terminfo entries (`profiles/*.ti`) + `profiles.json`, the IBM block displays and printers (`profiles/ibm.json`), device class and block facts (`Profile.Device`), tparm, key decoder, identification |
 | `internal/term/screen`, `internal/term/vtparse` | the abstract drawing operations; ECMA-48 sequence splitter |
 | `internal/term/canvas`, `internal/term/vtscreen` | a screen in memory sent as differences (no full redraw on each key); a small terminal for tests (`plugintest.Conn.ExpectScreen`) |
 | `internal/screens` | test screens: data files in `res/screens/`, texts in `res/text/`, generators |

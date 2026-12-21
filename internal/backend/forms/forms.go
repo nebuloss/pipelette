@@ -74,7 +74,7 @@ func init() {
 		if err := plugin.DecodeOptions(raw, &o); err != nil {
 			return nil, err
 		}
-		if p, _ := term.Lookup(o.FallbackTerm); p == nil {
+		if p, _ := term.LookupStream(o.FallbackTerm); p == nil {
 			return nil, fmt.Errorf("fallback_term %q: no such terminal profile", o.FallbackTerm)
 		}
 		if o.EscTimeoutMs <= 0 {

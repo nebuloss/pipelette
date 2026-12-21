@@ -11,12 +11,10 @@ package tn3270
 
 import (
 	"context"
-	_ "embed"
 	"encoding/binary"
 	"fmt"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
 	"log/slog"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -26,11 +24,9 @@ import (
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 	"github.com/nebuloss/pipelette/internal/session"
+	"github.com/nebuloss/pipelette/internal/term"
 	"github.com/nebuloss/pipelette/internal/vfs"
 )
-
-//go:embed res/displays.json
-var displaysJSON []byte
 
 func init() {
 	telnet.RegisterBlockMode(plugin.Info{
@@ -42,22 +38,38 @@ func init() {
 			{ID: "GA23-0059", Title: "IBM 3270 Data Stream Programmer's Reference"},
 		},
 		Maturity: plugin.Experimental,
-		Displays: plugin.MustDisplays(displaysJSON),
 	}, telnet.BlockMode{Match: match, Serve: serve})
 }
 
-// termRE: the terminal types of RFC 1576 (and IBM-DYNAMIC).
-var termRE = regexp.MustCompile(`(?i)^IBM-(327[89]-[2-5](-E)?|DYNAMIC)$`)
-
+// match: TN3270E agreed, or a 3270 display's terminal type (RFC 1576;
+// the 3287 printer only through TN3270E).
 func match(c *telnet.Conn) bool {
 	if e, ok := c.Handler(telnet.OptTN3270E).(*e3270); ok && e.agreed() {
 		return true
 	}
-	return termRE.MatchString(c.Session().RequestedTerm())
+	_, ok := display(c.Session().RequestedTerm())
+	return ok
 }
 
-// modelSize is the screen of a 3278/3279 model.
-var modelSize = map[byte][2]int{'2': {24, 80}, '3': {32, 80}, '4': {43, 80}, '5': {27, 132}}
+// display is the block facts of a 3270 display's terminal type.
+func display(t string) (*term.Block, bool) {
+	p, exact := term.Lookup(t)
+	if p == nil || !exact || !p.Device().Display(plugin.Block3270) {
+		return nil, false
+	}
+	return p.Device().Block, true
+}
+
+// deviceType is the entry of a TN3270E device type: a 3270 display
+// or printer.
+func deviceType(t string) (term.Device, bool) {
+	p, exact := term.Lookup(t)
+	if p == nil || !exact {
+		return term.Device{}, false
+	}
+	d := p.Device()
+	return d, d.Display(plugin.Block3270) || d.Printer(plugin.Block3270)
+}
 
 // formsApp is the application a 3270 display runs (backend/forms,
 // registered with form.RegisterApp).
@@ -106,11 +118,10 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 		c.RequestRecords(ctx, time.Second)
 	}
 	a.s.SetFact("tn3270.device-type", a.device)
-	if strings.HasPrefix(a.device, "IBM-3287") {
+	if d, _ := deviceType(a.device); d.Class == plugin.ClassPrinter {
 		return a.printer(ctx)
 	}
-	a.sizeFromDevice()
-	if strings.HasSuffix(a.device, "-E") || a.device == "IBM-DYNAMIC" {
+	if a.sizeFromDevice() {
 		a.askQuery(ctx)
 	}
 	a.s.SetFact("tn3270.screen", fmt.Sprintf("%dx%d", a.sc.Rows, a.sc.Cols))
@@ -133,15 +144,19 @@ func serve(ctx context.Context, c *telnet.Conn, env plugin.Env, o telnet.BlockOp
 	return form.Run(ctx, formsApp, a, sess)
 }
 
-func (a *app) sizeFromDevice() {
+// sizeFromDevice sets the screen from the terminal type's entry: the
+// alternate size (Erase/Write Alternate), extended attributes on a
+// colour or -E type. It reports whether the type is to be queried (-E,
+// DYNAMIC).
+func (a *app) sizeFromDevice() bool {
 	a.sc = Screen{Rows: 24, Cols: 80, Alt: true}
-	d := strings.TrimSuffix(a.device, "-E")
-	if len(d) > 0 {
-		if sz, ok := modelSize[d[len(d)-1]]; ok && strings.HasPrefix(d, "IBM-327") {
-			a.sc.Rows, a.sc.Cols = sz[0], sz[1]
-		}
+	b, ok := display(a.device)
+	if !ok {
+		return false
 	}
-	a.sc.Ext = strings.HasPrefix(d, "IBM-3279") || strings.HasSuffix(a.device, "-E")
+	a.sc.Rows, a.sc.Cols = b.Alternate()
+	a.sc.Ext = b.Color || b.Extended
+	return b.Extended || b.Dynamic
 }
 
 // askQuery sends Read Partition Query and reads the Query Replies.

@@ -15,6 +15,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/login"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
+	"github.com/nebuloss/pipelette/internal/term"
 )
 
 // The answer to AYT is a text users see: a resource.
@@ -74,10 +75,14 @@ var IBMModes = []string{"auto", "3270", "5250", "off"}
 // ibmModeOf is the block mode a family's value of ibm serves.
 var ibmModeOf = map[string]string{"3270": "tn3270", "5250": "tn5250"}
 
-// ibmTypes are the terminal types a refused terminal is told to use.
-var ibmTypes = map[string]string{
-	"3270": "IBM-3278-2 to IBM-3278-5, IBM-3279-2 to IBM-3279-5, IBM-DYNAMIC",
-	"5250": "IBM-3179-2, IBM-3477-FC, IBM-5555-C01",
+// ibmTypes are the terminal types a refused terminal is told to use:
+// the family's displays in term.Profiles.
+func ibmTypes(fam string) string {
+	var out []string
+	for _, p := range term.BlockProfiles(plugin.BlockFamily(fam)) {
+		out = append(out, p.Device().Block.Term)
+	}
+	return strings.Join(out, ", ")
 }
 
 //go:embed res/text/ibm-only.txt
@@ -234,7 +239,7 @@ func (h *handler) Serve(ctx context.Context, nc net.Conn) error {
 			term = "?"
 		}
 		c.log.Info("Refused a terminal that is not an IBM one", "ibm", fam, "term", term)
-		r := strings.NewReplacer("{family}", fam, "{term}", term, "{types}", ibmTypes[fam])
+		r := strings.NewReplacer("{family}", fam, "{term}", term, "{types}", ibmTypes(fam))
 		msg := strings.ReplaceAll(strings.TrimSpace(r.Replace(ibmOnlyText)), "\n", "\r\n")
 		c.w.Write([]byte("\r\n" + msg + "\r\n"))
 		return nil

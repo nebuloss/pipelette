@@ -1,6 +1,7 @@
 import type {
   AccountFormInfo,
   AuthMethod,
+  BlockMeta,
   CatalogKind,
   CharsetGroupInfo,
   CharsetInfo,
@@ -13,6 +14,7 @@ import type {
   ServerMetaInfo,
   Spec,
   TerminalFamilyInfo,
+  TerminalMeta,
 } from '../../api/client'
 
 /** The registries a server or an account picks its extensions from. */
@@ -25,12 +27,17 @@ export const KIND = {
   blockMode: 'telnet block mode',
 } as const
 
-/** A telnet server's option ibm: which IBM block modes it serves. */
-const IBM_MODES: Record<string, string[]> = { auto: ['tn3270', 'tn5250'], '3270': ['tn3270'], '5250': ['tn5250'], off: [] }
+/** A telnet server's option ibm: which IBM block families it serves. */
+const IBM_FAMILIES: Record<string, string[]> = { auto: ['3270', '5250'], '3270': ['3270'], '5250': ['5250'], off: [] }
 
-/** An IBM display the admin terminal can be, with the block mode serving it. */
+/** The telnet block mode that serves a block family. */
+const BLOCK_MODE: Record<string, string> = { '3270': 'tn3270', '5250': 'tn5250' }
+
+/** An IBM display the admin terminal can be: a block terminal type of the registry, and the screen it opens with. */
 export interface IBMDisplay {
-  mode: string
+  /** 3270 or 5250. */
+  family: string
+  /** As the terminal announces it: IBM-3279-2-E. */
   term: string
   title: string
   rows: number
@@ -87,6 +94,22 @@ export class Extension {
   /** A backend's landing (title, group, device...); none from a server that does not say. */
   get landing(): LandingInfo | undefined {
     return this.info.landing ?? undefined
+  }
+
+  /** A terminal type's class and block facts; none from a server that does not say. */
+  get terminal(): TerminalMeta | undefined {
+    return this.info.terminal ?? undefined
+  }
+
+  /** A character terminal type; one from a server that says no class is taken for one. */
+  get isStream(): boolean {
+    return (this.terminal?.class ?? 'stream') === 'stream'
+  }
+
+  /** A block display's facts (family, screens); none for a character terminal or a printer. */
+  get blockDisplay(): BlockMeta | undefined {
+    const t = this.terminal
+    return t?.class === 'block' ? (t.block ?? undefined) : undefined
   }
 
   /** A protocol's servers, as a new one is offered; none from a server that does not say. */
@@ -286,8 +309,14 @@ export class Catalog {
     return this.landingTitle(backend === '' ? DEFAULT_BACKEND : backend)
   }
 
+  /** Every terminal type: character terminals, block displays, printers. */
   get terminals(): Extension[] {
     return this.kind(KIND.terminal)
+  }
+
+  /** The character terminal types: what a stream session's terminal type is picked from. */
+  get streamTerminals(): Extension[] {
+    return this.terminals.filter((t) => t.isStream)
   }
 
   /** The headings terminal types are listed under, in the server's order. */
@@ -305,10 +334,23 @@ export class Catalog {
    */
   ibmDisplays(proto: string, ibm: unknown): IBMDisplay[] {
     if (proto !== 'telnet') return []
-    const modes = (typeof ibm === 'string' ? IBM_MODES[ibm] : undefined) ?? IBM_MODES.auto ?? []
-    return this.on(KIND.blockMode)
-      .filter((m) => modes.includes(m.name))
-      .flatMap((m) => (m.info.displays ?? []).map((d) => ({ mode: m.name, ...d })))
+    const families = (typeof ibm === 'string' ? IBM_FAMILIES[ibm] : undefined) ?? IBM_FAMILIES.auto ?? []
+    const modes = new Set(this.onNames(KIND.blockMode))
+    const out: IBMDisplay[] = []
+    for (const t of this.on(KIND.terminal)) {
+      const b = t.blockDisplay
+      if (b === undefined || !families.includes(b.family) || !modes.has(BLOCK_MODE[b.family] ?? '')) continue
+      // The screen it shows: the alternate one when the model has one.
+      const alt = (b.alt_rows ?? 0) > 0 && (b.alt_cols ?? 0) > 0
+      out.push({
+        family: b.family,
+        term: b.term ?? t.name.toUpperCase(),
+        title: t.summary,
+        rows: alt ? b.alt_rows! : (b.rows ?? 24),
+        cols: alt ? b.alt_cols! : (b.cols ?? 80),
+      })
+    }
+    return out.sort((a, b) => families.indexOf(a.family) - families.indexOf(b.family) || a.term.localeCompare(b.term, undefined, { numeric: true }))
   }
 
   /** The headings character sets are listed under, in the server's order. */

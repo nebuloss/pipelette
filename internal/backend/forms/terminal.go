@@ -8,19 +8,16 @@ import (
 	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/form/charmode"
 	"github.com/nebuloss/pipelette/internal/form/hpblock"
+	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/term"
 	"github.com/nebuloss/pipelette/internal/termio"
 )
 
-// BlockCapability is the profile capability (profiles.json "extra")
-// that marks an HP terminal with format mode and page block mode: the
-// forms run on it in block mode (form/hpblock).
-const BlockCapability = "XHPBLOCK"
-
 // terminal is the form terminal of a stream session, chosen here and
-// nowhere else: hpblock when the session's profile has BlockCapability,
-// else charmode. When the terminal refuses the first block read, it goes
+// nowhere else: hpblock when the session's terminal type is a stream
+// terminal of block family hp (format mode and page block mode), else
+// charmode. When the terminal refuses the first block read, it goes
 // on in charmode for the rest of the session: Read returns
 // form.ErrChanged once, and the facts say so.
 type terminal struct {
@@ -36,10 +33,10 @@ type terminal struct {
 
 // profile is the session's terminal profile and how it was found.
 func (b *Backend) profile(s *session.Session) (term.Profile, string) {
-	p, exact := term.Lookup(s.Term())
+	p, exact := term.LookupStream(s.Term())
 	switch {
 	case p == nil:
-		p, _ = term.Lookup(b.o.FallbackTerm)
+		p, _ = term.LookupStream(b.o.FallbackTerm)
 		return p, "unknown"
 	case !exact:
 		return p, "fallback"
@@ -51,7 +48,7 @@ func (b *Backend) terminal(ctx context.Context, s *session.Session) *terminal {
 	p, match := b.profile(s)
 	s.SetFact("forms.profile", p.Info().Name)
 	t := &terminal{s: s, b: b, p: p, match: match}
-	if _, ok := p.Capability(BlockCapability); ok {
+	if blk := p.Device().Block; blk != nil && blk.Family == plugin.BlockHP {
 		t.hp = hpblock.New(ctx, s, hpblock.Options{Profile: p.Info().Name})
 		t.cur = t.hp
 		s.SetFact("forms.terminal", "hpblock")

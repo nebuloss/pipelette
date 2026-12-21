@@ -13,6 +13,8 @@ const (
 	FamilyWyse    Family = "wyse"
 	FamilyHP      Family = "hp"
 	FamilyIBM     Family = "ibm"
+	FamilyIBM3270 Family = "ibm3270"
+	FamilyIBM5250 Family = "ibm5250"
 	FamilyDG      Family = "dg"
 	FamilyUnisys  Family = "unisys"
 	FamilyBull    Family = "bull"
@@ -38,6 +40,8 @@ var TerminalFamilies = []FamilyInfo{
 	{FamilyWyse, "Wyse, TeleVideo and compatibles", "ASCII terminals with escape-letter sequences and their clones"},
 	{FamilyHP, "HP", "display terminals of the HP 3000 and HP 9000"},
 	{FamilyIBM, "IBM", "IBM ASCII display stations"},
+	{FamilyIBM3270, "IBM 3270", "block-mode displays and printers of the IBM mainframes"},
+	{FamilyIBM5250, "IBM 5250", "block-mode displays and printers of the IBM i (AS/400)"},
 	{FamilyDG, "Data General", "the DASHER series"},
 	{FamilyUnisys, "Unisys and Burroughs", "the T27 and TD830 lineage"},
 	{FamilyBull, "Bull", "the VIP series of the GCOS systems"},

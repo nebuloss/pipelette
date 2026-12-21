@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"net"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -113,9 +112,6 @@ var aid5250 = func() map[form.Key]byte {
 // noData are the keys that send the cursor and the AID only.
 var noData = map[form.Key]bool{form.Clear: true, form.Help: true, form.Print: true, form.RecordBackspace: true}
 
-// wide5250 are the 27x132 types (as the server's).
-var wide5250 = regexp.MustCompile(`^IBM-(3477-F[CG]|3180-2)$`)
-
 // fmt5250 is an input field of the format table.
 type fmt5250 struct {
 	attr, start, n int
@@ -143,9 +139,16 @@ type host5250 struct {
 }
 
 func newHost5250(s *blockScreen, page *ebcdic.Page, tt string, send func([]byte) error) *host5250 {
-	h := &host5250{s: s, page: page, tt: tt, wide: wide5250.MatchString(tt), send: send, ic: -1}
+	h := &host5250{s: s, page: page, tt: tt, wide: wide5250(tt), send: send, ic: -1}
 	h.attrs = make([]byte, s.size())
 	return h
+}
+
+// wide5250: the terminal type has the 27x132 alternate screen (its
+// entry in term.Profiles).
+func wide5250(tt string) bool {
+	b := Display(tt)
+	return b != nil && b.AltRows == 27 && b.AltCols == 132
 }
 
 // run5250 is the 5250 display.
@@ -429,8 +432,10 @@ func (h *host5250) structured(sf []byte) error {
 // serial number, 256 input fields; no further capability claimed.
 func (h *host5250) queryReply() []byte {
 	dev, model := "5555", "C01"
-	if p := strings.SplitN(strings.TrimPrefix(h.tt, "IBM-"), "-", 2); len(p) == 2 {
-		dev, model = p[0], p[1]
+	if b := Display(h.tt); b != nil {
+		if d, m, ok := strings.Cut(b.Model, "-"); ok {
+			dev, model = d, m
+		}
 	}
 	r := []byte{0x00, 0x00, aidQueryReply, 0x00, 0x3A, 0xD9, 0x70, 0x80, 0x06, 0x00, 0x01, 0x01, 0x00}
 	r = append(r, make([]byte, 16)...)

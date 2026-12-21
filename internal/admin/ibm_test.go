@@ -6,8 +6,9 @@ import (
 	"github.com/nebuloss/pipelette/internal/admin/termclient"
 )
 
-// The block modes list their displays in the catalog, and the admin
-// terminal can be every one of them.
+// The catalog lists the IBM displays among the terminal types, with
+// their class, family and screens, and the admin terminal can be every
+// one of them.
 func TestCatalogBlockDisplays(t *testing.T) {
 	c, _ := setup(t)
 	c.login()
@@ -15,32 +16,50 @@ func TestCatalogBlockDisplays(t *testing.T) {
 		Kind       string `json:"kind"`
 		Extensions []struct {
 			Name     string `json:"name"`
-			Displays []struct {
-				Term       string `json:"term"`
-				Title      string `json:"title"`
-				Rows, Cols int
-			} `json:"displays"`
+			Terminal *struct {
+				Class string `json:"class"`
+				Block *struct {
+					Family     string `json:"family"`
+					Term       string `json:"term"`
+					Rows, Cols int
+				} `json:"block"`
+			} `json:"terminal"`
 		} `json:"extensions"`
 	}
 	c.do("GET", "/api/catalog", nil, &kinds)
-	want := map[string]string{"tn3270": "3270", "tn5250": "5250"}
+	families := map[string]int{}
+	modes := map[string]bool{}
 	for _, k := range kinds {
-		if k.Kind != "telnet block mode" {
-			continue
-		}
-		for _, e := range k.Extensions {
-			if len(e.Displays) == 0 {
-				t.Errorf("%s: no displays", e.Name)
+		switch k.Kind {
+		case "telnet block mode":
+			for _, e := range k.Extensions {
+				modes[e.Name] = true
 			}
-			for _, d := range e.Displays {
-				if got := termclient.IBMFamily(d.Term); got != want[e.Name] || d.Rows < 24 || d.Cols < 80 {
-					t.Errorf("%s: display %+v: the admin terminal sees family %q", e.Name, d, got)
+		case "terminal":
+			for _, e := range k.Extensions {
+				if e.Terminal == nil {
+					t.Errorf("%s: no class", e.Name)
+					continue
 				}
+				if e.Terminal.Class != "block" {
+					continue
+				}
+				b := e.Terminal.Block
+				if b == nil || b.Rows < 24 || b.Cols < 80 {
+					t.Errorf("%s: block facts %+v", e.Name, b)
+					continue
+				}
+				if d := termclient.Display(b.Term); d == nil || string(d.Family) != b.Family {
+					t.Errorf("%s: the admin terminal does not take %s as a %s display", e.Name, b.Term, b.Family)
+				}
+				families[b.Family]++
 			}
-			delete(want, e.Name)
 		}
 	}
-	if len(want) != 0 {
-		t.Errorf("block modes missing from the catalog: %v", want)
+	if families["3270"] == 0 || families["5250"] == 0 {
+		t.Errorf("block displays by family: %v", families)
+	}
+	if !modes["tn3270"] || !modes["tn5250"] {
+		t.Errorf("block modes in the catalog: %v", modes)
 	}
 }

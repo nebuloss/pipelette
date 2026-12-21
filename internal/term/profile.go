@@ -16,12 +16,21 @@ import (
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
 
-// Profile is a terminal type.
+// Profile is a terminal type: a character terminal (class stream), a
+// block display or a printer. Only a stream profile draws and decodes
+// keys; a block or printer profile has no terminfo, so Has is false,
+// Capability finds nothing, its writer has no capability (Text writes
+// the text as is, every other drawing operation returns
+// screen.ErrUnsupported) and its decoder knows no key. Code that wants a
+// character terminal asks LookupStream.
 type Profile interface {
 	// Info is the registry metadata (name, summary, specifications).
 	Info() plugin.Info
 	// Names are the TERM values this profile answers, canonical first.
 	Names() []string
+	// Device is the class and, for a block terminal, a printer or a
+	// stream terminal with a block mode, the block facts.
+	Device() Device
 	Has(f screen.Feature) bool
 	// Capability returns a string capability by terminfo name, decoded
 	// but not yet parameterized.
@@ -38,6 +47,12 @@ type Identity struct {
 	// Reply matches the expected answer.
 	Reply *regexp.Regexp
 }
+
+// Device is what a terminal type is: its class and block facts.
+type Device = plugin.TerminalMeta
+
+// Block are a terminal type's block facts (family, model, screens).
+type Block = plugin.BlockMeta
 
 // Profiles is the terminal type registry.
 var Profiles = plugin.NewRegistry[Profile]("terminal")
@@ -60,7 +75,10 @@ func Register(p Profile) {
 // Lookup finds the profile for a TERM value the client sent: an exact
 // name or alias first (case-insensitive), then shorter forms with the
 // last "-suffix" removed ("xterm-kitty" falls back to "xterm"). exact
-// reports whether the first step matched.
+// reports whether the first step matched. The fallback only lands on a
+// stream profile: a block or printer type is found by its exact name
+// alone (IBM-3279-2-X is not IBM-3279-2). A type turned off in Settings
+// is not found.
 func Lookup(name string) (p Profile, exact bool) {
 	aliasMu.RLock()
 	defer aliasMu.RUnlock()
@@ -68,7 +86,10 @@ func Lookup(name string) (p Profile, exact bool) {
 	for first := true; n != ""; first = false {
 		if canon, ok := aliases[n]; ok {
 			p, _, _ := Profiles.Lookup(canon)
-			return p, first
+			if first || p == nil || p.Device().Stream() {
+				return p, first
+			}
+			return nil, false
 		}
 		i := strings.LastIndexByte(n, '-')
 		if i <= 0 {
@@ -79,7 +100,50 @@ func Lookup(name string) (p Profile, exact bool) {
 	return nil, false
 }
 
-//go:embed res/profiles/*.ti res/profiles/profiles.json res/data/keys.json res/data/da1.json
+// LookupStream is Lookup for code that needs a character terminal (the
+// menu, the shell's editor, character-mode forms): nil for a block or
+// printer type, as for an unknown one.
+func LookupStream(name string) (p Profile, exact bool) {
+	p, exact = Lookup(name)
+	if p == nil || !p.Device().Stream() {
+		return nil, false
+	}
+	return p, exact
+}
+
+// StreamNames are the character terminal types, turned off ones left
+// out, sorted.
+func StreamNames() []string {
+	var out []string
+	for _, n := range Profiles.Names() {
+		if p, _, err := Profiles.Lookup(n); err == nil && p.Device().Stream() {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// BlockProfiles are the block displays of a family, turned off ones
+// left out, by name.
+func BlockProfiles(f plugin.BlockFamily) []Profile {
+	var out []Profile
+	for _, n := range Profiles.Names() {
+		if p, _, err := Profiles.Lookup(n); err == nil && p.Device().Display(f) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// IBMNamed reports whether a TERM value follows IBM's naming of
+// terminal types ("IBM-" then type and model, RFC 1576, RFC 1205),
+// known here or not: RFC 2877 answers an unknown IBM printer type with
+// "device not valid" rather than taking it for a character terminal.
+func IBMNamed(name string) bool {
+	return len(name) > 4 && strings.EqualFold(name[:4], "IBM-")
+}
+
+//go:embed res/profiles/*.ti res/profiles/profiles.json res/profiles/ibm.json res/data/keys.json res/data/da1.json
 var resources embed.FS
 
 // meta is one profile's entry in profiles.json.
@@ -88,7 +152,10 @@ type meta struct {
 	Maturity plugin.Maturity `json:"maturity"`
 	// Family is the heading the admin UI lists it under
 	// (plugin.TerminalFamilies); required.
-	Family   plugin.Family     `json:"family"`
+	Family plugin.Family `json:"family"`
+	// Block is the block mode of a stream terminal that has one: only
+	// {"family": "hp"} (format mode and page block mode).
+	Block    *plugin.BlockMeta `json:"block"`
 	UTF8     bool              `json:"utf8"`
 	Identity *identityJSON     `json:"identity"`
 	Extra    map[string]string `json:"extra"`
@@ -130,7 +197,8 @@ func loadEmbedded() error {
 }
 
 // LoadProfiles reads every *.ti terminfo source in dir and the
-// profiles.json next to them. Every entry must have metadata, and every
+// profiles.json next to them, then the block displays and printers of
+// ibm.json when dir has one. Every entry must have metadata, and every
 // metadata key an entry.
 func LoadProfiles(fsys fs.FS, dir string) ([]Profile, error) {
 	raw, err := fs.ReadFile(fsys, path.Join(dir, "profiles.json"))
@@ -182,6 +250,17 @@ func LoadProfiles(fsys fs.FS, dir string) ([]Profile, error) {
 			return nil, fmt.Errorf("profiles.json: %s has no terminfo entry", name)
 		}
 	}
+	blocks, err := loadBlockProfiles(fsys, path.Join(dir, "ibm.json"))
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range blocks {
+		if seen[p.info.Name] {
+			return nil, fmt.Errorf("ibm.json: %s is also a terminfo entry", p.info.Name)
+		}
+		seen[p.info.Name] = true
+		out = append(out, p)
+	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Info().Name < out[j].Info().Name })
 	return out, nil
 }
@@ -190,6 +269,7 @@ func LoadProfiles(fsys fs.FS, dir string) ([]Profile, error) {
 type capProfile struct {
 	entry    *Entry
 	info     plugin.Info
+	device   Device
 	utf8     bool
 	identity Identity
 	strs     map[string]string
@@ -222,7 +302,8 @@ func newCapProfile(e *Entry, m meta) (*capProfile, error) {
 	if m.Family == "" {
 		return nil, fmt.Errorf("no family in profiles.json")
 	}
-	p.info = plugin.Info{Name: e.Names[0], Summary: summary, Specs: m.Specs, Maturity: m.Maturity, Family: m.Family}
+	p.device = Device{Class: plugin.ClassStream, Block: m.Block}
+	p.info = plugin.Info{Name: e.Names[0], Summary: summary, Specs: m.Specs, Maturity: m.Maturity, Family: m.Family, Terminal: &p.device}
 	if len(e.Names) > 1 {
 		p.info.Aliases = append([]string(nil), e.Names[1:]...)
 	}
@@ -320,6 +401,7 @@ func (p *capProfile) computeKeys() map[string]string {
 
 func (p *capProfile) Info() plugin.Info                  { return p.info }
 func (p *capProfile) Names() []string                    { return p.entry.Names }
+func (p *capProfile) Device() Device                     { return p.device }
 func (p *capProfile) Has(f screen.Feature) bool          { return p.features[f] }
 func (p *capProfile) Identity() Identity                 { return p.identity }
 func (p *capProfile) NewDecoder() *Decoder               { return newDecoder(p.keys) }

@@ -133,6 +133,11 @@ func (i Info) validateKinds() error {
 			return err
 		}
 	}
+	if i.Terminal != nil {
+		if err := i.Terminal.Validate(); err != nil {
+			return err
+		}
+	}
 	if i.Family != "" {
 		if err := ValidateFamily(i.Family); err != nil {
 			return err

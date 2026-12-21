@@ -3,6 +3,56 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## Step 1: one terminal-type registry (2026-12-21)
+
+- The IBM types are entries of `term.Profiles`, read from
+  `term/res/profiles/ibm.json` (no terminfo): 3278/3279 models 2 to 5
+  with and without `-E`, IBM-DYNAMIC, the 5250 displays, the printers
+  IBM-3287-1, IBM-3812-1, IBM-5553-B01. Each is a profile with an empty
+  terminfo entry, so the stream methods are inert without a second
+  profile type: no capability, no feature, no key, a writer that writes
+  text and returns `screen.ErrUnsupported` for the rest.
+- The class and block facts are `plugin.TerminalMeta` / `BlockMeta`
+  (aliased `term.Device`, `term.Block`) rather than types of `term`: the
+  catalog (`plugin.Info.Terminal`) carries them, and plugin cannot import
+  term. `plugin.Device` already names a landing's device (stream, record,
+  form), hence `TerminalMeta`.
+- Registry names are lower case (`ibm-3279-2-e`, as `plugin.Info`
+  requires); the TERM as the terminal announces it is `Block.Term`
+  (`IBM-3279-2-E`), which the UI shows and sends. Lookup ignores case.
+- 3270 screens: the default is 24x80 for every model, the alternate the
+  model's (none for model 2: `Block.Alternate()` then gives the
+  default). The server's colour (extended attributes before the query)
+  is `Color || Extended`; IBM-DYNAMIC is not marked colour, and the web
+  client, which answers the Color query for it, reads `Color || Dynamic`:
+  both as before. A DYNAMIC web terminal takes the largest alternate
+  screen of the registry's 3270 models that fits, not a table of its own.
+- The 5250 list is the union of the server's and the web client's
+  expressions, which differed: the server now also takes IBM-3486-BA and
+  IBM-3487-HA/HC/HG (the client already could be them). IBM-5555-B02 and
+  -C02, which only the server's character class `[BCG]0[12]` matched and
+  no RFC names, are dropped.
+- `DBCS` is a block fact (5555 displays, 5553 printer), so the RFC 2877
+  "host print transform makes a 3812" refusal no longer compares the
+  TERM with IBM-5553-B01. An unknown `IBM-` type with printer variables
+  is still a printer refused with 8903: `term.IBMNamed` is the one name
+  rule, inside `term`.
+- Other name rules went too: the TN3270E SCS-CTL-CODES function is for
+  a device of class printer (not a TERM prefix), the web 5250's query
+  reply names the entry's model, and an IBM-only telnet server tells a
+  refused terminal the family's display types from the registry (all of
+  them, not three examples kept in Go source).
+- `Lookup` falls back by suffix to stream entries only (IBM-3279-2-X is
+  unknown). `LookupStream` (menu, Progress, forms, fallback_term) and
+  `StreamNames` never give a block type, so a stream session announcing
+  an IBM type is "unknown" as before.
+- Admin UI: the New session "Terminal" choice lists the registry's block
+  displays of the families the server's `ibm` option serves (its block
+  mode on), grouped by family, the screen the alternate size; the
+  terminal-type pickers and `terminal` options list stream types only,
+  and show a block type already set disabled, with why. The terminal
+  families gain "IBM 3270" and "IBM 5250".
+
 ## One terminal-type layer, device binding in one place (2026-12-21)
 
 Adding the IBM displays showed the layers leaking: IBM terminal types

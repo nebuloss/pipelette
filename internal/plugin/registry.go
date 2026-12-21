@@ -107,9 +107,9 @@ type Info struct {
 	// Features, for a terminal type, are what it can draw
 	// (screen.Features: "colors-8", "line-drawing", "soft-labels"...).
 	Features []string `json:"features,omitempty"`
-	// Displays, for a telnet block mode, are the display terminal types
-	// it serves, which the admin terminal can be (MustDisplays).
-	Displays []Display `json:"displays,omitempty"`
+	// Terminal, for a terminal type, is its device class and block
+	// facts (required in term.Profiles).
+	Terminal *TerminalMeta `json:"terminal,omitempty"`
 }
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)

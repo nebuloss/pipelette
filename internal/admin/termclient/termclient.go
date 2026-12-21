@@ -112,7 +112,7 @@ func Run(ctx context.Context, proto string, conn net.Conn, t Term) error {
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	defer conn.Close()
-	if proto == "telnet" && IBMFamily(t.termType()) != "" {
+	if proto == "telnet" && Display(t.termType()) != nil {
 		// Block mode: the host's text is EBCDIC, the screen drawn here
 		// in UTF-8, whatever the session's character set.
 		return quiet(runIBM(ctx, conn, t))

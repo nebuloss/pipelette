@@ -11,6 +11,9 @@ export interface TerminalItem extends CatalogItem {
   terminal?: TerminalType
 }
 
+/** Why a block display or a printer is not offered where a character terminal is picked. */
+const BLOCK_REASON = 'a block-mode terminal: an IBM display is opened from New session, on a telnet server that serves it'
+
 /** The heading of terminal types whose family this UI does not know (an older or newer server). */
 const OTHER_FAMILY = 'Other'
 
@@ -66,6 +69,16 @@ export class TerminalType {
    * order; a feature this UI does not know is said by its name.
    */
   get features(): string[] {
+    const b = this.ext.blockDisplay
+    if (b !== undefined) {
+      const out = [`${b.rows}×${b.cols}`]
+      if ((b.alt_rows ?? 0) > 0) out.push(`Alternate ${b.alt_rows}×${b.alt_cols}`)
+      out.push(b.color === true ? 'Colour' : 'Monochrome')
+      if (b.extended === true) out.push('Extended attributes')
+      if (b.dynamic === true) out.push('Screen size from the query')
+      if (b.dbcs === true) out.push('Double-byte (DBCS)')
+      return out
+    }
     const has = new Set(this.ext.features)
     const colour = COLOURS.find(([f]) => has.has(f))
     const out = [colour?.[1] ?? 'Monochrome']
@@ -78,8 +91,11 @@ export class TerminalType {
 }
 
 /**
- * The terminal type choice: the '' entry first, then every type under its
- * family's heading, in the server's family order and by name within one.
+ * The terminal type choice: the '' entry first, then every character
+ * terminal type under its family's heading, in the server's family order
+ * and by name within one. Block displays and printers are not offered: a
+ * session's terminal type is picked for its stream, and an IBM display is
+ * opened from New session; one already set is listed, disabled, with why.
  * Those turned off in Settings are listed, disabled, with the reason; one
  * set that is not built in is listed as such.
  */
@@ -108,7 +124,7 @@ export class TerminalMenu {
       return i < 0 ? families.length : i
     }
     const out: TerminalItem[] = this.none === undefined ? [] : [{ value: '', title: this.none.label, line: this.none.hint }]
-    const all = [...this.catalog.terminals].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, undefined, { numeric: true }))
+    const all = [...this.catalog.streamTerminals].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, undefined, { numeric: true }))
     for (const t of all) {
       const terminal = new TerminalType(t, this.familyTitle(t))
       out.push({
@@ -122,7 +138,11 @@ export class TerminalMenu {
         terminal,
       })
     }
-    if (this.value !== '' && !out.some((o) => o.value === this.value)) {
+    const block = this.value === '' ? undefined : this.catalog.terminals.find((t) => t.name === this.value && !t.isStream)
+    if (block !== undefined) {
+      const terminal = new TerminalType(block, this.familyTitle(block))
+      out.push({ value: block.name, title: block.name, line: block.summary, group: terminal.familyTitle, disabled: true, reason: BLOCK_REASON, terminal })
+    } else if (this.value !== '' && !out.some((o) => o.value === this.value)) {
       out.push({ value: this.value, title: this.value, line: 'not built into this pipelette', disabled: true, reason: UNKNOWN_REASON })
     }
     return out

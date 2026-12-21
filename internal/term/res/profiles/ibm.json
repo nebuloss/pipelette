@@ -1,0 +1,486 @@
+{
+  "_comment": "The IBM block-mode terminal types, which have no terminfo: displays (class block) and printers (class printer) of the 3270 and 5250 families. term is the type as the terminal announces it (RFC 1576, RFC 2355 for the 3270; RFC 1205, RFC 2877, RFC 4777 for the 5250), and its lower-case form the registry name; rows and cols are the default screen, alt_rows and alt_cols the alternate one (3270 Erase/Write Alternate, 5250 27x132) when the model has one; extended is the 3270 -E types (extended attributes, query replies); dynamic is IBM-DYNAMIC (screen from the query); dbcs a double-byte type (5555 displays, 5553 printer). The specs of a family apply to all its types. The 3270 screens are GA23-0059's (models 2 to 5); the 5250 types are those RFC 1205, RFC 2877 and RFC 4777 name, the wide ones as the tn5250 clients have them.",
+  "specs": {
+    "3270": [
+      {
+        "id": "GA23-0059",
+        "title": "IBM 3270 Data Stream Programmer's Reference"
+      },
+      {
+        "id": "RFC 1576",
+        "title": "TN3270 Current Practices"
+      },
+      {
+        "id": "RFC 2355",
+        "title": "TN3270 Enhancements"
+      }
+    ],
+    "5250": [
+      {
+        "id": "SA21-9247",
+        "title": "IBM 5250 Information Display System Functions Reference Manual"
+      },
+      {
+        "id": "RFC 1205",
+        "title": "5250 Telnet Interface"
+      },
+      {
+        "id": "RFC 2877",
+        "title": "5250 Telnet Enhancements"
+      },
+      {
+        "id": "RFC 4777",
+        "title": "IBM's iSeries Telnet Enhancements"
+      }
+    ]
+  },
+  "types": [
+    {
+      "term": "IBM-3278-2",
+      "class": "block",
+      "summary": "IBM 3278 model 2, monochrome display, 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3278-2",
+        "rows": 24,
+        "cols": 80
+      }
+    },
+    {
+      "term": "IBM-3278-2-E",
+      "class": "block",
+      "summary": "IBM 3278 model 2, monochrome display, 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3278-2",
+        "rows": 24,
+        "cols": 80,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-3278-3",
+      "class": "block",
+      "summary": "IBM 3278 model 3, monochrome display, 32x80 alternate on 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3278-3",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 32,
+        "alt_cols": 80
+      }
+    },
+    {
+      "term": "IBM-3278-3-E",
+      "class": "block",
+      "summary": "IBM 3278 model 3, monochrome display, 32x80 alternate on 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3278-3",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 32,
+        "alt_cols": 80,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-3278-4",
+      "class": "block",
+      "summary": "IBM 3278 model 4, monochrome display, 43x80 alternate on 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3278-4",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 43,
+        "alt_cols": 80
+      }
+    },
+    {
+      "term": "IBM-3278-4-E",
+      "class": "block",
+      "summary": "IBM 3278 model 4, monochrome display, 43x80 alternate on 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3278-4",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 43,
+        "alt_cols": 80,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-3278-5",
+      "class": "block",
+      "summary": "IBM 3278 model 5, monochrome display, 27x132 alternate on 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3278-5",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 27,
+        "alt_cols": 132
+      }
+    },
+    {
+      "term": "IBM-3278-5-E",
+      "class": "block",
+      "summary": "IBM 3278 model 5, monochrome display, 27x132 alternate on 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3278-5",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 27,
+        "alt_cols": 132,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-3279-2",
+      "class": "block",
+      "summary": "IBM 3279 model 2, colour display, 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3279-2",
+        "rows": 24,
+        "cols": 80,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-3279-2-E",
+      "class": "block",
+      "summary": "IBM 3279 model 2, colour display, 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3279-2",
+        "rows": 24,
+        "cols": 80,
+        "color": true,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-3279-3",
+      "class": "block",
+      "summary": "IBM 3279 model 3, colour display, 32x80 alternate on 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3279-3",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 32,
+        "alt_cols": 80,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-3279-3-E",
+      "class": "block",
+      "summary": "IBM 3279 model 3, colour display, 32x80 alternate on 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3279-3",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 32,
+        "alt_cols": 80,
+        "color": true,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-3279-4",
+      "class": "block",
+      "summary": "IBM 3279 model 4, colour display, 43x80 alternate on 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3279-4",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 43,
+        "alt_cols": 80,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-3279-4-E",
+      "class": "block",
+      "summary": "IBM 3279 model 4, colour display, 43x80 alternate on 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3279-4",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 43,
+        "alt_cols": 80,
+        "color": true,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-3279-5",
+      "class": "block",
+      "summary": "IBM 3279 model 5, colour display, 27x132 alternate on 24x80, basic attributes",
+      "block": {
+        "family": "3270",
+        "model": "3279-5",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 27,
+        "alt_cols": 132,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-3279-5-E",
+      "class": "block",
+      "summary": "IBM 3279 model 5, colour display, 27x132 alternate on 24x80, extended attributes and query (TN3270E)",
+      "block": {
+        "family": "3270",
+        "model": "3279-5",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 27,
+        "alt_cols": 132,
+        "color": true,
+        "extended": true
+      }
+    },
+    {
+      "term": "IBM-DYNAMIC",
+      "class": "block",
+      "summary": "IBM 3270 of dynamic size: the screen given by the query reply, 24x80 by default",
+      "block": {
+        "family": "3270",
+        "rows": 24,
+        "cols": 80,
+        "dynamic": true
+      }
+    },
+    {
+      "term": "IBM-3287-1",
+      "class": "printer",
+      "summary": "IBM 3287 model 1 printer (TN3270E printer session, SCS)",
+      "block": {
+        "family": "3270",
+        "model": "3287-1"
+      }
+    },
+    {
+      "term": "IBM-5555-B01",
+      "class": "block",
+      "summary": "IBM 5555 B01 (PS/55), monochrome, DBCS capable, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5555-B01",
+        "rows": 24,
+        "cols": 80,
+        "dbcs": true
+      }
+    },
+    {
+      "term": "IBM-5555-C01",
+      "class": "block",
+      "summary": "IBM 5555 C01 (PS/55), colour, DBCS capable, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5555-C01",
+        "rows": 24,
+        "cols": 80,
+        "color": true,
+        "dbcs": true
+      }
+    },
+    {
+      "term": "IBM-5555-G01",
+      "class": "block",
+      "summary": "IBM 5555 G01, monochrome, DBCS (graphics), 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5555-G01",
+        "rows": 24,
+        "cols": 80,
+        "dbcs": true
+      }
+    },
+    {
+      "term": "IBM-5555-G02",
+      "class": "block",
+      "summary": "IBM 5555 G02, colour, DBCS (graphics), 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5555-G02",
+        "rows": 24,
+        "cols": 80,
+        "color": true,
+        "dbcs": true
+      }
+    },
+    {
+      "term": "IBM-3477-FC",
+      "class": "block",
+      "summary": "IBM 3477 FC InfoWindow, colour, wide, 27x132 alternate on 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3477-FC",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 27,
+        "alt_cols": 132,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-3477-FG",
+      "class": "block",
+      "summary": "IBM 3477 FG InfoWindow, monochrome, wide, 27x132 alternate on 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3477-FG",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 27,
+        "alt_cols": 132
+      }
+    },
+    {
+      "term": "IBM-3486-BA",
+      "class": "block",
+      "summary": "IBM 3486 BA InfoWindow II, monochrome, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3486-BA",
+        "rows": 24,
+        "cols": 80
+      }
+    },
+    {
+      "term": "IBM-3487-HA",
+      "class": "block",
+      "summary": "IBM 3487 HA InfoWindow II, monochrome, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3487-HA",
+        "rows": 24,
+        "cols": 80
+      }
+    },
+    {
+      "term": "IBM-3487-HC",
+      "class": "block",
+      "summary": "IBM 3487 HC InfoWindow II, colour, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3487-HC",
+        "rows": 24,
+        "cols": 80,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-3487-HG",
+      "class": "block",
+      "summary": "IBM 3487 HG InfoWindow II, monochrome (green), 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3487-HG",
+        "rows": 24,
+        "cols": 80
+      }
+    },
+    {
+      "term": "IBM-3180-2",
+      "class": "block",
+      "summary": "IBM 3180 model 2, monochrome, wide, 27x132 alternate on 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3180-2",
+        "rows": 24,
+        "cols": 80,
+        "alt_rows": 27,
+        "alt_cols": 132
+      }
+    },
+    {
+      "term": "IBM-3179-2",
+      "class": "block",
+      "summary": "IBM 3179 model 2, colour, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3179-2",
+        "rows": 24,
+        "cols": 80,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-3196-A1",
+      "class": "block",
+      "summary": "IBM 3196 A1, monochrome, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "3196-A1",
+        "rows": 24,
+        "cols": 80
+      }
+    },
+    {
+      "term": "IBM-5292-2",
+      "class": "block",
+      "summary": "IBM 5292 model 2, colour, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5292-2",
+        "rows": 24,
+        "cols": 80,
+        "color": true
+      }
+    },
+    {
+      "term": "IBM-5291-1",
+      "class": "block",
+      "summary": "IBM 5291 model 1, monochrome, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5291-1",
+        "rows": 24,
+        "cols": 80
+      }
+    },
+    {
+      "term": "IBM-5251-11",
+      "class": "block",
+      "summary": "IBM 5251 model 11, monochrome, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5251-11",
+        "rows": 24,
+        "cols": 80
+      }
+    },
+    {
+      "term": "IBM-3812-1",
+      "class": "printer",
+      "summary": "IBM 3812 model 1 printer (5250 printer session, SCS)",
+      "block": {
+        "family": "5250",
+        "model": "3812-1"
+      }
+    },
+    {
+      "term": "IBM-5553-B01",
+      "class": "printer",
+      "summary": "IBM 5553 B01 printer, DBCS (5250 printer session, SCS)",
+      "block": {
+        "family": "5250",
+        "model": "5553-B01",
+        "dbcs": true
+      }
+    }
+  ]
+}

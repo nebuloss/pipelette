@@ -81,7 +81,8 @@ export class OptionField {
     if (this.spec.choices !== undefined) return this.spec.choices
     // Those turned off in Settings are not offered.
     if (this.spec.choices_from !== undefined) return catalog.onNames(this.spec.choices_from)
-    if (this.type === 'terminal') return catalog.onNames('terminal')
+    // A terminal option names a character terminal (a fallback for the stream).
+    if (this.type === 'terminal') return catalog.streamTerminals.filter((t) => t.on).map((t) => t.name)
     if (this.type === 'account') return [...accounts]
     return []
   }

@@ -11,6 +11,8 @@ import (
 
 	"github.com/nebuloss/pipelette/internal/form"
 	"github.com/nebuloss/pipelette/internal/ibm/ebcdic"
+	"github.com/nebuloss/pipelette/internal/plugin"
+	"github.com/nebuloss/pipelette/internal/term"
 )
 
 // The IBM 3270 display (GA23-0059, "3270 Data Stream Programmer's
@@ -142,30 +144,24 @@ func encodeAddr3270(a, size int) []byte {
 	return []byte{byte(a>>8) & 0x3F, byte(a)}
 }
 
-// The screens of the 3278/3279 models: the alternate size; the default
-// is 24x80 for all.
-var models3270 = []struct {
-	n          byte
-	rows, cols int
-}{{'2', 24, 80}, {'3', 32, 80}, {'4', 43, 80}, {'5', 27, 132}}
-
-// sizes3270 is a terminal type's default and alternate sizes. A
-// DYNAMIC terminal takes the largest model that fits the browser's
-// terminal.
-func sizes3270(termType string, z Size) (def, alt [2]int) {
+// sizes3270 is a terminal type's default and alternate sizes, from its
+// entry. A DYNAMIC terminal takes the largest alternate screen of the
+// 3270 models (term.Profiles) that fits the browser's terminal.
+func sizes3270(b *term.Block, z Size) (def, alt [2]int) {
 	def, alt = [2]int{24, 80}, [2]int{24, 80}
-	t := strings.TrimSuffix(termType, "-E")
-	if t == "IBM-DYNAMIC" {
-		for _, m := range models3270 {
-			if m.rows <= z.Rows && m.cols <= z.Cols && m.rows*m.cols > alt[0]*alt[1] {
-				alt = [2]int{m.rows, m.cols}
-			}
-		}
+	if b == nil {
 		return def, alt
 	}
-	for _, m := range models3270 {
-		if t[len(t)-1] == m.n {
-			alt = [2]int{m.rows, m.cols}
+	def = [2]int{b.Rows, b.Cols}
+	if !b.Dynamic {
+		r, c := b.Alternate()
+		return def, [2]int{r, c}
+	}
+	alt = def
+	for _, p := range term.BlockProfiles(plugin.Block3270) {
+		m := p.Device().Block
+		if r, c := m.Alternate(); !m.Dynamic && r <= z.Rows && c <= z.Cols && r*c > alt[0]*alt[1] {
+			alt = [2]int{r, c}
 		}
 	}
 	return def, alt
@@ -218,8 +214,10 @@ type host3270 struct {
 
 func new3270(t Term, termType string, page *ebcdic.Page) *host3270 {
 	h := &host3270{page: page, termType: termType, out: t.Output, lastAID: aidNone}
-	h.def, h.alt = sizes3270(termType, t.Size)
-	h.color = strings.HasPrefix(termType, "IBM-3279") || termType == "IBM-DYNAMIC"
+	b := Display(termType)
+	h.def, h.alt = sizes3270(b, t.Size)
+	// DYNAMIC answers the Color query as a 3279 does.
+	h.color = b != nil && (b.Color || b.Dynamic)
 	h.s = newBlockScreen(h.def[0], h.def[1], termType)
 	h.attrs = make([]fattr, h.s.size())
 	return h

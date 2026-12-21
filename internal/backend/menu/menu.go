@@ -90,7 +90,7 @@ func init() {
 		if err := plugin.DecodeOptions(raw, &o); err != nil {
 			return nil, err
 		}
-		if p, _ := term.Lookup(o.FallbackTerm); p == nil {
+		if p, _ := term.LookupStream(o.FallbackTerm); p == nil {
 			return nil, fmt.Errorf("fallback_term %q: no such terminal profile", o.FallbackTerm)
 		}
 		if o.IdentifyTimeoutMs <= 0 || o.EscTimeoutMs <= 0 {
@@ -162,10 +162,10 @@ func (b *Backend) Run(ctx context.Context, s *session.Session) error {
 }
 
 func (m *menu) pickProfile() {
-	p, exact := term.Lookup(m.s.Term())
+	p, exact := term.LookupStream(m.s.Term())
 	switch {
 	case p == nil:
-		p, _ = term.Lookup(m.o.FallbackTerm)
+		p, _ = term.LookupStream(m.o.FallbackTerm)
 		m.match = txt.Unknown
 	case exact:
 		m.match = txt.Exact

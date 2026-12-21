@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/ibm/scs"
+	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/proto/telnet"
 	"github.com/nebuloss/pipelette/internal/session"
+	ibmterm "github.com/nebuloss/pipelette/internal/term"
 )
 
 // 5250 printer sessions, RFC 2877 sections 7 to 11 and RFC 4777
@@ -23,9 +25,6 @@ import (
 // and printer USERVARs; the server answers with a Startup Response
 // Record, then sends print records (SCS) that the printer acknowledges
 // one by one, a null print record ending the job.
-
-// printerRE: the printer terminal types (RFC 2877 8, RFC 4777 9).
-var printerRE = regexp.MustCompile(`(?i)^IBM-(3812-1|5553-B01)$`)
 
 // printerVars are the RFC's printer USERVARs (RFC 2877 7, RFC 4777 8),
 // DEVNAME aside: displays send it too.
@@ -37,14 +36,18 @@ var printerVars = []string{
 // binaryVars hold one byte, not text: shown in hexadecimal.
 var binaryVars = map[string]bool{"IBMPPRSRC1": true, "IBMPPRSRC2": true, "IBMENVELOPE": true}
 
+// isPrinterType: a 5250 printer's terminal type (RFC 2877 8, RFC 4777
+// 9).
+func isPrinterType(t string) bool { return entry(t).Printer(plugin.Block5250) }
+
 // isPrinter reports whether a connection is a printer session: a
 // printer terminal type, or another IBM terminal type that is not a
 // 5250 display's with printer variables (refused, device not valid).
 func isPrinter(term string, env map[string]string) bool {
-	if printerRE.MatchString(term) {
+	if isPrinterType(term) {
 		return true
 	}
-	if termRE.MatchString(term) || !strings.HasPrefix(strings.ToUpper(term), "IBM-") {
+	if isDisplay(term) || !ibmterm.IBMNamed(term) {
 		return false
 	}
 	for _, k := range printerVars {
@@ -201,7 +204,7 @@ func servePrinter(ctx context.Context, c *telnet.Conn, o telnet.BlockOptions) er
 // response code, and why when it is not a success.
 func (p *printer) check() (code, reason string) {
 	env := p.env
-	if !printerRE.MatchString(p.ttype) {
+	if !isPrinterType(p.ttype) {
 		return codeNotValid, "terminal type " + p.ttype + " is not a 5250 printer"
 	}
 	if n := strings.ToUpper(strings.TrimSpace(env["DEVNAME"])); n != "" && !nameRE.MatchString(n) {
@@ -231,9 +234,10 @@ func (p *printer) check() (code, reason string) {
 		}
 	}
 	transform := env["IBMTRANSFORM"] == "1"
-	if transform && strings.EqualFold(p.ttype, "IBM-5553-B01") {
-		// RFC 2877 8: with host print transform the device is a 3812.
-		return codeNotValid, "IBM-5553-B01 with IBMTRANSFORM=1: host print transform makes a 3812"
+	if b := entry(p.ttype).Block; transform && b != nil && b.DBCS {
+		// RFC 2877 8: with host print transform the device is a 3812,
+		// which a DBCS printer (5553) is not.
+		return codeNotValid, p.ttype + " with IBMTRANSFORM=1: host print transform makes a 3812"
 	}
 	if transform {
 		// No host print transform: the job stays SCS.
