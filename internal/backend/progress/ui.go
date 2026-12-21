@@ -10,6 +10,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/ldisc"
 	"github.com/nebuloss/pipelette/internal/session"
 	"github.com/nebuloss/pipelette/internal/term"
+	"github.com/nebuloss/pipelette/internal/term/canvas"
 	"github.com/nebuloss/pipelette/internal/term/screen"
 )
 
@@ -37,6 +38,7 @@ type ui struct {
 	prof  term.Profile
 	match string // how the profile was found: exact, fallback, unknown
 	w     screen.Writer
+	cv    *canvas.Canvas // the screen drawn; cursor sends what changed
 	keys  *keyTable
 	m     *matcher
 	dec   *term.Decoder
@@ -69,6 +71,8 @@ func (u *ui) newWriter() {
 		u.rows = 8
 	}
 	u.w = u.prof.NewWriter(u.s, u.cols, u.rows)
+	// A new size starts from a cleared screen.
+	u.cv = canvas.New(u.cols, u.rows)
 	u.ascii = u.o.LineDrawing == "ascii" || (u.o.LineDrawing == "line-drawing" && !u.w.Has(screen.FeatureLineDrawing))
 	u.unicode = u.o.LineDrawing == "unicode"
 }
@@ -174,30 +178,14 @@ func (u *ui) text(s string) error {
 }
 
 // put writes text at a position with an attribute, clipped to the
-// screen.
+// screen. Drawing goes to the canvas; cursor sends it.
 func (u *ui) put(row, col int, s string, a screen.Attr) error {
 	if row < 0 || row >= u.rows || col >= u.cols {
 		return nil
 	}
-	s = clip(s, u.cols-col)
-	if row == u.rows-1 {
-		// Never the last cell: a write there scrolls some terminals.
-		s = clip(s, u.cols-1-col)
-	}
-	if err := ignore(u.w.Move(row, col)); err != nil {
-		return err
-	}
-	if a != colorNormal {
-		if err := ignore(u.w.SetAttr(a)); err != nil {
-			return err
-		}
-	}
-	if err := u.text(s); err != nil {
-		return err
-	}
-	if a != colorNormal {
-		return ignore(u.w.ResetAttr())
-	}
+	// The canvas never writes the last cell: a write there scrolls some
+	// terminals.
+	u.cv.Put(row, col, s, a)
 	return nil
 }
 
@@ -235,10 +223,8 @@ func center(s string, n int) string {
 
 // clearRow clears a row.
 func (u *ui) clearRow(row int) error {
-	if err := ignore(u.w.Move(row, 0)); err != nil {
-		return err
-	}
-	return ignore(u.w.ClearToEOL())
+	u.cv.ClearRow(row, 0)
+	return nil
 }
 
 // The bottom of a Progress character screen (the message area, two
@@ -251,14 +237,10 @@ func (u *ui) statusRow() int { return u.rows - 1 }
 func (u *ui) frameBottom() int { return u.rows - 4 }
 
 // clear starts a new screen: blank, the header, the message area and
-// the status line.
+// the status line. A screen drawn again after a key is drawn whole: the
+// canvas sends the terminal only the cells that changed.
 func (u *ui) clear(title string) error {
-	if err := ignore(u.w.ResetAttr()); err != nil {
-		return err
-	}
-	if err := ignore(u.w.Clear()); err != nil {
-		return err
-	}
+	u.cv.Clear()
 	left := msg("app.header")
 	right := title
 	head := " " + left
@@ -381,29 +363,16 @@ func (u *ui) line(row, col int, vt string) error {
 	if row < 0 || row >= u.rows || col >= u.cols {
 		return nil
 	}
-	vt = clip(vt, u.cols-col)
-	if row == u.rows-1 {
-		vt = clip(vt, u.cols-1-col)
-	}
-	if err := ignore(u.w.Move(row, col)); err != nil {
-		return err
-	}
 	switch {
 	case u.ascii:
-		return u.w.Text(boxASCII.Replace(vt))
+		u.cv.Put(row, col, boxASCII.Replace(vt), colorNormal)
 	case u.unicode:
-		return u.text(boxUnicode.Replace(vt))
+		u.cv.Put(row, col, boxUnicode.Replace(vt), colorNormal)
+	default:
+		// A terminal that refuses the set gets ASCII from the canvas.
+		u.cv.PutLine(row, col, vt, colorNormal)
 	}
-	if err := u.w.SetCharset(screen.LineDrawing); err != nil {
-		if errors.Is(err, screen.ErrUnsupported) {
-			return u.w.Text(boxASCII.Replace(vt))
-		}
-		return err
-	}
-	if err := u.w.Text(vt); err != nil {
-		return err
-	}
-	return ignore(u.w.SetCharset(screen.ASCII))
+	return nil
 }
 
 var (
@@ -422,12 +391,10 @@ func (u *ui) fill(top, left, height, wid int) error {
 	return nil
 }
 
-// cursor places the cursor and sends everything.
+// cursor sends what changed on the screen, places the cursor and
+// flushes.
 func (u *ui) cursor(row, col int) error {
-	if err := ignore(u.w.Move(row, col)); err != nil {
-		return err
-	}
-	return u.w.Flush()
+	return u.cv.Flush(u.w, u.text, row, col)
 }
 
 // park puts the cursor at the end of the status line and flushes: no

@@ -87,6 +87,8 @@ charset/                     character sets: mapping tables in res/, encode, dec
     term/
       vtparse/                   the DEC ANSI input/output parser state machine (shared by profiles)
       screen/                    abstract screen operations (the model test screens are written in)
+      canvas/                    a screen kept in memory, sent to the terminal as differences (full-screen applications)
+      vtscreen/                  a small ECMA-48 terminal for tests: checks read the screen, not the bytes
       profile/                   one package per terminal type, each self-registering
         ansi/  vt52/  vt100/  vt220/  xterm/  supdup/
     backend/

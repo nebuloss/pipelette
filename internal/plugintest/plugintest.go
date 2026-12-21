@@ -19,6 +19,7 @@ import (
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/secret"
 	"github.com/nebuloss/pipelette/internal/server"
+	"github.com/nebuloss/pipelette/internal/term/vtscreen"
 )
 
 // Accounts every test server has.
@@ -200,6 +201,12 @@ type Conn struct {
 	seen int
 	eof  bool
 	cond *sync.Cond
+
+	// The screen the bytes draw (Emulate, ExpectScreen): fed is how much
+	// of got it has, mark its Gen at the last Send.
+	scr  *vtscreen.Screen
+	fed  int
+	mark int
 }
 
 // Dial connects and starts collecting what the server sends.
@@ -231,9 +238,16 @@ func Dial(t testing.TB, addr string) *Conn {
 	return c
 }
 
-// Send writes s.
+// Send writes s. What the screen showed until now is old for
+// ExpectScreen.
 func (c *Conn) Send(s string) {
 	c.t.Helper()
+	c.mu.Lock()
+	if c.scr != nil {
+		c.feed(c.got.Len())
+		c.mark = c.scr.Gen()
+	}
+	c.mu.Unlock()
 	if _, err := io.WriteString(c.Conn, s); err != nil {
 		c.t.Fatal(err)
 	}
@@ -264,6 +278,66 @@ func (c *Conn) Expect(s string) string {
 		}
 		c.cond.Wait()
 	}
+}
+
+// Emulate shows what the server sends on a terminal screen, for
+// ExpectScreen; o says its size, character set, and whether telnet
+// commands are stripped. Without it ExpectScreen uses an 80x24 UTF-8
+// screen.
+func (c *Conn) Emulate(o vtscreen.Options) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.scr, c.fed, c.mark = vtscreen.New(o), 0, 0
+	c.feed(c.got.Len())
+	c.mark = c.scr.Gen()
+}
+
+// feed gives the screen the bytes up to n. c.mu is held.
+func (c *Conn) feed(n int) {
+	if c.scr == nil {
+		c.scr = vtscreen.New(vtscreen.Options{})
+	}
+	if n > c.fed {
+		c.scr.Write(c.got.Bytes()[c.fed:n])
+		c.fed = n
+	}
+}
+
+// ExpectScreen waits until text is on one row of the screen with at
+// least one of its cells written since the last Send (a text left from
+// before the key does not count), and returns where. The texts one key
+// draws may be expected in any order: the application sends the cells
+// that change, top to bottom. Expect continues after the bytes seen.
+func (c *Conn) ExpectScreen(text string) (row, col int) {
+	c.t.Helper()
+	timer := time.AfterFunc(Timeout, func() {
+		c.mu.Lock()
+		c.cond.Broadcast()
+		c.mu.Unlock()
+	})
+	defer timer.Stop()
+	deadline := time.Now().Add(Timeout)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for {
+		c.feed(c.got.Len())
+		if r, col, _, ok := c.scr.Find(text, c.mark); ok {
+			c.seen = c.fed
+			return r, col
+		}
+		if c.eof || time.Now().After(deadline) {
+			c.t.Fatalf("expected %q on the screen (eof=%v):\n%s", text, c.eof, c.scr)
+		}
+		c.cond.Wait()
+	}
+}
+
+// Screen is the emulated screen (Emulate), as far as it has been fed.
+func (c *Conn) Screen() *vtscreen.Screen {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.feed(c.got.Len())
+	return c.scr
 }
 
 // ExpectClosed waits for the server to close the connection and returns

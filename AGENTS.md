@@ -131,6 +131,7 @@ deployment").
 | `internal/proto/ssh/sftp`, `.../scp`, `.../kexlog` | SFTP v3 server, scp/rcp server side, reader of the client's clear-text KEXINIT |
 | `internal/term` | terminal types: terminfo entries (`profiles/*.ti`) + `profiles.json`, tparm, key decoder, identification |
 | `internal/term/screen`, `internal/term/vtparse` | the abstract drawing operations; ECMA-48 sequence splitter |
+| `internal/term/canvas`, `internal/term/vtscreen` | a screen in memory sent as differences (no full redraw on each key); a small terminal for tests (`plugintest.Conn.ExpectScreen`) |
 | `internal/screens` | test screens: data files in `res/screens/`, texts in `res/text/`, generators |
 | `internal/backend/menu` | full-screen test menu: screens, key inspector, identification, session info |
 | `internal/backend/progress` | Progress OpenEdge-style character application: frames, PROTERMCAP key functions per terminal (`res/keys.json`), forms with ABL formats, browse, alert boxes, message area |

@@ -3,6 +3,31 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## Screen updates by difference: term/canvas (2026-12-21)
+
+The Progress-style application drew every screen from a cleared
+terminal, on every key: moving the menu highlight erased and redrew
+the whole screen, which blinks on a real emulator. It now draws into
+`internal/term/canvas`, a copy of the screen in memory; `cursor`
+sends the terminal only the cells that differ from what it shows
+(curses' doupdate does the same, virtual screen against physical).
+Changed cells a few apart go out as one run rather than two cursor
+addresses; when more than half the screen changes, a clear is
+shorter. The application keeps drawing whole screens, which stays
+simple; the canvas decides what goes out. The canvas works on
+screen.Writer, so it stays a helper below any full-screen backend
+(the menu backend could use it too).
+
+Tests that searched the byte stream for a sentence no longer can: a
+sentence that shares its start with what was on the screen is sent
+from its first different character. They read the screen instead:
+`internal/term/vtscreen` is a small ECMA-48 terminal for tests (cursor
+addressing, erases, SGR reverse and underline, DEC line drawing,
+telnet IAC stripped, the session's character set decoded), and
+`plugintest.Conn.ExpectScreen` waits for a text written on the screen
+since the last Send. Checks of the bytes themselves (the line-drawing
+designation, BEL) keep `Expect`.
+
 ## Progress-style application: navigation (2026-12-21)
 
 The application's menus were hard to move around on a real terminal:

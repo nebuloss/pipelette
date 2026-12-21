@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nebuloss/pipelette/internal/session"
+	"github.com/nebuloss/pipelette/internal/term/vtscreen"
 )
 
 type screenBuf struct {
@@ -34,12 +35,16 @@ type harness struct {
 	out  *screenBuf
 	seen int
 	done chan error
+
+	scr  *vtscreen.Screen // what the bytes draw, for see
+	fed  int
+	mark int
 }
 
 func start(t *testing.T, termName string, o Options) *harness {
 	out := &screenBuf{}
 	s := session.New(session.Params{Protocol: "test", Output: out, Term: termName, Size: session.Size{Cols: 80, Rows: 24}})
-	h := &harness{t: t, s: s, out: out, done: make(chan error, 1)}
+	h := &harness{t: t, s: s, out: out, done: make(chan error, 1), scr: vtscreen.New(vtscreen.Options{})}
 	def := Options{FallbackTerm: "vt220", KeyTable: "auto", LineDrawing: "line-drawing",
 		NumericFormat: "european", DateFormat: "dmy", EscTimeoutMs: 20}
 	if o.KeyTable != "" {
@@ -71,7 +76,32 @@ func (h *harness) expect(want string) string {
 	}
 }
 
-func (h *harness) key(s string) { h.s.Input([]byte(s)) }
+// see waits until text is on the screen, written since the last key
+// (the application sends only the cells that change).
+func (h *harness) see(text string) {
+	h.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		all := h.out.String()
+		h.scr.Write([]byte(all[h.fed:]))
+		h.fed = len(all)
+		if _, _, _, ok := h.scr.Find(text, h.mark); ok {
+			return
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatalf("never saw %q on the screen:\n%s", text, h.scr)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (h *harness) key(s string) {
+	all := h.out.String()
+	h.scr.Write([]byte(all[h.fed:]))
+	h.fed = len(all)
+	h.mark = h.scr.Gen()
+	h.s.Input([]byte(s))
+}
 
 // A resize redraws at the new size: the status line on the new last
 // row, the frame centred again.
@@ -99,14 +129,14 @@ func TestResize(t *testing.T) {
 // on an xterm.
 func TestConventionsAndForcedTable(t *testing.T) {
 	h := start(t, "xterm", Options{KeyTable: "vt220", NumericFormat: "american", DateFormat: "mdy"})
-	h.expect("RETURN ou PF1 : lancer ; PF4 : quitter.")
+	h.see("RETURN ou PF1 : lancer ; PF4 : quitter.")
 	h.key("1")
-	h.expect("Fiche lot")
+	h.see("Menu principal > Fiche lot")
 	h.key("A\t\t1234\t12.5\t12312026\t")
-	h.expect("  1,234")
-	h.expect("12.50")
-	h.expect("12/31/2026")
+	h.see("  1,234")
+	h.see("12.50")
+	h.see("12/31/2026")
 	// Insert mode: the indicator, and characters pushed right.
 	h.key("\x14")
-	h.expect("Insert")
+	h.see("Insert")
 }

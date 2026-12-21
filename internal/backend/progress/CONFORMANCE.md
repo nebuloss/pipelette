@@ -65,6 +65,7 @@ the reason given), **delegated** (handled by another component, named),
 | Status messages | a field's HELP text replaces the status text while it has focus | done | `TestLotFormOnXterm` |
 | MESSAGE statement | VIEW-AS ALERT-BOX, alert types MESSAGE, QUESTION, INFORMATION, ERROR, WARNING; buttons OK, YES-NO, YES-NO-CANCEL, OK-CANCEL, RETRY-CANCEL | done | `TestAlerts` |
 | session size | the screen is laid out for the session's size; a resize redraws | done | `TestResize` |
+| screen updates | a key sends only the cells that change (`term/canvas`): moving a highlight rewrites two rows, nothing blinks | done | `TestOnlyChangesAreSent` (canvas), the telnet tests read the screen |
 
 ## Data entry
 
