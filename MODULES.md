@@ -58,6 +58,9 @@ pipelette/
     config/                      JSON config, version, generic validation; plugin sections stay raw JSON
     server/                      starts listeners from the config, limits, graceful stop
     session/                     the protocol-independent session (see below)
+    form/                        the form terminal device: panels, keys, the binding (form.Open)
+      ibm3270/  ibm5250/         the 3270 and 5250 displays on a record channel (data streams, IND$FILE)
+      hpblock/  charmode/        HP block mode; character-mode forms on any stream
 charset/                     character sets: mapping tables in res/, encode, decode, names
     secret/                      password hashes (stdlib crypto/pbkdf2), constant-time compare
     ldisc/                       emulated line discipline (what the kernel tty would do), see below
@@ -72,6 +75,7 @@ charset/                     character sets: mapping tables in res/, encode, dec
       smallsvc/                  echo, discard, chargen, daytime, time
       telnet/                    telnet core, Q method, option registry
       telnet/opts/               one package-level file per telnet option, each self-registering
+      telnet/tn3270/  telnet/tn5250/  3270 and 5250 block modes, the wire: negotiation, TN3270E, RFC 4777, printers
       rlogin/                    rlogin
       rsh/                       rsh and rexec (non-interactive)
       supdup/                    SUPDUP
@@ -244,8 +248,11 @@ change, done in its own commit with every existing extension updated.
 - **Session is not byte-only**: block-mode terminals (TN3270, 5250) don't
   stream characters. The telnet core has a record mode and block modes
   (`proto/telnet/records.go`): a block mode takes the connection over
-  after negotiation and exchanges whole records; the session stays for
-  the user, facts and the admin's list, without a backend.
+  after negotiation and gives the session a record channel
+  (`termio.Channel`); the backend runs as on any session, on the form
+  terminal `form.Open` binds to the channel (`form/ibm3270`,
+  `form/ibm5250`; docs/ARCHITECTURE.md, "Terminal types and device
+  binding").
 - **Line discipline is a component**: `linespeed` (baud, parity, latency)
   and a future X.3 PAD parameter set sit between protocol and session and
   can be enabled on any listener.
