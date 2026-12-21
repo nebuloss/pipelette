@@ -158,7 +158,7 @@ func (s *blockScreen) name4(f *bfield) string { return strconv.Itoa(f.start) }
 func (s *blockScreen) edit() {
 	var fields []fieldedit.Field
 	values := map[string]string{}
-	cursor := ""
+	cursor, off := "", 0
 	for i := range s.fields {
 		f := &s.fields[i]
 		if f.prot || f.len <= 0 {
@@ -183,8 +183,8 @@ func (s *blockScreen) edit() {
 			}
 		}
 		values[name] = string(v[:end])
-		if cursor == "" && (s.cursor-f.start+s.size())%s.size() < f.len {
-			cursor = name
+		if d := (s.cursor - f.start + s.size()) % s.size(); cursor == "" && d < f.len {
+			cursor, off = name, d
 		}
 	}
 	if len(fields) == 0 {
@@ -192,6 +192,10 @@ func (s *blockScreen) edit() {
 		return
 	}
 	s.form = fieldedit.New(fields, values, cursor)
+	// The cursor where the host left it in its field.
+	for ; off > 0; off-- {
+		s.form.Do(fieldedit.Right)
+	}
 }
 
 // commit writes the edited fields back into the cells, so a host write
