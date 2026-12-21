@@ -33,6 +33,74 @@ A dependency only points down: applications import devices, devices
 import nothing above them, protocols implement device interfaces. A
 protocol never imports a backend; it calls `plugin.Env.RunBackend`.
 
+## Terminal types and device binding
+
+Three things decide what a session is, and each is known in one place:
+
+| What | Known by | Registry |
+|---|---|---|
+| the **wire**: bytes, records, negotiation | the protocol | `plugin.Protocols` |
+| the **terminal type**: what the client is | its entry, and nothing else | `term.Profiles` |
+| the **application**: what runs | the backend, by the device it needs (`Landing.Device`) | `plugin.Backends` |
+
+**Every terminal type is one entry in `term.Profiles`**, whatever its
+kind: vt220 and xterm (terminfo), hp2392, IBM-3279-2-E, IBM-3477-FC, the
+IBM-3812-1 printer. An entry says its **device class** and, for a block
+terminal, its block facts:
+
+- `stream`: a character terminal (terminfo capabilities, drawing, key
+  decoding). An HP terminal with format mode and block mode is a stream
+  terminal whose entry also names its block family (`hp`), in place of
+  the former `XHPBLOCK` extra.
+- `block`: a terminal that exchanges whole screens of fields (IBM 3270,
+  IBM 5250): family, model, default and alternate sizes, colour,
+  extended attributes. It has no terminfo.
+- `printer`: an IBM 3287 or 5250 printer.
+
+Code never recognises a terminal type by its name: no regular expression
+or prefix on TERM outside `term`. The server's block modes, the web
+terminal and the admin UI's pickers all ask `term.Lookup` and read the
+class and family. A new model is one data entry in `term/res/profiles/`.
+
+**Binding** puts the three together in one function per device, not in
+the protocol and not in the application:
+
+- the protocol provides channels: a stream always; a record channel when
+  the wire has one (telnet EOR records, NS/VT reads);
+- the terminal type gives the class and family;
+- `form.Open(ctx, session, channels)` returns the form terminal: the
+  3270 or 5250 device (`form/ibm3270`, `form/ibm5250`) for a block
+  terminal on a record channel, `form/hpblock` for a stream terminal of
+  block family `hp`, else `form/charmode`. No other code chooses a form
+  terminal.
+- The backend is chosen as for any session (`Env.RunBackend`: the
+  listener's, else the account's). An application whose device the
+  terminal cannot be (a shell on a 3270) is replaced by the forms
+  application, and the log says so.
+
+So the 3270 and 5250 support is split in two: the **wire** part stays in
+telnet (BINARY, EOR, TERMINAL-TYPE, TN3270E headers and device-type
+negotiation, RFC 4777 automatic sign-on, the record channel), the
+**device** part is a `form.Terminal` (data stream, fields, query replies,
+code page) that knows nothing of telnet. Any form application then runs
+on every form terminal.
+
+**The web terminal mirrors this.** `admin/termclient` has the same three
+layers on the client side:
+
+- client protocols (telnet, ssh, raw, hpvt), registered by name: each
+  gives a stream and, where the wire has one, a record channel;
+- client devices, chosen by the terminal type's class and family from
+  `term.Profiles`, never by protocol name: `stream` passes the session
+  through to xterm.js (with character-set translation); `block` of family
+  3270 or 5250 runs that display on the record channel and draws it
+  through `term/canvas`;
+- the admin UI offers the terminal types from the same registry, grouped
+  by family, and filters them by what the server's emulation can run on.
+
+A new terminal kind on the web terminal is one client device registered
+for its class and family; a new protocol, one client protocol.
+
 ## The stream device
 
 `session.Session` is the stream device: Read and Write through the line

@@ -3,6 +3,24 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## One terminal-type layer, device binding in one place (2026-12-21)
+
+Adding the IBM displays showed the layers leaking: IBM terminal types
+were recognised by nine regular expressions (server block modes, TN3270E
+device types, 5250 printers, the web client twice) and a displays.json,
+HP block mode by a hidden profile extra; tn3270 and tn5250 were wire and
+device at once and hard-wired the forms application; the form terminal
+was chosen in telnet and again in backend/forms; the web client switched
+on protocol names. The target, in docs/ARCHITECTURE.md ("Terminal types
+and device binding"): every terminal type an entry of term.Profiles with
+its device class (stream, block, printer) and block facts; one binding
+function for the form terminal; tn3270 and tn5250 split into telnet wire
+and form devices (form/ibm3270, form/ibm5250); the web terminal built of
+client protocols and client devices chosen by the terminal type. Done in
+four steps, each with `make verify` green: the registry, the binding,
+the web terminal, the extension recipes and a protocol x device x
+application test matrix.
+
 ## The web terminal as an IBM 3270 or 5250 display (2026-12-21)
 
 The admin terminal can be an IBM display: termclient speaks TN3270
