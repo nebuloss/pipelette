@@ -389,21 +389,30 @@ func waitFor(t *testing.T, b *syncBuf, want string) string {
 	return b.String()
 }
 
-// gatedConn stops reading from the server while gate is closed.
+// gatedConn stops reading from the server while gate is closed. What a
+// read already waiting when the gate closes gets is held too, until the
+// gate opens: the library's reader is always in a Read, so a check
+// before it alone let the server's close through now and then.
 type gatedConn struct {
 	net.Conn
 	mu   sync.Mutex
 	gate chan struct{} // nil: reads pass
 }
 
-func (g *gatedConn) Read(p []byte) (int, error) {
+func (g *gatedConn) wait() {
 	g.mu.Lock()
 	gate := g.gate
 	g.mu.Unlock()
 	if gate != nil {
 		<-gate
 	}
-	return g.Conn.Read(p)
+}
+
+func (g *gatedConn) Read(p []byte) (int, error) {
+	g.wait()
+	n, err := g.Conn.Read(p)
+	g.wait()
+	return n, err
 }
 
 // A client that goes on sending channel requests after its command

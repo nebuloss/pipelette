@@ -69,11 +69,16 @@ func (b Backend) Run(ctx context.Context, s *session.Session) error {
 	if b.o.Hex {
 		// Keep output processing so dump lines end properly.
 		raw.Set(ldisc.OPOST|ldisc.ONLCR, true)
-		fmt.Fprint(s, hexIntro)
 		s.SetWireInput(true)
 		defer s.SetWireInput(false)
 	}
 	ld.SetModes(raw)
+	if b.o.Hex {
+		// The intro once the input is the wire's and raw: a client that
+		// types as soon as it reads it must not have its first bytes
+		// decoded through the character set (or edited) first.
+		fmt.Fprint(s, hexIntro)
+	}
 	buf := make([]byte, 4096)
 	eofs := 0
 	for {
