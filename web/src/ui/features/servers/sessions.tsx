@@ -244,7 +244,7 @@ function NewSession({
   const login = useMemo(() => (signsIn ? new TerminalLogin(accounts ?? []) : null), [signsIn, accounts])
   const [choice, choose] = useLoginChoice(server.id, login)
   const { pending, error, setError, run } = useAction()
-  // Its emulation: '' for the account's own choice.
+  // Its application: '' for the account's own choice.
   const [landing, setLanding] = useState(() => LandingDraft.of('', undefined, catalog))
   // An IBM display (a 3270 or 5250 terminal type) or '' for a character terminal.
   const displays = server.ibmDisplays(catalog)
@@ -298,7 +298,7 @@ function NewSession({
               value={device}
               onChange={setDevice}
               options={[
-                { value: '', label: 'Character terminal', hint: "A VT-style terminal (xterm), in this server's emulation." },
+                { value: '', label: 'Character terminal', hint: "A VT-style terminal (xterm), running this server's application." },
                 ...displays.map((d) => ({
                   value: d.term,
                   label: d.term,
@@ -320,8 +320,8 @@ function NewSession({
               proto: server.view.proto,
               none:
                 login !== null && login.account(choice) !== undefined
-                  ? { label: `${login.account(choice)!.name}'s choice`, hint: "the account's own emulation" }
-                  : { label: "The account's choice", hint: 'the emulation of the account signed in; the shell for none' },
+                  ? { label: `${login.account(choice)!.name}'s choice`, hint: "the account's own application" }
+                  : { label: "The account's choice", hint: 'the application of the account signed in; the shell for none' },
               termNone: TERMINAL_DEFAULT,
             }}
             draft={landing}
