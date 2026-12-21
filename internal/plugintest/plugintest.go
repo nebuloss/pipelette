@@ -287,9 +287,10 @@ func (c *Conn) Expect(s string) string {
 func (c *Conn) Emulate(o vtscreen.Options) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// What arrived before counts as new: it was drawn after the last
+	// Send, if any, which is what ExpectScreen asks.
 	c.scr, c.fed, c.mark = vtscreen.New(o), 0, 0
 	c.feed(c.got.Len())
-	c.mark = c.scr.Gen()
 }
 
 // feed gives the screen the bytes up to n. c.mu is held.
