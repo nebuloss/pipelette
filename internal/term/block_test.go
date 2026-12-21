@@ -41,7 +41,7 @@ func TestBlockEntries(t *testing.T) {
 		}
 	}
 	want := map[plugin.TerminalClass]map[plugin.BlockFamily]int{
-		plugin.ClassBlock:   {plugin.Block3270: 17, plugin.Block5250: 16},
+		plugin.ClassBlock:   {plugin.Block3270: 17, plugin.Block5250: 18},
 		plugin.ClassPrinter: {plugin.Block3270: 1, plugin.Block5250: 2},
 	}
 	for c, fs := range want {

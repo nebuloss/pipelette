@@ -297,6 +297,31 @@
       }
     },
     {
+      "term": "IBM-5555-B02",
+      "class": "block",
+      "summary": "IBM 5555 B02 (PS/55), monochrome, DBCS capable, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5555-B02",
+        "rows": 24,
+        "cols": 80,
+        "dbcs": true
+      }
+    },
+    {
+      "term": "IBM-5555-C02",
+      "class": "block",
+      "summary": "IBM 5555 C02 (PS/55), colour, DBCS capable, 24x80",
+      "block": {
+        "family": "5250",
+        "model": "5555-C02",
+        "rows": 24,
+        "cols": 80,
+        "color": true,
+        "dbcs": true
+      }
+    },
+    {
       "term": "IBM-5555-G01",
       "class": "block",
       "summary": "IBM 5555 G01, monochrome, DBCS (graphics), 24x80",

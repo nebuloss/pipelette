@@ -30,8 +30,8 @@ open, with the reason. Newest first.
 - The 5250 list is the union of the server's and the web client's
   expressions, which differed: the server now also takes IBM-3486-BA and
   IBM-3487-HA/HC/HG (the client already could be them). IBM-5555-B02 and
-  -C02, which only the server's character class `[BCG]0[12]` matched and
-  no RFC names, are dropped.
+  -C02, which only the server's character class `[BCG]0[12]` matched,
+  are kept as entries: a client that worked before must still work.
 - `DBCS` is a block fact (5555 displays, 5553 printer), so the RFC 2877
   "host print transform makes a 3812" refusal no longer compares the
   TERM with IBM-5553-B01. An unknown `IBM-` type with printer variables
