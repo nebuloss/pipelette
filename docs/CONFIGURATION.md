@@ -96,8 +96,19 @@ server on several addresses runs on those that open: partly running
 | Terminal type | `term` | TERM when the client sends none (raw TCP, SSH exec, a telnet client without TTYPE), unless the account sets its own; default `vt100` |
 | Force it | `term_force` | every session gets `term`, whatever the client asks for; what it asked for shows as `requested_term` in the sessions list; default off |
 | Character set | `charset` | what every session sends and reads: `utf-8` (default), `iso-8859-1` … `16`, `cp437`, `cp850`, `cp852`, `cp866`, `cp1250` … `cp1258`, `koi8-r`, `koi8-u`, `hp-roman8`, `dec-mcs`, `viscii`, `mac-roman`; any name or alias of the catalog (kind `charset`), stored as its id. The client's Remote character set must be the same |
-| Max connections | `max_conns` | concurrent connections; more are closed at once; default 32 |
+| Connections at most (Connection, Advanced) | `max_conns` | this server's concurrent connections; more are closed at once and counted in `refused`. `0` (a new server's): no limit of its own. The global limit (below) always applies as well. A server saved before keeps its value (32 then) |
 | Transport | `transport`, `transport_options` | `tcp` (default), `tls` |
+
+**The global limit.** Settings, Limits: "Connections at most, all servers
+together", default 256, 1 to 100000, in the state database (table
+`settings`, key `max_conns`). Every connection counts, admin terminals
+and both ends of a proxy's tunnel (the proxy's and the reached server's)
+included. A connection over it, or over its server's own `max_conns`, is
+refused at once, logged ("Refused a connection: too many at once", with
+`limit` `all` or `server`) and counted in its server's `refused`; the
+connection log says which. Changed, it applies at once: raised,
+connections come in; lowered under what is open, nothing closes. API:
+`GET`/`PUT /api/limits`.
 
 The admin terminal always announces its TERM (xterm-256color unless another is chosen); on raw and NS/VT, which negotiate none, it replaces `term` unless `term_force` is set.
 
@@ -332,12 +343,13 @@ settings, 404, 409 name already used, 401, 429).
 | `GET`, `POST /api/listeners/{id}/accounts` | a server's accounts; create one (the password hash is never returned) |
 | `GET /api/accounts`; `GET`, `PUT`, `DELETE /api/accounts/{id}` | every account (with its `listener_id`); one account |
 | `PUT /api/extensions/{kind}/{name}` `{"on": bool}` | turn an extension on or off (Settings); answers the catalog, whose kinds list `off` |
+| `GET /api/limits`, `PUT /api/limits` `{"max_conns": n}` | the global limit (Settings, Limits): `{max_conns, conns}`, the connections at most of every server together (1 to 100000, default 256) and those open now; set, it applies at once (400 outside the range). `GET /api/overview` has `max_conns` too |
 | `GET /api/connections[?listener=&limit=]`, `GET /api/listeners/{id}/connections` | the connection log: open connections, then the latest ended (500 per server kept) |
 | `GET /api/requests[?limit=]` | the admin API's log: every call with a token, every change signed in (latest 1000) |
 | `GET /api/tokens`, `POST /api/tokens` `{name, scope}`, `DELETE /api/tokens/{id}` | API tokens (signed in only); the secret is in the POST's answer, once |
 | `GET /api/interfaces` | the machine's network interfaces and their addresses, for the server editor's interface choice |
 | (any `{id}`) | a server or account is named by its UUID (`uid`) or its number |
-| `POST /api/listeners/{id}/terminals` | open a terminal session on a running server, made inside the process: `{"account": id or UID, "backend", "backend_options", "term", "cols", "rows"}`, all optional (`backend`: its emulation instead of the account's choice; `term`: the TERM it announces, default xterm-256color); with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md); 409 when the server is off or full, or 32 sessions are open |
+| `POST /api/listeners/{id}/terminals` | open a terminal session on a running server, made inside the process: `{"account": id or UID, "backend", "backend_options", "term", "cols", "rows"}`, all optional (`backend`: its emulation instead of the account's choice; `term`: the TERM it announces, default xterm-256color); with `account` (one of the server's), signed in already (see the admin terminal in DECISIONS.md); 409 when the server is off or full (its own limit or the global one, the message says which), or 32 sessions are open |
 | `GET /api/listeners/{id}/terminals`, `GET /api/terminals` | a server's open admin terminals, or all; an ended one is gone |
 | `GET /api/listeners/{id}/sessions` | every live session on a running server, clients' and admin terminals' (`terminal`: its id) |
 | `GET /api/sessions/{sid}`, `DELETE /api/sessions/{sid}` | one live session; close it (the client is disconnected) |

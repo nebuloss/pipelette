@@ -388,6 +388,71 @@
     "x-scope": "full"
    }
   },
+  "/api/limits": {
+   "get": {
+    "summary": "The global limits and what they count now: max_conns, the connections at most of every server together (admin terminals and proxied connections included; default 256), and conns, open now.",
+    "tags": [
+     "settings"
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Limits"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "summary": "Set the global connection limit, at once, no restart: raised, connections come in; lowered under what is open, nothing closes and new ones are refused until fewer are open. A server's own max_conns applies as well.",
+    "tags": [
+     "settings"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "max_conns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+         }
+        },
+        "required": [
+         "max_conns"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Limits"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-scope": "full"
+   }
+  },
   "/api/listeners": {
    "get": {
     "summary": "Every server, with its state.",
@@ -1793,7 +1858,7 @@
      },
      "max_conns": {
       "type": "integer",
-      "description": "Connections at once; more are refused."
+      "description": "This server's connections at once; more are refused. 0 (new servers): no limit of its own; the global limit (GET /api/limits) always applies."
      },
      "term_force": {
       "type": "boolean",
@@ -1872,7 +1937,7 @@
        },
        "refused": {
         "type": "integer",
-        "description": "Refused over max_conns."
+        "description": "Refused over its max_conns or the global limit."
        }
       }
      }
@@ -2075,6 +2140,10 @@
         "type": "integer"
        }
       }
+     },
+     "max_conns": {
+      "type": "integer",
+      "description": "The global connection limit (GET /api/limits): conns is counted against it."
      }
     }
    },
@@ -2861,6 +2930,23 @@
       "description": "listener, session, proto, remote, user..."
      }
     }
+   },
+   "Limits": {
+    "type": "object",
+    "properties": {
+     "max_conns": {
+      "type": "integer",
+      "description": "Connections at most, all servers together (1 to 100000; default 256)."
+     },
+     "conns": {
+      "type": "integer",
+      "description": "Connections open now, all servers together."
+     }
+    },
+    "required": [
+     "max_conns",
+     "conns"
+    ]
    }
   }
  }

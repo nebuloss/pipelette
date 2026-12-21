@@ -13,8 +13,10 @@ export { CODE_PAGE_OPTION, IBM_OPTION }
 export const SERVER_DEFAULTS = {
   transport: 'tcp',
   term: 'vt100',
-  maxConns: 32,
 } as const
+
+/** What a server's own connection limit starts at when one is chosen. */
+export const SUGGESTED_MAX_CONNS = 32
 
 /** A server's name, as the server checks it (model.checkName). */
 export function nameProblem(name: string, { required }: { required: boolean }): string {
@@ -263,6 +265,7 @@ type Plain = {
   termForce: boolean
   /** The character set the host sends (a charset id). */
   charset: string
+  /** Its own connections at most; '' for none of its own (max_conns 0). */
   maxConns: string
 }
 
@@ -306,7 +309,7 @@ export class ServerDraft {
     const ts = catalog.on(KIND.transport)
     const transport = ts.find((t) => t.name === SERVER_DEFAULTS.transport)?.name ?? ts[0]?.name ?? ''
     return new ServerDraft(
-      { name: '', enabled: true, addrs: [{ host: '', port: '' }], term: SERVER_DEFAULTS.term, termForce: false, charset: DEFAULT_CHARSET, maxConns: String(SERVER_DEFAULTS.maxConns) },
+      { name: '', enabled: true, addrs: [{ host: '', port: '' }], term: SERVER_DEFAULTS.term, termForce: false, charset: DEFAULT_CHARSET, maxConns: '' },
       proto,
       OptionsModel.from(catalog.extension(KIND.protocol, proto)?.info.options),
       transport,
@@ -330,7 +333,7 @@ export class ServerDraft {
         term: v.term || SERVER_DEFAULTS.term,
         termForce: v.term_force === true,
         charset: v.charset || DEFAULT_CHARSET,
-        maxConns: String(v.max_conns || SERVER_DEFAULTS.maxConns),
+        maxConns: v.max_conns ? String(v.max_conns) : '',
       },
       v.proto,
       OptionsModel.from(catalog.extension(KIND.protocol, v.proto)?.info.options, v.options),
@@ -534,8 +537,8 @@ export class ServerDraft {
       if (j >= 0) out.push(`Address ${i + 1} overlaps address ${j + 1}: the same port on the same interface.`)
     })
     const m = this.plain.maxConns.trim()
-    if (m !== '' && (!/^\d+$/.test(m) || Number(m) > 1_000_000)) {
-      out.push('Max connections is a whole number, 0 or more.')
+    if (m !== '' && (!/^\d+$/.test(m) || Number(m) < 1 || Number(m) > 1_000_000)) {
+      out.push('Connections at most is a whole number, 1 or more.')
     }
     for (const model of [this.protoOptions, this.backendOptions, this.transportOptions]) {
       out.push(...model.errors().values())

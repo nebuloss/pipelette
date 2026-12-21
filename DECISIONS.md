@@ -3,6 +3,40 @@
 Every deviation from PLAN.md and MODULES.md, and every choice they leave
 open, with the reason. Newest first.
 
+## One connection limit for all servers (2026-12-21)
+
+"Max connections" was each server's own, 32 by default: twenty servers
+could take 640 connections, while what they share, the container's
+memory, file descriptors and CPU, is one. Now:
+
+- **A global limit**, "Connections at most, all servers together",
+  default 256 (1 to 100000), edited in Settings, Limits, applied at once:
+  `server.Server` keeps one counter that every listener's `take` books
+  before its own slots, and gives back when the connection ends (or when
+  its own slots refuse it). Admin terminals (`Connect`) and both ends of
+  a proxy's tunnel count: each holds a connection's resources. Lowered
+  under what is open, nothing is closed; new ones wait for room.
+- **Stored in a key/value table, `settings`** (migration 016): the first
+  global setting that is a value rather than a switch. A key not stored
+  has its default, so a database from before needs no row; a stored value
+  out of range is logged and the default used. API: `GET`/`PUT
+  /api/limits` (`{max_conns, conns}`), its own resource rather than a
+  generic settings endpoint: each setting has its own validation, and
+  the answer carries what it counts now.
+- **The per-server value stays, optional**: `max_conns` 0 means no limit
+  of its own (no slots channel at all); Normalize no longer turns 0 into
+  32, and new servers start with 0. Stored values are left as they are:
+  a server saved with 32 keeps 32, since the admin may have meant it. It
+  stays because it tests something the global one cannot: how a client
+  handles a refusal, without starving the other servers; and it keeps one
+  client's reconnect loop from taking every place. In the UI it moved
+  under Advanced (Connection), "No limit of its own" or a number.
+- A refusal says which limit: the log record's `limit` (`all` or
+  `server`), the connection log's error, `server.ErrAllFull` or
+  `ErrFull` (the admin terminal's 409 message). Both count in the
+  server's Refused. The Overview's Status shows the server's open count
+  against its limit and the global one, with every server's open total.
+
 ## A server on several addresses (2026-12-21)
 
 A server listens on any number of (interface, port) pairs at once:

@@ -15,6 +15,7 @@ import type {
   NetInterface,
   NewApiToken,
   LiveSession,
+  Limits,
   LogRecord,
   TerminalView,
   TokenScope,
@@ -79,6 +80,16 @@ export class StatusApi extends Resource {
    */
   async setExtension(kind: string, name: string, on: boolean): Promise<CatalogKind[]> {
     return (await this.http.put<CatalogKind[] | null>(path`/api/extensions/${kind}/${name}`, { on })) ?? []
+  }
+
+  /** The global limits: connections at most of every server together. */
+  limits(signal?: AbortSignal): Promise<Limits> {
+    return this.http.get<Limits>('/api/limits', signal)
+  }
+
+  /** Sets the connections at most of every server together, at once. */
+  setMaxConns(maxConns: number): Promise<Limits> {
+    return this.http.put<Limits>('/api/limits', { max_conns: maxConns })
   }
 
   /** This machine's network interfaces, for a server's interface choice. */

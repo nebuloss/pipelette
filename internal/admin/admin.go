@@ -123,6 +123,8 @@ func (a *Admin) routes() {
 	authed("GET /api/interfaces", a.interfaces)
 	authed("GET /api/ports/check", a.checkPort)
 	authed("PUT /api/extensions/{kind}/{name}", a.setExtension)
+	authed("GET /api/limits", a.getLimits)
+	authed("PUT /api/limits", a.setLimits)
 	authed("GET /api/connections", a.connections)
 	authed("GET /api/requests", a.apiRequests)
 	authed("GET /api/listeners/{id}/connections", a.connections)

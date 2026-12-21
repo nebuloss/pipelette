@@ -3,10 +3,12 @@ import { API_KEYS, pathOf, settingsPages } from '../../route'
 import { ICON } from '../../primitives/icons'
 import { Card, Chip, Page, openRow, follow } from '../../primitives'
 import { KIND_ABOUT } from './about'
+import { LimitsCard } from './limits'
 
 /**
  * /settings: the extension kinds, each with how many of its extensions are
- * on, and API keys; each opens its page (the rail lists them too).
+ * on, and API keys; each opens its page (the rail lists them too). Then the
+ * global limits.
  */
 export function SettingsOverview() {
   const catalog = useCatalog()
@@ -60,6 +62,7 @@ export function SettingsOverview() {
           })}
         </ul>
       </Card>
+      <LimitsCard />
     </Page>
   )
 }

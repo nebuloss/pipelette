@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/nebuloss/pipelette/internal/control"
+	"github.com/nebuloss/pipelette/internal/model"
 	_ "github.com/nebuloss/pipelette/internal/plugins"
 	"github.com/nebuloss/pipelette/internal/server"
 	"github.com/nebuloss/pipelette/internal/store"
@@ -45,5 +46,43 @@ func TestSeedIsValid(t *testing.T) {
 	}
 	if n == 0 {
 		t.Error("no default account")
+	}
+}
+
+// Load applies the stored global connection limit; none stored, or one
+// out of range, the default.
+func TestLoadLimits(t *testing.T) {
+	ctx := context.Background()
+	for stored, want := range map[string]int{"": model.DefaultMaxConnsAll, "40": 40, "0": model.DefaultMaxConnsAll, "x": model.DefaultMaxConnsAll} {
+		dir := t.TempDir()
+		st, _, err := store.Open(ctx, filepath.Join(dir, "p.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored != "" {
+			if err := st.SetSetting(ctx, "max_conns", stored); err != nil {
+				t.Fatal(err)
+			}
+		}
+		srv := server.New(slog.New(slog.DiscardHandler), server.Options{StateDir: dir})
+		srv.SetMaxConns(1)
+		ctl := control.New(st, srv, slog.New(slog.DiscardHandler))
+		if err := ctl.Load(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := ctl.Limits().MaxConns; got != want {
+			t.Errorf("stored %q: %d, want %d", stored, got, want)
+		}
+		if _, err := ctl.SetMaxConns(ctx, 0); err == nil {
+			t.Error("0 accepted")
+		}
+		if l, err := ctl.SetMaxConns(ctx, 77); err != nil || l.MaxConns != 77 {
+			t.Errorf("set 77: %+v %v", l, err)
+		}
+		if v, _, _ := st.Setting(ctx, "max_conns"); v != "77" {
+			t.Errorf("stored %q", v)
+		}
+		srv.Shutdown()
+		st.Close()
 	}
 }

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import type { Catalog } from '../../domain/catalog'
-import { SERVER_DEFAULTS, type ServerDraft } from '../../domain/server'
+import { SUGGESTED_MAX_CONNS, type ServerDraft } from '../../domain/server'
 import { shapeProtocolField } from '../../domain/server-terminal'
-import { Card, Field, Muted, Stack } from '../../primitives'
-import { OptionsForm } from '../options'
+import { pathOf } from '../../route'
+import { Card, Field, InlineLink, Muted, Overline, Segmented, Stack } from '../../primitives'
+import { Advanced, OptionsForm } from '../options'
 import { ApplicationFields, PortFields, SETUP_SECTION, TerminalFields, type StoredAddrs } from './setup'
 
 export { interfaceOptions, isLoopback } from './setup'
@@ -72,24 +73,55 @@ export function ServerEditor({
       </Card>
       <Card title="Connection">
         <Stack gap={4}>
-          <Muted>How many at once, and how they are accepted ({draft.transport.toUpperCase()}). Rarely changed.</Muted>
+          <Muted>How they are accepted ({draft.transport.toUpperCase()}), and how many at once. Rarely changed.</Muted>
+          {/* No transport choice: a server keeps the one it was made with;
+              only its settings, such as keep-alive or the TLS versions. */}
+          <OptionsForm model={draft.transportOptions} onChange={(m) => onChange(draft.withTransportOptions(m))} />
+          <Advanced count={1} set={draft.plain.maxConns.trim() === '' ? 0 : 1}>
+            <MaxConnsField draft={draft} onChange={onChange} />
+          </Advanced>
+        </Stack>
+      </Card>
+    </>
+  )
+}
+
+/**
+ * Connections at most: none of its own (the global limit only, max_conns
+ * 0), or a number. The global limit, in Settings, always applies.
+ */
+function MaxConnsField({ draft, onChange }: { draft: ServerDraft; onChange: (d: ServerDraft) => void }) {
+  const own = draft.plain.maxConns.trim() !== ''
+  return (
+    <div>
+      <Stack gap={2}>
+        <Overline as="h3">Connections at most</Overline>
+        <Segmented
+          label="Connections at most"
+          value={own ? 'own' : 'none'}
+          onChange={(v) => onChange(draft.with({ maxConns: v === 'own' ? String(SUGGESTED_MAX_CONNS) : '' }))}
+          options={[
+            { id: 'none', label: 'No limit of its own', content: 'No limit of its own' },
+            { id: 'own', label: 'A number', content: 'A number' },
+          ]}
+        />
+        {own && (
           <div className="w-full sm:w-56">
             <Field
-              label="Max connections"
+              label="Connections at most"
               type="number"
               value={draft.plain.maxConns}
               onChange={(maxConns) => onChange(draft.with({ maxConns }))}
             />
-            <p className="m-0 mt-1 px-4 text-xs text-on-surface-variant">
-              At once; more are refused. 0: {SERVER_DEFAULTS.maxConns}.
-            </p>
           </div>
-          {/* No transport choice: a server keeps the one it was made with;
-              only its settings, such as keep-alive or the TLS versions. */}
-          <OptionsForm model={draft.transportOptions} onChange={(m) => onChange(draft.withTransportOptions(m))} />
-        </Stack>
-      </Card>
-    </>
+        )}
+      </Stack>
+      <p className="m-0 mt-1 px-4 text-xs leading-relaxed text-on-surface-variant">
+        This server's connections at once; more are refused, and counted. The global limit, every server together (
+        <InlineLink href={pathOf('settings')}>Settings</InlineLink>, Limits), always applies as well. A limit of its own
+        tests how a client handles a refusal, or keeps a client's reconnect loop from taking every place.
+      </p>
+    </div>
   )
 }
 

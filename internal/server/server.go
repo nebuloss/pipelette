@@ -59,7 +59,32 @@ type Server struct {
 	mu      sync.Mutex
 	running map[string]*listener
 	closed  bool
+
+	// all is the global connection limit, every listener's together.
+	all connLimit
 }
+
+// connLimit counts every listener's connections against one maximum,
+// changed live (SetMaxConns).
+type connLimit struct {
+	max  atomic.Int64
+	open atomic.Int64
+}
+
+// take books a connection; false when max are open already.
+func (g *connLimit) take() bool {
+	for {
+		n := g.open.Load()
+		if n >= g.max.Load() {
+			return false
+		}
+		if g.open.CompareAndSwap(n, n+1) {
+			return true
+		}
+	}
+}
+
+func (g *connLimit) give() { g.open.Add(-1) }
 
 type listener struct {
 	cfg       model.Listener // as opened; its name may change since (name)
@@ -67,7 +92,10 @@ type listener struct {
 	transport plugin.Transport
 	handler   plugin.Handler
 	log       *slog.Logger
-	slots     chan struct{}
+	// slots are its own max_conns; nil when it has none (0): only all,
+	// the global limit, applies.
+	slots chan struct{}
+	all   *connLimit
 
 	// addrs are its addresses, in order, each with its net listener;
 	// all feed the one handler, slots and counts.
@@ -129,8 +157,11 @@ type Conn struct {
 	Started time.Time
 	Ended   time.Time // zero while open
 	In, Out int64
-	// Refused over max_conns; Err how the protocol ended it, if not well.
+	// Refused over a limit, Limit which: LimitServer (its max_conns) or
+	// LimitAll (the global one); Err how the protocol ended it, if not
+	// well.
 	Refused bool
+	Limit   string
 	Err     string
 	// ProxyID: it came through that proxy listener's tunnel (Reach).
 	ProxyID int64
@@ -151,12 +182,26 @@ type liveConn struct {
 // nothing would otherwise hold their max_conns slot for ever.
 var LoginTimeout = 60 * time.Second
 
-// New returns a server with no listener and no account.
+// New returns a server with no listener and no account; its global
+// connection limit is model.DefaultMaxConnsAll until SetMaxConns.
 func New(log *slog.Logger, opt Options) *Server {
 	if opt.QuotaBytes == 0 {
 		opt.QuotaBytes = DefaultQuota
 	}
-	return &Server{opt: opt, log: log, users: map[string]*auth.Users{}, seed: vfs.Seed(), running: map[string]*listener{}}
+	s := &Server{opt: opt, log: log, users: map[string]*auth.Users{}, seed: vfs.Seed(), running: map[string]*listener{}}
+	s.all.max.Store(model.DefaultMaxConnsAll)
+	return s
+}
+
+// SetMaxConns sets the global connection limit, live: lowered, the
+// connections open stay and new ones are refused until fewer are open;
+// raised, they come in at once.
+func (s *Server) SetMaxConns(n int) { s.all.max.Store(int64(n)) }
+
+// Conns is how many connections every listener has together now, and
+// the global limit.
+func (s *Server) Conns() (open, max int) {
+	return int(s.all.open.Load()), int(s.all.max.Load())
 }
 
 // Rename gives a running listener a new name in place: its connections
@@ -335,7 +380,10 @@ func (s *Server) prepare(lc model.Listener) (*listener, error) {
 		RunBackend: s.runBackend(lc),
 		Greeter:    greeter,
 	}
-	l := &listener{cfg: lc, transport: tr, log: log, slots: make(chan struct{}, lc.MaxConns), onConn: s.opt.OnConn, open: map[net.Addr]*liveConn{}}
+	l := &listener{cfg: lc, transport: tr, log: log, all: &s.all, onConn: s.opt.OnConn, open: map[net.Addr]*liveConn{}}
+	if lc.MaxConns > 0 {
+		l.slots = make(chan struct{}, lc.MaxConns)
+	}
 	l.name.Store(&lc.Name)
 	if len(pinfo.Auth) > 0 {
 		l.login = LoginTimeout
@@ -610,7 +658,7 @@ func (l *listener) accept(ctx context.Context, b *bound) {
 			l.log.Error("Server stopped accepting connections", "addr", b.addr, "err", err)
 			return
 		}
-		if !l.take(c) {
+		if l.take(c) != nil {
 			c.Close()
 			continue
 		}
@@ -621,32 +669,60 @@ func (l *listener) accept(ctx context.Context, b *bound) {
 // Name is the listener's name now (Rename changes it while it runs).
 func (l *listener) Name() string { return *l.name.Load() }
 
-// take books a slot for a connection; false when max_conns is reached.
-func (l *listener) take(c net.Conn) bool {
-	select {
-	case l.slots <- struct{}{}:
-	default:
-		l.refused.Add(1)
-		l.log.Warn("Refused a connection: too many at once", "remote", c.RemoteAddr().String(), "max_conns", l.cfg.MaxConns)
-		if l.onConn != nil {
-			now := time.Now()
-			rec := l.newConn(c, now)
-			rec.Ended, rec.Refused = now, true
-			l.onConn(rec.snapshot())
+// Which limit refused a connection (Conn.Limit).
+const (
+	LimitServer = "server"
+	LimitAll    = "all"
+)
+
+// take books a connection in the global limit, then in the listener's
+// own slots if it has some; ErrAllFull or ErrFull when one is reached,
+// the connection then refused, logged and counted.
+func (l *listener) take(c net.Conn) error {
+	if !l.all.take() {
+		max := int(l.all.max.Load())
+		l.refuse(c, LimitAll, "Refused a connection: too many at once, all servers together", max)
+		return fmt.Errorf("%w (%d)", ErrAllFull, max)
+	}
+	if l.slots != nil {
+		select {
+		case l.slots <- struct{}{}:
+		default:
+			l.all.give()
+			l.refuse(c, LimitServer, "Refused a connection: too many at once on this server", l.cfg.MaxConns)
+			return fmt.Errorf("%w (%d)", ErrFull, l.cfg.MaxConns)
 		}
-		return false
 	}
 	l.total.Add(1)
 	l.conns.Add(1)
 	l.wg.Add(1)
-	return true
+	return nil
+}
+
+// release frees what take booked.
+func (l *listener) release() {
+	if l.slots != nil {
+		<-l.slots
+	}
+	l.all.give()
+}
+
+func (l *listener) refuse(c net.Conn, limit, msg string, max int) {
+	l.refused.Add(1)
+	l.log.Warn(msg, "remote", c.RemoteAddr().String(), "limit", limit, "max_conns", max)
+	if l.onConn != nil {
+		now := time.Now()
+		rec := l.newConn(c, now)
+		rec.Ended, rec.Refused, rec.Limit = now, true, limit
+		l.onConn(rec.snapshot())
+	}
 }
 
 // serve runs the protocol on a connection that holds a slot.
 func (l *listener) serve(ctx context.Context, c net.Conn) {
 	defer l.wg.Done()
 	defer l.conns.Add(-1)
-	defer func() { <-l.slots }()
+	defer l.release()
 	defer c.Close()
 	// Closing the connection on shutdown unblocks the protocol.
 	stop := context.AfterFunc(ctx, func() { c.Close() })
@@ -864,13 +940,19 @@ func (c *countConn) Write(b []byte) (int, error) {
 // ErrNotRunning is Connect's error for a listener that is not open.
 var ErrNotRunning = errors.New("this server is not running")
 
-// ErrFull is Connect's error when the listener has max_conns connections.
-var ErrFull = errors.New("this server has max_conns connections already")
+// ErrFull is Connect's error when the listener has its max_conns
+// connections; ErrAllFull when every server together has the global
+// limit's. Both come wrapped with the limit.
+var (
+	ErrFull    = errors.New("this server has its connections at most (max_conns) already")
+	ErrAllFull = errors.New("the servers have their connections at most, all servers together (Settings, Limits), already")
+)
 
 // Connect opens a connection to a running listener inside the process,
 // as if a client had connected from remote (the admin UI's browser): the
 // listener's protocol serves the other end, counted, limited by
-// max_conns and closed with the listener like any connection. Nothing
+// max_conns and the global limit, and closed with the listener like any
+// connection. Nothing
 // touches the network.
 func (s *Server) Connect(name string, remote net.Addr) (net.Conn, error) {
 	// Under s.mu: a listener is taken out of running before it stops, so
@@ -886,10 +968,10 @@ func (s *Server) Connect(name string, remote net.Addr) (net.Conn, error) {
 		return nil, err
 	}
 	sc := &addrConn{Conn: srv, local: l.main().Addr(), remote: remote}
-	if !l.take(sc) {
+	if err := l.take(sc); err != nil {
 		client.Close()
 		srv.Close()
-		return nil, ErrFull
+		return nil, err
 	}
 	go l.serve(l.ctx, sc)
 	return &addrConn{Conn: client, local: remote, remote: l.main().Addr()}, nil
@@ -933,10 +1015,10 @@ func (s *Server) Reach(port int, local, remote net.Addr, from *listener) (net.Co
 	if from != nil {
 		sc.proxy = from.cfg.ID
 	}
-	if !l.take(sc) {
+	if err := l.take(sc); err != nil {
 		client.Close()
 		srv.Close()
-		return nil, "", ErrFull
+		return nil, "", err
 	}
 	var served net.Conn = sc
 	if w, ok := nl.(plugin.Wrapper); ok {

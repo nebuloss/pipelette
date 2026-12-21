@@ -115,6 +115,9 @@ func (c *Control) Load(ctx context.Context) error {
 	if err := c.loadSwitches(ctx); err != nil {
 		return err
 	}
+	if err := c.loadLimits(ctx); err != nil {
+		return err
+	}
 	ls, err := c.st.Listeners(ctx)
 	if err != nil {
 		return err
@@ -704,6 +707,8 @@ type Overview struct {
 	Disabled int   `json:"disabled"`
 	Conns    int64 `json:"conns"`
 	Accounts int   `json:"accounts"`
+	// MaxConns is the global connection limit (Limits).
+	MaxConns int `json:"max_conns"`
 }
 
 // Overview counts listeners by state, open connections and accounts.
@@ -716,7 +721,8 @@ func (c *Control) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	o := Overview{Started: c.started, Listeners: len(ls), Accounts: len(as)}
+	_, max := c.srv.Conns()
+	o := Overview{Started: c.started, Listeners: len(ls), Accounts: len(as), MaxConns: max}
 	for _, l := range ls {
 		switch l.State {
 		case Running:

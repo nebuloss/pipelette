@@ -62,6 +62,29 @@ func (a *Admin) setExtension(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, a.ctl.Catalog())
 }
 
+// ---- Settings: limits
+
+func (a *Admin) getLimits(w http.ResponseWriter, r *http.Request) error {
+	return writeJSON(w, http.StatusOK, a.ctl.Limits())
+}
+
+func (a *Admin) setLimits(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		MaxConns *int `json:"max_conns"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	if in.MaxConns == nil {
+		return &badRequest{msg: `want {"max_conns": n}`}
+	}
+	l, err := a.ctl.SetMaxConns(r.Context(), *in.MaxConns)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, l)
+}
+
 // ---- connections
 
 // connections answers GET /api/connections[?listener=<id>][&limit=] and

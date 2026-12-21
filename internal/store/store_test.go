@@ -485,3 +485,52 @@ func TestMigrateAddrs(t *testing.T) {
 		t.Errorf("addr column left: %d %v", n, err)
 	}
 }
+
+// A global setting has no value until set; set again, it is replaced,
+// and it survives reopening.
+func TestSettings(t *testing.T) {
+	ctx := context.Background()
+	s, file := open(t)
+	if v, ok, err := s.Setting(ctx, "max_conns"); err != nil || ok || v != "" {
+		t.Fatalf("unset: %q %v %v", v, ok, err)
+	}
+	for _, v := range []string{"10", "300"} {
+		if err := s.SetSetting(ctx, "max_conns", v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+	s2, _, err := Open(ctx, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if v, ok, err := s2.Setting(ctx, "max_conns"); err != nil || !ok || v != "300" {
+		t.Errorf("after reopening: %q %v %v", v, ok, err)
+	}
+}
+
+// A database of migration 015 gets the settings table (016), empty; its
+// servers keep their max_conns as stored, 32 included.
+func TestMigrateSettings(t *testing.T) {
+	ctx := context.Background()
+	s := openAt(t, 15,
+		`INSERT INTO listeners (id, uid, name, enabled, proto, transport, addrs, backend, backend_options, term, max_conns, options) VALUES
+			(1, 'u1', 'tn', 1, 'telnet', 'tcp', '[":2323"]', '', '', 'vt100', 32, ''),
+			(2, 'u2', 'raw', 1, 'raw', 'tcp', '[":9000"]', '', '', 'vt100', 0, '')`)
+	if _, ok, err := s.Setting(ctx, "max_conns"); err != nil || ok {
+		t.Errorf("max_conns set by the migration: %v %v", ok, err)
+	}
+	for id, want := range map[int64]int{1: 32, 2: 0} {
+		l, err := s.Listener(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.MaxConns != want {
+			t.Errorf("listener %d: max_conns %d, want %d", id, l.MaxConns, want)
+		}
+	}
+	if err := s.SetSetting(ctx, "max_conns", "64"); err != nil {
+		t.Fatal(err)
+	}
+}

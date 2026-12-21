@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { api, type Limits } from '../../../api/client'
 import { useCatalog } from '../../catalog'
 import { KIND } from '../../domain/catalog'
 import type { Server } from '../../domain/server'
+import { useLoader } from '../../hooks'
 import { serverHref } from '../../route'
 import { Card, InlineLink, Note, Stat, StatGrid, Verbatim } from '../../primitives'
+import { POLL_MS } from './parts'
 import { ProxyCard } from './proxy'
 import { ServerSetupCard } from './setup'
 import { ApplicationSettingsCard, SetupDialog, type SetupPart } from './setup-dialog'
@@ -46,9 +49,22 @@ export function ServerOverview({
   )
 }
 
+/**
+ * "of 10 (this server) · 256 all servers", or "limit 256 (all servers)":
+ * the limits its open connections count against. Every server's together
+ * have the global one (Settings, Limits); its own, if it has one, too.
+ */
+function limitsHint(own: number | undefined, limits: Limits | null): string {
+  const all = limits === null ? '' : `${limits.max_conns} all servers (${limits.conns} open)`
+  if (own !== undefined && own > 0) return all === '' ? `of ${own} (this server)` : `of ${own} (this server) · ${all}`
+  return limits === null ? 'no limit of its own' : `limit ${limits.max_conns} (all servers, ${limits.conns} open)`
+}
+
 /** Its figures now: connections open, accepted and refused, since when; or why it is not listening. */
 function StatusCard({ server: s }: { server: Server }) {
   const v = s.view
+  // The global limit and every server's open connections, live.
+  const limits = useLoader((signal) => api.status.limits(signal), { every: POLL_MS })
   if (v.state === 'disabled') {
     return (
       <Card title="Status">
@@ -96,7 +112,7 @@ function StatusCard({ server: s }: { server: Server }) {
         </div>
       )}
       <StatGrid columns={4}>
-        <Stat label="Open" value={v.conns} hint={`of ${v.max_conns} at most`} dense />
+        <Stat label="Open" value={v.conns} hint={limitsHint(v.max_conns, limits.data)} dense />
         <Stat label="Accepted" value={v.total} hint="since it started" dense />
         <Stat label="Refused" value={v.refused} hint="over the limit" tone={v.refused > 0 ? 'warn' : undefined} dense />
         <Stat label="Started" value={sinceTime(v.since)} hint={sinceDay(v.since)} dense />

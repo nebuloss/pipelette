@@ -255,7 +255,7 @@ func (a *Admin) openTerminal(w http.ResponseWriter, r *http.Request) error {
 	}
 	conn, err := a.ctl.Connect(l.Name, remote)
 	switch {
-	case errors.Is(err, server.ErrNotRunning), errors.Is(err, server.ErrFull):
+	case errors.Is(err, server.ErrNotRunning), errors.Is(err, server.ErrFull), errors.Is(err, server.ErrAllFull):
 		writeError(w, http.StatusConflict, "unavailable", err.Error())
 		return nil
 	case err != nil:

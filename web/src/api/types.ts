@@ -23,10 +23,20 @@ export interface Overview {
   /** Connections open now, over every server. */
   conns: number
   accounts: number
+  /** The global connection limit, every server together (Limits). */
+  max_conns?: number
   version: string
   /** Live sessions, over every server. */
   sessions: number
   process: ProcessHealth
+}
+
+/** The global limits (GET /api/limits) and what they count now. */
+export interface Limits {
+  /** Connections at most, every server together (1 to 100000; default 256). */
+  max_conns: number
+  /** Connections open now, every server together. */
+  conns: number
 }
 
 /** The pipelette process's health (internal/health). */
@@ -370,6 +380,7 @@ export interface ListenerView {
   term_force?: boolean
   /** The character set its sessions send and read (a charset id). */
   charset: string
+  /** Its own connections at most; 0: none of its own (the global limit applies). */
   max_conns: number
   state: ListenerState
   /** Why it is not running when it should be. */

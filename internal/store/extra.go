@@ -45,6 +45,25 @@ func (s *Store) SetExtension(ctx context.Context, kind, name string, on bool) er
 	return err
 }
 
+// ---- global settings
+
+// Setting is a global setting's stored value; ok false when it has none
+// (its default applies).
+func (s *Store) Setting(ctx context.Context, key string) (value string, ok bool, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return value, err == nil, err
+}
+
+// SetSetting stores a global setting's value.
+func (s *Store) SetSetting(ctx context.Context, key, value string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
+}
+
 // ---- API tokens
 
 // Token scopes: read changes nothing; full changes everything the UI

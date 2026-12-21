@@ -30,7 +30,6 @@ export function OptionsForm({
   shape?: (f: OptionField) => OptionField | null
 }) {
   const catalog = useCatalog()
-  const [open, setOpen] = useState(false)
   if (model.empty) return empty === undefined ? null : <Muted>{empty}</Muted>
   const errors = model.errors()
   const input = (f: OptionField) => (
@@ -69,30 +68,39 @@ export function OptionsForm({
         ),
       )}
       {advanced.length > 0 && (
-        <div>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
-            className="state-layer -ml-2 flex items-center gap-1.5 rounded-md3-full py-1.5 pr-3 pl-2 text-sm font-medium text-primary"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden
-              className={`size-5 fill-current transition-transform ${open ? 'rotate-90' : ''}`}
-            >
-              <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
-            </svg>
-            Advanced
-            <span className="font-normal text-on-surface-variant">
-              {advanced.length} {advanced.length === 1 ? 'setting' : 'settings'}
-              {changedAdvanced > 0 ? `, ${changedAdvanced} set` : ''}
-            </span>
-          </button>
-          {open && <div className="mt-3 flex flex-col gap-4">{advanced.map(input)}</div>}
-        </div>
+        <Advanced count={advanced.length} set={changedAdvanced}>
+          {advanced.map(input)}
+        </Advanced>
       )}
     </Stack>
+  )
+}
+
+/**
+ * Settings folded away under "Advanced", saying how many there are and
+ * how many are set: rarely changed, out of the way until asked for.
+ */
+export function Advanced({ count, set, children }: { count: number; set: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="state-layer -ml-2 flex items-center gap-1.5 rounded-md3-full py-1.5 pr-3 pl-2 text-sm font-medium text-primary"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden className={`size-5 fill-current transition-transform ${open ? 'rotate-90' : ''}`}>
+          <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+        </svg>
+        Advanced
+        <span className="font-normal text-on-surface-variant">
+          {count} {count === 1 ? 'setting' : 'settings'}
+          {set > 0 ? `, ${set} set` : ''}
+        </span>
+      </button>
+      {open && <div className="mt-3 flex flex-col gap-4">{children}</div>}
+    </div>
   )
 }
 

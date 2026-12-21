@@ -27,11 +27,26 @@ const (
 	DefaultBackend   = "shell"
 	// FormBackend is what a block terminal (a 3270, a 5250) runs when the
 	// backend chosen for it needs another device (a shell).
-	FormBackend     = "forms"
-	DefaultTerm     = "vt100"
-	DefaultCharset  = "utf-8"
-	DefaultMaxConns = 32
+	FormBackend    = "forms"
+	DefaultTerm    = "vt100"
+	DefaultCharset = "utf-8"
 )
+
+// The global connection limit: every server's connections together,
+// admin terminals and proxied ones included (Settings, Limits). A server's
+// own MaxConns, when it has one, applies as well.
+const (
+	DefaultMaxConnsAll = 256
+	MaxMaxConnsAll     = 100000
+)
+
+// CheckMaxConnsAll says why n cannot be the global connection limit.
+func CheckMaxConnsAll(n int) error {
+	if n < 1 || n > MaxMaxConnsAll {
+		return fmt.Errorf("connections at most, all servers together: 1 to %d, not %d", MaxMaxConnsAll, n)
+	}
+	return nil
+}
 
 // Listener is a server: its addresses and the extensions serving them.
 type Listener struct {
@@ -65,7 +80,8 @@ type Listener struct {
 	// wire (package charset: "utf-8", "iso-8859-1", "cp850"...); every
 	// session's unless its account has its own.
 	Charset string `json:"charset"`
-	// MaxConns bounds concurrent connections.
+	// MaxConns bounds its concurrent connections; 0: no limit of its own,
+	// only the global one (DefaultMaxConnsAll), which always applies.
 	MaxConns int `json:"max_conns"`
 }
 
@@ -78,9 +94,6 @@ func (l *Listener) Normalize() {
 	}
 	if l.Name == "" {
 		l.Name = l.Proto + "@" + l.Addr
-	}
-	if l.MaxConns == 0 {
-		l.MaxConns = DefaultMaxConns
 	}
 	if l.Term == "" {
 		l.Term = DefaultTerm

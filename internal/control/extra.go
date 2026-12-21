@@ -5,14 +5,72 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/nebuloss/pipelette/internal/model"
 	"github.com/nebuloss/pipelette/internal/plugin"
 	"github.com/nebuloss/pipelette/internal/server"
 	"github.com/nebuloss/pipelette/internal/store"
 )
+
+// ---- Settings: limits
+
+// settingMaxConns keys the global connection limit in the settings table.
+const settingMaxConns = "max_conns"
+
+// Limits are the global limits and what they count now.
+type Limits struct {
+	// MaxConns: connections at most, every server together (admin
+	// terminals and proxied connections included); a server's own
+	// max_conns applies as well.
+	MaxConns int `json:"max_conns"`
+	// Conns are open now, every server together.
+	Conns int `json:"conns"`
+}
+
+// Limits returns the global limits, live.
+func (c *Control) Limits() Limits {
+	open, max := c.srv.Conns()
+	return Limits{MaxConns: max, Conns: open}
+}
+
+// loadLimits applies the stored limits to the server; none stored, the
+// defaults.
+func (c *Control) loadLimits(ctx context.Context) error {
+	v, ok, err := c.st.Setting(ctx, settingMaxConns)
+	if err != nil {
+		return err
+	}
+	n := model.DefaultMaxConnsAll
+	if ok {
+		if n, err = strconv.Atoi(v); err != nil || model.CheckMaxConnsAll(n) != nil {
+			c.log.Warn("The stored global connection limit is not valid: using the default", "value", v, "default", model.DefaultMaxConnsAll)
+			n = model.DefaultMaxConnsAll
+		}
+	}
+	c.srv.SetMaxConns(n)
+	return nil
+}
+
+// SetMaxConns sets the global connection limit: stored, then applied at
+// once. Lowered under what is open, nothing is closed: new connections
+// are refused until fewer are open.
+func (c *Control) SetMaxConns(ctx context.Context, n int) (Limits, error) {
+	if err := model.CheckMaxConnsAll(n); err != nil {
+		return Limits{}, invalid(err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.st.SetSetting(ctx, settingMaxConns, strconv.Itoa(n)); err != nil {
+		return Limits{}, err
+	}
+	c.srv.SetMaxConns(n)
+	c.log.Info("Set the connections at most, all servers together", "max_conns", n)
+	return c.Limits(), nil
+}
 
 // ---- Settings: extensions turned on and off
 
@@ -179,6 +237,8 @@ func connOf(sc server.Conn) store.Connection {
 		conn.Via = "proxy"
 	}
 	switch {
+	case sc.Refused && sc.Limit == server.LimitAll:
+		conn.Outcome, conn.Error = "refused", "connections at most, all servers together, reached"
 	case sc.Refused:
 		conn.Outcome, conn.Error = "refused", "max_conns reached"
 	case sc.Ended.IsZero():

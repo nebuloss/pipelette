@@ -77,3 +77,31 @@ func TestHostsOverlap(t *testing.T) {
 		}
 	}
 }
+
+// max_conns 0 means no limit of the server's own: Normalize keeps it, as
+// it keeps a stored 32; a negative one is refused.
+func TestMaxConnsZeroIsNone(t *testing.T) {
+	for _, n := range []int{0, 32} {
+		l := Listener{Proto: "telnet", Addr: ":2323", MaxConns: n}
+		l.Normalize()
+		if l.MaxConns != n {
+			t.Errorf("max_conns %d normalized to %d", n, l.MaxConns)
+		}
+		if err := l.Validate(); err != nil {
+			t.Errorf("max_conns %d: %v", n, err)
+		}
+	}
+	l := Listener{Proto: "telnet", Addr: ":2323", MaxConns: -1}
+	l.Normalize()
+	if l.Validate() == nil {
+		t.Error("max_conns -1 accepted")
+	}
+}
+
+func TestCheckMaxConnsAll(t *testing.T) {
+	for n, ok := range map[int]bool{0: false, -1: false, 1: true, DefaultMaxConnsAll: true, MaxMaxConnsAll: true, MaxMaxConnsAll + 1: false} {
+		if err := CheckMaxConnsAll(n); (err == nil) != ok {
+			t.Errorf("%d: %v", n, err)
+		}
+	}
+}

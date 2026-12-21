@@ -69,7 +69,7 @@ protocol's Advanced settings.
 **Several addresses.** A server listens on every address it has, at
 once: 2323 on all interfaces and 23 on loopback, or 2323 on one
 interface's address and 2424 on another's. Same accounts, same
-max_conns (counted over all), same sessions (Sessions says which address
+connection limit (counted over all), same sessions (Sessions says which address
 each came in on); a proxy reaches it by any of its ports. Two addresses
 of one server may not overlap (the same port on the same interface, or
 one of them on every interface). One that cannot open (in use, below
@@ -92,6 +92,17 @@ the ports taken within 10 of it. The API is
 (every address of `listener` is its own). It tests the host by
 listening on the address and closing at once. Save still refuses or
 reports a busy address as before.
+
+**How many connections.** One limit counts every server's connections
+together: Settings, Limits, "Connections at most, all servers together",
+default 256 (`PUT /api/limits` `{"max_conns": n}`), applied at once. A
+server may have its own as well (its Settings, Connection, Advanced:
+none of its own, the default, or a number): to test how a client handles
+a refusal, or to keep one client's reconnect loop from taking every
+place. Over either, a connection is closed at once and counted in the
+server's Refused; the log and the connection log say which limit. The
+server's Overview, Status: its Open count with "limit 256 (all servers,
+5 open)", or "of 10 (this server) · 256 all servers (5 open)".
 
 The web terminal in the admin UI (and `POST /api/listeners/{id}/terminals`)
 opens on telnet, ssh, raw and hpvt: the protocols whose catalog entry has

@@ -60,6 +60,11 @@
   on with `HELLO MANAGER.PIPELINE`. With `"login": false`, a telnet, raw
   or NS/VT server runs every connection as its option `account`, one of
   its accounts.
+- Limits: GET /api/limits `{"max_conns":256,"conns":3}`; PUT /api/limits
+  `{"max_conns":100}` (1 to 100000) sets the connections at most of every
+  server together, at once. A server's own `max_conns` (0: none of its
+  own) applies as well; a connection over either is refused and counted
+  in the server's `refused`.
 - Who is connected: GET /api/listeners/{id}/sessions; watch one (WebSocket,
   read only): GET /api/sessions/{sid}/watch; disconnect: DELETE /api/sessions/{sid}
 - Try a server as a client: POST /api/listeners/{id}/terminals
